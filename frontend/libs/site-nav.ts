@@ -3,6 +3,7 @@ import {
     CaseSensitive,
     TimerReset,
     CalendarDays,
+    Calculator,
     Swords,
     Crown,
     Grid3x3,
@@ -37,6 +38,7 @@ export const TOOLS: readonly SiteNavItem[] = [
     { key: "convertText", href: "/tools/convert-text", labelKey: "toolConvertText", icon: CaseSensitive, feature: "tools" },
     { key: "timers", href: "/tools/timers", labelKey: "toolTimers", icon: TimerReset, feature: "tools" },
     { key: "roster", href: "/tools/roster", labelKey: "toolRoster", icon: CalendarDays, feature: "roster" },
+    { key: "fgo", href: "/tools/fgo", labelKey: "toolFgo", icon: Calculator, feature: "tools" },
 ] as const;
 
 export const GAMES: readonly SiteNavItem[] = [

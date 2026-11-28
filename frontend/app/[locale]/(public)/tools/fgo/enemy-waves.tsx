@@ -1,0 +1,157 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { Plus, X } from "lucide-react";
+import { cn } from "@/libs/cn";
+import { PUBLIC_INPUT } from "@/libs/input-styles";
+import {
+    ATTRIBUTES,
+    CLASS_LABEL,
+    COMMON_TRAITS,
+    defaultEnemy,
+    ENEMY_CLASSES,
+    MAX_ENEMIES_PER_WAVE,
+    MAX_WAVES,
+    type EnemyInput,
+} from "./planner-model";
+
+const FIELD = cn(PUBLIC_INPUT, "w-full px-2 py-1");
+const LABEL = "flex flex-col gap-0.5 text-xs text-neutral-600 dark:text-neutral-300";
+
+function EnemyRow({ enemy, onChange, onRemove }: { enemy: EnemyInput; onChange: (e: EnemyInput) => void; onRemove?: () => void }) {
+    const t = useTranslations("FgoPlanner");
+    const set = (patch: Partial<EnemyInput>) => onChange({ ...enemy, ...patch });
+    return (
+        <div className="flex flex-col gap-2 rounded border border-neutral-200 p-2 dark:border-neutral-700">
+            {/* 固定 2 欄：寬螢幕下每波卡片只有 1/3 寬，排 4 欄職階與 HP 會被截斷 */}
+            <div className="grid grid-cols-2 gap-2">
+                <label className={LABEL}>
+                    {t("class")}
+                    <select value={enemy.className} onChange={(e) => set({ className: e.target.value })} className={FIELD}>
+                        {ENEMY_CLASSES.map((c) => (
+                            <option key={c} value={c}>
+                                {CLASS_LABEL[c]}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <label className={LABEL}>
+                    {t("attribute")}
+                    <select value={enemy.attribute} onChange={(e) => set({ attribute: e.target.value })} className={FIELD}>
+                        {ATTRIBUTES.map((a) => (
+                            <option key={a} value={a}>
+                                {t(`attr.${a}`)}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <label className={LABEL}>
+                    {t("hp")}
+                    <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        value={enemy.hp}
+                        onChange={(e) => {
+                            const v = Math.round(Number(e.target.value));
+                            if (Number.isFinite(v) && v > 0) set({ hp: v });
+                        }}
+                        className={FIELD}
+                    />
+                </label>
+                <label className={LABEL} title={t("tdRateHint")}>
+                    {t("tdRate")}
+                    <input
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step={10}
+                        value={enemy.tdRate / 10}
+                        onChange={(e) => {
+                            const v = Math.round(Number(e.target.value) * 10);
+                            if (Number.isFinite(v) && v >= 0) set({ tdRate: v });
+                        }}
+                        className={FIELD}
+                    />
+                </label>
+            </div>
+            <div className="flex items-start justify-between gap-2">
+                <details className="text-xs">
+                    <summary className="cursor-pointer text-neutral-600 dark:text-neutral-300">
+                        {t("traits")}
+                        {enemy.traits.length > 0 && ` (${enemy.traits.length})`}
+                    </summary>
+                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                        {COMMON_TRAITS.map((tr) => (
+                            <label key={tr.id} className="flex items-center gap-1">
+                                <input
+                                    type="checkbox"
+                                    checked={enemy.traits.includes(tr.id)}
+                                    onChange={(e) =>
+                                        set({ traits: e.target.checked ? [...enemy.traits, tr.id] : enemy.traits.filter((x) => x !== tr.id) })
+                                    }
+                                />
+                                {t(`trait.${tr.key}`)}
+                            </label>
+                        ))}
+                    </div>
+                </details>
+                {onRemove && (
+                    <button type="button" onClick={onRemove} aria-label={t("removeEnemy")} className="rounded p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700">
+                        <X size={14} />
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+}
+
+export default function EnemyWaves({ waves, onChange }: { waves: EnemyInput[][]; onChange: (w: EnemyInput[][]) => void }) {
+    const t = useTranslations("FgoPlanner");
+    const setWave = (wi: number, list: EnemyInput[]) => onChange(waves.map((w, i) => (i === wi ? list : w)));
+
+    return (
+        <div className="grid gap-4 lg:grid-cols-3">
+            {waves.map((wave, wi) => (
+                <section key={wi} className="flex flex-col gap-2 rounded-lg bg-white p-4 shadow-lg dark:bg-neutral-800" aria-label={t("wave", { n: wi + 1 })}>
+                    <div className="flex items-center justify-between">
+                        <h3 className="font-semibold">{t("wave", { n: wi + 1 })}</h3>
+                        {waves.length > 1 && (
+                            <button type="button" onClick={() => onChange(waves.filter((_, i) => i !== wi))} className="text-xs text-neutral-500 hover:text-red-600">
+                                {t("removeWave")}
+                            </button>
+                        )}
+                    </div>
+                    {wave.map((enemy, ei) => (
+                        <EnemyRow
+                            key={ei}
+                            enemy={enemy}
+                            onChange={(e) => setWave(wi, wave.map((x, i) => (i === ei ? e : x)))}
+                            onRemove={wave.length > 1 ? () => setWave(wi, wave.filter((_, i) => i !== ei)) : undefined}
+                        />
+                    ))}
+                    {wave.length < MAX_ENEMIES_PER_WAVE && (
+                        <button
+                            type="button"
+                            onClick={() => setWave(wi, [...wave, { ...wave[wave.length - 1] }])}
+                            className="flex items-center justify-center gap-1 rounded border border-dashed border-neutral-300 py-1.5 text-sm text-neutral-600 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-700"
+                        >
+                            <Plus size={14} />
+                            {t("addEnemy")}
+                        </button>
+                    )}
+                </section>
+            ))}
+            {waves.length < MAX_WAVES && (
+                <button
+                    type="button"
+                    onClick={() => onChange([...waves, [defaultEnemy()]])}
+                    className="flex min-h-24 items-center justify-center gap-1 rounded-lg border border-dashed border-neutral-300 text-sm text-neutral-600 hover:bg-white/50 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-800/50"
+                >
+                    <Plus size={16} />
+                    {t("addWave")}
+                </button>
+            )}
+        </div>
+    );
+}

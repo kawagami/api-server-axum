@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { emptyPlanner, npPercent, parsePlanner, runPlanner, toEnemySpec } from "./planner-model";
+import { enemy, func, TABLES, unit } from "./_engine/test-fixtures";
+
+const charged = (name: string) => unit({ name, passives: [{ func: func("gainNp", "self"), vals: { Value: 10000 } }] });
+
+describe("runPlanner", () => {
+    it("空格不進 party；回合計畫的格子 index 轉成 party index", () => {
+        const a = charged("a");
+        const c = charged("c");
+        const run = runPlanner({
+            units: [a, null, c],
+            waves: [[enemy(1)], [enemy(1)]],
+            // 第 3 格開寶具；指到空格（第 2 格）的指令會被丟掉
+            turns: [{ skills: [], nps: [2, 1] }],
+            tables: TABLES,
+        });
+        expect(run.partyToSlot).toEqual([0, 2]);
+        expect(run.turns[0].analysis.worst.report.nps.map((n) => n.unit)).toEqual([1]);
+    });
+
+    it("全部清完後不再模擬後面的回合", () => {
+        const run = runPlanner({
+            units: [charged("a")],
+            waves: [[enemy(1)]],
+            turns: [
+                { skills: [], nps: [0] },
+                { skills: [], nps: [] },
+            ],
+            tables: TABLES,
+        });
+        expect(run.turns).toHaveLength(1);
+        expect(run.finished).toBe(true);
+    });
+
+    it("下一回合沿用保底路線的狀態（NP 槽延續）", () => {
+        const run = runPlanner({
+            units: [charged("a")],
+            waves: [[enemy(10_000_000)]],
+            turns: [
+                { skills: [], nps: [] },
+                { skills: [], nps: [] },
+            ],
+            tables: TABLES,
+        });
+        expect(run.turns[1].start.party[0].np).toBe(10000);
+        expect(run.turns[1].start.turn).toBe(2);
+    });
+});
+
+describe("toEnemySpec", () => {
+    it("自動補上職階與屬性 trait", () => {
+        const e = toEnemySpec({ className: "rider", attribute: "sky", hp: 5, tdRate: 1200, traits: [2002] });
+        expect(e.traits).toEqual(expect.arrayContaining([2002, 103, 200]));
+        expect(e.name).toBe("Rider");
+    });
+});
+
+describe("parsePlanner", () => {
+    it("壞掉的 JSON 回 null", () => {
+        expect(parsePlanner("{oops")).toBeNull();
+        expect(parsePlanner(null)).toBeNull();
+    });
+
+    it("來回序列化不變", () => {
+        const p = emptyPlanner();
+        p.slots[1] = {
+            svtId: 100100,
+            cfg: { level: 0, npLevel: 5, skillLevels: [10, 9, 8], appendNp: 10, appendAntiClass: 0, fou: 2000, ceId: 9400340, ceLevel: 0, ceMlb: true, support: true },
+        };
+        p.mc = { id: 210, level: 10 };
+        p.turns = [{ skills: [{ kind: "skill", unit: 1, skill: 2, ally: 1 }, { kind: "mc", skill: 0 }], nps: [1], enemyTarget: 2 }];
+        expect(parsePlanner(JSON.stringify(p))).toEqual(JSON.parse(JSON.stringify(p)));
+    });
+
+    it("超出範圍的值退回預設、非法指令丟掉", () => {
+        const raw = JSON.stringify({
+            slots: [{ svtId: 1, cfg: { npLevel: 99, skillLevels: ["x", 3] } }, "junk"],
+            waves: [[{ className: "notAClass", hp: -5 }]],
+            turns: [{ skills: [{ kind: "skill", unit: 7, skill: 0 }, { kind: "mc", skill: 5 }], nps: [0, 9] }],
+        });
+        const p = parsePlanner(raw)!;
+        expect(p.slots[0]?.cfg.npLevel).toBe(1);
+        expect(p.slots[0]?.cfg.skillLevels).toEqual([10, 3, 10]);
+        expect(p.slots[1]).toBeNull();
+        expect(p.waves[0][0]).toMatchObject({ className: "saber", hp: 10000 });
+        expect(p.turns[0]).toEqual({ skills: [], nps: [0], enemyTarget: undefined });
+    });
+});
+
+describe("npPercent", () => {
+    it("無條件捨去到 0.1%", () => {
+        expect(npPercent(9999)).toBe("99.9");
+        expect(npPercent(10000)).toBe("100.0");
+        expect(npPercent(926)).toBe("9.2");
+    });
+});

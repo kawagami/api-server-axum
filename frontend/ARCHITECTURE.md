@@ -298,6 +298,26 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 ---
 
+## FGO 周回規劃器（`tools/fgo`，2026-11-28）
+
+前台工具：台服 Fate/Grand Order 的寶具周回模擬（組隊 → 逐回合排技能與寶具 → 傷害、擊殺機率、NP 回收）。**後端完全不參與**，沿用 `tools` 功能開關。
+
+- **資料：瀏覽器直接打 Atlas Academy API**（`https://api.atlasacademy.io`，`Access-Control-Allow-Origin: *`，region 寫死 `TW`）。刻意**不放 `api/*.ts`**：那邊是 `"use server"`，會變成 VPS（1 核 1G）代抓；`check-conventions.sh` 只擋 `fetch(API_URL)`，不受影響。目前只有分頁內的記憶體快取（`_atlas/client.ts`）；持久快取（IndexedDB，以 `/info` 的 `TW.hash` 失效）是 P2。整包匯出不能給瀏覽器抓（`nice_servant.json` 原始 51MB），只用單筆 `/nice/TW/servant/{id}` 與小型 export（`basic_servant` / `basic_equip` 索引、相性表、`NiceBuffList.ActionList`、魔術禮裝）
+- **分層**：`_atlas/`（原始型別子集、正規化、fetch）→ `_engine/`（純 TS 模擬引擎，不碰 React、不 fetch）→ `planner-model.ts`（畫面狀態、localStorage、串接模擬）→ UI 元件。`_engine` 與 `planner-model` 都有 vitest
+- **公式權威是 Atlas 的 `fgo-docs` repo（`deeper/battle/`）**，不是 wiki。兩個不能省的細節：① **全部用 32-bit float 計算**（每一步 `Math.fround`；64-bit 在取整邊界會差 1，docs 的 766 vs 767 案例已寫成測試）；② buff 加總照 `buff.md` 的演算法，**哪些 buff type 算進哪個計算項完全由 `NiceBuffList.ActionList` 資料驅動**，引擎不列舉 buff type，上限取「最後一個符合條件的 buff 自己的 `maxRate`」
+- **單位沿用 Atlas**：倍率千分比整數、NP 槽 10000 = 100%、`npGain` 86 = 0.86%、卡色代碼 `"1"`=Arts `"2"`=Buster `"3"`=Quick。附加技能的 num 是 100～104，**101 = 附加 2（魔力裝填）、102 = 附加 3（對職階）**。禮裝滿破看 skill 的 `condLimitCount`（0 / 4）。同一技能 / 寶具有強化前後多版時取最高 `priority`
+- **隊伍格 index ≠ 引擎 party index**：隊伍可以有空格，引擎只收已填的從者。UI 與存檔一律用格子 index，`runPlanner` 交給引擎前轉換、結果用 `partyToSlot` 轉回來
+- **等級存 0 = 該從者 / 禮裝的最高等級**：picker 的索引資料沒有 `lvMax`，用 0 就不必先等完整資料
+- **引擎不輸出文字**，警告是代碼 + 參數（`BattleWarning`），由 `warning-list.tsx` 翻譯。未支援的 func / buff / 目標一律發警告、不默默算錯；和寶具周回無關的（爆擊、暴擊星、防禦、生存）列在 `battle.ts` 的 `IGNORED_*` 安靜略過
+- **擊殺機率**：200 種亂數（900～1099）各跑一次。同回合多發寶具視為同一亂數（近似；單發時是精確值）。下一回合沿用亂數 0.9（保底）的狀態
+- **還是假設、要對遊戲實測的**：每 hit 傷害取整（前面各 hit 取整、最後一 hit 補餘數）、Arts chain +20% 的時機（寶具階段開始先扣光 NP 再給）、寶具連鎖 OC（第 2 發 +1、第 3 發 +2；`NiceConstant` 的 `NP_DOUBLE_BURST` 1000 / `NP_TRIPLE_BURST` 1500 用途不明）。已確認：擊殺那一 hit 也算 overkill
+- **未支援（MVP 範圍外）**：普攻卡與爆擊、後排遞補（一波超過 3 隻只取前 3）、觸發型 buff（`attackAfterFunction` / `selfturnendFunction` / `delayFunction` 等，觸發的是另一個 skill id，要另外抓）、`damageNpIndividualSum`、變身類從者（`svtChange`，畫面會標示）。2026-11-28 用台服 426 名從者跑過 smoke test：0 錯誤
+- **頭像用 `atlas-img.tsx`（純 `<img>`）**，不走 `next/image` —— 外部 CDN 小圖不該讓 VPS 代做最佳化
+- **localStorage 還原用 state 旗標，不要用 ref**（`fgo-planner.tsx` 的 `restored`）：ref 版本在讀檔那一輪 commit 就變 true，存檔 effect 會先把空白狀態寫回去；StrictMode（dev）重跑 effect 時第二次讀檔就讀到空白。roster / sedentary 還是 ref 版本，見「已知的技術債」
+- 遊戲資料名稱（從者、技能、禮裝）三語系都顯示台服繁中，頁尾有註明；職階名用英文（`CLASS_LABEL`）
+
+---
+
 ## 部署
 
 流程細節見 `README.md`「部署」一節（進版控，是唯一可信來源）。動手時要記住：
@@ -374,6 +394,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - **`games/page.tsx` 與 `tools/page.tsx` 完全同構**（diff 只有 8 處、每處一行：`GAMES`↔`TOOLS`、namespace、路徑），可抽 `<NavHubPage>`。
 - **後台還有 4 處破壞性確認用原生 `confirm()`**（users / passkeys / blog-comments / torrents；messages 2026-11-23 隨多選刪除換掉，2026-10-06 數是 5），`<ConfirmDialog>` 有 blogs 清單、`tag-manager`、messages 三個消費點。理由見該元件檔頭（停用原生對話框時 `confirm()` 直接回 `false`，按刪除完全沒反應）。
 - `useFilterUrl` 只有 5 個消費點（logs / audit_logs / gov_tenders / vocab / blogs），但 `messages-client` / `blog-comments-client` / `metrics-audit-panel` 也有 filter 卻沒同步 URL（覆蓋不足，非重複）。
+- **roster 與 sedentary 的 localStorage 還原用 ref 旗標**（`roster/page.tsx`、`timers/sedentary-card.tsx` 的 `loaded = useRef(false)`，2026-11-28 做 FGO 規劃器時發現）：讀檔那一輪 commit 裡 ref 已是 true，存檔 effect 先把預設值寫回 localStorage。production 下緊接著的 re-render 會再寫回正確值，所以使用者看不出來；**dev 的 StrictMode 重跑 effect 時，第二次讀檔讀到的是剛被覆寫的預設值，重新整理就掉存檔**。改法照 `tools/fgo/fgo-planner.tsx`：旗標改成 `useState`，讀檔 effect 結尾 `setRestored(true)`、存檔 effect 依賴它。
 - `admin/` 29 個 page **完全沒有 error boundary**（2026-11-06 重數，10-31 加檔案直傳；前台只有 2 個 `error.tsx`）。
 - **`(public)/loading.tsx` 是裸的 `Loader2` spinner，不是骨架**（2026-08-30）。它是整個前台的 fallback ——沒有自帶 `loading.tsx` 的頁全吃它，等於違反「前台資料頁一律用 `PublicPageSkeleton`」那條自家規則。`blogs/` 那 3 支自訂骨架則是**列明例外**（檔頭有註解：要對齊 blog 卡片／文章版面，`list`/`cards`/`form` 三種 variant 都套不上），別把它們一起改掉。
 - `vocab` 與 `vocab-ja` 的 page **重複已收斂**（2026-08-21）：資料抓取集中在 `vocab/load.ts` 的 `loadVocabPage(language)`，兩支 page 各剩約 20 行（只差 `language` 與 JMdict 標註）。仍有的是 `vocab-ja` 跨目錄 import `../vocab/{vocab-client,load}` —— 要徹底解掉得做成 `vocab/[lang]/page.tsx`，但兩頁路徑已對外（含 sitemap / site-nav），改動範圍遠大於剩下的重複量。
@@ -390,7 +411,7 @@ Next 16.3 的 Partial Prefetching、16.4 的 `navigation()` / `'use cache: priva
 
 ### 已查證「不是問題」，別再動
 - **avalon 的 `iAmHost` 用本地 `useState` 是正確的**，不是偷懶。後端 `games/common/room.rs` 依 `K::SEAT_IN_ROOM_UPDATE` 決定要不要逐人注入 `your_seat`，farm 設 `true`、avalon 吃預設 `false`；avalon 的 seat 從私有 `role_assigned` 拿，開局前只需要 host 旗標。而且 `room.rs` 的 `leave_room` 是 **host 離開＝解散房間**（`host_left`），所以「重整後回到房內但看不到開始按鈕」的情境不存在 —— 重整後根本沒有房可以回。farm 需要 `your_seat` 是因為它要判 `myTurn`（`current_player === mySeat`）且沒有私有訊息可夾帶。**兩邊的差異是設計，不是疏漏。**
-- i18n 三語系（zh-TW / ja / en）key 完全同步（**981 / 981 / 981，41 個 namespace**，2026-11-28 加 `Common.slow`（`PublicPendingButton` 的慢網路文案）+1；2026-11-26 移除後端不會送出的阿瓦隆 `reason_good_three_quests` −1；2026-11-10 zh-CN 換成 ja 後是 981 / 40（重數不變）；2026-10-18 計時工具加久坐提醒 `Sedentary` +15；2026-10-17 農場 UI 重做、飲食統計頁、移除越南大戰後是 966 / 39；2026-10-10 單字闖關特效與阿瓦隆對局畫面後是 902 / 39；2026-10-04 加飲食紀錄後是 875 / 39；2026-09-13 首頁補「最新文章」後是 822 / 38；2026-09-11 移除記帳／發票／樂透後是 819 / 38；2026-09-09 是 1050 / 42、2026-08-30 是 1045 / 42、2026-08-26 是 1027 / 42、2026-08-17 是 883 / 40、2026-07-31 是 865 / 39），namespace 與 code 中的用量雙向吻合，沒有孤兒 namespace。**靜態掃描會誤報約 152 個「沒人用」的 key，那些是 30 處動態組 key（`t(\`items.${key}\`)` 之類）**，刪之前務必逐一確認。
+- i18n 三語系（zh-TW / ja / en）key 完全同步（**1077 / 1077 / 1077，42 個 namespace**，2026-11-28 加 FGO 周回規劃器 `FgoPlanner`（94 個）＋ `Header.toolFgo` ＋ `ToolsHub.items.fgo` 共 +96 / +1 namespace；同日稍早加 `Common.slow`（`PublicPendingButton` 的慢網路文案）+1；2026-11-26 移除後端不會送出的阿瓦隆 `reason_good_three_quests` −1；2026-11-10 zh-CN 換成 ja 後是 981 / 40（重數不變）；2026-10-18 計時工具加久坐提醒 `Sedentary` +15；2026-10-17 農場 UI 重做、飲食統計頁、移除越南大戰後是 966 / 39；2026-10-10 單字闖關特效與阿瓦隆對局畫面後是 902 / 39；2026-10-04 加飲食紀錄後是 875 / 39；2026-09-13 首頁補「最新文章」後是 822 / 38；2026-09-11 移除記帳／發票／樂透後是 819 / 38；2026-09-09 是 1050 / 42、2026-08-30 是 1045 / 42、2026-08-26 是 1027 / 42、2026-08-17 是 883 / 40、2026-07-31 是 865 / 39），namespace 與 code 中的用量雙向吻合，沒有孤兒 namespace。**靜態掃描會誤報約 152 個「沒人用」的 key，那些是 30 處動態組 key（`t(\`items.${key}\`)` 之類）**，刪之前務必逐一確認。
 - `types/` 的 barrel 是 100% 遵守的（`from '@/types/xxx'` 零命中）。
 - `api/` 22 檔全部有 `"use server"`、全部 named exports；手寫 `fetch(` 只有 `api/github.ts` 一支，那是刻意的（打 GitHub 公開 API，套不上 `fetchApi`，理由見上方「API 請求分層」）。
 - `usePagedList` 的 9 個消費點用法一致（2026-09-11 重數，移除記帳／發票／樂透前是 12），沒有頁面自己手刻「載入更多」。
