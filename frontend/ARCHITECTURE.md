@@ -215,6 +215,7 @@ libs/           # 工具函式庫（.ts）
 - **專案慣例由 lint 守**（`eslint.config.mjs`）：公開頁（`app/[locale]/**` 與 `components/` 頂層）禁 `next/link` 與 `next/navigation` 的 `useRouter` / `redirect` / `usePathname`（改用 `@/i18n/navigation`；外部連結以 `eslint-disable-next-line` 註明，目前 3 處都是 GitHub 連結）；`api/**`、`actions/**`、`app/**/actions.ts` 禁 `revalidateTag`（改 `updateTag`）；全站禁 `alert()` 與不帶參數的 `new Date(x).toLocale*String()`。另外 eslint-config-next 16.4 起內建 `@next/next/no-location-assign-relative-destination`（站內導頁要走 router），**刻意整頁導回 `/admin/login` 的 3 處**以 `eslint-disable-next-line` 註明理由：`libs/token-refresh.ts`（續期失敗）、`libs/admin-queries.ts`（Route Handler 回 307）、`change-password/page.tsx`（改密碼後後端撤銷 session）—— session 已失效，要整頁重載清掉 client 端狀態，別改成 `router.push`
 - **ESLint 管不到的在 `scripts/check-conventions.sh`**（CI 同樣跑）：`"use server"` 只能在 `app/` / `api/` / `actions/`、`api/*.ts` 第一行必須是 `"use server"`、打後端一律走 `api/*.ts`（例外：fetch 封裝本身與要寫 cookie 的認證 Route Handler）、`@/types/` 子路徑 import、`gray`/`slate`/`zinc`/`indigo` 色名、`focus:ring-*` 等自寫焦點樣式、`admin-sticky-head` 只能在 `AdminTableContainer`。要破例就改腳本並寫明理由
 - Type check：`pnpm exec tsc --noEmit`
+- 單元測試：`pnpm test`（vitest，2026-11-28 引入，CI test job 會跑）。**只測純邏輯模組**（目前是 `tools/fgo/_engine/` 與 `tools/fgo/_atlas/normalize`），不做元件測試、沒有 jsdom。測試檔 colocate 成 `*.test.ts`。沒有 vitest config —— 被測模組內一律用相對路徑 import，不要用 `@/` alias（vitest 不認 tsconfig paths）
 - pnpm 10 預設擋原生套件 build script；sharp 用 prebuilt binary 不受影響。日後加需編譯的原生套件要 `pnpm approve-builds` 或在 package.json 設 `pnpm.onlyBuiltDependencies`
 - `reactStrictMode: true`（dev 期 double-render 抓副作用）
 

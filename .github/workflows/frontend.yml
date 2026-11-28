@@ -58,6 +58,10 @@ jobs:
         # ESLint 管不到的慣例（Tailwind class、"use server" 擺放等），見腳本檔頭
         name: Conventions
         run: scripts/check-conventions.sh
+      -
+        # vitest：目前只有純邏輯模組（FGO 周回規劃器引擎），不含元件測試
+        name: Unit tests
+        run: pnpm test
 
   build:
     # 不掛 needs: test —— 與 test 並行，閘門在 deploy（理由見檔頭）
