@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyPlanner, npPercent, parsePlanner, runPlanner, toEnemySpec } from "./planner-model";
+import { emptyPlanner, npPercent, parsePlanner, questToWaves, runPlanner, toEnemySpec } from "./planner-model";
 import { enemy, func, TABLES, unit } from "./_engine/test-fixtures";
 
 const charged = (name: string) => unit({ name, passives: [{ func: func("gainNp", "self"), vals: { Value: 10000 } }] });
@@ -48,6 +48,37 @@ describe("runPlanner", () => {
     });
 });
 
+describe("questToWaves", () => {
+    const qe = (deckId: number, deck: string, hp: number) => ({
+        deckId,
+        deck,
+        name: `敵${hp}`,
+        hp,
+        svt: { name: "e", className: "caster", attribute: "earth", face: "https://static.atlasacademy.io/JP/Enemys/1.png" },
+        traits: [{ id: 104, name: "classCaster" }],
+        serverMod: { tdRate: 1200 },
+    });
+
+    it("依 wave / deckId 排序、略過非 enemy deck、超過 3 隻截斷並記下波次", () => {
+        const { waves, truncated } = questToWaves({
+            id: 1,
+            phase: 3,
+            name: "q",
+            stages: [
+                { wave: 2, enemies: [1, 2, 3, 4].map((i) => qe(i, "enemy", 20 + i)) },
+                { wave: 1, enemies: [qe(2, "enemy", 12), qe(1, "enemy", 11), qe(3, "call", 99)] },
+                { wave: 3, enemies: [] },
+            ],
+        });
+        expect(waves.map((w) => w.map((e) => e.hp))).toEqual([
+            [11, 12],
+            [21, 22, 23],
+        ]);
+        expect(truncated).toEqual([1]);
+        expect(waves[0][0]).toMatchObject({ className: "caster", tdRate: 1200, traits: [104], name: "敵11" });
+    });
+});
+
 describe("toEnemySpec", () => {
     it("自動補上職階與屬性 trait", () => {
         const e = toEnemySpec({ className: "rider", attribute: "sky", hp: 5, tdRate: 1200, traits: [2002] });
@@ -76,7 +107,7 @@ describe("parsePlanner", () => {
     it("超出範圍的值退回預設、非法指令丟掉", () => {
         const raw = JSON.stringify({
             slots: [{ svtId: 1, cfg: { npLevel: 99, skillLevels: ["x", 3] } }, "junk"],
-            waves: [[{ className: "notAClass", hp: -5 }]],
+            waves: [[{ className: "not a class!", hp: -5 }], []],
             turns: [{ skills: [{ kind: "skill", unit: 7, skill: 0 }, { kind: "mc", skill: 5 }], nps: [0, 9] }],
         });
         const p = parsePlanner(raw)!;
@@ -84,6 +115,8 @@ describe("parsePlanner", () => {
         expect(p.slots[0]?.cfg.skillLevels).toEqual([10, 3, 10]);
         expect(p.slots[1]).toBeNull();
         expect(p.waves[0][0]).toMatchObject({ className: "saber", hp: 10000 });
+        // 空的波次丟掉
+        expect(p.waves).toHaveLength(1);
         expect(p.turns[0]).toEqual({ skills: [], nps: [0], enemyTarget: undefined });
     });
 });

@@ -122,6 +122,35 @@ export interface RawBuffAction {
     baseValue: number;
 }
 
+/** /export/TW/basic_war.json 的一筆（章節 / 活動） */
+export interface BasicWar {
+    id: number;
+    name: string;
+    longName: string;
+    flags: string[];
+    eventId: number;
+    eventName: string;
+}
+
+export interface RawWarQuest {
+    id: number;
+    name: string;
+    type: string;
+    /** "repeatLast" = 可重複周回（free 本、活動周回本） */
+    afterClear: string;
+    phases: number[];
+    consume: number;
+    recommendLv: string;
+    spotName: string;
+}
+
+export interface RawWar {
+    id: number;
+    name: string;
+    longName: string;
+    spots: { id: number; name: string; quests: RawWarQuest[] }[];
+}
+
 export interface RawQuestEnemy {
     deckId: number;
     deck: string;

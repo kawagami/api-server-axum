@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Plus, X } from "lucide-react";
 import { cn } from "@/libs/cn";
+import AtlasImg from "./atlas-img";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import {
     ATTRIBUTES,
@@ -23,11 +24,19 @@ function EnemyRow({ enemy, onChange, onRemove }: { enemy: EnemyInput; onChange: 
     const set = (patch: Partial<EnemyInput>) => onChange({ ...enemy, ...patch });
     return (
         <div className="flex flex-col gap-2 rounded border border-neutral-200 p-2 dark:border-neutral-700">
+            {enemy.name && (
+                <p className="flex items-center gap-2 text-sm font-medium">
+                    <AtlasImg src={enemy.face} alt="" size={28} />
+                    <span className="truncate">{enemy.name}</span>
+                </p>
+            )}
             {/* 固定 2 欄：寬螢幕下每波卡片只有 1/3 寬，排 4 欄職階與 HP 會被截斷 */}
             <div className="grid grid-cols-2 gap-2">
                 <label className={LABEL}>
                     {t("class")}
                     <select value={enemy.className} onChange={(e) => set({ className: e.target.value })} className={FIELD}>
+                        {/* 匯入的敵人可能是 beastII 這類特殊職階 */}
+                        {!(ENEMY_CLASSES as readonly string[]).includes(enemy.className) && <option value={enemy.className}>{CLASS_LABEL[enemy.className] ?? enemy.className}</option>}
                         {ENEMY_CLASSES.map((c) => (
                             <option key={c} value={c}>
                                 {CLASS_LABEL[c]}

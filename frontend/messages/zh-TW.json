@@ -1264,7 +1264,25 @@
       "waveOverflow": "第 {wave} 波有 {count} 隻敵人，只模擬前 3 隻"
     },
     "reset": "全部重設",
-    "resetConfirm": "確定清除目前的隊伍、敵人與回合設定？"
+    "resetConfirm": "確定清除目前的隊伍、敵人與回合設定？",
+    "importQuest": "從關卡匯入",
+    "importTitle": "從台服關卡匯入敵人",
+    "mainStory": "主線",
+    "events": "活動",
+    "back": "返回",
+    "searchWar": "搜尋章節或活動",
+    "noFreeQuests": "這個章節沒有可周回的關卡",
+    "ap": "AP {n}",
+    "noEnemyData": "這個關卡沒有敵人資料，請手動輸入",
+    "questImported": "已匯入：{name}",
+    "questFromJp": "台服沒有這個關卡的敵人資料，改用日服同一關卡（敵人名稱為日文，數值可能與台服略有差異）",
+    "questTruncated": "第 {waves} 波敵人超過 3 隻，只匯入前 3 隻（後排遞補未模擬）",
+    "clearQuest": "清除關卡標記",
+    "share": "分享連結",
+    "shareCopied": "已複製分享連結",
+    "shareFailed": "無法寫入剪貼簿，連結已放到網址列，請手動複製",
+    "shareConfirm": "要用分享連結的內容取代目前的設定嗎？",
+    "shareInvalid": "分享連結的內容無法讀取"
   },
   "Error": {
     "title": "發生錯誤",

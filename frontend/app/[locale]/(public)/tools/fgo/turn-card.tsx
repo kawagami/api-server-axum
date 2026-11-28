@@ -124,9 +124,10 @@ export default function TurnCard({
                                 dead && "opacity-40",
                             )}
                         >
-                            <span className="flex items-center gap-1 font-medium">
-                                {selected && !dead && <Crosshair size={12} className="text-primary-600" />}
-                                {e.spec.name}
+                            <span className="flex min-w-0 items-center gap-1 font-medium">
+                                {selected && !dead && <Crosshair size={12} className="shrink-0 text-primary-600" />}
+                                {e.spec.face && <AtlasImg src={e.spec.face} size={20} />}
+                                <span className="truncate">{e.spec.name}</span>
                             </span>
                             <span className="tabular-nums">HP {fmt.format(Math.max(e.hp, 0))}</span>
                             <span className="h-1 overflow-hidden rounded bg-neutral-200 dark:bg-neutral-700">

@@ -4,7 +4,6 @@
 import type {
     BuffSpec,
     CardType,
-    EnemySpec,
     FuncSpec,
     FuncWithVals,
     GameTables,
@@ -22,7 +21,6 @@ import type {
     RawFunction,
     RawMysticCode,
     RawNoblePhantasm,
-    RawQuestPhase,
     RawServant,
     RawSkill,
 } from "./types";
@@ -190,24 +188,4 @@ export function buildTables(raw: {
         ]),
     );
     return { classRelation: raw.classRelation, attributeRelation: raw.attributeRelation, classAttackRate: raw.classAttackRate, buffActions };
-}
-
-/** 關卡 → 每波敵人（依 deckId 排序，只取正規敵人，不含召喚 / 變身用的備用 deck） */
-export function buildWavesFromQuest(q: RawQuestPhase): EnemySpec[][] {
-    return [...q.stages]
-        .sort((a, b) => a.wave - b.wave)
-        .map((stage) =>
-            stage.enemies
-                .filter((e) => e.deck === "enemy")
-                .sort((a, b) => a.deckId - b.deckId)
-                .map((e) => ({
-                    name: e.svt.name,
-                    face: e.svt.face,
-                    className: e.svt.className,
-                    attribute: e.svt.attribute,
-                    traits: e.traits.map((t) => t.id),
-                    hp: e.hp,
-                    tdRate: e.serverMod.tdRate,
-                })),
-        );
 }

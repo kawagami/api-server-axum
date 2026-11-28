@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildUnit, buildWavesFromQuest, defaultUnitConfig, type UnitConfig } from "./normalize";
-import type { RawEquip, RawFunction, RawQuestPhase, RawServant, RawSkill } from "./types";
+import { buildUnit, defaultUnitConfig, type UnitConfig } from "./normalize";
+import type { RawEquip, RawFunction, RawServant, RawSkill } from "./types";
 
 const levels = (f: (lv: number) => Record<string, number>) => Array.from({ length: 10 }, (_, i) => f(i + 1));
 
@@ -115,31 +115,5 @@ describe("buildUnit", () => {
         expect(buildUnit(svt, defaultUnitConfig(svt)).passives).toHaveLength(1);
         const u = buildUnit(svt, { ...defaultUnitConfig(svt), appendNp: 10, appendAntiClass: 1 });
         expect(u.passives.map((p) => p.vals.Value)).toEqual([80, 2000, 210]);
-    });
-});
-
-describe("buildWavesFromQuest", () => {
-    it("依 wave / deckId 排序，略過非 enemy deck", () => {
-        const enemy = (deckId: number, deck: string, hp: number) => ({
-            deckId,
-            deck,
-            name: "e",
-            hp,
-            svt: { name: `e${hp}`, className: "caster", attribute: "earth" },
-            traits: [{ id: 101, name: "classCaster" }],
-            serverMod: { tdRate: 1200 },
-        });
-        const q: RawQuestPhase = {
-            id: 1,
-            phase: 1,
-            name: "q",
-            stages: [
-                { wave: 2, enemies: [enemy(1, "enemy", 30)] },
-                { wave: 1, enemies: [enemy(2, "enemy", 20), enemy(1, "enemy", 10), enemy(3, "call", 99)] },
-            ],
-        };
-        const waves = buildWavesFromQuest(q);
-        expect(waves.map((w) => w.map((e) => e.hp))).toEqual([[10, 20], [30]]);
-        expect(waves[0][0]).toMatchObject({ className: "caster", tdRate: 1200, traits: [101] });
     });
 });

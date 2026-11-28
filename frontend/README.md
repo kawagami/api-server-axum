@@ -21,7 +21,7 @@
 | `/{locale}/tools/convert-text` | 文字轉換工具 |
 | `/{locale}/tools/new-password` | 密碼產生工具 |
 | `/{locale}/tools/roster` | 排班功能（貼名單一次多筆、每日人力／連上上限、起始日期與週末標色、按人／按日視圖、點格子手動改班、統計、CSV 匯出／複製；參數存 localStorage）|
-| `/{locale}/tools/fgo` | FGO 周回規劃器（台服）：組隊、逐回合排技能與寶具，算傷害、擊殺機率與 NP 回收；資料由瀏覽器直接向 Atlas Academy 抓，後端不參與；設定存 localStorage。架構見 `ARCHITECTURE.md`「FGO 周回規劃器」 |
+| `/{locale}/tools/fgo` | FGO 周回規劃器（台服）：組隊、逐回合排技能與寶具，算傷害、擊殺機率與 NP 回收；可從台服關卡匯入敵人、產生分享連結（狀態壓縮進網址 hash）；資料由瀏覽器直接向 Atlas Academy 抓（IndexedDB 快取），後端不參與；設定存 localStorage。架構見 `ARCHITECTURE.md`「FGO 周回規劃器」 |
 | `/{locale}/games` | 遊戲 hub（清單來源 `libs/site-nav.ts` 的 `GAMES`） |
 | `/{locale}/games/chess` | 線上象棋，即時連線對戰（大廳開桌 / 快速配對，server 權威裁判） |
 | `/{locale}/games/western-chess` | 線上西洋棋，即時連線對戰（易位／過路兵／升變，共用大廳框架） |

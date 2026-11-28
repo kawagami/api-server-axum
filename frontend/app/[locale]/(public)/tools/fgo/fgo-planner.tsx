@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, Loader2, Plus, RotateCcw } from "lucide-react";
+import { CheckCircle2, Download, Loader2, Plus, RotateCcw, Share2, X } from "lucide-react";
+import Toast, { useToast } from "@/components/toast";
 import { cn } from "@/libs/cn";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import EnemyWaves from "./enemy-waves";
 import PartySlot from "./party-slot";
 import PickerModal, { type PickerItem } from "./picker-modal";
+import QuestImportModal from "./quest-import-modal";
+import { decodePlanner, encodePlanner, readShareHash, SHARE_PARAM } from "./share";
 import TurnCard from "./turn-card";
 import WarningList from "./warning-list";
 import { useFgoData } from "./useFgoData";
@@ -39,17 +42,74 @@ export default function FgoPlanner() {
     // （ref 版本在 StrictMode 的 effect 重跑下，第二次讀檔會讀到剛被覆寫的空白存檔）
     const [restored, setRestored] = useState(false);
 
+    const { toast, showToast } = useToast();
+    const [importOpen, setImportOpen] = useState(false);
+
+    // 給 hashchange 用：頁面已開著時貼上分享連結，要拿「當下」的狀態判斷是否詢問
+    const plannerRef = useRef(planner);
     useEffect(() => {
+        plannerRef.current = planner;
+    });
+
+    // 開頁：分享連結（#p=…）優先，否則讀 localStorage。兩者都是 client-only，mount 後才讀得到。
+    // 頁面已開著時貼上分享連結只會觸發 hashchange（同頁不重新載入），所以也要聽
+    useEffect(() => {
+        let alive = true;
+        const applyShared = (payload: string, current: PlannerState | null) =>
+            decodePlanner(payload).then((shared) => {
+                if (!alive) return;
+                // 拿掉 hash：重新整理不會再匯入一次，之後編輯時網址也不會和內容對不上
+                history.replaceState(null, "", window.location.pathname + window.location.search);
+                if (!shared) {
+                    showToast("error", t("shareInvalid"));
+                    if (current) setPlanner(current);
+                } else if (current && current.slots.some(Boolean) && !window.confirm(t("shareConfirm"))) {
+                    setPlanner(current);
+                } else {
+                    setPlanner(shared);
+                }
+                setRestored(true);
+            });
+
+        let saved: PlannerState | null = null;
         try {
-            const saved = parsePlanner(localStorage.getItem(STORAGE_KEY));
-            // localStorage 是 client-only，mount 後才讀得到（在 render 期讀會 hydration 不一致）
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            if (saved) setPlanner(saved);
+            saved = parsePlanner(localStorage.getItem(STORAGE_KEY));
         } catch {
             // 私密瀏覽等讀不到：用預設值
         }
-        setRestored(true);
+        const payload = readShareHash(window.location.hash);
+        if (payload) {
+            applyShared(payload, saved);
+        } else {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            if (saved) setPlanner(saved);
+            setRestored(true);
+        }
+
+        const onHashChange = () => {
+            const next = readShareHash(window.location.hash);
+            if (next) applyShared(next, plannerRef.current);
+        };
+        window.addEventListener("hashchange", onHashChange);
+        return () => {
+            alive = false;
+            window.removeEventListener("hashchange", onHashChange);
+        };
+        // 只在 mount 跑一次；t / showToast 每次 render 都是新的，放進依賴會重複匯入
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const share = async () => {
+        const url = `${window.location.origin}${window.location.pathname}#${SHARE_PARAM}=${await encodePlanner(planner)}`;
+        try {
+            await navigator.clipboard.writeText(url);
+            showToast("success", t("shareCopied"));
+        } catch {
+            // 剪貼簿被擋（非 https、權限）：放到網址列讓使用者自己複製
+            history.replaceState(null, "", url);
+            showToast("error", t("shareFailed"));
+        }
+    };
 
     useEffect(() => {
         if (!restored) return;
@@ -142,6 +202,7 @@ export default function FgoPlanner() {
                 <button type="button" onClick={data.retry} className="rounded border border-neutral-300 px-4 py-1.5 dark:border-neutral-600">
                     {t("retry")}
                 </button>
+                <Toast toast={toast} />
             </div>
         );
     }
@@ -151,6 +212,8 @@ export default function FgoPlanner() {
             <div className="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500">
                 <Loader2 className="animate-spin text-primary-600" />
                 {t("loading")}
+                {/* 分享連結解析失敗的提示可能在資料載完前就出現 */}
+                <Toast toast={toast} />
             </div>
         );
     }
@@ -163,10 +226,16 @@ export default function FgoPlanner() {
             <section className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
                     <h2 className={sectionTitle}>{t("party")}</h2>
-                    <button type="button" onClick={reset} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-red-600">
-                        <RotateCcw size={14} />
-                        {t("reset")}
-                    </button>
+                    <div className="flex items-center gap-3">
+                        <button type="button" onClick={share} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-primary-600">
+                            <Share2 size={14} />
+                            {t("share")}
+                        </button>
+                        <button type="button" onClick={reset} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-red-600">
+                            <RotateCcw size={14} />
+                            {t("reset")}
+                        </button>
+                    </div>
                 </div>
                 <div className="grid gap-4 md:grid-cols-3">
                     {planner.slots.map((slot, i) => (
@@ -223,7 +292,29 @@ export default function FgoPlanner() {
             </section>
 
             <section className="flex flex-col gap-3">
-                <h2 className={sectionTitle}>{t("enemies")}</h2>
+                <div className="flex items-center justify-between gap-2">
+                    <h2 className={sectionTitle}>{t("enemies")}</h2>
+                    <button type="button" onClick={() => setImportOpen(true)} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-primary-600">
+                        <Download size={14} />
+                        {t("importQuest")}
+                    </button>
+                </div>
+                {planner.quest && (
+                    <div className="flex items-start justify-between gap-2 rounded-lg bg-primary-50 p-3 text-sm dark:bg-primary-900/30">
+                        <div className="flex flex-col gap-1">
+                            <p className="font-medium">{t("questImported", { name: planner.quest.name })}</p>
+                            {planner.quest.region === "JP" && <p className="text-xs text-amber-700 dark:text-amber-400">{t("questFromJp")}</p>}
+                            {planner.quest.truncated.length > 0 && (
+                                <p className="text-xs text-amber-700 dark:text-amber-400">
+                                    {t("questTruncated", { waves: planner.quest.truncated.map((w) => w + 1).join(", ") })}
+                                </p>
+                            )}
+                        </div>
+                        <button type="button" onClick={() => update({ quest: null })} aria-label={t("clearQuest")} className="rounded p-1 text-neutral-500 hover:bg-white/60 dark:hover:bg-neutral-800">
+                            <X size={14} />
+                        </button>
+                    </div>
+                )}
                 <EnemyWaves waves={planner.waves} onChange={(waves) => update({ waves })} />
             </section>
 
@@ -270,6 +361,16 @@ export default function FgoPlanner() {
                 )}
             </section>
 
+            {importOpen && (
+                <QuestImportModal
+                    onClose={() => setImportOpen(false)}
+                    onImport={(waves, quest) => {
+                        setImportOpen(false);
+                        update({ waves, quest });
+                    }}
+                />
+            )}
+            <Toast toast={toast} />
             {picker && (
                 <PickerModal
                     title={picker.kind === "servant" ? t("pickServant") : t("pickCe")}

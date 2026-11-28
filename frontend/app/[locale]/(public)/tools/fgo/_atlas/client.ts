@@ -1,64 +1,118 @@
-// Atlas Academy API（台服）。瀏覽器端直接打（CORS: *），不經過我們的後端 ——
+// Atlas Academy API。瀏覽器端直接打（CORS: *），不經過我們的後端 ——
 // 刻意不放 api/*.ts：那邊是 "use server"，會變成 VPS 代抓。
-// MVP 只做記憶體快取（同一個分頁內不重抓）；持久快取（IndexedDB + /info 的 TW.hash）留到 P2。
+//
+// 兩層快取：分頁內的記憶體（同一個 promise 共用）＋ IndexedDB（以 /info 的 region 雜湊當版本，見 cache.ts）。
+// 遊戲資料以台服為主；只有台服沒有敵人資料的關卡才退回日服（見 fetchQuestEnemies）。
 
+import { cachedLoad, indexedDbStore } from "./cache";
 import { buildTables } from "./normalize";
-import type { BasicEquip, BasicServant, RawBuffAction, RawEquip, RawMysticCode, RawQuestPhase, RawServant } from "./types";
+import type {
+    BasicEquip,
+    BasicServant,
+    BasicWar,
+    RawBuffAction,
+    RawEquip,
+    RawMysticCode,
+    RawQuestPhase,
+    RawServant,
+    RawWar,
+} from "./types";
 import type { GameTables } from "../_engine/types";
 
 const BASE = "https://api.atlasacademy.io";
-const REGION = "TW";
 
-const cache = new Map<string, Promise<unknown>>();
+export type Region = "TW" | "JP";
 
-function getJson<T>(path: string): Promise<T> {
-    let p = cache.get(path) as Promise<T> | undefined;
+const memory = new Map<string, Promise<unknown>>();
+
+function remember<T>(key: string, load: () => Promise<T>): Promise<T> {
+    let p = memory.get(key) as Promise<T> | undefined;
     if (!p) {
-        p = fetch(`${BASE}${path}`).then((res) => {
-            if (!res.ok) throw new Error(`atlas ${res.status}: ${path}`);
-            return res.json() as Promise<T>;
-        });
+        p = load();
         // 失敗不要留在快取裡，下次重試
-        p.catch(() => cache.delete(path));
-        cache.set(path, p);
+        p.catch(() => memory.delete(key));
+        memory.set(key, p);
     }
     return p;
+}
+
+async function fetchJson<T>(path: string): Promise<T> {
+    const res = await fetch(`${BASE}${path}`);
+    if (!res.ok) throw new Error(`atlas ${res.status}: ${path}`);
+    return (await res.json()) as T;
+}
+
+/** 各 region 的資料版本（遊戲改版時 Atlas 會換雜湊）。只放記憶體，每次開頁問一次 */
+function regionVersion(region: Region): Promise<string | null> {
+    return remember("/info", () => fetchJson<Record<string, { hash?: string }>>("/info")).then(
+        (info) => info[region]?.hash ?? null,
+        () => null,
+    );
+}
+
+const store = typeof window === "undefined" ? null : indexedDbStore();
+
+function getJson<T>(region: Region, path: string): Promise<T> {
+    return remember(path, () => cachedLoad<T>(path, { store, version: () => regionVersion(region), fetchJson: () => fetchJson<T>(path) }));
 }
 
 const PLAYABLE = new Set(["normal", "heroine"]);
 
 export async function fetchServantIndex(): Promise<BasicServant[]> {
-    const list = await getJson<BasicServant[]>(`/export/${REGION}/basic_servant.json`);
+    const list = await getJson<BasicServant[]>("TW", "/export/TW/basic_servant.json");
     return list.filter((s) => PLAYABLE.has(s.type) && s.collectionNo > 0);
 }
 
 export async function fetchEquipIndex(): Promise<BasicEquip[]> {
-    const list = await getJson<BasicEquip[]>(`/export/${REGION}/basic_equip.json`);
+    const list = await getJson<BasicEquip[]>("TW", "/export/TW/basic_equip.json");
     return list.filter((e) => e.type === "servantEquip" && e.collectionNo > 0);
 }
 
 export function fetchServant(id: number): Promise<RawServant> {
-    return getJson<RawServant>(`/nice/${REGION}/servant/${id}?lore=false`);
+    return getJson<RawServant>("TW", `/nice/TW/servant/${id}?lore=false`);
 }
 
 export function fetchEquip(id: number): Promise<RawEquip> {
-    return getJson<RawEquip>(`/nice/${REGION}/equip/${id}?lore=false`);
+    return getJson<RawEquip>("TW", `/nice/TW/equip/${id}?lore=false`);
 }
 
 export function fetchMysticCodes(): Promise<RawMysticCode[]> {
-    return getJson<RawMysticCode[]>(`/export/${REGION}/nice_mystic_code.json`);
+    return getJson<RawMysticCode[]>("TW", "/export/TW/nice_mystic_code.json");
 }
 
-export function fetchQuestPhase(questId: number, phase: number): Promise<RawQuestPhase> {
-    return getJson<RawQuestPhase>(`/nice/${REGION}/quest/${questId}/${phase}`);
+export function fetchWarIndex(): Promise<BasicWar[]> {
+    return getJson<BasicWar[]>("TW", "/export/TW/basic_war.json");
+}
+
+export function fetchWar(id: number): Promise<RawWar> {
+    return getJson<RawWar>("TW", `/nice/TW/war/${id}`);
+}
+
+export function fetchQuestPhase(region: Region, questId: number, phase: number): Promise<RawQuestPhase> {
+    return getJson<RawQuestPhase>(region, `/nice/${region}/quest/${questId}/${phase}`);
+}
+
+const hasEnemies = (q: RawQuestPhase) => q.stages.some((s) => s.enemies.length > 0);
+
+/**
+ * 關卡敵人：先抓台服；台服沒有敵人資料（Atlas 的敵人資料來自玩家上傳，台服 free 本幾乎都是空的）
+ * 就退回日服同一個關卡 ID —— 台服內容照日服復刻，數值通常相同，但不保證。
+ * 回傳 null = 兩邊都沒有。
+ */
+export async function fetchQuestEnemies(questId: number, phase: number): Promise<{ quest: RawQuestPhase; region: Region } | null> {
+    const tw = await fetchQuestPhase("TW", questId, phase);
+    if (hasEnemies(tw)) return { quest: tw, region: "TW" };
+    const jp = await fetchQuestPhase("JP", questId, phase).catch(() => null);
+    if (jp && hasEnemies(jp)) return { quest: jp, region: "JP" };
+    return null;
 }
 
 export async function fetchTables(): Promise<GameTables> {
     const [classRelation, attributeRelation, classAttackRate, buffActions] = await Promise.all([
-        getJson<GameTables["classRelation"]>(`/export/${REGION}/NiceClassRelation.json`),
-        getJson<GameTables["attributeRelation"]>(`/export/${REGION}/NiceAttributeRelation.json`),
-        getJson<GameTables["classAttackRate"]>(`/export/${REGION}/NiceClassAttackRate.json`),
-        getJson<Record<string, RawBuffAction>>(`/export/${REGION}/NiceBuffList.ActionList.json`),
+        getJson<GameTables["classRelation"]>("TW", "/export/TW/NiceClassRelation.json"),
+        getJson<GameTables["attributeRelation"]>("TW", "/export/TW/NiceAttributeRelation.json"),
+        getJson<GameTables["classAttackRate"]>("TW", "/export/TW/NiceClassAttackRate.json"),
+        getJson<Record<string, RawBuffAction>>("TW", "/export/TW/NiceBuffList.ActionList.json"),
     ]);
     return buildTables({ classRelation, attributeRelation, classAttackRate, buffActions });
 }

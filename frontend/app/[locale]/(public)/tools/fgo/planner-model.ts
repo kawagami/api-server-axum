@@ -16,7 +16,7 @@ import type {
     UnitSpec,
 } from "./_engine/types";
 import type { UnitConfig } from "./_atlas/normalize";
-import type { RawEquip, RawServant } from "./_atlas/types";
+import type { RawEquip, RawQuestPhase, RawServant } from "./_atlas/types";
 
 export const SLOT_COUNT = 3;
 export const MAX_WAVES = 3;
@@ -130,12 +130,27 @@ export interface EnemyInput {
     /** 千分比，1000 = 100% */
     tdRate: number;
     traits: number[];
+    /** 關卡匯入時帶入的遊戲內名稱與頭像；手動輸入的敵人沒有 */
+    name?: string;
+    face?: string;
+}
+
+/** 匯入的關卡（顯示用） */
+export interface QuestInfo {
+    id: number;
+    phase: number;
+    name: string;
+    /** 敵人資料來源；台服 free 本沒有敵人資料時會退回日服 */
+    region: "TW" | "JP";
+    /** 敵人超過 3 隻、只匯入前 3 隻的波次（0-based） */
+    truncated: number[];
 }
 
 export interface PlannerState {
     slots: (SlotState | null)[];
     mc: { id: number; level: number } | null;
     waves: EnemyInput[][];
+    quest: QuestInfo | null;
     /** 回合計畫，unit / ally / nps 都是「格子 index」 */
     turns: TurnPlan[];
 }
@@ -164,6 +179,7 @@ export function emptyPlanner(): PlannerState {
         slots: [null, null, null],
         mc: null,
         waves: [[defaultEnemy()], [defaultEnemy()], [defaultEnemy()]],
+        quest: null,
         turns: [{ skills: [], nps: [] }],
     };
 }
@@ -187,13 +203,40 @@ export function toEnemySpec(e: EnemyInput): EnemySpec {
     if (cls !== undefined) traits.add(cls);
     if (attr !== undefined) traits.add(attr);
     return {
-        name: CLASS_LABEL[e.className] ?? e.className,
+        name: e.name ?? CLASS_LABEL[e.className] ?? e.className,
+        face: e.face,
         className: e.className,
         attribute: e.attribute,
         traits: [...traits],
         hp: e.hp,
         tdRate: e.tdRate,
     };
+}
+
+/**
+ * 關卡（Atlas quest phase）→ 敵人輸入。每波依 deckId 排序、只取正規敵人，超過 3 隻只留前 3 隻
+ * （場上同時最多 3 隻，後排遞補未模擬）。traits 全部保留，特攻判定才會準。
+ */
+export function questToWaves(q: RawQuestPhase): { waves: EnemyInput[][]; truncated: number[] } {
+    const truncated: number[] = [];
+    const waves = [...q.stages]
+        .sort((a, b) => a.wave - b.wave)
+        .map((stage) => stage.enemies.filter((e) => e.deck === "enemy").sort((a, b) => a.deckId - b.deckId))
+        .filter((list) => list.length > 0)
+        .slice(0, MAX_WAVES)
+        .map((list, wi) => {
+            if (list.length > MAX_ENEMIES_PER_WAVE) truncated.push(wi);
+            return list.slice(0, MAX_ENEMIES_PER_WAVE).map((e) => ({
+                className: e.svt.className,
+                attribute: e.svt.attribute,
+                hp: e.hp,
+                tdRate: e.serverMod.tdRate,
+                traits: e.traits.map((t) => t.id),
+                name: e.name,
+                face: e.svt.face,
+            }));
+        });
+    return { waves, truncated };
 }
 
 // ── localStorage ─────────────────────────────────────────
@@ -203,7 +246,27 @@ export const STORAGE_KEY = "fgo-planner:v1";
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 const intIn = (v: unknown, lo: number, hi: number, fallback: number) => (isInt(v) && v >= lo && v <= hi ? v : fallback);
 
-/** 讀回存檔；格式不對的欄位退回預設，整包壞掉回 null。存檔來自使用者瀏覽器，不信任 */
+const MAX_NAME = 60;
+const MAX_TRAITS = 64;
+/** 頭像只接受 Atlas CDN：存檔可能來自別人的分享連結，不能讓它變成任意外部圖片（追蹤像素） */
+const FACE_PREFIX = "https://static.atlasacademy.io/";
+
+function parseEnemy(e: unknown): EnemyInput {
+    const x = (e && typeof e === "object" ? e : {}) as Record<string, unknown>;
+    const out: EnemyInput = {
+        // 匯入的敵人可能是 beastII 這類非一般職階，只檢查形狀不檢查清單
+        className: typeof x.className === "string" && /^[A-Za-z0-9]{1,40}$/.test(x.className) ? x.className : "saber",
+        attribute: typeof x.attribute === "string" && x.attribute in ATTRIBUTE_TRAIT ? x.attribute : "earth",
+        hp: intIn(x.hp, 1, 1_000_000_000, 10000),
+        tdRate: intIn(x.tdRate, 0, 10000, 1000),
+        traits: Array.isArray(x.traits) ? x.traits.filter(isInt).slice(0, MAX_TRAITS) : [],
+    };
+    if (typeof x.name === "string" && x.name) out.name = x.name.slice(0, MAX_NAME);
+    if (typeof x.face === "string" && x.face.startsWith(FACE_PREFIX) && x.face.length < 300) out.face = x.face;
+    return out;
+}
+
+/** 讀回存檔或分享連結；格式不對的欄位退回預設，整包壞掉回 null。來源是使用者瀏覽器或別人給的連結，不信任 */
 export function parsePlanner(raw: string | null): PlannerState | null {
     if (!raw) return null;
     let data: unknown;
@@ -242,16 +305,23 @@ export function parsePlanner(raw: string | null): PlannerState | null {
     const mc = d.mc as { id?: unknown; level?: unknown } | null | undefined;
     base.mc = mc && isInt(mc.id) ? { id: mc.id, level: intIn(mc.level, 1, 10, 10) } : null;
 
-    if (Array.isArray(d.waves) && d.waves.length > 0) {
-        base.waves = d.waves.slice(0, MAX_WAVES).map((w) =>
-            (Array.isArray(w) ? w : []).slice(0, MAX_ENEMIES_PER_WAVE).map((e: Record<string, unknown>) => ({
-                className: typeof e?.className === "string" && e.className in CLASS_LABEL ? e.className : "saber",
-                attribute: typeof e?.attribute === "string" && e.attribute in ATTRIBUTE_TRAIT ? e.attribute : "earth",
-                hp: intIn(e?.hp, 1, 100_000_000, 10000),
-                tdRate: intIn(e?.tdRate, 0, 10000, 1000),
-                traits: Array.isArray(e?.traits) ? e.traits.filter(isInt) : [],
-            })),
-        );
+    if (Array.isArray(d.waves)) {
+        const waves = d.waves
+            .slice(0, MAX_WAVES)
+            .map((w) => (Array.isArray(w) ? w : []).slice(0, MAX_ENEMIES_PER_WAVE).map(parseEnemy))
+            .filter((w) => w.length > 0);
+        if (waves.length > 0) base.waves = waves;
+    }
+
+    const q = d.quest as Record<string, unknown> | null | undefined;
+    if (q && isInt(q.id) && isInt(q.phase) && typeof q.name === "string") {
+        base.quest = {
+            id: q.id,
+            phase: q.phase,
+            name: q.name.slice(0, MAX_NAME),
+            region: q.region === "JP" ? "JP" : "TW",
+            truncated: Array.isArray(q.truncated) ? q.truncated.filter((v) => isInt(v) && v >= 0 && v < MAX_WAVES) : [],
+        };
     }
 
     if (Array.isArray(d.turns) && d.turns.length > 0) {

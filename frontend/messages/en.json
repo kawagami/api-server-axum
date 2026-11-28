@@ -1264,7 +1264,25 @@
       "waveOverflow": "Wave {wave} has {count} enemies; only the first 3 are simulated"
     },
     "reset": "Reset all",
-    "resetConfirm": "Clear the current party, enemies and turn plans?"
+    "resetConfirm": "Clear the current party, enemies and turn plans?",
+    "importQuest": "Import from quest",
+    "importTitle": "Import enemies from a TW quest",
+    "mainStory": "Main story",
+    "events": "Events",
+    "back": "Back",
+    "searchWar": "Search chapters or events",
+    "noFreeQuests": "No farmable quests in this chapter",
+    "ap": "AP {n}",
+    "noEnemyData": "No enemy data for this quest; please enter enemies manually",
+    "questImported": "Imported: {name}",
+    "questFromJp": "No TW enemy data for this quest, so the same JP quest is used (enemy names are in Japanese and stats may differ slightly)",
+    "questTruncated": "Wave {waves} has more than 3 enemies; only the first 3 were imported (back-row reinforcements aren't simulated)",
+    "clearQuest": "Clear quest label",
+    "share": "Share link",
+    "shareCopied": "Share link copied",
+    "shareFailed": "Couldn't write to the clipboard; the link is in the address bar, please copy it",
+    "shareConfirm": "Replace your current setup with the shared one?",
+    "shareInvalid": "Couldn't read the shared link"
   },
   "Error": {
     "title": "Something went wrong",
