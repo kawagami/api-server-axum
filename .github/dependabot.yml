@@ -63,6 +63,16 @@ updates:
       # 升 Node LTS 時三處一起手動改（Dockerfile / workflow / 這裡）。
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # eslint / typescript 的大版被 eslint-config-next 帶進來的成員卡住（2026-11-29 實測）：
+      #   eslint-plugin-import 2.32.0   peer eslint `^8 || ^9`            → eslint 10 解不開
+      #   typescript-eslint 8.73.0      peer typescript `>=4.8.4 <6.1.0` → typescript 7 解不開
+      # 不擋的話 dependabot 每週把這兩條報成 update_not_possible、npm job 判紅。
+      # 解除條件：eslint-config-next 換成支援新大版的成員後拿掉，手動升時 eslint-config-next 一起升。
+      # 本機 `corepack pnpm outdated` 仍看得到這兩個大版，不會因此被遺忘。
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       # 開發期依賴（eslint / 型別 / tailwind 等）合併成一個 PR，減少噪音。
       # ⚠ update-types 不可省：少了它，major 也會被掃進這個群組而「看起來只是例行更新」。
