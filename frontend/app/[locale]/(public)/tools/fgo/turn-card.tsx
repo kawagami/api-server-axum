@@ -111,6 +111,12 @@ export default function TurnCard({
                 <h3 className="font-semibold">
                     {t("turn", { n: index + 1 })}
                     <span className="ml-2 text-sm font-normal text-neutral-500">{t("wave", { n: start.wave + 1 })}</span>
+                    {/* 戰鬥中的場地變化（例：千年城），回合開始時還剩幾回合 */}
+                    {start.fieldChanges.map((c, ci) => (
+                        <span key={ci} className="ml-2 rounded bg-primary-50 px-1.5 py-0.5 text-xs font-normal text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
+                            {c.turn > 0 ? t("fieldChangeLeft", { name: c.name, n: c.turn }) : c.name}
+                        </span>
+                    ))}
                 </h3>
                 {onRemove && (
                     <button type="button" onClick={onRemove} aria-label={t("removeTurn")} className="rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-700">

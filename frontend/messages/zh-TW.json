@@ -1265,7 +1265,9 @@
       "npCancelled": "場上已無敵人，{name} 的寶具取消、NP 保留",
       "triggerMissing": "觸發效果 {type} 的技能資料抓取失敗，未模擬",
       "notOnField": "{name} 不在場上，指令略過",
-      "swapInvalid": "換人的對象無效（換下的人要在場上、換上的人要在後排），未換人"
+      "swapInvalid": "換人的對象無效（換下的人要在場上、換上的人要在後排），未換人",
+      "swapBlocked": "{name} 無法 Order Change（換上換下都不行）",
+      "npBlocked": "{name} 處於無法行動或寶具封印狀態，無法開寶具"
     },
     "reset": "全部重設",
     "resetConfirm": "確定清除目前的隊伍、敵人與回合設定？",
@@ -1333,7 +1335,8 @@
     "teamCurrent": "使用中",
     "teamApplyConfirm": "目前的隊伍還沒存過，套用後會被取代。確定套用？",
     "teamApplied": "已套用「{name}」",
-    "teamStorageFailed": "無法寫入瀏覽器儲存空間（私密瀏覽或空間已滿）"
+    "teamStorageFailed": "無法寫入瀏覽器儲存空間（私密瀏覽或空間已滿）",
+    "fieldChangeLeft": "{name}（剩 {n} 回合）"
   },
   "Error": {
     "title": "發生錯誤",

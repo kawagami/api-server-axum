@@ -390,3 +390,64 @@ describe("previewSkills", () => {
         expect(again.state.party[0].np).toBe(2000);
     });
 });
+
+describe("場地變化與行動限制", () => {
+    const CASTLE = 2829;
+    const fieldNp = npFunc(func("addFieldChangeToField", "self", buffSpec("toFieldChangeField", { name: "場地變化〔千年城〕" })), { FieldIndividuality: [CASTLE], Turn: 3 });
+    const dmg = npFunc(func("damageNp", "enemyAll"), { Value: 4000 });
+
+    it("寶具改場地：持續 3 回合（含當回合）、跨波保留；限場地的被動與 funcquestTvals 之後才生效", () => {
+        const arc = unit({
+            np: { ...unit().np, funcs: [fieldNp, dmg] },
+            passives: [addState("self", "upCommandall", { Value: 300, Turn: -1, Count: -1 }, { selfIndiv: CASTLE })],
+            skills: [skill([{ func: func("gainNp", "self", undefined, [], [CASTLE]), vals: { Value: 3000 } }], 1)],
+        });
+        const s = setup([arc], [[enemy(1)], [enemy(1e9)], [enemy(1e9)]]);
+        const { state } = initBattle(s);
+        state.party[0].np = 10000;
+        // 場地變化前：限千年城的 NP 技能不生效
+        const t1 = simulateTurn(s, state, { skills: [{ kind: "skill", unit: 0, skill: 0 }], nps: [0] });
+        expect(t1.report.npAfter).toEqual([0]);
+        expect(t1.state.fieldChanges).toEqual([{ name: "場地變化〔千年城〕", traits: [CASTLE], turn: 2 }]);
+        expect(t1.state.wave).toBe(1);
+        const npBefore = t1.state.party[0].np;
+        // 下一回合：技能在千年城上生效
+        const t2 = simulateTurn(s, t1.state, { skills: [{ kind: "skill", unit: 0, skill: 0 }], nps: [] });
+        expect(t2.state.party[0].np).toBe(npBefore + 3000);
+        expect(t2.state.fieldChanges[0].turn).toBe(1);
+        const t3 = simulateTurn(s, t2.state, { skills: [], nps: [] });
+        expect(t3.state.fieldChanges).toEqual([]);
+    });
+
+    it("限場地的被動提高場地變化後的寶具傷害", () => {
+        const arc = unit({
+            np: { ...unit().np, funcs: [fieldNp, dmg] },
+            passives: [addState("self", "upCommandall", { Value: 300, Turn: -1, Count: -1 }, { selfIndiv: CASTLE })],
+        });
+        const plain = unit({ np: { ...unit().np, funcs: [dmg] }, passives: arc.passives });
+        const hit = (u: UnitSpec) => {
+            const s = setup([u], [[enemy(1e9)]]);
+            const { state } = initBattle(s);
+            state.party[0].np = 10000;
+            return simulateTurn(s, state, { skills: [], nps: [0] }).report.nps[0].targets[0].damage;
+        };
+        // 改場地在傷害函式之前 → 當發寶具就吃到 Buster +30%
+        expect(hit(arc) / hit(plain)).toBeCloseTo(1.3, 2);
+    });
+
+    it("donotReplace 不能被換下；donotAct / donotNoble 不能開寶具", () => {
+        const plugsuit = { id: 20, name: "mc", skills: [skill([]), skill([]), skill([{ func: func("replaceMember", "ptselectOneSub"), vals: {} }], 13)] };
+        const s: BattleSetup = { party: [unit(), unit(), unit(), unit()], frontline: 3, mysticCode: plugsuit, waves: [[enemy(1e9)]], tables: TABLES };
+        const { state } = initBattle(s);
+        state.party[0].buffs.push(buff("donotReplace", 0));
+        state.party[1].buffs.push(buff("donotAct", 0));
+        state.party[2].buffs.push(buff("donotNoble", 0));
+        for (const u of state.party) u.np = 10000;
+        const r = simulateTurn(s, state, { skills: [{ kind: "mc", skill: 2, swap: { out: 0, in: 3 } }], nps: [0, 1, 2] });
+        expect(r.report.warnings).toContainEqual({ code: "swapBlocked", unit: 0 });
+        expect(r.state.field).toEqual([0, 1, 2]);
+        expect(r.report.warnings).toContainEqual({ code: "npBlocked", unit: 1 });
+        expect(r.report.warnings).toContainEqual({ code: "npBlocked", unit: 2 });
+        expect(r.report.nps.map((n) => n.unit)).toEqual([0]);
+    });
+});

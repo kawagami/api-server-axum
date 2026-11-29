@@ -21,8 +21,22 @@ function traitsMatch(required: readonly number[], have: readonly number[], all: 
 }
 
 export function buffApplies(buff: ActiveBuff, ctx: TraitContext): boolean {
-    const { ckSelf, ckOp, checkAll } = buff.spec;
+    const { ckSelf, ckOp, checkAll, selfIndiv } = buff.spec;
+    if (selfIndiv !== undefined && !ctx.self.includes(selfIndiv)) return false;
     return traitsMatch(ckSelf, ctx.self, checkAll) && traitsMatch(ckOp, ctx.op, checkAll);
+}
+
+/**
+ * buffRate（例：奧伯隆 S3「寶具威力提升促進」）：同一持有者身上、帶有 rateUp 任一 trait 的 buff 效果量 ×(1 + Σ Value/1000)。
+ * 唯一在這裡指名的 buff type —— 它不屬於任何 action，而是改寫其他 buff 的效果量。
+ */
+function rateBoost(buff: ActiveBuff, buffs: readonly ActiveBuff[], ctx: TraitContext): number {
+    let boost = 0;
+    for (const r of buffs) {
+        if (r.spec.type !== "buffRate" || !r.spec.rateUp?.some((t) => buff.spec.traits.includes(t))) continue;
+        if (buffApplies(r, ctx)) boost += r.value;
+    }
+    return boost;
 }
 
 export interface ActionResult {
@@ -52,7 +66,8 @@ export function actionValue(
         const minus = !plus && a.minusTypes.includes(b.spec.type);
         if (!plus && !minus) continue;
         if (!buffApplies(b, ctx)) continue;
-        num += plus ? b.value : -b.value;
+        const value = (b.value * (1000 + rateBoost(b, buffs, ctx))) / 1000;
+        num += plus ? value : -value;
         maxRate = b.spec.maxRate;
         used.push(b);
     }

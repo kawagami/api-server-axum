@@ -49,7 +49,21 @@ function normalizeBuff(b: RawBuff): BuffSpec {
         ckOp: b.ckOpIndv.map((t) => t.id),
         checkAll: b.script?.checkIndvType === 1,
         maxRate: b.maxRate,
+        ...scriptExtras(b.script),
     };
+}
+
+/** buff script 裡引擎有用到的欄位；其餘 script 條件（INDIVIDUALITIE_COUNT_ABOVE 等）目前不判斷 */
+function scriptExtras(script: RawBuff["script"]): Pick<BuffSpec, "selfIndiv" | "rateUp"> {
+    const out: Pick<BuffSpec, "selfIndiv" | "rateUp"> = {};
+    const indiv = script?.INDIVIDUALITIE as { id?: unknown } | undefined;
+    if (indiv && typeof indiv.id === "number") out.selfIndiv = indiv.id;
+    const rate = script?.UpBuffRateBuffIndiv;
+    if (Array.isArray(rate)) {
+        const ids = rate.flatMap((t: { id?: unknown }) => (typeof t?.id === "number" ? [t.id] : []));
+        if (ids.length > 0) out.rateUp = ids;
+    }
+    return out;
 }
 
 function normalizeFunc(f: RawFunction): FuncSpec {

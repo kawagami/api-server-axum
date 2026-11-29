@@ -23,6 +23,10 @@ export interface BuffSpec {
     checkAll: boolean;
     /** 單一 buff 的上限（Atlas buff.maxRate），0 = 無 */
     maxRate: number;
+    /** script.INDIVIDUALITIE：持有者側（含場地特性）有這個 trait 時 buff 才有效，例：「僅限場地為〔千年城〕時」 */
+    selfIndiv?: number;
+    /** buffRate 專用（script.UpBuffRateBuffIndiv）：帶有其中任一 trait 的 buff 效果量 ×(1 + Value/1000) */
+    rateUp?: readonly number[];
 }
 
 export interface FuncSpec {
@@ -184,6 +188,16 @@ export interface BattleState {
     enemies: EnemyState[];
     /** 本波尚未上場的後排 */
     reserve: { uid: number; spec: EnemySpec }[];
+    /** 戰鬥中的場地變化（addFieldChangeToField，例：Archetype：Earth 寶具的〔千年城〕），跨波保留 */
+    fieldChanges: FieldChange[];
+}
+
+export interface FieldChange {
+    /** Atlas buff 名稱（顯示用，例：「場地變化〔千年城〕」） */
+    name: string;
+    traits: readonly number[];
+    /** 剩餘回合，-1 = 永久 */
+    turn: number;
 }
 
 // ── 回合指令與報告 ─────────────────────────────────────────
@@ -217,6 +231,8 @@ export type BattleWarning =
     | { code: "npCancelled"; unit: number }
     | { code: "notOnField"; unit: number }
     | { code: "swapInvalid" }
+    | { code: "swapBlocked"; unit: number }
+    | { code: "npBlocked"; unit: number }
     | { code: "triggerMissing"; buffType: string; skillId: number; unit?: number };
 
 export interface EnemyHitResult {

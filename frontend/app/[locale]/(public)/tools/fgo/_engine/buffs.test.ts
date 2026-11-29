@@ -6,6 +6,22 @@ import { TRAIT } from "./constants";
 const noCtx = { self: [], op: [] };
 
 describe("actionValue", () => {
+    it("buffRate：帶指定 trait 的 buff 效果量加倍，其他 buff 不受影響", () => {
+        const NP_UP = 3030;
+        const rate = buff("buffRate", 1000, { rateUp: [NP_UP] });
+        const buffs = [buff("upNpdamage", 200, { traits: [NP_UP] }), buff("upNpdamage", 300, { traits: [NP_UP] }), buff("upNpdamage", 100), rate];
+        // (200 + 300) × 2 + 100
+        expect(actionValue(TABLES, "npdamage", buffs, noCtx).value).toBe(1100);
+        expect(actionValue(TABLES, "npdamage", buffs.slice(0, 3), noCtx).value).toBe(600);
+    });
+
+    it("script.INDIVIDUALITIE：持有者側（含場地）沒有該 trait 就不生效", () => {
+        const castle = 2829;
+        const b = buff("upCommandall", 300, { selfIndiv: castle });
+        expect(actionValue(TABLES, "commandAtk", [b], noCtx).value).toBe(1000);
+        expect(actionValue(TABLES, "commandAtk", [b], { self: [castle], op: [] }).value).toBe(1300);
+    });
+
     it("fgo-docs 範例：10 層 Buster +50%（maxRate 5000）→ 封頂 5000", () => {
         const buffs = Array.from({ length: 10 }, () => buff("upCommandall", 500, { maxRate: 5000 }));
         expect(actionValue(TABLES, "commandAtk", buffs, noCtx).value).toBe(5000);

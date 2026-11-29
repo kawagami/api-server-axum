@@ -1265,7 +1265,9 @@
       "npCancelled": "No enemies left; {name}'s NP is cancelled and the gauge is kept",
       "triggerMissing": "Couldn't load the skill for triggered effect {type}; not simulated",
       "notOnField": "{name} is not on the field; action skipped",
-      "swapInvalid": "Invalid Order Change target (outgoing must be on field, incoming in the backline); no swap made"
+      "swapInvalid": "Invalid Order Change target (outgoing must be on field, incoming in the backline); no swap made",
+      "swapBlocked": "{name} can't be swapped by Order Change",
+      "npBlocked": "{name} can't act or is NP-sealed, so the NP can't be used"
     },
     "reset": "Reset all",
     "resetConfirm": "Clear the current party, enemies and turn plans?",
@@ -1333,7 +1335,8 @@
     "teamCurrent": "In use",
     "teamApplyConfirm": "The current team isn't saved and will be replaced. Apply anyway?",
     "teamApplied": "Applied “{name}”",
-    "teamStorageFailed": "Couldn't write to browser storage (private browsing or storage full)"
+    "teamStorageFailed": "Couldn't write to browser storage (private browsing or storage full)",
+    "fieldChangeLeft": "{name} ({n, plural, one {# turn} other {# turns}} left)"
   },
   "Error": {
     "title": "Something went wrong",

@@ -23,7 +23,14 @@
 //   - 換下場的人保留 buff 與冷卻；在後排時冷卻與 buff 回合數都不會減少（假設）
 // commandattack*（說明為「普通攻擊時」）與受擊／死亡類觸發和寶具周回無關，安靜略過。
 //
-// funcquestTvals（只在特定場地／活動關卡生效）對照 setup.fieldTraits，任一符合才執行。
+// funcquestTvals（只在特定場地／活動關卡生效）對照「關卡特性 ＋ 戰鬥中的場地變化」，任一符合才執行。
+//
+// 場地變化（addFieldChangeToField，例：Archetype：Earth 寶具的〔千年城〕）：FieldIndividuality 加進場地特性，
+// 持續 Turn 回合（施放當回合算第 1 回合，回合結束 -1，同 buff）、跨波保留。假設是「加上」而不是取代關卡原有特性；
+// RemoveFieldBuffActorDeath（施放者死亡就解除）不模擬（寶具周回我方不會死）。
+//
+// 行動限制：donotReplace（例：奧伯隆 S3 的副作用）不能被 Order Change 換上換下；
+// donotAct（睡眠、暈眩…）與 donotNoble（寶具封印）不能開寶具 —— 技能照常能放（遊戲內行動不能不影響技能）。
 
 import { actionValue, buffApplies, consumeCounts, effectiveTraits, sval, tickTurns, type TraitContext } from "./buffs";
 import { ARTS_CHAIN_NP, CARD_TRAIT, FULL_NP, MAX_NP, MAX_OC, NP_CARD, TRIGGER_BUFF_TYPES } from "./constants";
@@ -138,12 +145,21 @@ interface Ctx {
     state: BattleState;
     warnings: BattleWarning[];
     random: number;
+    /** 關卡特性 ＋ 目前生效的場地變化；場地變化增減時重算 */
     field: readonly number[];
 }
 
 function makeCtx(setup: BattleSetup, state: BattleState, random: number): Ctx {
-    return { setup, state, warnings: [], random, field: setup.fieldTraits ?? [] };
+    return { setup, state, warnings: [], random, field: fieldTraits(setup, state) };
 }
+
+function fieldTraits(setup: BattleSetup, state: BattleState): number[] {
+    const out = new Set(setup.fieldTraits ?? []);
+    for (const c of state.fieldChanges) for (const t of c.traits) out.add(t);
+    return [...out];
+}
+
+const hasBuff = (u: UnitState, types: readonly string[]) => u.buffs.some((b) => types.includes(b.spec.type));
 
 type Target = { side: "ally"; idx: number } | { side: "enemy"; idx: number };
 type Selection = { ally?: number; enemy?: number; swap?: SwapTarget };
@@ -160,6 +176,7 @@ export function initBattle(setup: BattleSetup): { state: BattleState; warnings: 
         mcCooldowns: [0, 0, 0],
         enemies: [],
         reserve: [],
+        fieldChanges: [],
     };
     spawnWave(setup, state, 0);
     const ctx = makeCtx(setup, state, 1000);
@@ -184,6 +201,11 @@ function swapMember(ctx: Ctx, swap: SwapTarget | undefined) {
     const pos = swap ? state.field.indexOf(swap.out) : -1;
     if (!swap || pos < 0 || !state.party[swap.in] || onField(state, swap.in)) {
         ctx.warnings.push({ code: "swapInvalid" });
+        return;
+    }
+    const locked = [swap.out, swap.in].find((idx) => hasBuff(state.party[idx], ["donotReplace"]));
+    if (locked !== undefined) {
+        ctx.warnings.push({ code: "swapBlocked", unit: locked });
         return;
     }
     state.field[pos] = swap.in;
@@ -216,6 +238,7 @@ function cloneState(s: BattleState): BattleState {
         mcCooldowns: [...s.mcCooldowns],
         enemies: s.enemies.map((e) => ({ uid: e.uid, spec: e.spec, hp: e.hp, buffs: cloneBuffs(e.buffs) })),
         reserve: [...s.reserve],
+        fieldChanges: s.fieldChanges.map((c) => ({ ...c })),
     };
 }
 
@@ -303,6 +326,10 @@ function resolveNpPhase(ctx: Ctx, plan: TurnPlan): NpResult[] {
             ctx.warnings.push({ code: "notOnField", unit: idx });
             return false;
         }
+        if (hasBuff(state.party[idx], ["donotAct", "donotNoble"])) {
+            ctx.warnings.push({ code: "npBlocked", unit: idx });
+            return false;
+        }
         if (state.party[idx].np < FULL_NP) {
             ctx.warnings.push({ code: "npNotReady", unit: idx });
             return false;
@@ -354,6 +381,9 @@ function endTurn(ctx: Ctx, waveCleared: boolean) {
         state.party[idx].cooldowns = state.party[idx].cooldowns.map((c) => Math.max(c - 1, 0));
     });
     for (const e of state.enemies) e.buffs = tickTurns(e.buffs);
+    for (const c of state.fieldChanges) if (c.turn > 0) c.turn -= 1;
+    state.fieldChanges = state.fieldChanges.filter((c) => c.turn !== 0);
+    ctx.field = fieldTraits(setup, state);
     state.mcCooldowns = state.mcCooldowns.map((c) => Math.max(c - 1, 0));
     state.turn += 1;
     if (waveCleared) {
@@ -432,6 +462,14 @@ function runFunc(
         case "lossNp":
             for (const t of targets) if (t.side === "ally") addNp(ctx.state.party[t.idx], -value);
             return;
+        case "addFieldChangeToField": {
+            const raw = vals.FieldIndividuality;
+            const traits = Array.isArray(raw) ? raw : [];
+            if (traits.length === 0) return;
+            ctx.state.fieldChanges.push({ name: func.buff?.name ?? "", traits, turn: sval(vals, "Turn") ?? -1 });
+            ctx.field = fieldTraits(ctx.setup, ctx.state);
+            return;
+        }
         case "shortenSkill":
             for (const t of targets) {
                 if (t.side !== "ally") continue;
@@ -451,7 +489,7 @@ function isBuffModelled(ctx: Ctx, type: string): boolean {
     const tables = ctx.setup.tables;
     if (modelledCache?.tables !== tables) {
         // 不屬於任何 action、由引擎直接判斷的 buff
-        const set = new Set<string>(["addIndividuality", "pierceDefence", "shortenSkillAfterUseSkill", ...TRIGGER_BUFF_TYPES]);
+        const set = new Set<string>(["addIndividuality", "pierceDefence", "shortenSkillAfterUseSkill", "buffRate", "donotReplace", ...TRIGGER_BUFF_TYPES]);
         for (const name of USED_ACTIONS) {
             const a = tables.buffActions[name];
             if (a) for (const t of [...a.plusTypes, ...a.minusTypes]) set.add(t);
