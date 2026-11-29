@@ -22,6 +22,20 @@
 # ⚠ 第三種靜默失敗:**自己搶先手動升，會讓 dependabot 把整個群組 PR 連內容一起關掉**
 # —— 你補到的成員被當成「這個 PR 沒用了」的理由，沒補到的成員就跟著 PR 一起消失。
 # 實例與檢查方式同樣見下面 `prod-minor-patch` 的註解。
+#
+# ⚠ 第四種靜默失敗:**master 的 frontend lockfile 一變，open 中的 npm 群組 PR 就可能被誤關**
+# —— 跟第三種不同，master 上**沒有**升到 PR 裡的任何一個包。2026-11-29 連發兩次:
+#   push 9362938（FGO P0 加 vitest，動了 lockfile）→ #80（@types/node、@types/react）被關
+#   push f674790（手動補 #80 那兩個，動了 lockfile）→ #79（jose、lucide-react、next-intl）被關
+# 每次 dependabot 都重算該 PR，log 寫 `No updated dependencies, closing existing Pull Request`、
+# 每個成員報 `update_not_possible`，PR 留言「no longer updatable」，update job 判紅。
+# 但新版都在 npm 上、本機 `corepack pnpm up <pkg>@<新版>` 一次乾淨解完 —— 是 dependabot 誤判，
+# 根因不明（log 只有這幾行；只在 GitHub 網頁的 network/updates 看得到，匿名 API 403）。
+#
+# ⇒ **任何動到 frontend/pnpm-lock.yaml 的 push 之後**，查 /pulls?state=all 有沒有 npm 群組 PR
+#   在 push 後幾分鐘內被關（closed_at、merged_at = null），有就照 PR 標題手動補，
+#   再跑 `corepack pnpm outdated` 確認到齊。補的那次 push 本身又會改 lockfile，
+#   所以要把**當下所有** open 的 npm PR 成員一次補完，不然換下一個 PR 被關。
 
 version: 2
 updates:
