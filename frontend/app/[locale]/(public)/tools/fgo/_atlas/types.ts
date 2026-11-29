@@ -1,6 +1,9 @@
 // Atlas Academy nice 格式的子集：只列正規化用得到的欄位。
 // 完整 schema：https://api.atlasacademy.io/docs
 
+/** 資料來源伺服器。台服為主，日服用於台服尚未實裝的內容（見 client.ts） */
+export type Region = "TW" | "JP";
+
 export interface RawTrait {
     id: number;
     name: string;
@@ -76,6 +79,8 @@ export interface RawServant {
     noblePhantasms: RawNoblePhantasm[];
     svtChange?: unknown[];
     extraAssets?: { faces?: { ascension?: Record<string, string> } };
+    /** client 附加，非 Atlas 欄位：實際取自哪一服（台服沒有才是 JP） */
+    region?: Region;
 }
 
 export interface RawEquip {
@@ -87,6 +92,8 @@ export interface RawEquip {
     atkGrowth: number[];
     skills: RawSkill[];
     extraAssets?: { faces?: { equip?: Record<string, string> } };
+    /** client 附加，非 Atlas 欄位：實際取自哪一服 */
+    region?: Region;
 }
 
 export interface RawMysticCode {
@@ -122,6 +129,17 @@ export interface RawBuffAction {
     minusTypes: string[];
     baseParam: number;
     baseValue: number;
+}
+
+/** /export/{region}/basic_event.json 的一筆。活動 ID 台服與日服共用（台服照日服順序復刻） */
+export interface BasicEvent {
+    id: number;
+    type: string;
+    name: string;
+    /** unix 秒 */
+    startedAt: number;
+    endedAt: number;
+    warIds: number[];
 }
 
 /** /export/TW/basic_war.json 的一筆（章節 / 活動） */

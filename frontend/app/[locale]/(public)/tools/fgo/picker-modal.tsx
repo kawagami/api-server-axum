@@ -7,6 +7,7 @@ import Modal from "@/components/modal";
 import { cn } from "@/libs/cn";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import AtlasImg from "./atlas-img";
+import JpBadge from "./jp-badge";
 import { CLASS_LABEL, ENEMY_CLASSES } from "./planner-model";
 
 export interface PickerItem {
@@ -16,6 +17,19 @@ export interface PickerItem {
     face: string;
     rarity: number;
     className?: string;
+    /** 台服還沒實裝（日服資料） */
+    jpOnly?: true;
+}
+
+/** 「包含日服未實裝」是每個瀏覽者自己的偏好，記在 localStorage（讀寫失敗就當沒開） */
+const INCLUDE_JP_KEY = "fgo-planner:include-jp";
+
+function readIncludeJp(): boolean {
+    try {
+        return localStorage.getItem(INCLUDE_JP_KEY) === "1";
+    } catch {
+        return false;
+    }
 }
 
 /** 一次最多畫幾筆；禮裝有兩千多張，全畫會卡 */
@@ -29,7 +43,7 @@ export default function PickerModal({
     onClose,
 }: {
     title: string;
-    load: () => Promise<PickerItem[]>;
+    load: (includeJp: boolean) => Promise<PickerItem[]>;
     withClassFilter: boolean;
     onPick: (id: number) => void;
     onClose: () => void;
@@ -41,16 +55,27 @@ export default function PickerModal({
     const [query, setQuery] = useState("");
     const [cls, setCls] = useState<string | null>(null);
     const [rarity, setRarity] = useState<number | null>(null);
+    const [includeJp, setIncludeJp] = useState(readIncludeJp);
+
+    const toggleJp = (on: boolean) => {
+        setIncludeJp(on);
+        setItems(null);
+        try {
+            localStorage.setItem(INCLUDE_JP_KEY, on ? "1" : "0");
+        } catch {
+            // 私密瀏覽等：只是不記住
+        }
+    };
 
     useEffect(() => {
         let alive = true;
-        load()
+        load(includeJp)
             .then((list) => alive && setItems([...list].sort((a, b) => b.collectionNo - a.collectionNo)))
             .catch(() => alive && setFailed(true));
         return () => {
             alive = false;
         };
-    }, [load, attempt]);
+    }, [load, includeJp, attempt]);
 
     const filtered = useMemo(() => {
         if (!items) return [];
@@ -87,6 +112,10 @@ export default function PickerModal({
                 aria-label={t("search")}
                 className={cn(PUBLIC_INPUT, "w-full")}
             />
+            <label className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-300">
+                <input type="checkbox" checked={includeJp} onChange={(e) => toggleJp(e.target.checked)} className="accent-primary-600" />
+                {t("includeJp")}
+            </label>
             <div className="flex flex-wrap gap-1.5">
                 {withClassFilter && (
                     <>
@@ -139,6 +168,7 @@ export default function PickerModal({
                                     >
                                         <AtlasImg src={it.face} size={56} />
                                         <span className="line-clamp-2 text-xs leading-tight">{it.name}</span>
+                                        {it.jpOnly && <JpBadge />}
                                     </button>
                                 </li>
                             ))}

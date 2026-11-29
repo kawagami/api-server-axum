@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ChevronLeft, Loader2, X } from "lucide-react";
 import Modal from "@/components/modal";
 import { cn } from "@/libs/cn";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
-import { fetchQuestEnemies, fetchWar, fetchWarIndex } from "./_atlas/client";
+import { fetchFutureEvents, fetchQuestEnemies, fetchWar, fetchWarIndex } from "./_atlas/client";
+import type { FutureEvent } from "./_atlas/future";
 import type { BasicWar, RawWar, RawWarQuest } from "./_atlas/types";
 import { questToWaves, type EnemyInput, type QuestInfo } from "./planner-model";
 
-type Tab = "main" | "event";
+type Tab = "main" | "event" | "future";
 
 function warLabel(w: BasicWar): string {
     const name = w.longName?.split("\n").filter(Boolean).join(" ") || w.name;
@@ -25,10 +26,13 @@ export default function QuestImportModal({
     onClose: () => void;
 }) {
     const t = useTranslations("FgoPlanner");
+    const locale = useLocale();
     const [wars, setWars] = useState<BasicWar[] | null>(null);
+    const [future, setFuture] = useState<FutureEvent[] | null>(null);
     const [tab, setTab] = useState<Tab>("main");
     const [query, setQuery] = useState("");
-    const [war, setWar] = useState<RawWar | null>(null);
+    // 打開中的章節；future = 未來活動（整關取自日服）
+    const [war, setWar] = useState<(RawWar & { future?: true }) | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<"load" | "noEnemy" | null>(null);
 
@@ -41,6 +45,23 @@ export default function QuestImportModal({
             alive = false;
         };
     }, []);
+
+    // 未來活動只在切到那個分頁時才抓（要多下載兩服的活動清單）
+    useEffect(() => {
+        if (tab !== "future" || future) return;
+        let alive = true;
+        fetchFutureEvents()
+            .then((list) => alive && setFuture(list))
+            .catch(() => alive && setError("load"));
+        return () => {
+            alive = false;
+        };
+    }, [tab, future]);
+
+    const shownFuture = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        return (future ?? []).filter((e) => !q || e.name.toLowerCase().includes(q));
+    }, [future, query]);
 
     const shown = useMemo(() => {
         if (!wars) return [];
@@ -58,11 +79,11 @@ export default function QuestImportModal({
         [war],
     );
 
-    const openWar = (id: number) => {
+    const openWar = (id: number, isFuture = false) => {
         setBusy(true);
         setError(null);
-        fetchWar(id)
-            .then(setWar)
+        fetchWar(id, isFuture ? "JP" : "TW")
+            .then((w) => setWar(isFuture ? { ...w, future: true } : w))
             .catch(() => setError("load"))
             .finally(() => setBusy(false));
     };
@@ -72,7 +93,8 @@ export default function QuestImportModal({
         const phase = Math.max(...q.phases);
         setBusy(true);
         setError(null);
-        fetchQuestEnemies(q.id, phase)
+        const isFuture = war?.future === true;
+        fetchQuestEnemies(q.id, phase, isFuture ? "JP" : "TW")
             .then((res) => {
                 if (!res) {
                     setError("noEnemy");
@@ -84,7 +106,8 @@ export default function QuestImportModal({
                     return;
                 }
                 // 名稱用台服的（日服退路時 res.quest.name 是日文）
-                onImport(waves, { id: q.id, phase, name: q.name, region: res.region, truncated }, res.field);
+                const info: QuestInfo = { id: q.id, phase, name: q.name, region: res.region, truncated };
+                onImport(waves, isFuture ? { ...info, future: true } : info, res.field);
             })
             .catch(() => setError("load"))
             .finally(() => setBusy(false));
@@ -128,7 +151,11 @@ export default function QuestImportModal({
                         <button type="button" className={chip(tab === "event")} onClick={() => setTab("event")}>
                             {t("events")}
                         </button>
+                        <button type="button" className={chip(tab === "future")} onClick={() => setTab("future")}>
+                            {t("futureEvents")}
+                        </button>
                     </div>
+                    {tab === "future" && <p className="text-xs text-neutral-500">{t("futureHint")}</p>}
                     <input
                         type="search"
                         value={query}
@@ -141,7 +168,7 @@ export default function QuestImportModal({
             )}
 
             <div className="min-h-40 overflow-y-auto">
-                {busy || (!wars && !error) ? (
+                {busy || (!error && !war && !(tab === "future" ? future : wars)) ? (
                     <div className="flex justify-center py-10">
                         <Loader2 className="animate-spin text-primary-600" aria-label={t("loading")} />
                     </div>
@@ -158,6 +185,28 @@ export default function QuestImportModal({
                                             {q.spotName && q.spotName !== q.name && <span className="block truncate text-xs text-neutral-500">{q.spotName}</span>}
                                         </span>
                                         <span className="shrink-0 text-xs tabular-nums text-neutral-500">{t("ap", { n: q.consume })}</span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )
+                ) : tab === "future" ? (
+                    shownFuture.length === 0 ? (
+                        <p className="py-10 text-center text-sm text-neutral-500">{t("noResult")}</p>
+                    ) : (
+                        <ul className="flex flex-col">
+                            {shownFuture.map((e) => (
+                                <li key={`${e.eventId}-${e.warId}`}>
+                                    <button type="button" className={row} onClick={() => openWar(e.warId, true)}>
+                                        <span className="flex min-w-0 items-center gap-2">
+                                            <span className="min-w-9 shrink-0 rounded bg-primary-100 px-1.5 text-center text-xs tabular-nums text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">
+                                                {t("futureOffset", { n: e.offset })}
+                                            </span>
+                                            <span className="truncate">{e.name}</span>
+                                        </span>
+                                        <span className="shrink-0 text-xs tabular-nums text-neutral-500">
+                                            {t("jpDate", { date: new Date(e.jpStartedAt * 1000).toLocaleDateString(locale, { year: "numeric", month: "2-digit", day: "2-digit" }) })}
+                                        </span>
                                     </button>
                                 </li>
                             ))}

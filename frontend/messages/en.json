@@ -1297,7 +1297,15 @@
       "imaginarySpace": "Imaginary Space",
       "air": "Air"
     },
-    "fieldOther": "+{count} other quest traits"
+    "fieldOther": "+{count} other quest traits",
+    "futureEvents": "Upcoming events",
+    "futureHint": "Events already run on JP but not yet on TW, in JP order (numbered from TW's current progress). Quests, enemies and names come from JP data and may differ when TW runs them.",
+    "futureOffset": "+{n}",
+    "jpDate": "JP {date}",
+    "questFuture": "Upcoming event not yet on TW: quest and enemies come from JP data (Japanese names); TW values may differ",
+    "includeJp": "Include servants/CEs not yet on TW (JP data, Japanese names)",
+    "jpOnly": "JP",
+    "jpOnlyHint": "Not yet released on TW; skills and values from the current JP version"
   },
   "Error": {
     "title": "Something went wrong",

@@ -1297,7 +1297,15 @@
       "imaginarySpace": "虛數空間",
       "air": "空中"
     },
-    "fieldOther": "＋其他關卡特性 {count} 項"
+    "fieldOther": "＋其他關卡特性 {count} 項",
+    "futureEvents": "未來活動",
+    "futureHint": "台服還沒開、日服已開過的活動，依日服順序排列（標示為台服目前進度之後第幾個）。關卡、敵人與名稱都取自日服，台服實際開放時可能有差異。",
+    "futureOffset": "+{n}",
+    "jpDate": "日服 {date}",
+    "questFuture": "台服尚未開放的未來活動：關卡與敵人取自日服（名稱為日文），台服實際開放時數值可能不同",
+    "includeJp": "包含台服未實裝（日服資料，名稱為日文）",
+    "jpOnly": "日服",
+    "jpOnlyHint": "台服尚未實裝，技能與數值取自日服目前版本"
   },
   "Error": {
     "title": "發生錯誤",

@@ -193,6 +193,22 @@ export function buildTables(raw: {
     return { classRelation: raw.classRelation, attributeRelation: raw.attributeRelation, classAttackRate: raw.classAttackRate, buffActions };
 }
 
+/**
+ * 兩服的表合併：primary（台服）優先，fallback（日服）只補 primary 沒有的 key。
+ * 日服的表是台服的超集（新職階、新 buff 種類），已有的數值兩服相同 ——
+ * 不合併的話，日服才有的從者 / 敵人會因為台服表裡沒有它的職階而算錯。
+ */
+export function mergeTables(primary: GameTables, fallback: GameTables): GameTables {
+    const mergeRows = (a: GameTables["classRelation"], b: GameTables["classRelation"]) =>
+        Object.fromEntries([...new Set([...Object.keys(b), ...Object.keys(a)])].map((k) => [k, { ...b[k], ...a[k] }]));
+    return {
+        classRelation: mergeRows(primary.classRelation, fallback.classRelation),
+        attributeRelation: mergeRows(primary.attributeRelation, fallback.attributeRelation),
+        classAttackRate: { ...fallback.classAttackRate, ...primary.classAttackRate },
+        buffActions: { ...fallback.buffActions, ...primary.buffActions },
+    };
+}
+
 /** 找出這些函式裡觸發型 buff 指到的 skill id（所有等級、所有 OC 的 svals 都看） */
 export function collectTriggerIds(funcLists: Iterable<readonly RawFunction[]>): Set<number> {
     const ids = new Set<number>();

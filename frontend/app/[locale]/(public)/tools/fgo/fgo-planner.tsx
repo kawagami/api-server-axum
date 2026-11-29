@@ -32,8 +32,8 @@ import type { UnitSpec } from "./_engine/types";
 
 type Picker = { kind: "servant" | "ce"; slot: number };
 
-const loadServants = (): Promise<PickerItem[]> => fetchServantIndex();
-const loadEquips = (): Promise<PickerItem[]> => fetchEquipIndex();
+const loadServants = (includeJp: boolean): Promise<PickerItem[]> => fetchServantIndex(includeJp);
+const loadEquips = (includeJp: boolean): Promise<PickerItem[]> => fetchEquipIndex(includeJp);
 
 export default function FgoPlanner() {
     const t = useTranslations("FgoPlanner");
@@ -306,7 +306,9 @@ export default function FgoPlanner() {
                     <div className="flex items-start justify-between gap-2 rounded-lg bg-primary-50 p-3 text-sm dark:bg-primary-900/30">
                         <div className="flex flex-col gap-1">
                             <p className="font-medium">{t("questImported", { name: planner.quest.name })}</p>
-                            {planner.quest.region === "JP" && <p className="text-xs text-amber-700 dark:text-amber-400">{t("questFromJp")}</p>}
+                            {planner.quest.region === "JP" && (
+                                <p className="text-xs text-amber-700 dark:text-amber-400">{t(planner.quest.future ? "questFuture" : "questFromJp")}</p>
+                            )}
                             {planner.quest.truncated.length > 0 && (
                                 <p className="text-xs text-amber-700 dark:text-amber-400">
                                     {t("questTruncated", { waves: planner.quest.truncated.map((w) => w + 1).join(", ") })}

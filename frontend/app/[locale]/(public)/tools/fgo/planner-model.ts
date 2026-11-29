@@ -157,6 +157,8 @@ export interface QuestInfo {
     name: string;
     /** 敵人資料來源；台服 free 本沒有敵人資料時會退回日服 */
     region: "TW" | "JP";
+    /** 台服還沒開的未來活動（整關取自日服，名稱也是日文） */
+    future?: true;
     /** 敵人超過上限、只匯入前 MAX_ENEMIES_PER_WAVE 隻的波次（0-based） */
     truncated: number[];
 }
@@ -338,6 +340,7 @@ export function parsePlanner(raw: string | null): PlannerState | null {
             phase: q.phase,
             name: q.name.slice(0, MAX_NAME),
             region: q.region === "JP" ? "JP" : "TW",
+            ...(q.future === true && q.region === "JP" ? { future: true as const } : {}),
             truncated: Array.isArray(q.truncated) ? q.truncated.filter((v) => isInt(v) && v >= 0 && v < MAX_WAVES) : [],
         };
     }

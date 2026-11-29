@@ -5,6 +5,7 @@ import { AlertTriangle, Loader2, Plus, X } from "lucide-react";
 import { cn } from "@/libs/cn";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import AtlasImg from "./atlas-img";
+import JpBadge from "./jp-badge";
 import { CLASS_LABEL, type SlotConfig, type SlotState } from "./planner-model";
 import type { RawEquip, RawServant } from "./_atlas/types";
 import type { UnitSpec } from "./_engine/types";
@@ -103,7 +104,10 @@ export default function PartySlot({
                     <AtlasImg src={face} alt={servant.name} size={56} />
                 </button>
                 <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{servant.name}</p>
+                    <p className="flex items-center gap-1.5 font-semibold">
+                        <span className="truncate">{servant.name}</span>
+                        {servant.region === "JP" && <JpBadge />}
+                    </p>
                     <p className="text-xs text-neutral-500">
                         {CLASS_LABEL[servant.className] ?? servant.className} · {"★".repeat(servant.rarity)}
                     </p>
@@ -153,6 +157,7 @@ export default function PartySlot({
                             <>
                                 <AtlasImg src={equip.extraAssets?.faces?.equip?.[String(equip.id)]} size={32} />
                                 <span className="truncate">{equip.name}</span>
+                                {equip.region === "JP" && <JpBadge />}
                             </>
                         ) : cfg.ceId !== null ? (
                             <Loader2 size={16} className="animate-spin" aria-label={t("loading")} />

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildTriggerSkill, buildUnit, collectTriggerIds, defaultUnitConfig, functionListsOf, type UnitConfig } from "./normalize";
+import { buildTriggerSkill, buildUnit, collectTriggerIds, defaultUnitConfig, functionListsOf, mergeTables, type UnitConfig } from "./normalize";
+import type { GameTables } from "../_engine/types";
 import type { RawEquip, RawFunction, RawServant, RawSkill } from "./types";
 
 const levels = (f: (lv: number) => Record<string, number>) => Array.from({ length: 10 }, (_, i) => f(i + 1));
@@ -138,5 +139,29 @@ describe("觸發型 buff 與場地條件", () => {
     it("functionListsOf：從者包含全部技能版本、寶具、被動與附加技能", () => {
         // 4 個技能（含強化前後）＋ 2 寶具 ＋ 1 被動 ＋ 2 附加
         expect(functionListsOf(svt)).toHaveLength(9);
+    });
+});
+
+describe("mergeTables", () => {
+    const action = (baseValue: number) => ({ limit: "normal" as const, plusTypes: [], minusTypes: [], baseParam: 1000, baseValue });
+    it("台服優先、日服只補缺的職階與 buff 種類", () => {
+        const tw: GameTables = {
+            classRelation: { saber: { saber: 1000, lancer: 2000 } },
+            attributeRelation: { human: { sky: 1100 } },
+            classAttackRate: { saber: 1000 },
+            buffActions: { atk: action(0) },
+        };
+        const jp: GameTables = {
+            classRelation: { saber: { saber: 999, beastVII: 2000 }, beastVII: { saber: 1000 } },
+            attributeRelation: { human: { sky: 1 } },
+            classAttackRate: { saber: 1, beastVII: 1100 },
+            buffActions: { atk: action(9), newType: action(5) },
+        };
+        const m = mergeTables(tw, jp);
+        expect(m.classRelation).toEqual({ saber: { saber: 1000, lancer: 2000, beastVII: 2000 }, beastVII: { saber: 1000 } });
+        expect(m.attributeRelation.human.sky).toBe(1100);
+        expect(m.classAttackRate).toEqual({ saber: 1000, beastVII: 1100 });
+        expect(m.buffActions.atk.baseValue).toBe(0);
+        expect(m.buffActions.newType.baseValue).toBe(5);
     });
 });

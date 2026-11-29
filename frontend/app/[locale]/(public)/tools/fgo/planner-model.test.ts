@@ -119,6 +119,12 @@ describe("parsePlanner", () => {
         expect(p.waves).toHaveLength(1);
         expect(p.turns[0]).toEqual({ skills: [], nps: [0], enemyTarget: undefined });
     });
+
+    it("未來活動旗標只在日服關卡上保留", () => {
+        const quest = (region: string) => JSON.stringify({ quest: { id: 1, phase: 3, name: "q", region, future: true, truncated: [] } });
+        expect(parsePlanner(quest("JP"))?.quest).toEqual({ id: 1, phase: 3, name: "q", region: "JP", future: true, truncated: [] });
+        expect(parsePlanner(quest("TW"))?.quest).toEqual({ id: 1, phase: 3, name: "q", region: "TW", truncated: [] });
+    });
 });
 
 describe("npPercent", () => {
