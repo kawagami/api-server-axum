@@ -293,21 +293,10 @@ function parseEnemy(e: unknown): EnemyInput {
     return out;
 }
 
-/** 讀回存檔或分享連結；格式不對的欄位退回預設，整包壞掉回 null。來源是使用者瀏覽器或別人給的連結，不信任 */
-export function parsePlanner(raw: string | null): PlannerState | null {
-    if (!raw) return null;
-    let data: unknown;
-    try {
-        data = JSON.parse(raw);
-    } catch {
-        return null;
-    }
-    if (!data || typeof data !== "object") return null;
-    const d = data as Record<string, unknown>;
-    const base = emptyPlanner();
-
-    const slots = Array.isArray(d.slots) ? d.slots : [];
-    base.slots = base.slots.map((_, i) => {
+/** 隊伍 6 格（存檔、分享連結、常用隊伍共用）；不足補空格、多的丟掉 */
+export function parseSlots(raw: unknown): (SlotState | null)[] {
+    const slots = Array.isArray(raw) ? raw : [];
+    return Array.from({ length: SLOT_COUNT }, (_, i) => {
         const s = slots[i] as { svtId?: unknown; cfg?: Record<string, unknown> } | null | undefined;
         if (!s || !isInt(s.svtId)) return null;
         const c = s.cfg ?? {};
@@ -329,9 +318,39 @@ export function parsePlanner(raw: string | null): PlannerState | null {
             },
         };
     });
+}
 
-    const mc = d.mc as { id?: unknown; level?: unknown } | null | undefined;
-    base.mc = mc && isInt(mc.id) ? { id: mc.id, level: intIn(mc.level, 1, 10, 10) } : null;
+export function parseMc(raw: unknown): PlannerState["mc"] {
+    const mc = raw as { id?: unknown; level?: unknown } | null | undefined;
+    return mc && isInt(mc.id) ? { id: mc.id, level: intIn(mc.level, 1, 10, 10) } : null;
+}
+
+/** 回合計畫裡拿掉指到這些格子的技能、目標、換人與寶具（清空格子、套用隊伍後格子變空時用） */
+export function dropSlotRefs(turns: TurnPlan[], slots: ReadonlySet<number>): TurnPlan[] {
+    if (slots.size === 0) return turns;
+    const hit = (v: number | undefined) => v !== undefined && slots.has(v);
+    return turns.map((tp) => ({
+        ...tp,
+        skills: tp.skills.filter((a) => !(a.kind === "skill" && slots.has(a.unit)) && !hit(a.ally) && !hit(a.swap?.out) && !hit(a.swap?.in)),
+        nps: tp.nps.filter((n) => !slots.has(n)),
+    }));
+}
+
+/** 讀回存檔或分享連結；格式不對的欄位退回預設，整包壞掉回 null。來源是使用者瀏覽器或別人給的連結，不信任 */
+export function parsePlanner(raw: string | null): PlannerState | null {
+    if (!raw) return null;
+    let data: unknown;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        return null;
+    }
+    if (!data || typeof data !== "object") return null;
+    const d = data as Record<string, unknown>;
+    const base = emptyPlanner();
+
+    base.slots = parseSlots(d.slots);
+    base.mc = parseMc(d.mc);
 
     if (Array.isArray(d.waves)) {
         const waves = d.waves

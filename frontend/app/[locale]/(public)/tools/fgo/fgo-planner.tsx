@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, Download, Loader2, Plus, RotateCcw, Share2, X } from "lucide-react";
+import { BookMarked, CheckCircle2, Download, Loader2, Plus, RotateCcw, Share2, X } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import { cn } from "@/libs/cn";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
@@ -11,12 +11,15 @@ import FieldPicker from "./field-picker";
 import PartySlot from "./party-slot";
 import PickerModal, { type PickerItem } from "./picker-modal";
 import QuestImportModal from "./quest-import-modal";
+import TeamPresetsModal from "./team-presets-modal";
+import { applyTeam, teamToPlanner } from "./team-presets";
 import { decodePlanner, encodePlanner, readShareHash, SHARE_PARAM } from "./share";
 import TurnCard from "./turn-card";
 import WarningList from "./warning-list";
 import { useFgoData } from "./useFgoData";
 import {
     defaultSlotConfig,
+    dropSlotRefs,
     emptyPlanner,
     FRONT_SLOTS,
     parsePlanner,
@@ -46,6 +49,7 @@ export default function FgoPlanner() {
 
     const { toast, showToast } = useToast();
     const [importOpen, setImportOpen] = useState(false);
+    const [teamsOpen, setTeamsOpen] = useState(false);
 
     // 給 hashchange 用：頁面已開著時貼上分享連結，要拿「當下」的狀態判斷是否詢問
     const plannerRef = useRef(planner);
@@ -101,8 +105,8 @@ export default function FgoPlanner() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const share = async () => {
-        const url = `${window.location.origin}${window.location.pathname}#${SHARE_PARAM}=${await encodePlanner(planner)}`;
+    const share = async (state: PlannerState = planner) => {
+        const url = `${window.location.origin}${window.location.pathname}#${SHARE_PARAM}=${await encodePlanner(state)}`;
         try {
             await navigator.clipboard.writeText(url);
             showToast("success", t("shareCopied"));
@@ -169,11 +173,7 @@ export default function FgoPlanner() {
             ...p,
             slots: p.slots.map((s, i) => (i === slot ? null : s)),
             // 這格的技能與寶具指令一併拿掉
-            turns: p.turns.map((tp) => ({
-                ...tp,
-                skills: tp.skills.filter((a) => !(a.kind === "skill" && a.unit === slot) && a.ally !== slot && a.swap?.out !== slot && a.swap?.in !== slot),
-                nps: tp.nps.filter((n) => n !== slot),
-            })),
+            turns: dropSlotRefs(p.turns, new Set([slot])),
         }));
 
     const pick = (id: number) => {
@@ -248,7 +248,11 @@ export default function FgoPlanner() {
                 <div className="flex items-center justify-between gap-2">
                     <h2 className={sectionTitle}>{t("party")}</h2>
                     <div className="flex items-center gap-3">
-                        <button type="button" onClick={share} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-primary-600">
+                        <button type="button" onClick={() => setTeamsOpen(true)} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-primary-600">
+                            <BookMarked size={14} />
+                            {t("teams")}
+                        </button>
+                        <button type="button" onClick={() => share()} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-primary-600">
                             <Share2 size={14} />
                             {t("share")}
                         </button>
@@ -382,6 +386,20 @@ export default function FgoPlanner() {
                         setImportOpen(false);
                         update({ waves, quest, field });
                     }}
+                />
+            )}
+            {teamsOpen && (
+                <TeamPresetsModal
+                    planner={planner}
+                    mysticCodes={data.mysticCodes}
+                    onApply={(team) => {
+                        setTeamsOpen(false);
+                        setPlanner((p) => applyTeam(p, team));
+                        showToast("success", t("teamApplied", { name: team.name }));
+                    }}
+                    onShare={(team) => share(teamToPlanner(team))}
+                    notify={showToast}
+                    onClose={() => setTeamsOpen(false)}
                 />
             )}
             <Toast toast={toast} />
