@@ -1,6 +1,7 @@
 // Atlas 原始資料 → 引擎型別。這裡依使用者設定（等級、技能等級、寶具等級、禮裝滿破）把查表做完，
 // 引擎只看到解析後的單一數值。
 
+import { TRIGGER_BUFF_TYPES } from "../_engine/constants";
 import type {
     BuffSpec,
     CardType,
@@ -11,6 +12,7 @@ import type {
     NpSpec,
     SkillSpec,
     Svals,
+    TriggerSkill,
     UnitNote,
     UnitSpec,
 } from "../_engine/types";
@@ -56,6 +58,7 @@ function normalizeFunc(f: RawFunction): FuncSpec {
         type: f.funcType,
         target: f.funcTargetType,
         targetTraits: f.functvals.map((t) => t.id),
+        questTraits: (f.funcquestTvals ?? []).map((t) => t.id),
         buff: f.buffs[0] ? normalizeBuff(f.buffs[0]) : undefined,
     };
 }
@@ -188,4 +191,37 @@ export function buildTables(raw: {
         ]),
     );
     return { classRelation: raw.classRelation, attributeRelation: raw.attributeRelation, classAttackRate: raw.classAttackRate, buffActions };
+}
+
+/** 找出這些函式裡觸發型 buff 指到的 skill id（所有等級、所有 OC 的 svals 都看） */
+export function collectTriggerIds(funcLists: Iterable<readonly RawFunction[]>): Set<number> {
+    const ids = new Set<number>();
+    for (const funcs of funcLists) {
+        for (const f of funcs) {
+            if (!f.buffs.some((b) => TRIGGER_BUFF_TYPES.has(b.type))) continue;
+            for (const arr of [f.svals, f.svals2, f.svals3, f.svals4, f.svals5]) {
+                for (const v of arr ?? []) if (typeof v.Value === "number" && v.Value > 0) ids.add(v.Value);
+            }
+        }
+    }
+    return ids;
+}
+
+/** 一名從者（全部技能版本、寶具、被動、附加）、禮裝或魔術禮裝身上的所有函式清單 */
+export function functionListsOf(x: RawServant | RawEquip | RawMysticCode | RawSkill): RawFunction[][] {
+    if ("functions" in x) return [x.functions];
+    const lists: RawFunction[][] = x.skills.map((s) => s.functions);
+    if ("noblePhantasms" in x) {
+        for (const np of x.noblePhantasms) lists.push(np.functions);
+        for (const p of x.classPassive) lists.push(p.functions);
+        for (const a of x.appendPassive) lists.push(a.skill.functions);
+    }
+    return lists;
+}
+
+export function buildTriggerSkill(raw: RawSkill): TriggerSkill {
+    return {
+        id: raw.id,
+        funcs: raw.functions.map((f) => ({ func: normalizeFunc(f), svalsByLevel: f.svals as Svals[] })),
+    };
 }

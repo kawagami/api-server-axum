@@ -25,6 +25,8 @@ export interface RawFunction {
     funcType: string;
     funcTargetType: string;
     functvals: RawTrait[];
+    /** 只在帶有其中任一特性的關卡生效 */
+    funcquestTvals?: RawTrait[];
     buffs: RawBuff[];
     svals: RawSvals[];
     svals2?: RawSvals[];
@@ -165,5 +167,7 @@ export interface RawQuestPhase {
     id: number;
     phase: number;
     name: string;
+    /** 關卡特性（場地、活動旗標） */
+    individuality?: RawTrait[];
     stages: { wave: number; enemies: RawQuestEnemy[] }[];
 }

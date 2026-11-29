@@ -58,11 +58,11 @@ export function buff(
     opts: Partial<BuffSpec> & { turn?: number; count?: number } = {},
 ): ActiveBuff {
     const { turn = -1, count = -1, ...spec } = opts;
-    return { spec: buffSpec(type, spec), value, turn, count };
+    return { spec: buffSpec(type, spec), vals: { Value: value }, value, turn, count };
 }
 
-export function func(type: string, target: string, buffSpecOrUndefined?: BuffSpec, targetTraits: number[] = []): FuncSpec {
-    return { id: 0, type, target, targetTraits, buff: buffSpecOrUndefined };
+export function func(type: string, target: string, buffSpecOrUndefined?: BuffSpec, targetTraits: number[] = [], questTraits: number[] = []): FuncSpec {
+    return { id: 0, type, target, targetTraits, questTraits, buff: buffSpecOrUndefined };
 }
 
 export function addState(target: string, type: string, vals: Svals, spec: Partial<BuffSpec> = {}) {

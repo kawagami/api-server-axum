@@ -1261,7 +1261,7 @@
       "skillOnCooldown": "スキルはチャージ中",
       "npNotReady": "{name}のNPが100%未満のため、宝具は発動しません",
       "npCancelled": "敵がいないため{name}の宝具は中止、NPは維持されます",
-      "waveOverflow": "第{wave}ウェーブの敵は{count}体です。前の3体のみ計算します"
+      "triggerMissing": "発動効果 {type} のスキルデータを取得できなかったため、計算に含めていません"
     },
     "reset": "すべてリセット",
     "resetConfirm": "現在の編成・敵・ターン設定をすべて消去しますか？",
@@ -1276,13 +1276,28 @@
     "noEnemyData": "このクエストには敵データがありません。手動で入力してください",
     "questImported": "取り込み済み：{name}",
     "questFromJp": "台湾版に敵データがないため、日本版の同じクエストを使用しています（敵名は日本語、数値が台湾版と異なる場合があります）",
-    "questTruncated": "第{waves}ウェーブは敵が4体以上のため、前の3体のみ取り込みました（後列の補充は未対応）",
+    "questTruncated": "第{waves}ウェーブは敵が7体以上のため、前の6体のみ取り込みました",
     "clearQuest": "クエスト表示を消す",
     "share": "共有リンク",
     "shareCopied": "共有リンクをコピーしました",
     "shareFailed": "クリップボードに書き込めませんでした。アドレスバーのURLをコピーしてください",
     "shareConfirm": "現在の設定を共有リンクの内容で置き換えますか？",
-    "shareInvalid": "共有リンクの内容を読み込めませんでした"
+    "shareInvalid": "共有リンクの内容を読み込めませんでした",
+    "backRow": "後列（前列が倒れると順に登場）",
+    "reserve": "後列にあと{n}体",
+    "field": "フィールド",
+    "fieldHint": "一部のスキルは特定のフィールドでのみ有効です。クエストを取り込むと自動で設定されます",
+    "fieldName": {
+      "sunlight": "陽射し",
+      "shore": "水辺",
+      "city": "都市",
+      "forest": "森",
+      "burning": "燃焼",
+      "darkness": "暗闇",
+      "imaginarySpace": "虚数空間",
+      "air": "空中"
+    },
+    "fieldOther": "＋その他のクエスト特性 {count} 件"
   },
   "Error": {
     "title": "エラーが発生しました",

@@ -10,31 +10,30 @@ export interface TurnAnalysis {
     worst: { state: BattleState; report: TurnReport };
     average: { state: BattleState; report: TurnReport };
     best: { state: BattleState; report: TurnReport };
-    /** 回合開始時場上每個敵人被擊殺的機率（0..1） */
+    /** 回合開始時場上每個敵人（依格子 index）被擊殺的機率（0..1） */
     killChance: number[];
     /** 清場機率 */
     clearChance: number;
 }
 
 export function analyzeTurn(setup: BattleSetup, state: BattleState, plan: TurnPlan): TurnAnalysis {
-    const enemyCount = state.enemies.length;
-    const kills = new Array<number>(enemyCount).fill(0);
+    const kills = new Map<number, number>();
     let clears = 0;
     let total = 0;
     for (let r = RANDOM_MIN; r < RANDOM_MAX; r++) {
         const { report } = simulateTurn(setup, state, plan, r);
         total++;
         if (report.waveCleared) clears++;
+        // 用 uid 統計：後排遞補後同一格會換成別的敵人
         const killed = new Set<number>();
-        for (const np of report.nps) for (const t of np.targets) if (t.killed) killed.add(t.enemy);
-        // 回合開始前就已經死掉的敵人不會出現在 targets，這裡只統計活著的
-        for (const idx of killed) kills[idx]++;
+        for (const np of report.nps) for (const t of np.targets) if (t.killed) killed.add(t.uid);
+        for (const uid of killed) kills.set(uid, (kills.get(uid) ?? 0) + 1);
     }
     return {
         worst: simulateTurn(setup, state, plan, RANDOM_MIN),
         average: simulateTurn(setup, state, plan, 1000),
         best: simulateTurn(setup, state, plan, RANDOM_MAX - 1),
-        killChance: kills.map((k, idx) => (state.enemies[idx].hp <= 0 ? 1 : k / total)),
+        killChance: state.enemies.map((e) => (e.hp <= 0 ? 1 : (kills.get(e.uid) ?? 0) / total)),
         clearChance: clears / total,
     };
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { fetchEquip, fetchMysticCodes, fetchServant, fetchTables } from "./_atlas/client";
-import type { RawEquip, RawMysticCode, RawServant } from "./_atlas/types";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { fetchEquip, fetchMysticCodes, fetchServant, fetchSkill, fetchTables } from "./_atlas/client";
+import { buildTriggerSkill, collectTriggerIds, functionListsOf } from "./_atlas/normalize";
+import type { RawEquip, RawMysticCode, RawServant, RawSkill } from "./_atlas/types";
 import type { GameTables } from "./_engine/types";
 
 /**
@@ -70,10 +71,41 @@ export function useFgoData(svtIds: readonly number[], ceIds: readonly number[]) 
         };
     }, [ceKey, attempt]);
 
+    // 觸發型 buff 叫起的技能：從已載入的從者／禮裝／魔術禮裝（以及已抓到的觸發技能本身，處理巢狀）找 id，
+    // 缺的補抓。抓失敗的記下來不重抓（引擎會對缺資料的觸發發警告），重試鈕會清掉重來
+    const [triggerRaws, setTriggerRaws] = useState<Record<number, RawSkill>>({});
+    const [triggerFailed, setTriggerFailed] = useState<ReadonlySet<number>>(new Set());
+    const wantedTriggers = useMemo(() => {
+        const sources = [...Object.values(servants), ...Object.values(equips), ...(mysticCodes ?? []), ...Object.values(triggerRaws)];
+        const ids = collectTriggerIds(sources.flatMap(functionListsOf));
+        return [...ids].filter((id) => !(id in triggerRaws) && !triggerFailed.has(id)).sort((a, b) => a - b);
+    }, [servants, equips, mysticCodes, triggerRaws, triggerFailed]);
+    const wantedKey = wantedTriggers.join(",");
+
+    useEffect(() => {
+        if (!wantedKey) return;
+        let alive = true;
+        const ids = wantedKey.split(",").map(Number);
+        Promise.allSettled(ids.map((id) => fetchSkill(id))).then((results) => {
+            if (!alive) return;
+            const ok: Record<number, RawSkill> = {};
+            const bad: number[] = [];
+            results.forEach((r, i) => (r.status === "fulfilled" ? (ok[ids[i]] = r.value) : bad.push(ids[i])));
+            if (Object.keys(ok).length > 0) setTriggerRaws((prev) => ({ ...prev, ...ok }));
+            if (bad.length > 0) setTriggerFailed((prev) => new Set([...prev, ...bad]));
+        });
+        return () => {
+            alive = false;
+        };
+    }, [wantedKey]);
+
+    const triggers = useMemo(() => new Map(Object.values(triggerRaws).map((raw) => [raw.id, buildTriggerSkill(raw)] as const)), [triggerRaws]);
+
     const retry = useCallback(() => {
+        setTriggerFailed(new Set());
         setFailed(false);
         setAttempt((n) => n + 1);
     }, []);
 
-    return { tables, mysticCodes, servants, equips, failed, retry };
+    return { tables, mysticCodes, servants, equips, triggers, failed, retry };
 }

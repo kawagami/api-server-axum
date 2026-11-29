@@ -5,7 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import type { BattleWarning } from "./_engine/types";
 
 /** 這些警告前面冠上角色名；npNotReady / npCancelled 的訊息本身已帶名字 */
-const UNIT_PREFIX = new Set<BattleWarning["code"]>(["unsupportedFunc", "unsupportedBuff", "unsupportedTarget", "chance", "skillOnCooldown"]);
+const UNIT_PREFIX = new Set<BattleWarning["code"]>(["unsupportedFunc", "unsupportedBuff", "unsupportedTarget", "chance", "skillOnCooldown", "triggerMissing"]);
 
 /** 引擎警告（代碼 + 參數）→ 翻譯後的清單。重複的只顯示一次 */
 export default function WarningList({ warnings, partyName }: { warnings: readonly BattleWarning[]; partyName: (partyIdx: number) => string }) {
@@ -29,8 +29,8 @@ export default function WarningList({ warnings, partyName }: { warnings: readonl
                 return t("warn.npNotReady", { name: partyName(w.unit) });
             case "npCancelled":
                 return t("warn.npCancelled", { name: partyName(w.unit) });
-            case "waveOverflow":
-                return t("warn.waveOverflow", { wave: w.wave + 1, count: w.count });
+            case "triggerMissing":
+                return t("warn.triggerMissing", { type: w.buffType });
         }
     };
     const withUnit = (w: BattleWarning) =>

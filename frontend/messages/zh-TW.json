@@ -1261,7 +1261,7 @@
       "skillOnCooldown": "技能冷卻中",
       "npNotReady": "{name} 的 NP 不足 100%，寶具未施放",
       "npCancelled": "場上已無敵人，{name} 的寶具取消、NP 保留",
-      "waveOverflow": "第 {wave} 波有 {count} 隻敵人，只模擬前 3 隻"
+      "triggerMissing": "觸發效果 {type} 的技能資料抓取失敗，未模擬"
     },
     "reset": "全部重設",
     "resetConfirm": "確定清除目前的隊伍、敵人與回合設定？",
@@ -1276,13 +1276,28 @@
     "noEnemyData": "這個關卡沒有敵人資料，請手動輸入",
     "questImported": "已匯入：{name}",
     "questFromJp": "台服沒有這個關卡的敵人資料，改用日服同一關卡（敵人名稱為日文，數值可能與台服略有差異）",
-    "questTruncated": "第 {waves} 波敵人超過 3 隻，只匯入前 3 隻（後排遞補未模擬）",
+    "questTruncated": "第 {waves} 波敵人超過 6 隻，只匯入前 6 隻",
     "clearQuest": "清除關卡標記",
     "share": "分享連結",
     "shareCopied": "已複製分享連結",
     "shareFailed": "無法寫入剪貼簿，連結已放到網址列，請手動複製",
     "shareConfirm": "要用分享連結的內容取代目前的設定嗎？",
-    "shareInvalid": "分享連結的內容無法讀取"
+    "shareInvalid": "分享連結的內容無法讀取",
+    "backRow": "後排（前排倒下後依序上場）",
+    "reserve": "後排還有 {n} 隻",
+    "field": "場地",
+    "fieldHint": "部分技能只在特定場地生效；匯入關卡時會自動帶入",
+    "fieldName": {
+      "sunlight": "陽光",
+      "shore": "水邊",
+      "city": "都市",
+      "forest": "森林",
+      "burning": "燃燒",
+      "darkness": "黑暗",
+      "imaginarySpace": "虛數空間",
+      "air": "空中"
+    },
+    "fieldOther": "＋其他關卡特性 {count} 項"
   },
   "Error": {
     "title": "發生錯誤",

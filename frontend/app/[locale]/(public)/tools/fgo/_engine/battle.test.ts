@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { analyzeTurn } from "./analyze";
 import { initBattle, simulateTurn } from "./battle";
 import { TRAIT } from "./constants";
-import { addState, buff, enemy, func, npFunc, TABLES, unit } from "./test-fixtures";
+import { addState, buff, buffSpec, enemy, func, npFunc, TABLES, unit } from "./test-fixtures";
 import type { BattleSetup, SkillSpec, UnitSpec } from "./types";
 
 function setup(party: UnitSpec[], waves = [[enemy(10000)]]): BattleSetup {
@@ -23,10 +23,11 @@ describe("initBattle", () => {
         expect(state.party[0].buffs).toHaveLength(1);
     });
 
-    it("一波超過 3 隻敵人時警告並只取前 3 隻", () => {
-        const { state, warnings } = initBattle(setup([unit()], [[enemy(1), enemy(2), enemy(3), enemy(4)]]));
-        expect(state.enemies).toHaveLength(3);
-        expect(warnings).toContainEqual({ code: "waveOverflow", wave: 0, count: 4 });
+    it("一波超過 3 隻：前 3 隻上場，其餘進後排", () => {
+        const { state } = initBattle(setup([unit()], [[enemy(1), enemy(2), enemy(3), enemy(4)]]));
+        expect(state.enemies.map((e) => e.hp)).toEqual([1, 2, 3]);
+        expect(state.reserve.map((r) => r.spec.hp)).toEqual([4]);
+        expect(state.enemies.map((e) => e.uid)).toEqual([0, 1, 2]);
     });
 });
 
@@ -203,5 +204,83 @@ describe("analyzeTurn", () => {
         expect(a.clearChance).toBeCloseTo(0.5, 2);
         expect(a.worst.report.waveCleared).toBe(false);
         expect(a.best.report.waveCleared).toBe(true);
+    });
+});
+
+describe("P3：後排、場地、觸發、數量特攻", () => {
+    it("後排在寶具之間遞補，下一發打得到；全部清完才算清場", () => {
+        // 第 1 發清掉前排 3 隻 → 後排 1 隻補進第 1 格 → 第 2 發打它
+        const u = unit({ passives: [gainNp("self", 10000)] });
+        const s = setup([u, u], [[enemy(100), enemy(100), enemy(100), enemy(200)], [enemy(1)]]);
+        const { state } = initBattle(s);
+        const { state: next, report } = simulateTurn(s, state, { skills: [], nps: [0, 1] });
+        expect(report.nps.map((n) => n.targets.map((t) => t.uid))).toEqual([[0, 1, 2], [3]]);
+        expect(report.waveCleared).toBe(true);
+        expect(next.wave).toBe(1);
+    });
+
+    it("後排還沒清完就不算清場", () => {
+        const u = unit({ passives: [gainNp("self", 10000)] });
+        const s = setup([u], [[enemy(100), enemy(100), enemy(100), enemy(200)], [enemy(1)]]);
+        const { state } = initBattle(s);
+        const { state: next, report } = simulateTurn(s, state, { skills: [], nps: [0] });
+        expect(report.waveCleared).toBe(false);
+        expect(next.enemies[0].spec.hp).toBe(200);
+        expect(next.reserve).toHaveLength(0);
+    });
+
+    it("funcquestTvals：場地不符的效果不套用", () => {
+        const sunlight = 2038;
+        const passive = { func: func("addStateShort", "self", buffSpec("upAtk"), [], [sunlight]), vals: { Value: 500, Turn: -1, Count: -1 } };
+        const u = unit({ passives: [gainNp("self", 10000), passive] });
+        const waves = [[enemy(10_000_000)]];
+        const off = initBattle({ ...setup([u], waves) });
+        expect(off.state.party[0].buffs).toHaveLength(0);
+        const on = initBattle({ ...setup([u], waves), fieldTraits: [sunlight] });
+        expect(on.state.party[0].buffs).toHaveLength(1);
+    });
+
+    it("attackAfterFunction：Buster 寶具打完每個敵人各觸發一次；MainOnly 只一次；有次數會扣", () => {
+        const triggers = new Map([[900, { id: 900, funcs: [{ func: func("gainNp", "self"), svalsByLevel: [{ Value: 1000 }] }] }]]);
+        const after = { func: func("addStateShort", "self", buffSpec("attackAfterFunction", { ckSelf: [TRAIT.cardBuster] })), vals: { Value: 900, Value2: 1, Turn: -1, Count: 3 } };
+        const main = { func: func("addStateShort", "self", buffSpec("attackAfterFunctionMainOnly")), vals: { Value: 900, Value2: 1, Turn: -1, Count: -1 } };
+        const u = unit({ passives: [gainNp("self", 10000), after, main] });
+        const s = { ...setup([u], [[enemy(10_000_000), enemy(10_000_000)]]), triggers };
+        const { state } = initBattle(s);
+        const { state: next, report } = simulateTurn(s, state, { skills: [], nps: [0] });
+        // 2 個敵人 × 10% + MainOnly 10%（Buster 寶具無回收）
+        expect(report.npAfter[0]).toBe(3000);
+        expect(next.party[0].buffs.find((b) => b.spec.type === "attackAfterFunction")?.count).toBe(1);
+    });
+
+    it("selfturnendFunction 回合結束觸發；delayFunction 到期才觸發；沒抓到技能資料會警告", () => {
+        const triggers = new Map([[901, { id: 901, funcs: [{ func: func("gainNp", "ptAll"), svalsByLevel: [{ Value: 500 }, { Value: 1500 }] }] }]]);
+        const turnEnd = addState("self", "selfturnendFunction", { Value: 901, Value2: 2, Turn: 3, Count: -1 });
+        const delay = addState("self", "delayFunction", { Value: 901, Value2: 1, Turn: 2, Count: -1 });
+        const missing = addState("self", "selfturnendFunction", { Value: 999, Value2: 1, Turn: 1, Count: -1 });
+        const u = unit({ skills: [skill([turnEnd, delay, missing])] });
+        const s = { ...setup([u, unit()], [[enemy(10_000_000)]]), triggers };
+        const { state } = initBattle(s);
+        const t1 = simulateTurn(s, state, { skills: [{ kind: "skill", unit: 0, skill: 0 }], nps: [] });
+        expect(t1.report.npAfter).toEqual([1500, 1500]);
+        expect(t1.report.warnings).toContainEqual({ code: "triggerMissing", buffType: "selfturnendFunction", skillId: 999, unit: 0 });
+        // 第 2 回合結束：turnEnd 再 15% ＋ delay 到期 5%
+        const t2 = simulateTurn(s, t1.state, { skills: [], nps: [] });
+        expect(t2.report.npAfter).toEqual([3500, 3500]);
+    });
+
+    it("damageNpIndividualSum：數目標身上的 trait，0 個無特攻", () => {
+        const poison = 3011;
+        const np = {
+            ...unit().np,
+            funcs: [npFunc(func("damageNpIndividualSum", "enemyAll"), { Value: 4000, Value2: 1000, Target: 1, Correction: 150, TargetList: [poison], ParamAddMaxCount: 10 })],
+        };
+        const u = unit({ np, passives: [gainNp("self", 10000)] });
+        const s = setup([u], [[enemy(10_000_000), enemy(10_000_000)]]);
+        const { state } = initBattle(s);
+        state.enemies[0].buffs.push(buff("burn", 0, { traits: [poison] }), buff("burn", 0, { traits: [poison] }));
+        const { report } = simulateTurn(s, state, { skills: [], nps: [0] }, 1000);
+        // 2 層毒：1000 + 150 × 2 = 1.3 倍
+        expect(report.nps[0].targets.map((t) => t.damage)).toEqual([17940, 13800]);
     });
 });

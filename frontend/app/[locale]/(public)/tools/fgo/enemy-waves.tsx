@@ -11,6 +11,7 @@ import {
     COMMON_TRAITS,
     defaultEnemy,
     ENEMY_CLASSES,
+    FIELD_SIZE,
     MAX_ENEMIES_PER_WAVE,
     MAX_WAVES,
     type EnemyInput,
@@ -19,11 +20,12 @@ import {
 const FIELD = cn(PUBLIC_INPUT, "w-full px-2 py-1");
 const LABEL = "flex flex-col gap-0.5 text-xs text-neutral-600 dark:text-neutral-300";
 
-function EnemyRow({ enemy, onChange, onRemove }: { enemy: EnemyInput; onChange: (e: EnemyInput) => void; onRemove?: () => void }) {
+function EnemyRow({ enemy, backRow, onChange, onRemove }: { enemy: EnemyInput; backRow: boolean; onChange: (e: EnemyInput) => void; onRemove?: () => void }) {
     const t = useTranslations("FgoPlanner");
     const set = (patch: Partial<EnemyInput>) => onChange({ ...enemy, ...patch });
     return (
-        <div className="flex flex-col gap-2 rounded border border-neutral-200 p-2 dark:border-neutral-700">
+        <div className={cn("flex flex-col gap-2 rounded border p-2", backRow ? "border-dashed border-neutral-300 dark:border-neutral-600" : "border-neutral-200 dark:border-neutral-700")}>
+            {backRow && <span className="text-xs text-neutral-500">{t("backRow")}</span>}
             {enemy.name && (
                 <p className="flex items-center gap-2 text-sm font-medium">
                     <AtlasImg src={enemy.face} alt="" size={28} />
@@ -135,6 +137,7 @@ export default function EnemyWaves({ waves, onChange }: { waves: EnemyInput[][];
                         <EnemyRow
                             key={ei}
                             enemy={enemy}
+                            backRow={ei >= FIELD_SIZE}
                             onChange={(e) => setWave(wi, wave.map((x, i) => (i === ei ? e : x)))}
                             onRemove={wave.length > 1 ? () => setWave(wi, wave.filter((_, i) => i !== ei)) : undefined}
                         />

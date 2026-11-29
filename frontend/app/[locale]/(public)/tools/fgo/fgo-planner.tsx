@@ -7,6 +7,7 @@ import Toast, { useToast } from "@/components/toast";
 import { cn } from "@/libs/cn";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import EnemyWaves from "./enemy-waves";
+import FieldPicker from "./field-picker";
 import PartySlot from "./party-slot";
 import PickerModal, { type PickerItem } from "./picker-modal";
 import QuestImportModal from "./quest-import-modal";
@@ -152,8 +153,10 @@ export default function FgoPlanner() {
             waves: planner.waves.map((w) => w.map(toEnemySpec)),
             turns: planner.turns,
             tables: data.tables,
+            fieldTraits: planner.field,
+            triggers: data.triggers,
         });
-    }, [data.tables, units, mysticCode, planner.waves, planner.turns]);
+    }, [data.tables, units, mysticCode, planner.waves, planner.turns, planner.field, data.triggers]);
 
     const update = useCallback((patch: Partial<PlannerState>) => setPlanner((p) => ({ ...p, ...patch })), []);
 
@@ -315,6 +318,7 @@ export default function FgoPlanner() {
                         </button>
                     </div>
                 )}
+                <FieldPicker field={planner.field} onChange={(field) => update({ field })} />
                 <EnemyWaves waves={planner.waves} onChange={(waves) => update({ waves })} />
             </section>
 
@@ -364,9 +368,9 @@ export default function FgoPlanner() {
             {importOpen && (
                 <QuestImportModal
                     onClose={() => setImportOpen(false)}
-                    onImport={(waves, quest) => {
+                    onImport={(waves, quest, field) => {
                         setImportOpen(false);
-                        update({ waves, quest });
+                        update({ waves, quest, field });
                     }}
                 />
             )}

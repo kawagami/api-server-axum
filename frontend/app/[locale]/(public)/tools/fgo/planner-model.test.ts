@@ -59,20 +59,20 @@ describe("questToWaves", () => {
         serverMod: { tdRate: 1200 },
     });
 
-    it("依 wave / deckId 排序、略過非 enemy deck、超過 3 隻截斷並記下波次", () => {
+    it("依 wave / deckId 排序、略過非 enemy deck、超過 6 隻截斷並記下波次", () => {
         const { waves, truncated } = questToWaves({
             id: 1,
             phase: 3,
             name: "q",
             stages: [
-                { wave: 2, enemies: [1, 2, 3, 4].map((i) => qe(i, "enemy", 20 + i)) },
+                { wave: 2, enemies: [1, 2, 3, 4, 5, 6, 7].map((i) => qe(i, "enemy", 20 + i)) },
                 { wave: 1, enemies: [qe(2, "enemy", 12), qe(1, "enemy", 11), qe(3, "call", 99)] },
                 { wave: 3, enemies: [] },
             ],
         });
         expect(waves.map((w) => w.map((e) => e.hp))).toEqual([
             [11, 12],
-            [21, 22, 23],
+            [21, 22, 23, 24, 25, 26],
         ]);
         expect(truncated).toEqual([1]);
         expect(waves[0][0]).toMatchObject({ className: "caster", tdRate: 1200, traits: [104], name: "敵11" });

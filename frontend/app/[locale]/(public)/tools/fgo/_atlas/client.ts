@@ -15,6 +15,7 @@ import type {
     RawMysticCode,
     RawQuestPhase,
     RawServant,
+    RawSkill,
     RawWar,
 } from "./types";
 import type { GameTables } from "../_engine/types";
@@ -76,6 +77,11 @@ export function fetchEquip(id: number): Promise<RawEquip> {
     return getJson<RawEquip>("TW", `/nice/TW/equip/${id}?lore=false`);
 }
 
+/** 觸發型 buff 叫起的技能（沒有名稱的內部技能也抓得到） */
+export function fetchSkill(id: number): Promise<RawSkill> {
+    return getJson<RawSkill>("TW", `/nice/TW/skill/${id}`);
+}
+
 export function fetchMysticCodes(): Promise<RawMysticCode[]> {
     return getJson<RawMysticCode[]>("TW", "/export/TW/nice_mystic_code.json");
 }
@@ -99,11 +105,16 @@ const hasEnemies = (q: RawQuestPhase) => q.stages.some((s) => s.enemies.length >
  * 就退回日服同一個關卡 ID —— 台服內容照日服復刻，數值通常相同，但不保證。
  * 回傳 null = 兩邊都沒有。
  */
-export async function fetchQuestEnemies(questId: number, phase: number): Promise<{ quest: RawQuestPhase; region: Region } | null> {
+export async function fetchQuestEnemies(
+    questId: number,
+    phase: number,
+): Promise<{ quest: RawQuestPhase; region: Region; field: number[] } | null> {
     const tw = await fetchQuestPhase("TW", questId, phase);
-    if (hasEnemies(tw)) return { quest: tw, region: "TW" };
+    // 關卡特性（場地）台服有資料，即使敵人要退回日服也用台服的
+    const field = (tw.individuality ?? []).map((t) => t.id);
+    if (hasEnemies(tw)) return { quest: tw, region: "TW", field };
     const jp = await fetchQuestPhase("JP", questId, phase).catch(() => null);
-    if (jp && hasEnemies(jp)) return { quest: jp, region: "JP" };
+    if (jp && hasEnemies(jp)) return { quest: jp, region: "JP", field: field.length > 0 ? field : (jp.individuality ?? []).map((t) => t.id) };
     return null;
 }
 

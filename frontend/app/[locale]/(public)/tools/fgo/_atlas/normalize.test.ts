@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildUnit, defaultUnitConfig, type UnitConfig } from "./normalize";
+import { buildTriggerSkill, buildUnit, collectTriggerIds, defaultUnitConfig, functionListsOf, type UnitConfig } from "./normalize";
 import type { RawEquip, RawFunction, RawServant, RawSkill } from "./types";
 
 const levels = (f: (lv: number) => Record<string, number>) => Array.from({ length: 10 }, (_, i) => f(i + 1));
@@ -115,5 +115,28 @@ describe("buildUnit", () => {
         expect(buildUnit(svt, defaultUnitConfig(svt)).passives).toHaveLength(1);
         const u = buildUnit(svt, { ...defaultUnitConfig(svt), appendNp: 10, appendAntiClass: 1 });
         expect(u.passives.map((p) => p.vals.Value)).toEqual([80, 2000, 210]);
+    });
+});
+
+describe("觸發型 buff 與場地條件", () => {
+    it("collectTriggerIds：只收觸發型 buff 的 Value，所有等級與 OC 都看", () => {
+        const trigger = fn("addStateShort", "self", [{ Value: 900, Value2: 1 }, { Value: 901, Value2: 10 }], "attackAfterFunction");
+        const oc = { ...fn("addStateShort", "self", [{ Value: 902 }], "selfturnendFunction"), svals5: [{ Value: 903 }] };
+        const plain = fn("addStateShort", "self", [{ Value: 500 }], "upAtk");
+        const ignored = fn("addStateShort", "self", [{ Value: 904 }], "commandattackAfterFunction");
+        expect([...collectTriggerIds([[trigger, plain], [oc, ignored]])].sort()).toEqual([900, 901, 902, 903]);
+    });
+
+    it("buildTriggerSkill 保留每個等級的 svals；funcquestTvals 轉成 questTraits", () => {
+        const raw = rawSkill(900, 1, 1, [{ ...fn("gainNp", "ptAll", [{ Value: 500 }, { Value: 1500 }]), funcquestTvals: [{ id: 2038, name: "fieldSunlight" }] }]);
+        const t = buildTriggerSkill(raw);
+        expect(t.id).toBe(900);
+        expect(t.funcs[0].svalsByLevel.map((v) => v.Value)).toEqual([500, 1500]);
+        expect(t.funcs[0].func.questTraits).toEqual([2038]);
+    });
+
+    it("functionListsOf：從者包含全部技能版本、寶具、被動與附加技能", () => {
+        // 4 個技能（含強化前後）＋ 2 寶具 ＋ 1 被動 ＋ 2 附加
+        expect(functionListsOf(svt)).toHaveLength(9);
     });
 });

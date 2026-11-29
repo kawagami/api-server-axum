@@ -38,3 +38,13 @@ export const CARD_TRAIT: Record<CardType, number> = {
     buster: TRAIT.cardBuster,
     quick: TRAIT.cardQuick,
 };
+
+/** 引擎會模擬的觸發型 buff（svals Value = 被觸發的 skill id）。正規化層用它找出要另外抓的技能 */
+export const TRIGGER_BUFF_TYPES: ReadonlySet<string> = new Set([
+    "attackBeforeFunction",
+    "attackAfterFunction",
+    "attackAfterFunctionMainOnly",
+    "selfturnendFunction",
+    "delayFunction",
+    "entryFunction",
+]);

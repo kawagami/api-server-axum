@@ -1261,7 +1261,7 @@
       "skillOnCooldown": "Skill is on cooldown",
       "npNotReady": "{name} has under 100% NP; NP not used",
       "npCancelled": "No enemies left; {name}'s NP is cancelled and the gauge is kept",
-      "waveOverflow": "Wave {wave} has {count} enemies; only the first 3 are simulated"
+      "triggerMissing": "Couldn't load the skill for triggered effect {type}; not simulated"
     },
     "reset": "Reset all",
     "resetConfirm": "Clear the current party, enemies and turn plans?",
@@ -1276,13 +1276,28 @@
     "noEnemyData": "No enemy data for this quest; please enter enemies manually",
     "questImported": "Imported: {name}",
     "questFromJp": "No TW enemy data for this quest, so the same JP quest is used (enemy names are in Japanese and stats may differ slightly)",
-    "questTruncated": "Wave {waves} has more than 3 enemies; only the first 3 were imported (back-row reinforcements aren't simulated)",
+    "questTruncated": "Wave {waves} has more than 6 enemies; only the first 6 were imported",
     "clearQuest": "Clear quest label",
     "share": "Share link",
     "shareCopied": "Share link copied",
     "shareFailed": "Couldn't write to the clipboard; the link is in the address bar, please copy it",
     "shareConfirm": "Replace your current setup with the shared one?",
-    "shareInvalid": "Couldn't read the shared link"
+    "shareInvalid": "Couldn't read the shared link",
+    "backRow": "Back row (enters as front-row enemies fall)",
+    "reserve": "{n} more in the back row",
+    "field": "Field",
+    "fieldHint": "Some skills only work on certain fields; importing a quest sets this automatically",
+    "fieldName": {
+      "sunlight": "Sunlight",
+      "shore": "Waterside",
+      "city": "City",
+      "forest": "Forest",
+      "burning": "Burning",
+      "darkness": "Darkness",
+      "imaginarySpace": "Imaginary Space",
+      "air": "Air"
+    },
+    "fieldOther": "+{count} other quest traits"
   },
   "Error": {
     "title": "Something went wrong",

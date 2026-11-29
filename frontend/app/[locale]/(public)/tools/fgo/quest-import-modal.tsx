@@ -21,7 +21,7 @@ export default function QuestImportModal({
     onImport,
     onClose,
 }: {
-    onImport: (waves: EnemyInput[][], quest: QuestInfo) => void;
+    onImport: (waves: EnemyInput[][], quest: QuestInfo, field: number[]) => void;
     onClose: () => void;
 }) {
     const t = useTranslations("FgoPlanner");
@@ -84,7 +84,7 @@ export default function QuestImportModal({
                     return;
                 }
                 // 名稱用台服的（日服退路時 res.quest.name 是日文）
-                onImport(waves, { id: q.id, phase, name: q.name, region: res.region, truncated });
+                onImport(waves, { id: q.id, phase, name: q.name, region: res.region, truncated }, res.field);
             })
             .catch(() => setError("load"))
             .finally(() => setBusy(false));

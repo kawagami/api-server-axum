@@ -5,11 +5,23 @@
 //   2. 寶具階段開始：依當下 NP 決定每發寶具的 OC（＋寶具連鎖 +1/+2、＋upChagetd），同時扣光這些角色的 NP
 //   3. 3 發都是 Arts 寶具 → 每人 +20% NP（扣光之後才給，所以會保留）
 //   4. 依序施放寶具：函式照資料順序執行（傷害前 buff → 傷害 → 傷害後效果），逐 hit 算傷害與 NP 回收
-//      場上敵人已全滅時，後面的寶具取消並退回 NP
-//   5. 回合結束：regainNp 回充、buff 回合 -1、冷卻 -1；敵人全滅就換下一波
+//      每發寶具結束後，死掉的敵人由後排依序遞補；場上與後排都沒有敵人時，後面的寶具取消並退回 NP
+//   5. 回合結束：selfturnendFunction 觸發、regainNp 回充、buff 回合 -1（delayFunction 到期觸發）、冷卻 -1；
+//      敵人全滅就換下一波
+//
+// 觸發型 buff（svals Value = skill id、Value2 = 等級，技能資料由 setup.triggers 提供）：
+//   attackBeforeFunction           寶具傷害前，一發一次
+//   attackAfterFunction            寶具傷害後，每個被打到的敵人各一次（假設：MainOnly 才是只算主目標）
+//   attackAfterFunctionMainOnly    寶具傷害後，只對主目標一次
+//   selfturnendFunction            回合結束
+//   delayFunction                  buff 到期時
+//   entryFunction                  開場
+// commandattack*（說明為「普通攻擊時」）與受擊／死亡類觸發和寶具周回無關，安靜略過。
+//
+// funcquestTvals（只在特定場地／活動關卡生效）對照 setup.fieldTraits，任一符合才執行。
 
-import { actionValue, consumeCounts, effectiveTraits, sval, tickTurns, type TraitContext } from "./buffs";
-import { ARTS_CHAIN_NP, CARD_TRAIT, FULL_NP, MAX_NP, MAX_OC, NP_CARD } from "./constants";
+import { actionValue, buffApplies, consumeCounts, effectiveTraits, sval, tickTurns, type TraitContext } from "./buffs";
+import { ARTS_CHAIN_NP, CARD_TRAIT, FULL_NP, MAX_NP, MAX_OC, NP_CARD, TRIGGER_BUFF_TYPES } from "./constants";
 import { calcDamage, calcNpGainPerHit, splitHits } from "./formulas";
 import type {
     ActiveBuff,
@@ -17,7 +29,6 @@ import type {
     BattleState,
     BattleWarning,
     EnemyHitResult,
-    EnemySpec,
     EnemyState,
     FuncSpec,
     NpResult,
@@ -27,8 +38,12 @@ import type {
     UnitState,
 } from "./types";
 
-/** 每波場上最多 3 隻；後排遞補未模擬 */
+/** 每波場上最多 3 隻，其餘在後排依序遞補 */
 const FIELD_SIZE = 3;
+/** 觸發型 buff 叫起的技能再觸發別的 buff，最多追幾層（防無限遞迴） */
+const MAX_TRIGGER_DEPTH = 3;
+
+
 
 /** 和寶具周回無關、安靜略過的函式 */
 const IGNORED_FUNCS = new Set([
@@ -50,7 +65,7 @@ const IGNORED_FUNCS = new Set([
 ]);
 
 /** 會造成寶具傷害、且已模擬的函式 */
-const DAMAGE_FUNCS = new Set(["damageNp", "damageNpPierce", "damageNpIndividual", "damageNpStateIndividualFix"]);
+const DAMAGE_FUNCS = new Set(["damageNp", "damageNpPierce", "damageNpIndividual", "damageNpStateIndividualFix", "damageNpIndividualSum"]);
 
 /** 和寶具周回無關的 buff（防禦、爆擊、暴擊星、生存…），掛上去但不警告 */
 const IGNORED_BUFFS = new Set([
@@ -102,6 +117,14 @@ const IGNORED_BUFFS = new Set([
     "downCriticalStarDamageTaken",
     "changeCommandCardType",
     "donotSelectCommandcard",
+    // 觸發型，但只在普通攻擊／受擊／死亡時觸發，寶具周回碰不到
+    "commandattackAfterFunction",
+    "commandattackAfterFunctionMainOnly",
+    "commandattackBeforeFunction",
+    "commandattackBeforeFunctionMainOnly",
+    "damageFunction",
+    "deadFunction",
+    "gutsFunction",
 ]);
 
 interface Ctx {
@@ -109,6 +132,11 @@ interface Ctx {
     state: BattleState;
     warnings: BattleWarning[];
     random: number;
+    field: readonly number[];
+}
+
+function makeCtx(setup: BattleSetup, state: BattleState, random: number): Ctx {
+    return { setup, state, warnings: [], random, field: setup.fieldTraits ?? [] };
 }
 
 type Target = { side: "ally"; idx: number } | { side: "enemy"; idx: number };
@@ -116,25 +144,36 @@ type Target = { side: "ally"; idx: number } | { side: "enemy"; idx: number };
 // ── 初始化 ────────────────────────────────────────────────
 
 export function initBattle(setup: BattleSetup): { state: BattleState; warnings: BattleWarning[] } {
-    const warnings: BattleWarning[] = [];
     const state: BattleState = {
         turn: 1,
         wave: 0,
         party: setup.party.map(() => ({ np: 0, cooldowns: [0, 0, 0], buffs: [] })),
         mcCooldowns: [0, 0, 0],
-        enemies: spawnWave(setup.waves, 0, warnings),
+        enemies: [],
+        reserve: [],
     };
-    const ctx: Ctx = { setup, state, warnings, random: 1000 };
+    spawnWave(setup, state, 0);
+    const ctx = makeCtx(setup, state, 1000);
     setup.party.forEach((unit, idx) => {
         for (const p of unit.passives) runFunc(ctx, idx, p.func, p.vals, {});
     });
-    return { state, warnings };
+    setup.party.forEach((_, idx) => fireTriggers(ctx, idx, "entryFunction", selfCtx(ctx, idx), undefined, 0));
+    return { state, warnings: ctx.warnings };
 }
 
-function spawnWave(waves: BattleSetup["waves"], wave: number, warnings: BattleWarning[]): EnemyState[] {
-    const list = waves[wave] ?? [];
-    if (list.length > FIELD_SIZE) warnings.push({ code: "waveOverflow", wave, count: list.length });
-    return list.slice(0, FIELD_SIZE).map((spec: EnemySpec) => ({ spec, hp: spec.hp, buffs: [] }));
+function spawnWave(setup: BattleSetup, state: BattleState, wave: number) {
+    const list = (setup.waves[wave] ?? []).map((spec, i) => ({ uid: wave * 100 + i, spec }));
+    state.enemies = list.slice(0, FIELD_SIZE).map((e) => ({ uid: e.uid, spec: e.spec, hp: e.spec.hp, buffs: [] }));
+    state.reserve = list.slice(FIELD_SIZE);
+}
+
+/** 死掉的格子由後排依序遞補（格子位置不變，所以敵人 index 會被重用，統計看 uid） */
+function refillField(state: BattleState) {
+    state.enemies = state.enemies.map((e) => {
+        if (e.hp > 0) return e;
+        const next = state.reserve.shift();
+        return next ? { uid: next.uid, spec: next.spec, hp: next.spec.hp, buffs: [] } : e;
+    });
 }
 
 function cloneState(s: BattleState): BattleState {
@@ -144,7 +183,8 @@ function cloneState(s: BattleState): BattleState {
         wave: s.wave,
         party: s.party.map((u) => ({ np: u.np, cooldowns: [...u.cooldowns], buffs: cloneBuffs(u.buffs) })),
         mcCooldowns: [...s.mcCooldowns],
-        enemies: s.enemies.map((e) => ({ spec: e.spec, hp: e.hp, buffs: cloneBuffs(e.buffs) })),
+        enemies: s.enemies.map((e) => ({ uid: e.uid, spec: e.spec, hp: e.hp, buffs: cloneBuffs(e.buffs) })),
+        reserve: [...s.reserve],
     };
 }
 
@@ -157,7 +197,7 @@ export function simulateTurn(
     random = 900,
 ): { state: BattleState; report: TurnReport } {
     const state = cloneState(input);
-    const ctx: Ctx = { setup, state, warnings: [], random };
+    const ctx = makeCtx(setup, state, random);
 
     for (const action of plan.skills) {
         const isMc = action.kind === "mc";
@@ -175,7 +215,7 @@ export function simulateTurn(
     }
 
     const nps = resolveNpPhase(ctx, plan);
-    const waveCleared = state.enemies.length > 0 && state.enemies.every((e) => e.hp <= 0);
+    const waveCleared = state.enemies.length > 0 && state.enemies.every((e) => e.hp <= 0) && state.reserve.length === 0;
     endTurn(ctx, waveCleared);
 
     return {
@@ -220,24 +260,29 @@ function resolveNpPhase(ctx: Ctx, plan: TurnPlan): NpResult[] {
             runFunc(ctx, p.idx, fn.func, vals, { enemy: plan.enemyTarget }, result);
         }
         results.push(result);
+        refillField(state);
     }
     return results;
 }
 
 function endTurn(ctx: Ctx, waveCleared: boolean) {
     const { setup, state } = ctx;
-    state.party.forEach((u, idx) => {
+    state.party.forEach((_, idx) => {
+        fireTriggers(ctx, idx, "selfturnendFunction", selfCtx(ctx, idx), undefined, 0);
+        const u = state.party[idx];
         const regen = actionValue(setup.tables, "turnendNp", u.buffs, selfCtx(ctx, idx)).value;
         if (regen !== 0) u.np = clamp(u.np + regen, 0, MAX_NP);
+        const expiring = u.buffs.filter((b) => b.turn === 1 && b.spec.type === "delayFunction");
         u.buffs = tickTurns(u.buffs);
-        u.cooldowns = u.cooldowns.map((c) => Math.max(c - 1, 0));
+        for (const b of expiring) runTrigger(ctx, idx, b, undefined, 0);
+        state.party[idx].cooldowns = state.party[idx].cooldowns.map((c) => Math.max(c - 1, 0));
     });
     for (const e of state.enemies) e.buffs = tickTurns(e.buffs);
     state.mcCooldowns = state.mcCooldowns.map((c) => Math.max(c - 1, 0));
     state.turn += 1;
     if (waveCleared) {
         state.wave += 1;
-        state.enemies = spawnWave(setup.waves, state.wave, ctx.warnings);
+        spawnWave(setup, state, state.wave);
     }
 }
 
@@ -250,8 +295,11 @@ function runFunc(
     vals: Svals,
     sel: { ally?: number; enemy?: number },
     np?: NpResult,
+    depth = 0,
 ) {
     if (IGNORED_FUNCS.has(func.type)) return;
+    // 只在特定場地／活動關卡生效的效果
+    if (func.questTraits.length > 0 && !func.questTraits.some((t) => ctx.field.includes(t))) return;
     const unit = caster ?? undefined;
     const rate = Math.abs(sval(vals, "Rate") ?? 1000);
     if (rate < 1000) ctx.warnings.push({ code: "chance", funcType: func.type, rate, unit });
@@ -264,14 +312,19 @@ function runFunc(
 
     if (DAMAGE_FUNCS.has(func.type)) {
         if (caster === null || !np) return;
+        const enemyTargets = targets.flatMap((t) => (t.side === "enemy" ? [t.idx] : []));
+        const main = enemyTargets[0];
+        if (main === undefined) return;
+        fireTriggers(ctx, caster, "attackBeforeFunction", attackCtx(ctx, caster, main), main, depth);
         // 次數型 buff 一發寶具只扣一次（全體寶具打完所有敵人才扣）
         const used = new Set<ActiveBuff>();
-        for (const t of targets) {
-            if (t.side !== "enemy") continue;
-            const r = attack(ctx, caster, t.idx, func, vals);
+        for (const idx of enemyTargets) {
+            const r = attack(ctx, caster, idx, func, vals);
             np.targets.push(r.result);
             for (const b of r.used) used.add(b);
+            fireTriggers(ctx, caster, "attackAfterFunction", attackCtx(ctx, caster, idx), idx, depth);
         }
+        fireTriggers(ctx, caster, "attackAfterFunctionMainOnly", attackCtx(ctx, caster, main), main, depth);
         const actor = ctx.state.party[caster];
         actor.buffs = consumeCounts(actor.buffs, used);
         np.refund = np.targets.reduce((s, r) => s + r.refund, 0);
@@ -289,7 +342,7 @@ function runFunc(
             }
             for (const t of targets) {
                 const holder = t.side === "ally" ? ctx.state.party[t.idx] : ctx.state.enemies[t.idx];
-                holder.buffs.push({ spec, value, turn: sval(vals, "Turn") ?? -1, count: sval(vals, "Count") ?? -1 });
+                holder.buffs.push({ spec, vals, value, turn: sval(vals, "Turn") ?? -1, count: sval(vals, "Count") ?? -1 });
             }
             return;
         }
@@ -318,7 +371,7 @@ function isBuffModelled(ctx: Ctx, type: string): boolean {
     const tables = ctx.setup.tables;
     if (modelledCache?.tables !== tables) {
         // 不屬於任何 action、由引擎直接判斷的 buff
-        const set = new Set<string>(["addIndividuality", "pierceDefence"]);
+        const set = new Set<string>(["addIndividuality", "pierceDefence", ...TRIGGER_BUFF_TYPES]);
         for (const name of USED_ACTIONS) {
             const a = tables.buffActions[name];
             if (a) for (const t of [...a.plusTypes, ...a.minusTypes]) set.add(t);
@@ -412,11 +465,11 @@ function attack(
     const card = spec.np.card;
     const cardTraits = [CARD_TRAIT[card], ...spec.np.traits];
 
-    const actorTraits = effectiveTraits(spec.traits, actor.buffs, cardTraits);
+    const actorTraits = effectiveTraits(spec.traits, actor.buffs, [...cardTraits, ...ctx.field]);
     const enemyTraits = effectiveTraits(enemy.spec.traits, enemy.buffs);
-    // 防禦側 buff 的卡色條件（例如「Buster 耐性下降」）也是看進攻卡，所以兩側都帶卡片 trait
+    // 防禦側 buff 的卡色條件（例如「Buster 耐性下降」）也是看進攻卡，所以兩側都帶卡片 trait；場地特性兩側都算
     const atkCtx: TraitContext = { self: actorTraits, op: enemyTraits };
-    const defCtx: TraitContext = { self: [...enemyTraits, ...cardTraits], op: actorTraits };
+    const defCtx: TraitContext = { self: [...enemyTraits, ...cardTraits, ...ctx.field], op: actorTraits };
 
     const used: ActiveBuff[] = [];
     const usedEnemy: ActiveBuff[] = [];
@@ -440,6 +493,9 @@ function attack(
     }
     if (func.type === "damageNpStateIndividualFix" && target !== undefined && enemy.buffs.some((b) => b.spec.traits.includes(target))) {
         superEffective = correction;
+    }
+    if (func.type === "damageNpIndividualSum") {
+        superEffective = individualSumCorrection(vals, target === 0 ? { traits: spec.traits, buffs: actor.buffs } : { traits: enemy.spec.traits, buffs: enemy.buffs });
     }
 
     const damage = calcDamage({
@@ -485,13 +541,74 @@ function attack(
     addNp(actor, refund);
     enemy.buffs = consumeCounts(enemy.buffs, usedEnemy);
 
-    return { result: { enemy: enemyIdx, damage, hpBefore, hpAfter: hp, killed: hp <= 0, refund }, used };
+    return { result: { enemy: enemyIdx, uid: enemy.uid, damage, hpBefore, hpAfter: hp, killed: hp <= 0, refund }, used };
+}
+
+/**
+ * damageNpIndividualSum 的特攻倍率（參數意義由技能說明文字推得，待實測）：
+ * 數 TargetList 的 trait 出現幾次（本身特性＋身上 buff 的 trait＋addIndividuality），Target 0 = 數自己、1 = 數目標；
+ * 0 個 → 無特攻；否則 Value2 + Correction × min(數量, ParamAddMaxCount)（上限 0 = 不限）。
+ * 例：宮本武藏 Value2 1500、Correction 0 =「有 Alterego / Moon Cancer 就 1.5 倍」；查理曼 Value2 1000、Correction 100、上限 12。
+ */
+function individualSumCorrection(vals: Svals, holder: { traits: readonly number[]; buffs: readonly ActiveBuff[] }): number {
+    const listRaw = vals.TargetList;
+    const list = Array.isArray(listRaw) ? listRaw : [];
+    let n = holder.traits.filter((t) => list.includes(t)).length;
+    for (const b of holder.buffs) {
+        if (b.spec.traits.some((t) => list.includes(t))) n += 1;
+        else if (b.spec.type === "addIndividuality" && list.includes(b.value)) n += 1;
+    }
+    const max = sval(vals, "ParamAddMaxCount") ?? 0;
+    if (max > 0) n = Math.min(n, max);
+    if (n === 0) return 1000;
+    return (sval(vals, "Value2") ?? 1000) + (sval(vals, "Correction") ?? 0) * n;
+}
+
+// ── 觸發型 buff ───────────────────────────────────────────
+
+/** 觸發持有者身上所有符合條件的某類觸發型 buff；有次數的每觸發一次扣一次 */
+function fireTriggers(ctx: Ctx, holder: number, type: string, traits: TraitContext, enemy: number | undefined, depth: number) {
+    const u = ctx.state.party[holder];
+    // 複製一份：觸發的技能可能再掛新 buff
+    for (const b of [...u.buffs]) {
+        if (b.spec.type !== type || b.count === 0 || !buffApplies(b, traits)) continue;
+        runTrigger(ctx, holder, b, enemy, depth);
+        if (b.count > 0) b.count -= 1;
+    }
+    ctx.state.party[holder].buffs = ctx.state.party[holder].buffs.filter((b) => b.count !== 0);
+}
+
+function runTrigger(ctx: Ctx, holder: number, b: ActiveBuff, enemy: number | undefined, depth: number) {
+    if (depth >= MAX_TRIGGER_DEPTH) return;
+    const skillId = sval(b.vals, "Value");
+    const level = sval(b.vals, "Value2") ?? 1;
+    const useRate = sval(b.vals, "UseRate");
+    if (useRate !== undefined && useRate < 1000) ctx.warnings.push({ code: "chance", funcType: b.spec.type, rate: useRate, unit: holder });
+    const skill = skillId !== undefined ? ctx.setup.triggers?.get(skillId) : undefined;
+    if (!skill || skillId === undefined) {
+        ctx.warnings.push({ code: "triggerMissing", buffType: b.spec.type, skillId: skillId ?? 0, unit: holder });
+        return;
+    }
+    for (const f of skill.funcs) {
+        const vals = f.svalsByLevel[Math.min(Math.max(level, 1), f.svalsByLevel.length) - 1] ?? {};
+        runFunc(ctx, holder, f.func, vals, { ally: holder, enemy }, undefined, depth + 1);
+    }
+}
+
+/** 寶具攻擊當下的 trait 條件（給觸發型 buff 判斷卡色等條件） */
+function attackCtx(ctx: Ctx, caster: number, enemyIdx: number): TraitContext {
+    const spec = ctx.setup.party[caster];
+    const enemy = ctx.state.enemies[enemyIdx];
+    return {
+        self: effectiveTraits(spec.traits, ctx.state.party[caster].buffs, [CARD_TRAIT[spec.np.card], ...spec.np.traits, ...ctx.field]),
+        op: enemy ? effectiveTraits(enemy.spec.traits, enemy.buffs) : [],
+    };
 }
 
 // ── 小工具 ────────────────────────────────────────────────
 
 function selfCtx(ctx: Ctx, idx: number): TraitContext {
-    const traits = effectiveTraits(ctx.setup.party[idx].traits, ctx.state.party[idx].buffs);
+    const traits = effectiveTraits(ctx.setup.party[idx].traits, ctx.state.party[idx].buffs, ctx.field);
     return { self: traits, op: [] };
 }
 

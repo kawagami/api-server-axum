@@ -12,6 +12,7 @@ import type {
     GameTables,
     MysticCodeSpec,
     SkillAction,
+    TriggerSkill,
     TurnPlan,
     UnitSpec,
 } from "./_engine/types";
@@ -20,7 +21,9 @@ import type { RawEquip, RawQuestPhase, RawServant } from "./_atlas/types";
 
 export const SLOT_COUNT = 3;
 export const MAX_WAVES = 3;
-export const MAX_ENEMIES_PER_WAVE = 3;
+/** 每波上限：前 3 隻上場，其餘是後排（FGO 一波最多 6 隻） */
+export const MAX_ENEMIES_PER_WAVE = 6;
+export const FIELD_SIZE = 3;
 
 // ── 敵人手動輸入用的選項（trait id 取自 Atlas 台服資料） ─────────────
 
@@ -101,6 +104,18 @@ export const COMMON_TRAITS = [
     { key: "threatToHumanity", id: 1172 },
 ] as const;
 
+/** 場地（funcquestTvals 與部分 buff 條件會看），key 對應 i18n `FgoPlanner.fieldName.*` */
+export const FIELDS = [
+    { key: "sunlight", id: 2038 },
+    { key: "shore", id: 2039 },
+    { key: "city", id: 2392 },
+    { key: "forest", id: 2073 },
+    { key: "burning", id: 2121 },
+    { key: "darkness", id: 2884 },
+    { key: "imaginarySpace", id: 2730 },
+    { key: "air", id: 2878 },
+] as const;
+
 // ── 畫面狀態 ─────────────────────────────────────────────
 
 export interface SlotConfig {
@@ -142,7 +157,7 @@ export interface QuestInfo {
     name: string;
     /** 敵人資料來源；台服 free 本沒有敵人資料時會退回日服 */
     region: "TW" | "JP";
-    /** 敵人超過 3 隻、只匯入前 3 隻的波次（0-based） */
+    /** 敵人超過上限、只匯入前 MAX_ENEMIES_PER_WAVE 隻的波次（0-based） */
     truncated: number[];
 }
 
@@ -151,6 +166,8 @@ export interface PlannerState {
     mc: { id: number; level: number } | null;
     waves: EnemyInput[][];
     quest: QuestInfo | null;
+    /** 關卡特性：場地＋匯入關卡帶來的活動旗標等 */
+    field: number[];
     /** 回合計畫，unit / ally / nps 都是「格子 index」 */
     turns: TurnPlan[];
 }
@@ -180,6 +197,7 @@ export function emptyPlanner(): PlannerState {
         mc: null,
         waves: [[defaultEnemy()], [defaultEnemy()], [defaultEnemy()]],
         quest: null,
+        field: [],
         turns: [{ skills: [], nps: [] }],
     };
 }
@@ -214,8 +232,8 @@ export function toEnemySpec(e: EnemyInput): EnemySpec {
 }
 
 /**
- * 關卡（Atlas quest phase）→ 敵人輸入。每波依 deckId 排序、只取正規敵人，超過 3 隻只留前 3 隻
- * （場上同時最多 3 隻，後排遞補未模擬）。traits 全部保留，特攻判定才會準。
+ * 關卡（Atlas quest phase）→ 敵人輸入。每波依 deckId 排序、只取正規敵人（前 3 隻上場、其餘是後排），
+ * 超過 MAX_ENEMIES_PER_WAVE 隻才截斷。traits 全部保留，特攻判定才會準。
  */
 export function questToWaves(q: RawQuestPhase): { waves: EnemyInput[][]; truncated: number[] } {
     const truncated: number[] = [];
@@ -324,6 +342,8 @@ export function parsePlanner(raw: string | null): PlannerState | null {
         };
     }
 
+    if (Array.isArray(d.field)) base.field = d.field.filter(isInt).slice(0, MAX_TRAITS);
+
     if (Array.isArray(d.turns) && d.turns.length > 0) {
         const slotIdx = (v: unknown) => (isInt(v) && v >= 0 && v < SLOT_COUNT ? v : undefined);
         base.turns = d.turns.slice(0, 20).map((t: Record<string, unknown>) => ({
@@ -367,6 +387,8 @@ export function runPlanner(input: {
     waves: EnemySpec[][];
     turns: TurnPlan[];
     tables: GameTables;
+    fieldTraits?: readonly number[];
+    triggers?: ReadonlyMap<number, TriggerSkill>;
 }): PlannerRun {
     const partyToSlot: number[] = [];
     const party: UnitSpec[] = [];
@@ -382,7 +404,7 @@ export function runPlanner(input: {
     };
 
     const waves = input.waves.filter((w) => w.length > 0);
-    const setup = { party, mysticCode: input.mysticCode, waves, tables: input.tables };
+    const setup = { party, mysticCode: input.mysticCode, waves, tables: input.tables, fieldTraits: input.fieldTraits, triggers: input.triggers };
     const init = initBattle(setup);
     let state = init.state;
     const turns: TurnRun[] = [];

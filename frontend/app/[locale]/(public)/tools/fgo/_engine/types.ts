@@ -31,6 +31,8 @@ export interface FuncSpec {
     target: string;
     /** 只作用於帶有這些 trait 的目標（Atlas functvals），空 = 不限 */
     targetTraits: readonly number[];
+    /** 只在帶有其中任一特性的關卡生效（Atlas funcquestTvals：場地、活動關卡），空 = 不限 */
+    questTraits: readonly number[];
     buff?: BuffSpec;
 }
 
@@ -117,17 +119,30 @@ export interface GameTables {
     buffActions: Readonly<Record<string, BuffAction>>;
 }
 
+/** 被觸發型 buff 叫起來的技能（buff 的 svals Value = skill id、Value2 = 等級） */
+export interface TriggerSkill {
+    id: number;
+    funcs: readonly { func: FuncSpec; svalsByLevel: readonly Svals[] }[];
+}
+
 export interface BattleSetup {
     party: readonly UnitSpec[];
     mysticCode?: MysticCodeSpec;
+    /** 每波敵人：前 3 隻上場，其餘依序在場上有空位時遞補 */
     waves: readonly (readonly EnemySpec[])[];
     tables: GameTables;
+    /** 關卡特性（場地、活動關卡旗標），給 funcquestTvals 與 buff 條件判斷 */
+    fieldTraits?: readonly number[];
+    /** 觸發型 buff 用到的技能，沒抓到的會發警告 */
+    triggers?: ReadonlyMap<number, TriggerSkill>;
 }
 
 // ── 執行期狀態 ─────────────────────────────────────────────
 
 export interface ActiveBuff {
     spec: BuffSpec;
+    /** 掛上時的完整參數（觸發型 buff 要讀 Value2 / UseRate） */
+    vals: Svals;
     value: number;
     /** 剩餘回合，-1 = 永久 */
     turn: number;
@@ -142,6 +157,8 @@ export interface UnitState {
 }
 
 export interface EnemyState {
+    /** 在整場戰鬥中唯一（波次 × 100 + 該波內順序），後排遞補後 index 會被重用，統計要看這個 */
+    uid: number;
     spec: EnemySpec;
     hp: number;
     buffs: ActiveBuff[];
@@ -154,7 +171,10 @@ export interface BattleState {
     wave: number;
     party: UnitState[];
     mcCooldowns: number[];
+    /** 場上 3 格（死掉的留著，直到有後排遞補） */
     enemies: EnemyState[];
+    /** 本波尚未上場的後排 */
+    reserve: { uid: number; spec: EnemySpec }[];
 }
 
 // ── 回合指令與報告 ─────────────────────────────────────────
@@ -180,10 +200,11 @@ export type BattleWarning =
     | { code: "skillOnCooldown"; unit?: number; skill: number }
     | { code: "npNotReady"; unit: number }
     | { code: "npCancelled"; unit: number }
-    | { code: "waveOverflow"; wave: number; count: number };
+    | { code: "triggerMissing"; buffType: string; skillId: number; unit?: number };
 
 export interface EnemyHitResult {
     enemy: number;
+    uid: number;
     damage: number;
     hpBefore: number;
     hpAfter: number;

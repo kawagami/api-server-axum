@@ -139,6 +139,8 @@ export default function TurnCard({
                 })}
             </div>
 
+            {start.reserve.length > 0 && <p className="-mt-2 text-xs text-neutral-500">{t("reserve", { n: start.reserve.length })}</p>}
+
             {/* 我方：技能與寶具 */}
             <div className="flex flex-col gap-2">
                 {filledSlots.map((slot) => {
