@@ -10,6 +10,8 @@ interface Props {
     isUploading: boolean;
     uploadProgress: UploadProgress | null;
     uploadError: string | null;
+    /** 非錯誤的提醒（例如部分張數壓縮失敗、改傳原檔） */
+    uploadNotice: string | null;
     canUpload: boolean;
     onAddFiles: (files: File[]) => void;
     onImageChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -19,7 +21,7 @@ interface Props {
 }
 
 const UploadSection = ({
-    fileInputRef, selectedFiles, isUploading, uploadProgress, uploadError, canUpload,
+    fileInputRef, selectedFiles, isUploading, uploadProgress, uploadError, uploadNotice, canUpload,
     onAddFiles, onImageChange, onRemoveSelectedAt, onRemoveSelectedImage, onUpload,
 }: Props) => {
     const [dragOver, setDragOver] = useState(false);
@@ -94,6 +96,7 @@ const UploadSection = ({
             )}
 
             {uploadError && <p className="text-red-500 text-sm text-center mt-4">{uploadError}</p>}
+            {uploadNotice && <p className="text-amber-600 dark:text-amber-400 text-sm text-center mt-2">{uploadNotice}</p>}
 
             <div className="flex justify-center mt-4">
                 <button
@@ -106,7 +109,9 @@ const UploadSection = ({
                     disabled={isUploading || !canUpload}
                 >
                     {isUploading && <Loader2 className="w-4 h-4 animate-spin" />}
-                    {isUploading ? uploadProgressLabel(uploadProgress) : '上傳圖片'}
+                    {isUploading
+                        ? uploadProgressLabel(uploadProgress)
+                        : uploadError && selectedFiles.length ? `重試剩下的 ${selectedFiles.length} 張` : '上傳圖片'}
                 </button>
             </div>
         </div>

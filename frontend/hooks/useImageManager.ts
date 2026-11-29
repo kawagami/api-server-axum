@@ -1,8 +1,8 @@
 import { useState, useRef } from 'react';
-import { uploadImage } from '@/api/images';
 import { deleteImage } from '@/api/images';
-import { unwrapUpload, uploadErrorMessage, withUploadTimeout, type UploadProgress } from '@/libs/upload-limits';
+import { summarizeUpload, type UploadProgress } from '@/libs/upload-limits';
 import { compressAndUploadEach } from '@/libs/client-image';
+import { uploadImageFile } from '@/libs/upload-image';
 import { DEFAULT_IMAGE_COMPRESS, type ImageCompressConfig } from '@/libs/image-config';
 import type { Image } from '@/types';
 
@@ -22,6 +22,7 @@ export const useImageManager = (
     const [isUploading, setIsUploading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
     const [uploadError, setUploadError] = useState<string | null>(null);
+    const [uploadNotice, setUploadNotice] = useState<string | null>(null);
     const [copiedImage, setCopiedImage] = useState<string | null>(null);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -36,6 +37,7 @@ export const useImageManager = (
             return [...prev, ...imgs.filter(f => !seen.has(key(f)))];
         });
         setUploadError(null);
+        setUploadNotice(null);
     };
 
     const imageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -47,11 +49,13 @@ export const useImageManager = (
     const removeSelectedAt = (index: number) => {
         setSelectedFiles(prev => prev.filter((_, i) => i !== index));
         setUploadError(null);
+        setUploadNotice(null);
     };
 
     const removeSelectedImage = () => {
         setSelectedFiles([]);
         setUploadError(null);
+        setUploadNotice(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
     };
 
@@ -59,29 +63,26 @@ export const useImageManager = (
         if (!selectedFiles.length || isUploading) return;
         setIsUploading(true);
         setUploadError(null);
+        setUploadNotice(null);
         try {
-            // 一張一請求逐張上傳(邊傳邊壓下一張):part 數最少(避 WAF 誤殺)、後端單張處理遠低於 30 秒逾時
-            await compressAndUploadEach(
-                selectedFiles,
-                (file) => {
-                    const formData = new FormData();
-                    formData.append('file', file);
-                    return withUploadTimeout(unwrapUpload(uploadImage(formData)));
-                },
-                setUploadProgress,
-                (image, i) => {
+            // 一張一請求逐張上傳(邊傳邊壓下一張):part 數最少(避 WAF 誤殺)、後端單張處理遠低於 30 秒逾時。
+            // 一張失敗不中斷整批；成功的移出選取，結束後選取區只剩失敗的，再按上傳即重試那幾張
+            const report = await compressAndUploadEach(selectedFiles, {
+                upload: uploadImageFile,
+                onProgress: setUploadProgress,
+                onUploaded: (image, i) => {
                     setImages((prev) => [...prev, toManagedImage(image)]);
-                    // 已成功的移出選取，中途失敗時重按上傳只會送剩下的
                     const original = selectedFiles[i];
                     setSelectedFiles((prev) => prev.filter(f => f !== original));
                 },
-                compressConfig,
-            );
-            removeSelectedImage();
-        } catch (err) {
-            console.error('Upload error:', err);
-            setUploadError(uploadErrorMessage(err));
+                config: compressConfig,
+            });
+            const { error, notice } = summarizeUpload(report, selectedFiles.length);
+            setUploadError(error);
+            setUploadNotice(notice);
+            if (fileInputRef.current) fileInputRef.current.value = '';
         } finally {
+            // 沒有 catch：失敗都收在 report 裡，會丟出來的只剩 401 導頁，要讓它傳上去生效
             setIsUploading(false);
             setUploadProgress(null);
         }
@@ -121,6 +122,7 @@ export const useImageManager = (
         isUploading,
         uploadProgress,
         uploadError,
+        uploadNotice,
         canUpload: selectedFiles.length > 0,
         copiedImage,
         fileInputRef,

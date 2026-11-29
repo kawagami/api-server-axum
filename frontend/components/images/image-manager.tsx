@@ -14,7 +14,7 @@ type Filter = 'all' | 'active' | 'unused';
 
 export default function ImageManager({ initialImages, compressConfig }: { initialImages: Image[]; compressConfig: ImageCompressConfig }) {
     const {
-        images, deletingImage, selectedFiles, isUploading, uploadProgress, uploadError, canUpload, copiedImage,
+        images, deletingImage, selectedFiles, isUploading, uploadProgress, uploadError, uploadNotice, canUpload, copiedImage,
         fileInputRef, addFiles, imageChange, removeSelectedAt, removeSelectedImage, handleUpload, handleDelete, handleCopy,
     } = useImageManager(initialImages, compressConfig);
 
@@ -68,6 +68,7 @@ export default function ImageManager({ initialImages, compressConfig }: { initia
                 isUploading={isUploading}
                 uploadProgress={uploadProgress}
                 uploadError={uploadError}
+                uploadNotice={uploadNotice}
                 canUpload={canUpload}
                 onAddFiles={addFiles}
                 onImageChange={imageChange}

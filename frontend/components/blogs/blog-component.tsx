@@ -8,9 +8,9 @@ import rehypeHighlight from 'rehype-highlight';
 import { Loader2, Bold, Italic, Code, Link2, Heading2, Quote, List, Plus, X } from 'lucide-react';
 import 'highlight.js/styles/github-dark.css';
 import { putBlog } from '@/api/blogs';
-import { uploadImage } from '@/api/images';
-import { unwrapUpload, uploadErrorMessage, uploadProgressLabel, withUploadTimeout, type UploadProgress } from '@/libs/upload-limits';
+import { summarizeUpload, uploadProgressLabel, type UploadProgress } from '@/libs/upload-limits';
 import { compressAndUploadEach } from '@/libs/client-image';
+import { uploadImageFile } from '@/libs/upload-image';
 import { useMarkdownTextarea } from '@/hooks/useMarkdownTextarea';
 import { useBlogDraft } from './useBlogDraft';
 import TagEditorModal from './tag-editor-modal';
@@ -33,6 +33,9 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
     const [saveError, setSaveError] = useState<string | null>(null);
     const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
     const [uploadError, setUploadError] = useState<string | null>(null);
+    const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+    // 上一批失敗的原檔，給「重試」鈕重送（重送時會重新壓縮）
+    const [failedFiles, setFailedFiles] = useState<File[]>([]);
     const [showTagModal, setShowTagModal] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const previewRef = useRef<HTMLDivElement>(null);
@@ -57,30 +60,31 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
         }
     };
 
-    async function handleImageUpload(files: File | FileList | null) {
+    async function handleImageUpload(files: File | FileList | File[] | null) {
         if (!files || isUploading) return;
         const fileArray = files instanceof File ? [files] : Array.from(files);
         if (!fileArray.length) return;
         setIsUploading(true);
         setUploadError(null);
+        setUploadNotice(null);
         try {
-            // 一張一請求逐張上傳(邊傳邊壓下一張),每張完成即插入 markdown
-            await compressAndUploadEach(
-                fileArray,
-                (file) => {
-                    const formData = new FormData();
-                    formData.append('file', file);
-                    return withUploadTimeout(unwrapUpload(uploadImage(formData)));
-                },
-                setUploadProgress,
-                (image) => insertAtCursor(`![image](${image.url})\n`),
-                compressConfig,
-            );
-        } catch (err) {
-            setUploadError(uploadErrorMessage(err));
+            // 一張一請求逐張上傳(邊傳邊壓下一張),每張完成即插入 markdown。
+            // 一張失敗不中斷整批，失敗的留在 failedFiles 給重試鈕
+            const report = await compressAndUploadEach(fileArray, {
+                upload: uploadImageFile,
+                onProgress: setUploadProgress,
+                onUploaded: (image) => insertAtCursor(`![image](${image.url})\n`),
+                config: compressConfig,
+            });
+            const { error, notice } = summarizeUpload(report, fileArray.length);
+            setUploadError(error);
+            setUploadNotice(notice);
+            setFailedFiles(report.failures.map(f => f.file));
         } finally {
+            // 沒有 catch：失敗都收在 report 裡，會丟出來的只剩 401 導頁，要讓它傳上去生效
             setIsUploading(false);
             setUploadProgress(null);
+            if (fileInputRef.current) fileInputRef.current.value = '';
         }
     }
 
@@ -103,6 +107,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                 )}
                 {saveError && <p className="text-red-500 text-sm text-center mt-2">{saveError}</p>}
                 {uploadError && <p className="text-red-500 text-sm text-center mt-2">{uploadError}</p>}
+                {uploadNotice && <p className="text-amber-600 dark:text-amber-400 text-sm text-center mt-2">{uploadNotice}</p>}
                 <div className="flex flex-wrap justify-evenly items-center m-4 gap-2">
                     <button
                         onClick={handleSave}
@@ -123,6 +128,15 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                         {isUploading && <Loader2 className="w-4 h-4 animate-spin" />}
                         {isUploading ? uploadProgressLabel(uploadProgress) : '上傳圖片'}
                     </button>
+                    {failedFiles.length > 0 && !isUploading && (
+                        <button
+                            onClick={() => handleImageUpload(failedFiles)}
+                            disabled={isSaving}
+                            className="px-6 py-2 font-semibold border border-primary-600 text-primary-700 dark:text-primary-300 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-900/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            重試失敗的 {failedFiles.length} 張
+                        </button>
+                    )}
                     <input
                         ref={fileInputRef}
                         type="file"
