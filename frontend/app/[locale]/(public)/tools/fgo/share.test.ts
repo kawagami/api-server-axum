@@ -6,7 +6,7 @@ function samplePlanner() {
     const p = emptyPlanner();
     p.slots[0] = {
         svtId: 604200,
-        cfg: { level: 0, npLevel: 2, skillLevels: [10, 10, 10], appendNp: 0, appendAntiClass: 10, fou: 1000, ceId: 9400340, ceLevel: 0, ceMlb: true, support: false },
+        cfg: { level: 0, npLevel: 2, skillLevels: [10, 10, 10], appendNp: 0, appendAntiClass: 10, appendCd: 0, fou: 1000, ceId: 9400340, ceLevel: 0, ceMlb: true, support: false },
     };
     p.waves = [[{ className: "beastII", attribute: "earth", hp: 123456, tdRate: 1200, traits: [104, 201, 2019], name: "ラミアＡ", face: "https://static.atlasacademy.io/JP/Enemys/99422001.png" }]];
     p.quest = { id: 93030701, phase: 3, name: "不為人知的邊境", region: "JP", truncated: [] };

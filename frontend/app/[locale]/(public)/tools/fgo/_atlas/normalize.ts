@@ -28,7 +28,7 @@ import type {
 } from "./types";
 
 /** 附加技能在 Atlas 的 num：101 = 附加 2（魔力裝填）、102 = 附加 3（對職階攻擊適性） */
-export const APPEND_NUM = { np: 101, antiClass: 102 } as const;
+export const APPEND_NUM = { np: 101, antiClass: 102, skillCharge: 104 } as const;
 
 const CARD_CODES: Record<string, CardType> = { "1": "arts", "2": "buster", "3": "quick", arts: "arts", buster: "buster", quick: "quick" };
 
@@ -126,13 +126,15 @@ export interface UnitConfig {
     /** 附加技能等級，0 = 未開 */
     appendNp: number;
     appendAntiClass: number;
+    /** 附加 5（技能再裝填） */
+    appendCd: number;
     /** 芙芙 ATK（0..2000） */
     fou: number;
     ce?: CraftEssenceConfig;
 }
 
 export function defaultUnitConfig(svt: RawServant): UnitConfig {
-    return { level: svt.lvMax, npLevel: 1, skillLevels: [10, 10, 10], appendNp: 0, appendAntiClass: 0, fou: 1000 };
+    return { level: svt.lvMax, npLevel: 1, skillLevels: [10, 10, 10], appendNp: 0, appendAntiClass: 0, appendCd: 0, fou: 1000 };
 }
 
 export function buildUnit(svt: RawServant, cfg: UnitConfig): UnitSpec {
@@ -143,7 +145,8 @@ export function buildUnit(svt: RawServant, cfg: UnitConfig): UnitSpec {
     const passives: FuncWithVals[] = [];
     for (const p of svt.classPassive) passives.push(...funcsAtLevel(p.functions, 1));
     for (const a of svt.appendPassive) {
-        const lv = a.num === APPEND_NUM.np ? cfg.appendNp : a.num === APPEND_NUM.antiClass ? cfg.appendAntiClass : 0;
+        const lv =
+            a.num === APPEND_NUM.np ? cfg.appendNp : a.num === APPEND_NUM.antiClass ? cfg.appendAntiClass : a.num === APPEND_NUM.skillCharge ? cfg.appendCd : 0;
         if (lv > 0) passives.push(...funcsAtLevel(a.skill.functions, lv));
     }
 

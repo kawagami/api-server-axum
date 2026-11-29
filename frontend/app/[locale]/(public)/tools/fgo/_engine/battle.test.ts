@@ -71,6 +71,30 @@ describe("simulateTurn", () => {
         expect(again.report.warnings).toContainEqual({ code: "skillOnCooldown", unit: 0, skill: 0 });
     });
 
+    it("附加 5 技能再裝填：用後冷卻 -1、每技能限 1 次、總次數用完就沒了", () => {
+        const append5 = (count: number) => addState("self", "shortenSkillAfterUseSkill", { Value: 1, Count: count, Turn: -1, ShortenMaxCountEachSkill: [1, 1, 1] });
+        const noop = (cd: number) => skill([gainNp("self", 0)], cd);
+        const u = unit({ passives: [append5(1)], skills: [noop(7), noop(8), noop(5)] });
+        const s = setup([u], [[enemy(100000)]]);
+        const { state } = initBattle(s);
+        const t1 = simulateTurn(s, state, { skills: [{ kind: "skill", unit: 0, skill: 0 }, { kind: "skill", unit: 0, skill: 1 }], nps: [] });
+        // 7 → 6（再裝填）→ 回合結束 5；第二個技能時次數已用完：8 → 7
+        expect(t1.state.party[0].cooldowns).toEqual([5, 7, 0]);
+        expect(t1.state.party[0].buffs).toHaveLength(0);
+        expect(t1.report.warnings.filter((w) => w.code === "unsupportedBuff")).toEqual([]);
+
+        // 同一技能第二次不再觸發（冷卻 1 的技能：第一次 1 → 0，第二次留 1 → 回合結束 0）
+        const v = unit({ passives: [append5(3)], skills: [noop(1)] });
+        const sv = setup([v], [[enemy(100000)]]);
+        const r1 = simulateTurn(sv, initBattle(sv).state, { skills: [{ kind: "skill", unit: 0, skill: 0 }], nps: [] });
+        expect(r1.state.party[0].buffs[0].count).toBe(2);
+        const r2 = simulateTurn(sv, r1.state, { skills: [{ kind: "skill", unit: 0, skill: 0 }], nps: [] });
+        expect(r2.report.warnings).toEqual([]);
+        expect(r2.state.party[0].buffs[0].count).toBe(2);
+        // simulateTurn 不能改到輸入狀態（skillUses 要深拷貝）
+        expect(r1.state.party[0].buffs[0].skillUses).toEqual([1, 0, 0]);
+    });
+
     it("Arts 寶具 NP 回收含 overkill，敵方 tdRate 生效", () => {
         const artsNp = {
             ...unit().np,

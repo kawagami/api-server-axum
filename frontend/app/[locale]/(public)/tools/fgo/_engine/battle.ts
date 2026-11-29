@@ -177,7 +177,7 @@ function refillField(state: BattleState) {
 }
 
 function cloneState(s: BattleState): BattleState {
-    const cloneBuffs = (bs: ActiveBuff[]) => bs.map((b) => ({ ...b }));
+    const cloneBuffs = (bs: ActiveBuff[]) => bs.map((b) => (b.skillUses ? { ...b, skillUses: [...b.skillUses] } : { ...b }));
     return {
         turn: s.turn,
         wave: s.wave,
@@ -212,6 +212,7 @@ export function simulateTurn(
         cds[action.skill] = skill.cooldown;
         const sel = { ally: action.ally, enemy: action.enemy ?? plan.enemyTarget };
         for (const fn of skill.funcs) runFunc(ctx, unit ?? null, fn.func, fn.vals, sel);
+        if (unit !== undefined) shortenAfterUse(state, unit, action.skill);
     }
 
     const nps = resolveNpPhase(ctx, plan);
@@ -222,6 +223,27 @@ export function simulateTurn(
         state,
         report: { nps, npAfter: state.party.map((u) => u.np), waveCleared, warnings: ctx.warnings },
     };
+}
+
+/**
+ * 「技能使用後，該技能冷卻減少」（`shortenSkillAfterUseSkill`，附加 5「技能再裝填」）：
+ * 技能效果結算完才縮短；`ShortenMaxCountEachSkill[i]` = 第 i 個技能最多觸發幾次，
+ * 已達上限的技能不觸發、也不扣 buff 次數（假設）。魔術禮裝的技能不算。
+ */
+function shortenAfterUse(state: BattleState, unit: number, skill: number) {
+    const u = state.party[unit];
+    const used: ActiveBuff[] = [];
+    for (const b of u.buffs) {
+        if (b.spec.type !== "shortenSkillAfterUseSkill" || b.count === 0) continue;
+        const max = b.vals.ShortenMaxCountEachSkill;
+        const limit = Array.isArray(max) ? (max[skill] ?? 0) : Infinity;
+        const uses = (b.skillUses ??= [0, 0, 0]);
+        if ((uses[skill] ?? 0) >= limit) continue;
+        uses[skill] = (uses[skill] ?? 0) + 1;
+        u.cooldowns[skill] = Math.max(u.cooldowns[skill] - (sval(b.vals, "Value") ?? 0), 0);
+        used.push(b);
+    }
+    if (used.length > 0) u.buffs = consumeCounts(u.buffs, used);
 }
 
 function resolveNpPhase(ctx: Ctx, plan: TurnPlan): NpResult[] {
@@ -371,7 +393,7 @@ function isBuffModelled(ctx: Ctx, type: string): boolean {
     const tables = ctx.setup.tables;
     if (modelledCache?.tables !== tables) {
         // 不屬於任何 action、由引擎直接判斷的 buff
-        const set = new Set<string>(["addIndividuality", "pierceDefence", ...TRIGGER_BUFF_TYPES]);
+        const set = new Set<string>(["addIndividuality", "pierceDefence", "shortenSkillAfterUseSkill", ...TRIGGER_BUFF_TYPES]);
         for (const name of USED_ACTIONS) {
             const a = tables.buffActions[name];
             if (a) for (const t of [...a.plusTypes, ...a.minusTypes]) set.add(t);

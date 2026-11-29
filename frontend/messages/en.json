@@ -1182,6 +1182,7 @@
     "skill": "Skill {n}",
     "appendNp": "Append 2 (Mana Loading)",
     "appendAntiClass": "Append 3 (anti-class)",
+    "appendCd": "Append 5 (skill recharge)",
     "off": "Off",
     "fou": "Fou ATK",
     "ce": "Craft Essence",

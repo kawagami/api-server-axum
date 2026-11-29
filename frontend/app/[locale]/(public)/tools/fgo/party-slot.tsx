@@ -147,6 +147,7 @@ export default function PartySlot({
             <div className="grid grid-cols-2 gap-2">
                 <NumSelect label={t("appendNp")} value={cfg.appendNp} min={0} max={10} zeroLabel={t("off")} onChange={(appendNp) => set({ appendNp })} />
                 <NumSelect label={t("appendAntiClass")} value={cfg.appendAntiClass} min={0} max={10} zeroLabel={t("off")} onChange={(appendAntiClass) => set({ appendAntiClass })} />
+                <NumSelect label={t("appendCd")} value={cfg.appendCd} min={0} max={10} zeroLabel={t("off")} onChange={(appendCd) => set({ appendCd })} />
             </div>
 
             <div className="flex flex-col gap-2 border-t border-neutral-200 pt-3 dark:border-neutral-700">

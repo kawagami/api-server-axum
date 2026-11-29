@@ -97,7 +97,7 @@ describe("parsePlanner", () => {
         const p = emptyPlanner();
         p.slots[1] = {
             svtId: 100100,
-            cfg: { level: 0, npLevel: 5, skillLevels: [10, 9, 8], appendNp: 10, appendAntiClass: 0, fou: 2000, ceId: 9400340, ceLevel: 0, ceMlb: true, support: true },
+            cfg: { level: 0, npLevel: 5, skillLevels: [10, 9, 8], appendNp: 10, appendAntiClass: 0, appendCd: 0, fou: 2000, ceId: 9400340, ceLevel: 0, ceMlb: true, support: true },
         };
         p.mc = { id: 210, level: 10 };
         p.turns = [{ skills: [{ kind: "skill", unit: 1, skill: 2, ally: 1 }, { kind: "mc", skill: 0 }], nps: [1], enemyTarget: 2 }];

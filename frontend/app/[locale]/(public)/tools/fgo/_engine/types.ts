@@ -148,6 +148,8 @@ export interface ActiveBuff {
     turn: number;
     /** 剩餘次數，-1 = 無限 */
     count: number;
+    /** 每個技能各觸發過幾次（`shortenSkillAfterUseSkill` 用，例：附加 5 每個技能限 1 次） */
+    skillUses?: number[];
 }
 
 export interface UnitState {

@@ -125,6 +125,8 @@ export interface SlotConfig {
     skillLevels: [number, number, number];
     appendNp: number;
     appendAntiClass: number;
+    /** 附加 5（技能再裝填）；舊存檔沒有這欄，parse 時補 0 */
+    appendCd: number;
     fou: number;
     ceId: number | null;
     /** 0 = 該禮裝的最高等級 */
@@ -181,6 +183,7 @@ export function defaultSlotConfig(): SlotConfig {
         skillLevels: [10, 10, 10],
         appendNp: 0,
         appendAntiClass: 0,
+        appendCd: 0,
         fou: 1000,
         ceId: null,
         ceLevel: 0,
@@ -211,6 +214,7 @@ export function toUnitConfig(cfg: SlotConfig, svt: Pick<RawServant, "lvMax">, ce
         skillLevels: cfg.skillLevels,
         appendNp: cfg.appendNp,
         appendAntiClass: cfg.appendAntiClass,
+        appendCd: cfg.appendCd,
         fou: cfg.fou,
         ce: ce && cfg.ceId === ce.id ? { equip: ce, level: cfg.ceLevel || ce.lvMax, mlb: cfg.ceMlb } : undefined,
     };
@@ -313,6 +317,7 @@ export function parsePlanner(raw: string | null): PlannerState | null {
                 skillLevels: [0, 1, 2].map((k) => intIn(skills[k], 1, 10, 10)) as [number, number, number],
                 appendNp: intIn(c.appendNp, 0, 10, 0),
                 appendAntiClass: intIn(c.appendAntiClass, 0, 10, 0),
+                appendCd: intIn(c.appendCd, 0, 10, 0),
                 fou: intIn(c.fou, 0, 2000, 1000),
                 ceId: isInt(c.ceId) ? c.ceId : null,
                 ceLevel: intIn(c.ceLevel, 0, 100, 0),
