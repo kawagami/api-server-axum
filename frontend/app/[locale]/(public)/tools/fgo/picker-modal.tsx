@@ -116,19 +116,23 @@ export default function PickerModal({
                 <input type="checkbox" checked={includeJp} onChange={(e) => toggleJp(e.target.checked)} className="accent-primary-600" />
                 {t("includeJp")}
             </label>
-            <div className="flex flex-wrap gap-1.5">
-                {withClassFilter && (
-                    <>
-                        <button type="button" className={chip(cls === null)} onClick={() => setCls(null)}>
-                            {t("allClasses")}
+            {/* 職階一排、星數一排，各自有「全部」；allClasses 三語都是通用的「全部」，兩排共用 */}
+            {withClassFilter && (
+                <div className="flex flex-wrap gap-1.5">
+                    <button type="button" className={chip(cls === null)} onClick={() => setCls(null)}>
+                        {t("allClasses")}
+                    </button>
+                    {ENEMY_CLASSES.map((c) => (
+                        <button key={c} type="button" className={chip(cls === c)} onClick={() => setCls(cls === c ? null : c)}>
+                            {CLASS_LABEL[c]}
                         </button>
-                        {ENEMY_CLASSES.map((c) => (
-                            <button key={c} type="button" className={chip(cls === c)} onClick={() => setCls(cls === c ? null : c)}>
-                                {CLASS_LABEL[c]}
-                            </button>
-                        ))}
-                    </>
-                )}
+                    ))}
+                </div>
+            )}
+            <div className="flex flex-wrap gap-1.5">
+                <button type="button" className={chip(rarity === null)} onClick={() => setRarity(null)}>
+                    {t("allClasses")}
+                </button>
                 {[5, 4, 3, 2, 1].map((r) => (
                     <button key={r} type="button" className={chip(rarity === r)} onClick={() => setRarity(rarity === r ? null : r)}>
                         {t("rarity", { n: r })}
