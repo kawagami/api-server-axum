@@ -18,6 +18,7 @@ import { useFgoData } from "./useFgoData";
 import {
     defaultSlotConfig,
     emptyPlanner,
+    FRONT_SLOTS,
     parsePlanner,
     runPlanner,
     STORAGE_KEY,
@@ -170,7 +171,7 @@ export default function FgoPlanner() {
             // 這格的技能與寶具指令一併拿掉
             turns: p.turns.map((tp) => ({
                 ...tp,
-                skills: tp.skills.filter((a) => !(a.kind === "skill" && a.unit === slot) && a.ally !== slot),
+                skills: tp.skills.filter((a) => !(a.kind === "skill" && a.unit === slot) && a.ally !== slot && a.swap?.out !== slot && a.swap?.in !== slot),
                 nps: tp.nps.filter((n) => n !== slot),
             })),
         }));
@@ -221,6 +222,23 @@ export default function FgoPlanner() {
         );
     }
 
+    const renderSlot = (i: number) => {
+        const slot = planner.slots[i];
+        return (
+            <PartySlot
+                key={i}
+                index={i}
+                slot={slot}
+                servant={slot ? data.servants[slot.svtId] : undefined}
+                equip={slot && slot.cfg.ceId !== null ? data.equips[slot.cfg.ceId] : undefined}
+                unit={units[i]}
+                onPickServant={() => setPicker({ kind: "servant", slot: i })}
+                onPickCe={() => setPicker({ kind: "ce", slot: i })}
+                onChange={(cfg) => setSlotCfg(i, cfg)}
+                onClear={() => clearSlot(i)}
+            />
+        );
+    };
     const visibleTurns = run?.turns.length ?? 0;
     const sectionTitle = "text-lg font-semibold text-neutral-800 dark:text-neutral-100";
 
@@ -240,22 +258,12 @@ export default function FgoPlanner() {
                         </button>
                     </div>
                 </div>
-                <div className="grid gap-4 md:grid-cols-3">
-                    {planner.slots.map((slot, i) => (
-                        <PartySlot
-                            key={i}
-                            index={i}
-                            slot={slot}
-                            servant={slot ? data.servants[slot.svtId] : undefined}
-                            equip={slot && slot.cfg.ceId !== null ? data.equips[slot.cfg.ceId] : undefined}
-                            unit={units[i]}
-                            onPickServant={() => setPicker({ kind: "servant", slot: i })}
-                            onPickCe={() => setPicker({ kind: "ce", slot: i })}
-                            onChange={(cfg) => setSlotCfg(i, cfg)}
-                            onClear={() => clearSlot(i)}
-                        />
-                    ))}
-                </div>
+                <div className="grid gap-4 md:grid-cols-3">{planner.slots.slice(0, FRONT_SLOTS).map((_, i) => renderSlot(i))}</div>
+                <details className="flex flex-col gap-3" open={planner.slots.slice(FRONT_SLOTS).some(Boolean)}>
+                    <summary className="cursor-pointer text-sm font-medium text-neutral-700 dark:text-neutral-200">{t("backline")}</summary>
+                    <p className="mt-1 text-xs text-neutral-500">{t("backlineHint")}</p>
+                    <div className="mt-3 grid gap-4 md:grid-cols-3">{planner.slots.slice(FRONT_SLOTS).map((_, k) => renderSlot(FRONT_SLOTS + k))}</div>
+                </details>
                 <div className="flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 shadow-lg dark:bg-neutral-800">
                     <label className="flex min-w-48 flex-1 flex-col gap-0.5 text-xs text-neutral-600 dark:text-neutral-300">
                         {t("mysticCode")}

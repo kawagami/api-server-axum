@@ -134,3 +134,20 @@ describe("npPercent", () => {
         expect(npPercent(926)).toBe("9.2");
     });
 });
+
+describe("換人與 6 格", () => {
+    it("舊的 3 格存檔補成 6 格；swap 指令讀回來", () => {
+        const raw = JSON.stringify({
+            slots: [{ svtId: 1 }, null, { svtId: 2 }],
+            turns: [{ skills: [{ kind: "mc", skill: 2, swap: { out: 0, in: 3 } }, { kind: "mc", skill: 1, swap: { out: 9, in: 3 } }], nps: [3] }],
+        });
+        const p = parsePlanner(raw)!;
+        expect(p.slots).toHaveLength(6);
+        expect(p.slots[2]?.svtId).toBe(2);
+        expect(p.turns[0].skills).toEqual([
+            { kind: "mc", skill: 2, ally: undefined, enemy: undefined, swap: { out: 0, in: 3 } },
+            { kind: "mc", skill: 1, ally: undefined, enemy: undefined },
+        ]);
+        expect(p.turns[0].nps).toEqual([3]);
+    });
+});

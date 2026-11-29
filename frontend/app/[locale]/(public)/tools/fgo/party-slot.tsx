@@ -6,7 +6,7 @@ import { cn } from "@/libs/cn";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import AtlasImg from "./atlas-img";
 import JpBadge from "./jp-badge";
-import { CLASS_LABEL, type SlotConfig, type SlotState } from "./planner-model";
+import { CLASS_LABEL, FRONT_SLOTS, type SlotConfig, type SlotState } from "./planner-model";
 import type { RawEquip, RawServant } from "./_atlas/types";
 import type { UnitSpec } from "./_engine/types";
 
@@ -69,6 +69,7 @@ export default function PartySlot({
     onClear: () => void;
 }) {
     const t = useTranslations("FgoPlanner");
+    const slotLabel = index < FRONT_SLOTS ? t("slot", { n: index + 1 }) : t("slotBack", { n: index - FRONT_SLOTS + 1 });
     const card = "flex flex-col gap-3 rounded-lg bg-white p-4 shadow-lg dark:bg-neutral-800";
 
     if (!slot) {
@@ -80,7 +81,7 @@ export default function PartySlot({
             >
                 <Plus size={28} />
                 <span className="text-sm">{t("pickServant")}</span>
-                <span className="text-xs">{t("slot", { n: index + 1 })}</span>
+                <span className="text-xs">{slotLabel}</span>
             </button>
         );
     }
@@ -98,7 +99,7 @@ export default function PartySlot({
     const face = unit?.face;
 
     return (
-        <section className={card} aria-label={t("slot", { n: index + 1 })}>
+        <section className={card} aria-label={slotLabel}>
             <div className="flex items-start gap-3">
                 <button type="button" onClick={onPickServant} title={t("change")} className="shrink-0">
                     <AtlasImg src={face} alt={servant.name} size={56} />

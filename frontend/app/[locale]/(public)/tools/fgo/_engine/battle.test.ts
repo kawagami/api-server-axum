@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyzeTurn } from "./analyze";
-import { initBattle, simulateTurn } from "./battle";
+import { initBattle, previewSkills, simulateTurn } from "./battle";
 import { TRAIT } from "./constants";
 import { addState, buff, buffSpec, enemy, func, npFunc, TABLES, unit } from "./test-fixtures";
 import type { BattleSetup, SkillSpec, UnitSpec } from "./types";
@@ -306,5 +306,87 @@ describe("P3：後排、場地、觸發、數量特攻", () => {
         const { report } = simulateTurn(s, state, { skills: [], nps: [0] }, 1000);
         // 2 層毒：1000 + 150 × 2 = 1.3 倍
         expect(report.nps[0].targets.map((t) => t.damage)).toEqual([17940, 13800]);
+    });
+});
+
+describe("換人（Order Change）", () => {
+    const plugsuit = { id: 20, name: "mc", skills: [skill([gainNp("ptAll", 0)], 13), skill([gainNp("ptAll", 0)], 13), skill([{ func: func("replaceMember", "ptselectOneSub"), vals: { Value: 1 } }], 13)] };
+    const swap = (out: number, inn: number) => ({ kind: "mc" as const, skill: 2, swap: { out, in: inn } });
+
+    function orderSetup(party: UnitSpec[], frontline: number): BattleSetup {
+        return { party, frontline, mysticCode: plugsuit, waves: [[enemy(1e9)]], tables: TABLES };
+    }
+
+    it("開場只有前排上場；後排的被動在第一次上場時才套用、只套一次", () => {
+        const back = unit({ passives: [gainNp("self", 5000)] });
+        const s = orderSetup([unit(), unit(), unit(), back], 3);
+        const { state } = initBattle(s);
+        expect(state.field).toEqual([0, 1, 2]);
+        expect(state.party[3].np).toBe(0);
+
+        const t1 = simulateTurn(s, state, { skills: [swap(1, 3)], nps: [] });
+        expect(t1.state.field).toEqual([0, 3, 2]);
+        expect(t1.state.party[3].np).toBe(5000);
+
+        // 換回去再換上來（用另一個實例模擬冷卻已好）：被動不重套
+        const back2 = simulateTurn(s, { ...t1.state, mcCooldowns: [0, 0, 0] }, { skills: [swap(3, 1)], nps: [] });
+        const again = simulateTurn(s, { ...back2.state, mcCooldowns: [0, 0, 0] }, { skills: [swap(1, 3)], nps: [] });
+        expect(again.state.party[3].np).toBe(5000);
+    });
+
+    it("後排不能放技能與寶具；全隊效果只給場上的人", () => {
+        const buffer = unit({ skills: [skill([gainNp("ptAll", 3000)])] });
+        const s = orderSetup([buffer, unit({ passives: [gainNp("self", 10000)] })], 1);
+        const { state } = initBattle(s);
+        const r = simulateTurn(s, state, { skills: [{ kind: "skill", unit: 1, skill: 0 }, { kind: "skill", unit: 0, skill: 0 }], nps: [1] });
+        expect(r.report.warnings).toContainEqual({ code: "notOnField", unit: 1 });
+        expect(r.report.nps).toHaveLength(0);
+        expect(r.state.party[0].np).toBe(3000);
+        // 後排還沒上場，被動也還沒套用
+        expect(r.state.party[1].np).toBe(0);
+    });
+
+    it("換下場的人保留 buff；在後排時冷卻與 buff 回合數不減", () => {
+        const a = unit({ skills: [skill([addState("self", "upAtk", { Value: 200, Turn: 3, Count: -1 })], 5)] });
+        const s = orderSetup([a, unit()], 1);
+        const { state } = initBattle(s);
+        const r = simulateTurn(s, state, { skills: [{ kind: "skill", unit: 0, skill: 0 }, swap(0, 1)], nps: [] });
+        expect(r.state.field).toEqual([1]);
+        expect(r.state.party[0].cooldowns[0]).toBe(5);
+        expect(r.state.party[0].buffs[0].turn).toBe(3);
+    });
+
+    it("換人對象不合法就不換、發警告", () => {
+        const s = orderSetup([unit(), unit()], 1);
+        const { state } = initBattle(s);
+        const r = simulateTurn(s, state, { skills: [swap(1, 0)], nps: [] });
+        expect(r.report.warnings).toContainEqual({ code: "swapInvalid" });
+        expect(r.state.field).toEqual([0]);
+    });
+
+    it("換上來的人同一回合就能放寶具", () => {
+        const s = orderSetup([unit(), unit({ passives: [gainNp("self", 10000)] })], 1);
+        const { state } = initBattle(s);
+        const r = simulateTurn(s, state, { skills: [swap(0, 1)], nps: [1] }, 1000);
+        expect(r.report.nps.map((n) => n.unit)).toEqual([1]);
+    });
+});
+
+describe("previewSkills", () => {
+    it("減冷卻當回合生效：被減到 0 的技能同一回合可以再放", () => {
+        const shorten = skill([{ func: func("shortenSkill", "self"), vals: { Value: 2 } }], 8);
+        const charge = skill([gainNp("self", 1000)], 2);
+        const s = setup([unit({ skills: [shorten, charge] })]);
+        const { state } = initBattle(s);
+        const plan = { skills: [{ kind: "skill" as const, unit: 0, skill: 1 }, { kind: "skill" as const, unit: 0, skill: 0 }], nps: [] };
+        const after = previewSkills(s, state, plan);
+        // S2 冷卻 2 → S1 減 2 → 0；S1 自己也被減（目前引擎先設冷卻再結算效果）
+        expect(after.party[0].cooldowns).toEqual([6, 0, 0]);
+        expect(after.party[0].np).toBe(1000);
+        expect(state.party[0].np).toBe(0);
+
+        const again = simulateTurn(s, state, { ...plan, skills: [...plan.skills, { kind: "skill", unit: 0, skill: 1 }] });
+        expect(again.report.warnings).toEqual([]);
+        expect(again.state.party[0].np).toBe(2000);
     });
 });

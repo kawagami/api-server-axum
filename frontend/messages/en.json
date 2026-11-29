@@ -1239,6 +1239,7 @@
     "np": "NP",
     "npOrder": "NP #{n}",
     "targetAlly": "Choose skill target:",
+    "allyTargetHint": "Tap a servant's portrait to preselect the ally target; single-target skills then apply to them directly (tap again to clear)",
     "cancel": "Cancel",
     "actions": "Order",
     "noActions": "No skills selected",
@@ -1262,7 +1263,9 @@
       "skillOnCooldown": "Skill is on cooldown",
       "npNotReady": "{name} has under 100% NP; NP not used",
       "npCancelled": "No enemies left; {name}'s NP is cancelled and the gauge is kept",
-      "triggerMissing": "Couldn't load the skill for triggered effect {type}; not simulated"
+      "triggerMissing": "Couldn't load the skill for triggered effect {type}; not simulated",
+      "notOnField": "{name} is not on the field; action skipped",
+      "swapInvalid": "Invalid Order Change target (outgoing must be on field, incoming in the backline); no swap made"
     },
     "reset": "Reset all",
     "resetConfirm": "Clear the current party, enemies and turn plans?",
@@ -1306,7 +1309,13 @@
     "questFuture": "Upcoming event not yet on TW: quest and enemies come from JP data (Japanese names); TW values may differ",
     "includeJp": "Include servants/CEs not yet on TW (JP data, Japanese names)",
     "jpOnly": "JP",
-    "jpOnlyHint": "Not yet released on TW; skills and values from the current JP version"
+    "jpOnlyHint": "Not yet released on TW; skills and values from the current JP version",
+    "backline": "Backline (Order Change)",
+    "backlineHint": "Use with a Mystic Code that has Order Change (e.g. Chaldea Combat Uniform). Backline passives and CE effects apply on first entry; cooldowns and buff durations do not tick while in the backline.",
+    "slotBack": "Backline {n}",
+    "swapOut": "Swap out:",
+    "swapIn": "Swap in:",
+    "bench": "Backline"
   },
   "Error": {
     "title": "Something went wrong",

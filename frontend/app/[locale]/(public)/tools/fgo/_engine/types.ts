@@ -126,7 +126,10 @@ export interface TriggerSkill {
 }
 
 export interface BattleSetup {
+    /** 全隊：前 frontline 個開場在場上，其餘是後排（換人用） */
     party: readonly UnitSpec[];
+    /** 開場在場上的人數，預設 min(party.length, 3) */
+    frontline?: number;
     mysticCode?: MysticCodeSpec;
     /** 每波敵人：前 3 隻上場，其餘依序在場上有空位時遞補 */
     waves: readonly (readonly EnemySpec[])[];
@@ -156,6 +159,8 @@ export interface UnitState {
     np: number;
     cooldowns: number[];
     buffs: ActiveBuff[];
+    /** 上場過了（被動與禮裝效果已套用；後排第一次上場才套用） */
+    entered: boolean;
 }
 
 export interface EnemyState {
@@ -172,6 +177,8 @@ export interface BattleState {
     /** 從 0 開始；等於 waves.length 代表全部清完 */
     wave: number;
     party: UnitState[];
+    /** 場上各位置的 party index；不在這裡的是後排 */
+    field: number[];
     mcCooldowns: number[];
     /** 場上 3 格（死掉的留著，直到有後排遞補） */
     enemies: EnemyState[];
@@ -181,9 +188,15 @@ export interface BattleState {
 
 // ── 回合指令與報告 ─────────────────────────────────────────
 
+/** 換人（Order Change）：場上的 out 換成後排的 in，都是 party index */
+export interface SwapTarget {
+    out: number;
+    in: number;
+}
+
 export type SkillAction =
-    | { kind: "skill"; unit: number; skill: number; ally?: number; enemy?: number }
-    | { kind: "mc"; skill: number; ally?: number; enemy?: number };
+    | { kind: "skill"; unit: number; skill: number; ally?: number; enemy?: number; swap?: SwapTarget }
+    | { kind: "mc"; skill: number; ally?: number; enemy?: number; swap?: SwapTarget };
 
 export interface TurnPlan {
     skills: readonly SkillAction[];
@@ -202,6 +215,8 @@ export type BattleWarning =
     | { code: "skillOnCooldown"; unit?: number; skill: number }
     | { code: "npNotReady"; unit: number }
     | { code: "npCancelled"; unit: number }
+    | { code: "notOnField"; unit: number }
+    | { code: "swapInvalid" }
     | { code: "triggerMissing"; buffType: string; skillId: number; unit?: number };
 
 export interface EnemyHitResult {

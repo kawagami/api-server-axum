@@ -31,6 +31,10 @@ export default function WarningList({ warnings, partyName }: { warnings: readonl
                 return t("warn.npCancelled", { name: partyName(w.unit) });
             case "triggerMissing":
                 return t("warn.triggerMissing", { type: w.buffType });
+            case "notOnField":
+                return t("warn.notOnField", { name: partyName(w.unit) });
+            case "swapInvalid":
+                return t("warn.swapInvalid");
         }
     };
     const withUnit = (w: BattleWarning) =>

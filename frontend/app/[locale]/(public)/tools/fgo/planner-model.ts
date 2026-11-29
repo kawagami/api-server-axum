@@ -1,10 +1,10 @@
 // 周回規劃器的畫面狀態與「狀態 → 引擎輸入」轉換。純邏輯、不碰 React，可單獨測試。
 //
-// 隊伍有 3 格，可以有空格；引擎的 party 只收已填的從者，所以 UI 一律用「格子 index」，
-// 交給引擎前才轉成 party index，結果再轉回來。
+// 隊伍有 6 格（0..2 前排、3..5 後排＝換人用），可以有空格；引擎的 party 只收已填的從者，
+// 所以 UI 一律用「格子 index」，交給引擎前才轉成 party index，結果再轉回來。
 
 import { analyzeTurn, type TurnAnalysis } from "./_engine/analyze";
-import { initBattle } from "./_engine/battle";
+import { initBattle, previewSkills } from "./_engine/battle";
 import type {
     BattleState,
     BattleWarning,
@@ -12,6 +12,7 @@ import type {
     GameTables,
     MysticCodeSpec,
     SkillAction,
+    SwapTarget,
     TriggerSkill,
     TurnPlan,
     UnitSpec,
@@ -19,7 +20,9 @@ import type {
 import type { UnitConfig } from "./_atlas/normalize";
 import type { RawEquip, RawQuestPhase, RawServant } from "./_atlas/types";
 
-export const SLOT_COUNT = 3;
+export const SLOT_COUNT = 6;
+/** 前 3 格開場在場上，其餘是後排 */
+export const FRONT_SLOTS = 3;
 export const MAX_WAVES = 3;
 /** 每波上限：前 3 隻上場，其餘是後排（FGO 一波最多 6 隻） */
 export const MAX_ENEMIES_PER_WAVE = 6;
@@ -198,7 +201,7 @@ export function defaultEnemy(): EnemyInput {
 
 export function emptyPlanner(): PlannerState {
     return {
-        slots: [null, null, null],
+        slots: Array.from({ length: SLOT_COUNT }, () => null),
         mc: null,
         waves: [[defaultEnemy()], [defaultEnemy()], [defaultEnemy()]],
         quest: null,
@@ -354,15 +357,23 @@ export function parsePlanner(raw: string | null): PlannerState | null {
 
     if (Array.isArray(d.turns) && d.turns.length > 0) {
         const slotIdx = (v: unknown) => (isInt(v) && v >= 0 && v < SLOT_COUNT ? v : undefined);
+        const parseSwap = (v: unknown): SwapTarget | undefined => {
+            const s = v as Record<string, unknown> | null | undefined;
+            const out = slotIdx(s?.out);
+            const inn = slotIdx(s?.in);
+            return out !== undefined && inn !== undefined && out !== inn ? { out, in: inn } : undefined;
+        };
         base.turns = d.turns.slice(0, 20).map((t: Record<string, unknown>) => ({
             skills: (Array.isArray(t?.skills) ? t.skills : []).flatMap((a: Record<string, unknown>): SkillAction[] => {
                 const skill = intIn(a?.skill, 0, 2, -1);
                 if (skill < 0) return [];
                 const ally = slotIdx(a.ally);
                 const enemy = isInt(a.enemy) ? a.enemy : undefined;
-                if (a.kind === "mc") return [{ kind: "mc", skill, ally, enemy }];
+                const swap = parseSwap(a.swap);
+                const extra = swap ? { swap } : {};
+                if (a.kind === "mc") return [{ kind: "mc", skill, ally, enemy, ...extra }];
                 const unit = slotIdx(a.unit);
-                return a.kind === "skill" && unit !== undefined ? [{ kind: "skill", unit, skill, ally, enemy }] : [];
+                return a.kind === "skill" && unit !== undefined ? [{ kind: "skill", unit, skill, ally, enemy, ...extra }] : [];
             }),
             nps: (Array.isArray(t?.nps) ? t.nps : []).map(slotIdx).filter((v): v is number => v !== undefined),
             enemyTarget: isInt(t?.enemyTarget) ? t.enemyTarget : undefined,
@@ -376,6 +387,8 @@ export function parsePlanner(raw: string | null): PlannerState | null {
 export interface TurnRun {
     /** 回合開始時的狀態（上一回合保底路線的結果） */
     start: BattleState;
+    /** 這回合已排的技能全部放完、開寶具之前的狀態（冷卻、NP、場上成員以這個為準） */
+    afterSkills: BattleState;
     analysis: TurnAnalysis;
 }
 
@@ -411,8 +424,24 @@ export function runPlanner(input: {
         return idx < 0 ? undefined : idx;
     };
 
+    const swapToParty = (swap: SwapTarget | undefined): SwapTarget | undefined => {
+        const out = slotToParty(swap?.out);
+        const inn = slotToParty(swap?.in);
+        return out !== undefined && inn !== undefined ? { out, in: inn } : undefined;
+    };
+    // 前排已填的格子開場在場上（前排有空格時後排不會自動補上）
+    const frontline = partyToSlot.filter((slot) => slot < FRONT_SLOTS).length;
+
     const waves = input.waves.filter((w) => w.length > 0);
-    const setup = { party, mysticCode: input.mysticCode, waves, tables: input.tables, fieldTraits: input.fieldTraits, triggers: input.triggers };
+    const setup = {
+        party,
+        frontline,
+        mysticCode: input.mysticCode,
+        waves,
+        tables: input.tables,
+        fieldTraits: input.fieldTraits,
+        triggers: input.triggers,
+    };
     const init = initBattle(setup);
     let state = init.state;
     const turns: TurnRun[] = [];
@@ -421,13 +450,16 @@ export function runPlanner(input: {
         if (state.wave >= waves.length) break;
         const skills = plan.skills.flatMap((a): SkillAction[] => {
             const ally = slotToParty(a.ally);
-            if (a.kind === "mc") return [{ ...a, ally }];
+            // 換人的格子有一邊是空的 → 不帶 swap，引擎發 swapInvalid 警告
+            const swap = a.swap ? swapToParty(a.swap) : undefined;
+            if (a.kind === "mc") return [{ ...a, ally, swap }];
             const unit = slotToParty(a.unit);
-            return unit === undefined ? [] : [{ ...a, unit, ally }];
+            return unit === undefined ? [] : [{ ...a, unit, ally, swap }];
         });
         const nps = plan.nps.map(slotToParty).filter((v): v is number => v !== undefined);
-        const analysis = analyzeTurn(setup, state, { skills, nps, enemyTarget: plan.enemyTarget });
-        turns.push({ start: state, analysis });
+        const enginePlan = { skills, nps, enemyTarget: plan.enemyTarget };
+        const analysis = analyzeTurn(setup, state, enginePlan);
+        turns.push({ start: state, afterSkills: previewSkills(setup, state, enginePlan), analysis });
         state = analysis.worst.state;
     }
 
@@ -438,6 +470,11 @@ export function runPlanner(input: {
         end: state,
         finished: waves.length > 0 && state.wave >= waves.length,
     };
+}
+
+/** 技能是不是換人（Order Change） */
+export function isSwapSkill(funcs: readonly { func: { type: string } }[]): boolean {
+    return funcs.some((f) => f.func.type === "replaceMember");
 }
 
 /** 技能需不需要指定我方目標 */

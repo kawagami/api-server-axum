@@ -15,7 +15,12 @@
 //   attackAfterFunctionMainOnly    寶具傷害後，只對主目標一次
 //   selfturnendFunction            回合結束
 //   delayFunction                  buff 到期時
-//   entryFunction                  開場
+//   entryFunction                  上場時（開場、換人上場）
+//
+// 換人（replaceMember，例：迦勒底戰鬥服 Order Change）：
+//   - 只有場上的人能放技能、開寶具；全隊（ptAll / ptOther）只算場上的人
+//   - 後排的被動與禮裝效果在第一次上場時才套用（使用者指定的假設）
+//   - 換下場的人保留 buff 與冷卻；在後排時冷卻與 buff 回合數都不會減少（假設）
 // commandattack*（說明為「普通攻擊時」）與受擊／死亡類觸發和寶具周回無關，安靜略過。
 //
 // funcquestTvals（只在特定場地／活動關卡生效）對照 setup.fieldTraits，任一符合才執行。
@@ -26,6 +31,7 @@ import { calcDamage, calcNpGainPerHit, splitHits } from "./formulas";
 import type {
     ActiveBuff,
     BattleSetup,
+    SwapTarget,
     BattleState,
     BattleWarning,
     EnemyHitResult,
@@ -38,7 +44,7 @@ import type {
     UnitState,
 } from "./types";
 
-/** 每波場上最多 3 隻，其餘在後排依序遞補 */
+/** 每波場上最多 3 隻，其餘在後排依序遞補；我方場上也是 3 人 */
 const FIELD_SIZE = 3;
 /** 觸發型 buff 叫起的技能再觸發別的 buff，最多追幾層（防無限遞迴） */
 const MAX_TRIGGER_DEPTH = 3;
@@ -140,25 +146,49 @@ function makeCtx(setup: BattleSetup, state: BattleState, random: number): Ctx {
 }
 
 type Target = { side: "ally"; idx: number } | { side: "enemy"; idx: number };
+type Selection = { ally?: number; enemy?: number; swap?: SwapTarget };
 
 // ── 初始化 ────────────────────────────────────────────────
 
 export function initBattle(setup: BattleSetup): { state: BattleState; warnings: BattleWarning[] } {
+    const frontline = clamp(setup.frontline ?? FIELD_SIZE, 0, Math.min(FIELD_SIZE, setup.party.length));
     const state: BattleState = {
         turn: 1,
         wave: 0,
-        party: setup.party.map(() => ({ np: 0, cooldowns: [0, 0, 0], buffs: [] })),
+        party: setup.party.map(() => ({ np: 0, cooldowns: [0, 0, 0], buffs: [], entered: false })),
+        field: Array.from({ length: frontline }, (_, i) => i),
         mcCooldowns: [0, 0, 0],
         enemies: [],
         reserve: [],
     };
     spawnWave(setup, state, 0);
     const ctx = makeCtx(setup, state, 1000);
-    setup.party.forEach((unit, idx) => {
-        for (const p of unit.passives) runFunc(ctx, idx, p.func, p.vals, {});
-    });
-    setup.party.forEach((_, idx) => fireTriggers(ctx, idx, "entryFunction", selfCtx(ctx, idx), undefined, 0));
+    // 全員的被動先套完，再觸發上場效果（全隊被動要先套到每個人身上）
+    for (const idx of state.field) applyPassives(ctx, idx);
+    for (const idx of state.field) fireTriggers(ctx, idx, "entryFunction", selfCtx(ctx, idx), undefined, 0);
     return { state, warnings: ctx.warnings };
+}
+
+function applyPassives(ctx: Ctx, idx: number) {
+    const u = ctx.state.party[idx];
+    if (u.entered) return;
+    u.entered = true;
+    for (const p of ctx.setup.party[idx].passives) runFunc(ctx, idx, p.func, p.vals, {});
+}
+
+const onField = (state: BattleState, idx: number) => state.field.includes(idx);
+
+/** 換人：場上的 out 與後排的 in 交換位置，in 第一次上場時套用被動，每次上場觸發 entryFunction */
+function swapMember(ctx: Ctx, swap: SwapTarget | undefined) {
+    const { state } = ctx;
+    const pos = swap ? state.field.indexOf(swap.out) : -1;
+    if (!swap || pos < 0 || !state.party[swap.in] || onField(state, swap.in)) {
+        ctx.warnings.push({ code: "swapInvalid" });
+        return;
+    }
+    state.field[pos] = swap.in;
+    applyPassives(ctx, swap.in);
+    fireTriggers(ctx, swap.in, "entryFunction", selfCtx(ctx, swap.in), undefined, 0);
 }
 
 function spawnWave(setup: BattleSetup, state: BattleState, wave: number) {
@@ -181,7 +211,8 @@ function cloneState(s: BattleState): BattleState {
     return {
         turn: s.turn,
         wave: s.wave,
-        party: s.party.map((u) => ({ np: u.np, cooldowns: [...u.cooldowns], buffs: cloneBuffs(u.buffs) })),
+        party: s.party.map((u) => ({ np: u.np, cooldowns: [...u.cooldowns], buffs: cloneBuffs(u.buffs), entered: u.entered })),
+        field: [...s.field],
         mcCooldowns: [...s.mcCooldowns],
         enemies: s.enemies.map((e) => ({ uid: e.uid, spec: e.spec, hp: e.hp, buffs: cloneBuffs(e.buffs) })),
         reserve: [...s.reserve],
@@ -198,22 +229,7 @@ export function simulateTurn(
 ): { state: BattleState; report: TurnReport } {
     const state = cloneState(input);
     const ctx = makeCtx(setup, state, random);
-
-    for (const action of plan.skills) {
-        const isMc = action.kind === "mc";
-        const skill = isMc ? setup.mysticCode?.skills[action.skill] : setup.party[action.unit]?.skills[action.skill];
-        if (!skill) continue;
-        const cds = isMc ? state.mcCooldowns : state.party[action.unit].cooldowns;
-        const unit = isMc ? undefined : action.unit;
-        if (cds[action.skill] > 0) {
-            ctx.warnings.push({ code: "skillOnCooldown", unit, skill: action.skill });
-            continue;
-        }
-        cds[action.skill] = skill.cooldown;
-        const sel = { ally: action.ally, enemy: action.enemy ?? plan.enemyTarget };
-        for (const fn of skill.funcs) runFunc(ctx, unit ?? null, fn.func, fn.vals, sel);
-        if (unit !== undefined) shortenAfterUse(state, unit, action.skill);
-    }
+    runSkillPhase(ctx, plan);
 
     const nps = resolveNpPhase(ctx, plan);
     const waveCleared = state.enemies.length > 0 && state.enemies.every((e) => e.hp <= 0) && state.reserve.length === 0;
@@ -223,6 +239,39 @@ export function simulateTurn(
         state,
         report: { nps, npAfter: state.party.map((u) => u.np), waveCleared, warnings: ctx.warnings },
     };
+}
+
+/**
+ * 只跑這回合的技能（不開寶具、不結束回合）：UI 用來顯示「已排的技能放完之後」的冷卻、NP 與場上成員 ——
+ * 減冷卻的技能放完，被減到 0 的技能同一回合就能再按。技能階段和亂數無關。
+ */
+export function previewSkills(setup: BattleSetup, input: BattleState, plan: TurnPlan): BattleState {
+    const state = cloneState(input);
+    runSkillPhase(makeCtx(setup, state, 1000), plan);
+    return state;
+}
+
+function runSkillPhase(ctx: Ctx, plan: TurnPlan) {
+    const { setup, state } = ctx;
+    for (const action of plan.skills) {
+        const isMc = action.kind === "mc";
+        const skill = isMc ? setup.mysticCode?.skills[action.skill] : setup.party[action.unit]?.skills[action.skill];
+        if (!skill) continue;
+        const cds = isMc ? state.mcCooldowns : state.party[action.unit].cooldowns;
+        const unit = isMc ? undefined : action.unit;
+        if (unit !== undefined && !onField(state, unit)) {
+            ctx.warnings.push({ code: "notOnField", unit });
+            continue;
+        }
+        if (cds[action.skill] > 0) {
+            ctx.warnings.push({ code: "skillOnCooldown", unit, skill: action.skill });
+            continue;
+        }
+        cds[action.skill] = skill.cooldown;
+        const sel = { ally: action.ally, enemy: action.enemy ?? plan.enemyTarget, swap: action.swap };
+        for (const fn of skill.funcs) runFunc(ctx, unit ?? null, fn.func, fn.vals, sel);
+        if (unit !== undefined) shortenAfterUse(state, unit, action.skill);
+    }
 }
 
 /**
@@ -250,6 +299,10 @@ function resolveNpPhase(ctx: Ctx, plan: TurnPlan): NpResult[] {
     const { setup, state } = ctx;
     const queue = plan.nps.filter((idx, pos) => {
         if (plan.nps.indexOf(idx) !== pos || !setup.party[idx]) return false;
+        if (!onField(state, idx)) {
+            ctx.warnings.push({ code: "notOnField", unit: idx });
+            return false;
+        }
         if (state.party[idx].np < FULL_NP) {
             ctx.warnings.push({ code: "npNotReady", unit: idx });
             return false;
@@ -289,7 +342,8 @@ function resolveNpPhase(ctx: Ctx, plan: TurnPlan): NpResult[] {
 
 function endTurn(ctx: Ctx, waveCleared: boolean) {
     const { setup, state } = ctx;
-    state.party.forEach((_, idx) => {
+    // 後排不參與回合結束（冷卻、buff 回合數凍結）
+    [...state.field].forEach((idx) => {
         fireTriggers(ctx, idx, "selfturnendFunction", selfCtx(ctx, idx), undefined, 0);
         const u = state.party[idx];
         const regen = actionValue(setup.tables, "turnendNp", u.buffs, selfCtx(ctx, idx)).value;
@@ -315,11 +369,15 @@ function runFunc(
     caster: number | null,
     func: FuncSpec,
     vals: Svals,
-    sel: { ally?: number; enemy?: number },
+    sel: Selection,
     np?: NpResult,
     depth = 0,
 ) {
     if (IGNORED_FUNCS.has(func.type)) return;
+    if (func.type === "replaceMember") {
+        swapMember(ctx, sel.swap);
+        return;
+    }
     // 只在特定場地／活動關卡生效的效果
     if (func.questTraits.length > 0 && !func.questTraits.some((t) => ctx.field.includes(t))) return;
     const unit = caster ?? undefined;
@@ -425,9 +483,9 @@ const USED_ACTIONS = [
     "turnendNp",
 ];
 
-function resolveTargets(ctx: Ctx, caster: number | null, func: FuncSpec, sel: { ally?: number; enemy?: number }): Target[] | null {
+function resolveTargets(ctx: Ctx, caster: number | null, func: FuncSpec, sel: Selection): Target[] | null {
     const { state, setup } = ctx;
-    const allies = state.party.map((_, idx) => idx);
+    const allies = state.field;
     const aliveEnemies = state.enemies.flatMap((e, idx) => (e.hp > 0 ? [idx] : []));
     let list: Target[];
     switch (func.target) {
@@ -444,8 +502,10 @@ function resolveTargets(ctx: Ctx, caster: number | null, func: FuncSpec, sel: { 
             list = allies.filter((idx) => idx !== caster).map((idx) => ({ side: "ally", idx }));
             break;
         case "ptOne": {
-            const idx = sel.ally ?? caster ?? 0;
-            list = state.party[idx] ? [{ side: "ally", idx }] : [];
+            // 指定的人不在場上（例如已被換下）就退回施放者自己
+            const want = sel.ally !== undefined && onField(state, sel.ally) ? sel.ally : caster;
+            const idx = want !== null && onField(state, want) ? want : state.field[0];
+            list = idx !== undefined ? [{ side: "ally", idx }] : [];
             break;
         }
         case "enemy": {

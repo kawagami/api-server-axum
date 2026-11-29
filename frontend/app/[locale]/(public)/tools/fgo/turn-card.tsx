@@ -5,11 +5,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { Crosshair, Trash2, X } from "lucide-react";
 import { cn } from "@/libs/cn";
 import AtlasImg from "./atlas-img";
-import { needsAllyTarget, npPercent, type TurnRun } from "./planner-model";
+import { isSwapSkill, needsAllyTarget, npPercent, type TurnRun } from "./planner-model";
 import WarningList from "./warning-list";
-import type { MysticCodeSpec, NpResult, SkillAction, SkillSpec, TurnPlan, UnitSpec } from "./_engine/types";
+import type { MysticCodeSpec, NpResult, SkillAction, SkillSpec, SwapTarget, TurnPlan, UnitSpec } from "./_engine/types";
 
 type PendingSkill = { kind: "skill"; unit: number; skill: number } | { kind: "mc"; skill: number };
+/** 等使用者選目標中的技能；swap = 換人技能（先選換下、再選換上） */
+type Pending = PendingSkill & { swap?: { out?: number } };
 
 export default function TurnCard({
     index,
@@ -33,37 +35,47 @@ export default function TurnCard({
     const t = useTranslations("FgoPlanner");
     const locale = useLocale();
     const fmt = new Intl.NumberFormat(locale);
-    const [pending, setPending] = useState<PendingSkill | null>(null);
+    const [pending, setPending] = useState<Pending | null>(null);
+    // 預先選好的我方目標（格子 index）：之後按單體技能直接套用，不必每次再選
+    const [allyTarget, setAllyTarget] = useState<number | null>(null);
 
-    const { start, analysis } = run;
+    // start = 回合開始；afterSkills = 已排的技能放完（冷卻、NP、場上成員看這個，減冷卻當回合就生效）
+    const { start, afterSkills, analysis } = run;
     const slotParty = (slot: number) => partyToSlot.indexOf(slot);
     const slotName = (slot: number) => units[slot]?.name ?? "";
     const partyName = (p: number) => slotName(partyToSlot[p]);
     const filledSlots = units.flatMap((u, slot) => (u ? [slot] : []));
+    // 已排的技能（含換人）放完之後的場上成員；其餘已填的格子是後排
+    const fieldSlots = afterSkills.field.map((p) => partyToSlot[p]).filter((slot) => units[slot]);
+    const benchSlots = filledSlots.filter((slot) => !fieldSlots.includes(slot));
 
     const skillOf = (a: { kind: "skill" | "mc"; unit?: number; skill: number }): SkillSpec | undefined =>
         a.kind === "mc" ? mysticCode?.skills[a.skill] : units[a.unit ?? -1]?.skills[a.skill];
-    const used = (a: PendingSkill) =>
-        plan.skills.some((x) => x.kind === a.kind && x.skill === a.skill && (a.kind === "mc" || (x.kind === "skill" && x.unit === a.unit)));
-    const cooldownOf = (a: PendingSkill) => (a.kind === "mc" ? start.mcCooldowns[a.skill] : (start.party[slotParty(a.unit)]?.cooldowns[a.skill] ?? 0));
+    // 這回合放過的技能會進冷卻，所以不必另外檢查「已使用」；被減冷卻減到 0 的可以再放
+    const cooldownOf = (a: PendingSkill) =>
+        a.kind === "mc" ? afterSkills.mcCooldowns[a.skill] : (afterSkills.party[slotParty(a.unit)]?.cooldowns[a.skill] ?? 0);
 
-    const push = (a: PendingSkill, ally?: number) => {
-        const action: SkillAction = a.kind === "mc" ? { kind: "mc", skill: a.skill, ally, enemy: plan.enemyTarget } : { kind: "skill", unit: a.unit, skill: a.skill, ally, enemy: plan.enemyTarget };
+    const push = (a: PendingSkill, ally?: number, swap?: SwapTarget) => {
+        const extra = { ally, enemy: plan.enemyTarget, ...(swap ? { swap } : {}) };
+        const action: SkillAction = a.kind === "mc" ? { kind: "mc", skill: a.skill, ...extra } : { kind: "skill", unit: a.unit, skill: a.skill, ...extra };
         onChange({ ...plan, skills: [...plan.skills, action] });
         setPending(null);
     };
     const clickSkill = (a: PendingSkill) => {
         const spec = skillOf(a);
         if (!spec) return;
-        if (needsAllyTarget(spec.funcs)) setPending(a);
-        else push(a);
+        if (isSwapSkill(spec.funcs)) setPending({ ...a, swap: {} });
+        else if (needsAllyTarget(spec.funcs)) {
+            if (allyTarget !== null && fieldSlots.includes(allyTarget)) push(a, allyTarget);
+            else setPending(a);
+        } else push(a);
     };
     const toggleNp = (slot: number) =>
         onChange({ ...plan, nps: plan.nps.includes(slot) ? plan.nps.filter((s) => s !== slot) : [...plan.nps, slot] });
 
     const skillBtn = (a: PendingSkill, spec: SkillSpec) => {
         const cd = cooldownOf(a);
-        const disabled = cd > 0 || used(a);
+        const disabled = cd > 0;
         return (
             <button
                 key={`${a.kind}-${a.skill}`}
@@ -143,14 +155,26 @@ export default function TurnCard({
 
             {/* 我方：技能與寶具 */}
             <div className="flex flex-col gap-2">
-                {filledSlots.map((slot) => {
+                {index === 0 && <p className="text-xs text-neutral-500">{t("allyTargetHint")}</p>}
+                {fieldSlots.map((slot) => {
                     const u = units[slot]!;
                     const p = slotParty(slot);
                     const npOrder = plan.nps.indexOf(slot);
+                    const targeted = allyTarget === slot;
                     return (
                         <div key={slot} className="flex flex-wrap items-center gap-2">
-                            <AtlasImg src={u.face} alt={u.name} size={36} />
-                            <span className="w-16 text-xs tabular-nums text-neutral-600 dark:text-neutral-300">NP {npPercent(start.party[p]?.np ?? 0)}%</span>
+                            <button
+                                type="button"
+                                // 正在等選目標時，點頭像就是選這個人；否則切換預先指定的目標
+                                onClick={() => (pending && !pending.swap ? push(pending, slot) : setAllyTarget(targeted ? null : slot))}
+                                aria-pressed={targeted}
+                                title={t("allyTargetHint")}
+                                className={cn("relative shrink-0 rounded", targeted ? "ring-2 ring-primary-500" : "hover:ring-2 hover:ring-primary-300")}
+                            >
+                                <AtlasImg src={u.face} alt={u.name} size={36} />
+                                {targeted && <Crosshair size={14} className="absolute -right-1 -top-1 rounded-full bg-white text-primary-600 dark:bg-neutral-800" />}
+                            </button>
+                            <span className="w-16 text-xs tabular-nums text-neutral-600 dark:text-neutral-300">NP {npPercent(afterSkills.party[p]?.np ?? 0)}%</span>
                             <div className="flex gap-1">{u.skills.map((s, k) => skillBtn({ kind: "skill", unit: slot, skill: k }, s))}</div>
                             <button
                                 type="button"
@@ -165,6 +189,17 @@ export default function TurnCard({
                         </div>
                     );
                 })}
+                {benchSlots.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                        <span>{t("bench")}</span>
+                        {benchSlots.map((slot) => (
+                            <span key={slot} className="flex items-center gap-1 opacity-70">
+                                <AtlasImg src={units[slot]?.face} alt={slotName(slot)} size={24} />
+                                <span className="tabular-nums">NP {npPercent(afterSkills.party[slotParty(slot)]?.np ?? 0)}%</span>
+                            </span>
+                        ))}
+                    </div>
+                )}
                 {mysticCode && (
                     <div className="flex items-center gap-2">
                         <span className="w-[calc(36px+4rem+0.5rem)] text-xs text-neutral-600 dark:text-neutral-300">{t("mysticCode")}</span>
@@ -175,9 +210,19 @@ export default function TurnCard({
 
             {pending && (
                 <div className="flex flex-wrap items-center gap-2 rounded bg-primary-50 p-2 text-sm dark:bg-primary-900/30">
-                    <span>{t("targetAlly")}</span>
-                    {filledSlots.map((slot) => (
-                        <button key={slot} type="button" onClick={() => push(pending, slot)} className="flex items-center gap-1 rounded border border-primary-300 bg-white px-2 py-1 dark:border-primary-700 dark:bg-neutral-800">
+                    <span>{pending.swap ? (pending.swap.out === undefined ? t("swapOut") : t("swapIn")) : t("targetAlly")}</span>
+                    {(pending.swap?.out !== undefined ? benchSlots : fieldSlots).map((slot) => (
+                        <button
+                            key={slot}
+                            type="button"
+                            onClick={() => {
+                                const out = pending.swap?.out;
+                                if (!pending.swap) push(pending, slot);
+                                else if (out === undefined) setPending({ ...pending, swap: { out: slot } });
+                                else push(pending, undefined, { out, in: slot });
+                            }}
+                            className="flex items-center gap-1 rounded border border-primary-300 bg-white px-2 py-1 dark:border-primary-700 dark:bg-neutral-800"
+                        >
                             <AtlasImg src={units[slot]?.face} size={20} />
                             <span className="max-w-24 truncate">{slotName(slot)}</span>
                         </button>
@@ -198,9 +243,10 @@ export default function TurnCard({
                     return (
                         <span key={i} className="flex items-center gap-1 rounded-full bg-neutral-100 py-0.5 pl-1 pr-1.5 dark:bg-neutral-700">
                             <AtlasImg src={spec?.icon} size={16} />
-                            <span className="max-w-32 truncate">
+                            <span className={cn("truncate", a.swap ? "max-w-72" : "max-w-32")}>
                                 {who} S{a.skill + 1}
                                 {a.ally !== undefined && ` → ${slotName(a.ally)}`}
+                                {a.swap && ` ${slotName(a.swap.out)} ⇄ ${slotName(a.swap.in)}`}
                             </span>
                             <button type="button" aria-label={t("remove")} onClick={() => onChange({ ...plan, skills: plan.skills.filter((_, j) => j !== i) })} className="text-neutral-500 hover:text-red-600">
                                 <X size={12} />

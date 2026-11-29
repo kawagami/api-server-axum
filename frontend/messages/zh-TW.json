@@ -1239,6 +1239,7 @@
     "np": "寶具",
     "npOrder": "第 {n} 發",
     "targetAlly": "選擇技能對象：",
+    "allyTargetHint": "點從者頭像可預先指定我方目標，之後的單體技能直接套用在他身上（再點一次取消）",
     "cancel": "取消",
     "actions": "施放順序",
     "noActions": "尚未選擇技能",
@@ -1262,7 +1263,9 @@
       "skillOnCooldown": "技能冷卻中",
       "npNotReady": "{name} 的 NP 不足 100%，寶具未施放",
       "npCancelled": "場上已無敵人，{name} 的寶具取消、NP 保留",
-      "triggerMissing": "觸發效果 {type} 的技能資料抓取失敗，未模擬"
+      "triggerMissing": "觸發效果 {type} 的技能資料抓取失敗，未模擬",
+      "notOnField": "{name} 不在場上，指令略過",
+      "swapInvalid": "換人的對象無效（換下的人要在場上、換上的人要在後排），未換人"
     },
     "reset": "全部重設",
     "resetConfirm": "確定清除目前的隊伍、敵人與回合設定？",
@@ -1306,7 +1309,13 @@
     "questFuture": "台服尚未開放的未來活動：關卡與敵人取自日服（名稱為日文），台服實際開放時數值可能不同",
     "includeJp": "包含台服未實裝（日服資料，名稱為日文）",
     "jpOnly": "日服",
-    "jpOnlyHint": "台服尚未實裝，技能與數值取自日服目前版本"
+    "jpOnlyHint": "台服尚未實裝，技能與數值取自日服目前版本",
+    "backline": "後排（換人用）",
+    "backlineHint": "搭配有換人技能的魔術禮裝（例：迦勒底戰鬥服）。後排的被動與禮裝效果在第一次上場時才套用；在後排期間冷卻與狀態回合數不會減少。",
+    "slotBack": "後排第 {n} 位",
+    "swapOut": "換下：",
+    "swapIn": "換上：",
+    "bench": "後排"
   },
   "Error": {
     "title": "發生錯誤",
