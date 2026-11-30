@@ -99,6 +99,17 @@ pub struct PublicBlogListItem {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub author_name: Option<String>,
+    /// 列表卡片縮圖：內文第一張圖，**且是站內上傳**（`images` 表查得到版位）才有；
+    /// 外部圖或沒有圖就是 null。只給站內圖是刻意的：前端用 next/image，網域白名單只有站內媒體網域
+    pub cover: Option<BlogCover>,
+}
+
+/// 列表卡片縮圖（`PublicBlogListItem.cover`）：URL + 寬高 + 模糊預覽
+#[derive(Serialize)]
+pub struct BlogCover {
+    pub url: String,
+    #[serde(flatten)]
+    pub placeholder: ImagePlaceholder,
 }
 
 /// tag 與其文章數（公開列表側欄用）

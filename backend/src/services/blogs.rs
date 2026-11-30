@@ -3,14 +3,14 @@ use crate::{
     repositories::{blogs as blogs_repo, images as images_repo},
     structs::auth::AuthenticatedUser,
     structs::blogs::{
-        AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogDetail, PublicBlogListItem,
+        AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogCover, BlogDetail, PublicBlogListItem,
         PutBlog, TagCount,
     },
     structs::pagination::{PageQuery, Paginated}
 };
 use regex::Regex;
 use sqlx::{Pool, Postgres};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 use uuid::Uuid;
 
@@ -39,12 +39,20 @@ pub fn normalize_tags(tags: Vec<String>) -> Vec<String> {
 /// 刻意不以 host/path 字串（如 `/uploads/`）判斷，公開 URL 網域才能與儲存後端解耦
 /// （media.kawa.homes / 未來 R2 / 商家 instance 皆適用）。
 fn extract_image_urls(markdown: &str) -> Vec<String> {
-    let re = MD_IMAGE_RE
-        .get_or_init(|| Regex::new(r"!\[[^\]]*\]\(([^)]+)\)").expect("static regex is always valid"));
-
-    re.captures_iter(markdown)
+    md_image_re()
+        .captures_iter(markdown)
         .map(|cap| cap[1].to_string())
         .collect()
+}
+
+/// 內文第一張圖的 URL（列表縮圖用）。規則同 `extract_image_urls`，只取第一個
+fn first_image_url(markdown: &str) -> Option<String> {
+    md_image_re().captures(markdown).map(|cap| cap[1].to_string())
+}
+
+/// markdown 圖片語法 `![alt](url)`，capture 1 = url
+fn md_image_re() -> &'static Regex {
+    MD_IMAGE_RE.get_or_init(|| Regex::new(r"!\[[^\]]*\]\(([^)]+)\)").expect("static regex is always valid"))
 }
 
 static MD_FENCE_RE: OnceLock<Regex> = OnceLock::new();
@@ -171,10 +179,27 @@ pub async fn get_blogs(
         blogs_repo::count_blogs(pool, tag_ref, author_ref, q_ref),
         blogs_repo::get_blogs_with_pagination(pool, per_page, offset, tag_ref, author_ref, q_ref, ascending),
     )?;
+    // 縮圖：每篇取第一張圖，整頁一次查 images 表；查不到（外部圖、舊資料沒寬高）就不給
+    let firsts: Vec<Option<String>> = data.iter().map(|b| first_image_url(&b.markdown)).collect();
+    let urls: Vec<String> = firsts.iter().flatten().cloned().collect::<HashSet<_>>().into_iter().collect();
+    let placeholders: HashMap<String, _> = if urls.is_empty() {
+        HashMap::new()
+    } else {
+        images_repo::get_placeholders_by_urls(pool, &urls)
+            .await?
+            .into_iter()
+            .map(|row| (row.url, row.placeholder))
+            .collect()
+    };
     let data = data
         .into_iter()
-        .map(|b| PublicBlogListItem {
+        .zip(firsts)
+        .map(|(b, first)| PublicBlogListItem {
             excerpt: make_excerpt(&b.markdown, b.tocs.first().map_or("", String::as_str)),
+            cover: first.and_then(|url| {
+                let placeholder = placeholders.get(&url)?.clone();
+                Some(BlogCover { url, placeholder })
+            }),
             id: b.id,
             tocs: b.tocs,
             tags: b.tags,
@@ -354,9 +379,16 @@ async fn delete_blog_with_images_inner(pool: &Pool<Postgres>, id: Uuid) -> Resul
 #[cfg(test)]
 mod tests {
     use super::{
-        extract_toc_texts, make_excerpt, normalize_tags, validate_search, EXCERPT_MAX_CHARS,
+        extract_toc_texts, first_image_url, make_excerpt, normalize_tags, validate_search, EXCERPT_MAX_CHARS,
         MAX_SEARCH_LEN,
     };
+
+    #[test]
+    fn first_image_url_takes_only_the_first() {
+        let md = "# 標題\n\n文字\n\n![image](https://media.example/a.webp)\n![x](https://media.example/b.webp)";
+        assert_eq!(first_image_url(md).as_deref(), Some("https://media.example/a.webp"));
+        assert_eq!(first_image_url("沒有圖"), None);
+    }
 
     #[test]
     fn excerpt_strips_markdown_and_leading_title() {

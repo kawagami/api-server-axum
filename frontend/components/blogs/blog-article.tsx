@@ -5,7 +5,7 @@ import rehypeHighlight from 'rehype-highlight';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { plainSpaces } from '@/libs/intl-spaces';
-import { extractHeadings } from '@/libs/blog-markdown';
+import { extractHeadings, rehypeBlogTidy, tocHeadings } from '@/libs/blog-markdown';
 import PageShell from '@/components/page-shell';
 import MarkdownImage from '@/components/blogs/markdown-image';
 import type { ImagePlaceholder } from '@/types';
@@ -25,7 +25,9 @@ export default async function BlogArticle({ markdown, images, comments, createdA
     updatedAt?: string;
     tags?: string[];
 }) {
-    const headings = extractHeadings(markdown);
+    const allHeadings = extractHeadings(markdown);
+    const headings = tocHeadings(allHeadings);
+    const title = allHeadings[0]?.level === 1 ? allHeadings[0].text : undefined;
     const t = await getTranslations('BlogArticle');
     const fmt = dayFormatter(await getLocale());
     const day = (iso?: string) => (iso && !Number.isNaN(Date.parse(iso)) ? plainSpaces(fmt.format(new Date(iso))) : null);
@@ -36,7 +38,7 @@ export default async function BlogArticle({ markdown, images, comments, createdA
         <PageShell width="wide">
             <div className="flex gap-8">
                 {/* scroll-mt 要留出 sticky header 的高度，否則點 TOC 後標題被導航蓋住 */}
-                <article className="prose prose-stone dark:prose-invert max-w-prose min-w-0 flex-1 [&_:is(h1,h2,h3,h4,h5,h6)]:scroll-mt-[66px]">
+                <article className="prose prose-stone dark:prose-invert prose-code:before:content-none prose-code:after:content-none max-w-prose min-w-0 flex-1 [&_:is(h1,h2,h3,h4,h5,h6)]:scroll-mt-[66px]">
                     {(created || (tags && tags.length > 0)) && (
                         <div className="not-prose mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-neutral-500 dark:text-neutral-400">
                             {created && <time dateTime={createdAt}>{created}</time>}
@@ -58,7 +60,7 @@ export default async function BlogArticle({ markdown, images, comments, createdA
                     )}
                     <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
-                        rehypePlugins={[rehypeSlug, rehypeHighlight]}
+                        rehypePlugins={[rehypeSlug, rehypeHighlight, [rehypeBlogTidy, { title }]]}
                         components={{
                             img: ({ src, alt }) => <MarkdownImage src={src} alt={alt} images={images} />
                         }}
@@ -73,7 +75,7 @@ export default async function BlogArticle({ markdown, images, comments, createdA
                             <p className="font-semibold text-neutral-500 dark:text-neutral-400 mb-2">{t('toc')}</p>
                             <ul className="space-y-1.5 border-l border-neutral-200 dark:border-neutral-700">
                                 {headings.map((h, i) => (
-                                    <li key={i} style={{ paddingLeft: `${(h.level - 1) * 0.75 + 0.75}rem` }}>
+                                    <li key={i} style={{ paddingLeft: `${(h.level - 2) * 0.75 + 0.75}rem` }}>
                                         <a
                                             href={`#${h.slug}`}
                                             className="block text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"

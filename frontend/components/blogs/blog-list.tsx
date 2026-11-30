@@ -29,14 +29,18 @@ export default async function BlogList({ selectedTag = null, page = 1, q = null,
     ]);
 
     const totalPages = Math.ceil(total / PER_PAGE);
+    // 單一作者的站每張卡都寫「作者: kawa」只是雜訊；這頁出現兩位以上作者才顯示（作者頁本身不顯示）
+    const showAuthor = !author && new Set(blogs.map((b) => b.author_name).filter(Boolean)).size > 1;
 
     return (
         <PageShell className="flex flex-col gap-4">
-            <h1 className="sr-only">{author ? t('authorHeading', { author }) : t('heading')}</h1>
-            {author && (
-                <h2 className="text-center text-lg font-semibold text-neutral-700 dark:text-neutral-200">
+            {/* 作者頁的標題看得到，直接當 h1；一般列表的 h1 只給螢幕閱讀器（原本作者頁兩個都有，會念兩次） */}
+            {author ? (
+                <h1 className="text-center text-lg font-semibold text-neutral-700 dark:text-neutral-200">
                     {t('authorHeading', { author })}
-                </h2>
+                </h1>
+            ) : (
+                <h1 className="sr-only">{t('heading')}</h1>
             )}
             <Suspense>
                 <BlogSearchBar q={q ?? ''} sort={sort ?? ''} />
@@ -63,7 +67,8 @@ export default async function BlogList({ selectedTag = null, page = 1, q = null,
                                 tags={blog.tags || []}
                                 created_at={blog.created_at ?? ''}
                                 updated_at={blog.updated_at ?? ''}
-                                author_name={blog.author_name ?? null}
+                                author_name={showAuthor ? (blog.author_name ?? null) : null}
+                                cover={blog.cover ?? null}
                             />
                         ))
                     )}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { localeAlternates } from "@/libs/seo";
+import { localeAlternates, DEFAULT_OG_IMAGES } from "@/libs/seo";
 // eslint-disable-next-line no-restricted-imports -- 外部連結（GitHub），不需要 locale prefix
 import NextLink from "next/link";
 import { Link } from "@/i18n/navigation";
@@ -22,6 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
         description: t("metaDescription"),
         alternates: localeAlternates(locale, "/about"),
         openGraph: {
+            images: DEFAULT_OG_IMAGES,
             type: "website",
             title: t("metaTitle"),
             description: t("metaDescription"),

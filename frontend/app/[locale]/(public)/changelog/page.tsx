@@ -7,7 +7,7 @@ import { Sparkles, Bug, Zap, Wrench, ShieldCheck, ExternalLink, type LucideIcon 
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
 import GithubMark from "@/components/github-mark";
-import { localeAlternates } from "@/libs/seo";
+import { localeAlternates, DEFAULT_OG_IMAGES } from "@/libs/seo";
 import { getChangelog, getChangelogRepo } from "@/api/github";
 import { groupByDay, type ChangelogType } from "@/libs/changelog";
 
@@ -28,6 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
         description: t("metaDescription"),
         alternates: localeAlternates(locale, "/changelog"),
         openGraph: {
+            images: DEFAULT_OG_IMAGES,
             type: "website",
             title: t("metaTitle"),
             description: t("metaDescription"),

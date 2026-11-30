@@ -18,7 +18,7 @@ pub struct ImageRecord {
 }
 
 /// 單張圖的版位與模糊預覽，隨 `GET /blogs/{id}` 以 `images: { url → 此結構 }` 下發。
-#[derive(Debug, Serialize, FromRow)]
+#[derive(Debug, Clone, Serialize, FromRow)]
 pub struct ImagePlaceholder {
     pub width: i32,
     pub height: i32,

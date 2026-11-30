@@ -186,7 +186,10 @@ const PARTICLE_VARIANTS: Record<SiteTheme, ParticleConfig> = {
 const containerStyle: React.CSSProperties = {
     position: "fixed",
     inset: 0,
-    zIndex: 0,
+    // -1：畫在一般內容後面。原本 0 的時候，依 CSS 繪製順序「有定位的 z-index 0」會蓋在沒定位的內容上，
+    // 泡泡直接壓在文章卡標題、首頁卡片文字上（2026-11-30 巡檢）。body 不是 stacking context、
+    // 漸層背景已傳到 canvas，所以 -1 仍在漸層之上、看得到
+    zIndex: -1,
     overflow: "hidden",
     pointerEvents: "none",
 };

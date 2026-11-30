@@ -31,6 +31,13 @@ export interface PublicBlogListItem {
   created_at: string;
   updated_at: string;
   author_name: string | null;
+  /** 列表縮圖：內文第一張圖且是站內上傳才有（後端 BlogCover，2026-12-01 起） */
+  cover?: BlogCover | null;
+}
+
+/** 列表卡片縮圖：URL + 原圖寬高 + 模糊預覽 */
+export interface BlogCover extends ImagePlaceholder {
+  url: string;
 }
 
 export interface TagCount {

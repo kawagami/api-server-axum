@@ -44,3 +44,51 @@ export function extractHeadings(markdown: string): Heading[] {
 export function firstImageUrl(markdown: string): string | null {
     return markdown.match(/!\[[^\]]*\]\(([^)\s]+)/)?.[1] ?? null;
 }
+
+/**
+ * 右側目錄用的標題清單：第一個標題若是 h1（＝文章標題）就拿掉 —— 它就在頁面最上面，
+ * 列進目錄只是重複；其餘 h1 視同 h2（與 rehypeBlogTidy 把後續 h1 降級一致）。slug 不變。
+ */
+export function tocHeadings(headings: Heading[]): Heading[] {
+    const rest = headings[0]?.level === 1 ? headings.slice(1) : headings;
+    return rest.map((h) => (h.level === 1 ? { ...h, level: 2 } : h));
+}
+
+/** 沒有資訊量的 alt（編輯器上傳圖片預設插 `![image](url)`） */
+const GENERIC_ALT = new Set(["", "image", "img", "photo", "picture", "圖片", "图片", "画像"]);
+
+/** hast 的最小子集（hast 型別不是直接依賴，pnpm 嚴格模式下 import 不到） */
+interface HastNode {
+    type: string;
+    tagName?: string;
+    properties?: Record<string, unknown>;
+    children?: HastNode[];
+}
+
+/**
+ * 文章 markdown 渲染的收尾（rehype plugin，前台文章頁與後台預覽共用）：
+ * - 一頁只留一個 h1：第一個之後的 h1 降成 h2（相簿型文章常見 `# 標題` 之後又一個 `# 圖片紀錄`）
+ * - 沒有資訊量的圖片 alt 換成「文章標題 序號」，螢幕閱讀器才不會連念幾十次 "image"
+ */
+export function rehypeBlogTidy(options: { title?: string } = {}) {
+    return (tree: HastNode) => {
+        let seenH1 = false;
+        let n = 0;
+        const walk = (node: HastNode) => {
+            if (node.type === "element") {
+                if (node.tagName === "h1") {
+                    if (seenH1) node.tagName = "h2";
+                    seenH1 = true;
+                } else if (node.tagName === "img" && options.title) {
+                    const alt = String(node.properties?.alt ?? "").trim().toLowerCase();
+                    if (GENERIC_ALT.has(alt)) {
+                        n += 1;
+                        node.properties = { ...node.properties, alt: `${options.title} ${n}` };
+                    }
+                }
+            }
+            node.children?.forEach(walk);
+        };
+        walk(tree);
+    };
+}

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { localeAlternates } from '@/libs/seo';
+import { localeAlternates, DEFAULT_OG_IMAGES } from '@/libs/seo';
 import BlogList from '@/components/blogs/blog-list';
 
 interface Props {
@@ -19,6 +19,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
         description: t('metaDescription'),
         alternates: localeAlternates(locale, '/blogs'),
         openGraph: {
+            images: DEFAULT_OG_IMAGES,
             type: 'website',
             title,
             description: t('metaDescription'),

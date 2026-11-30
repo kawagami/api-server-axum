@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { localeAlternates } from '@/libs/seo';
+import { localeAlternates, DEFAULT_OG_IMAGES } from '@/libs/seo';
 import FeatureCard from '@/components/feature-card';
 import PageShell from '@/components/page-shell';
 import PageTitle from '@/components/page-title';
@@ -21,6 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         description: t('metaDescription'),
         alternates: localeAlternates(locale, '/games'),
         openGraph: {
+            images: DEFAULT_OG_IMAGES,
             type: 'website',
             title: t('metaTitle'),
             description: t('metaDescription'),

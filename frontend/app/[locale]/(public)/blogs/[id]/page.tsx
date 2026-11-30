@@ -7,7 +7,7 @@ import { apiErrorStatus } from "@/libs/api-error";
 import BlogArticle from "@/components/blogs/blog-article";
 import CommentSection from "@/components/blogs/comments/comment-section";
 import { extractExcerpt, firstImageUrl } from "@/libs/blog-markdown";
-import { localeAlternates } from "@/libs/seo";
+import { DEFAULT_OG_IMAGES, localeAlternates } from "@/libs/seo";
 
 /**
  * 找不到的文章回 `null` 而不是丟例外 —— 網址列的 id 是使用者可以亂打的，而後端對
@@ -32,14 +32,15 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     const { id, locale } = await params;
     const blog = await fetchBlog(id);
     // 404 的 metadata 不重要，但 generateMetadata 先於頁面執行，這裡不擋就會 crash
-    if (!blog) return { title: "Not Found | Kawa's Blog" };
+    if (!blog) return { title: "404" };
     const title = blog.tocs[0] ?? "Blog";
     const description = extractExcerpt(blog.markdown);
     const image = firstImageUrl(blog.markdown);
     const url = `/${locale}/blogs/${id}`;
 
     return {
-        title: `${title} | Kawa's Blog`,
+        // 站名由 app/layout.tsx 的 title.template 補上，這裡不要再加（曾經是「標題 | Kawa's Blog｜Kawa's Homes」）
+        title,
         description,
         alternates: localeAlternates(locale, `/blogs/${id}`),
         openGraph: {
@@ -47,7 +48,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
             title,
             description,
             url,
-            images: image ? [image] : undefined,
+            images: image ? [image] : DEFAULT_OG_IMAGES,
             publishedTime: blog.created_at,
             modifiedTime: blog.updated_at,
         },
@@ -55,7 +56,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
             card: "summary_large_image",
             title,
             description,
-            images: image ? [image] : undefined,
+            images: image ? [image] : DEFAULT_OG_IMAGES,
         },
     };
 }

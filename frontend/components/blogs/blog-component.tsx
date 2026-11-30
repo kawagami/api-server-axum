@@ -15,6 +15,7 @@ import { useMarkdownTextarea } from '@/hooks/useMarkdownTextarea';
 import { useBlogDraft } from './useBlogDraft';
 import TagEditorModal from './tag-editor-modal';
 import MarkdownImage from './markdown-image';
+import { extractHeadings, rehypeBlogTidy } from '@/libs/blog-markdown';
 import type { Blog } from '@/types';
 import type { ImageCompressConfig } from '@/libs/image-config';
 
@@ -23,6 +24,12 @@ interface Props {
     blog: Blog;
     allTags: string[];
     compressConfig: ImageCompressConfig;
+}
+
+/** 預覽與前台一致：後續 h1 降級、空泛 alt 換成標題（rehypeBlogTidy） */
+function previewTitle(markdown: string): string | undefined {
+    const first = extractHeadings(markdown)[0];
+    return first?.level === 1 ? first.text : undefined;
 }
 
 export default function BlogComponent({ id, blog, allTags, compressConfig }: Props) {
@@ -193,10 +200,10 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                             placeholder="輸入 Markdown 內容..."
                         />
                     </div>
-                    <div ref={previewRef} className="p-4 h-full min-h-[300px] overflow-auto border border-neutral-300 bg-white dark:bg-neutral-800 dark:text-white rounded-sm prose max-w-none dark:prose-invert">
+                    <div ref={previewRef} className="p-4 h-full min-h-[300px] overflow-auto border border-neutral-300 bg-white dark:bg-neutral-800 dark:text-white rounded-sm prose max-w-none dark:prose-invert prose-code:before:content-none prose-code:after:content-none">
                         <ReactMarkdown
                             remarkPlugins={[remarkGfm]}
-                            rehypePlugins={[rehypeHighlight]}
+                            rehypePlugins={[rehypeHighlight, [rehypeBlogTidy, { title: previewTitle(markdown) }]]}
                             urlTransform={(url) => url.startsWith('blob:') || url.startsWith('https://') || url.startsWith('http://') || url.startsWith('/') ? url : ''}
                             components={{
                                 img: ({ src, alt }) => <MarkdownImage src={src} alt={alt} images={blog.images} />
