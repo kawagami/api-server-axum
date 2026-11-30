@@ -1199,6 +1199,27 @@
     "more": "ほか{count}件。キーワードで絞り込んでください",
     "close": "閉じる",
     "rarity": "★{n}",
+    "ceKind": {
+      "normal": "恒常",
+      "event": "イベントガチャ",
+      "eventReward": "イベント配布",
+      "manaExchange": "マナプリ交換",
+      "campaign": "記念",
+      "bond": "絆",
+      "valentine": "バレンタイン",
+      "exp": "EXP"
+    },
+    "ceTag": {
+      "atk": "攻撃力",
+      "npDamage": "宝具威力",
+      "buster": "Buster",
+      "arts": "Arts",
+      "quick": "Quick",
+      "power": "特攻・威力",
+      "crit": "クリティカル威力",
+      "pierce": "必中・貫通"
+    },
+    "ceTagHint": "礼装スキルが直接付与する効果で判定（凸状態問わず、イベント限定も含む）。ターン開始時などの発動型効果は対象外",
     "enemies": "敵",
     "wave": "第{n}ウェーブ",
     "addWave": "ウェーブを追加",

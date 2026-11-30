@@ -9,6 +9,7 @@ import { PUBLIC_INPUT } from "@/libs/input-styles";
 import AtlasImg from "./atlas-img";
 import JpBadge from "./jp-badge";
 import { CLASS_LABEL, ENEMY_CLASSES } from "./planner-model";
+import { EQUIP_KINDS, type EquipKind, type EquipTag } from "./_atlas/equip-tags";
 
 export interface PickerItem {
     id: number;
@@ -19,6 +20,8 @@ export interface PickerItem {
     className?: string;
     /** 台服還沒實裝（日服資料） */
     jpOnly?: true;
+    /** 禮裝類型（羈絆、情人節…） */
+    kind?: EquipKind;
 }
 
 /** 「包含日服未實裝」是每個瀏覽者自己的偏好，記在 localStorage（讀寫失敗就當沒開） */
@@ -32,19 +35,42 @@ function readIncludeJp(): boolean {
     }
 }
 
+/** 禮裝類型篩選也記住：周回時通常固定排除羈絆、情人節，設一次就好 */
+const KINDS_KEY = "fgo-planner:ce-kinds";
+
+function readKinds(): EquipKind[] {
+    try {
+        const raw: unknown = JSON.parse(localStorage.getItem(KINDS_KEY) ?? "[]");
+        return Array.isArray(raw) ? EQUIP_KINDS.filter((k) => raw.includes(k)) : [];
+    } catch {
+        return [];
+    }
+}
+
 /** 一次最多畫幾筆；禮裝有兩千多張，全畫會卡 */
 const LIMIT = 120;
+
+/** 效果篩選（禮裝用）：標籤資料很大，第一次點效果籤才載入 */
+export interface TagFilter {
+    tags: readonly EquipTag[];
+    load: (includeJp: boolean) => Promise<ReadonlyMap<number, readonly EquipTag[]>>;
+}
 
 export default function PickerModal({
     title,
     load,
     withClassFilter,
+    tagFilter,
+    kinds,
     onPick,
     onClose,
 }: {
     title: string;
     load: (includeJp: boolean) => Promise<PickerItem[]>;
     withClassFilter: boolean;
+    tagFilter?: TagFilter;
+    /** 有給才顯示類型籤（禮裝用） */
+    kinds?: readonly EquipKind[];
     onPick: (id: number) => void;
     onClose: () => void;
 }) {
@@ -56,6 +82,24 @@ export default function PickerModal({
     const [cls, setCls] = useState<string | null>(null);
     const [rarity, setRarity] = useState<number | null>(null);
     const [includeJp, setIncludeJp] = useState(readIncludeJp);
+    // 類型籤可複選，條件是「任一符合」（例：常駐＋活動卡池）
+    const [kindSel, setKindSel] = useState<EquipKind[]>(readKinds);
+    const setKinds = (next: EquipKind[]) => {
+        setKindSel(next);
+        try {
+            localStorage.setItem(KINDS_KEY, JSON.stringify(next));
+        } catch {
+            // 私密瀏覽等：只是不記住
+        }
+    };
+    const wantKinds = !!kinds && kindSel.length > 0;
+    // 效果籤可複選，條件是「全部都要有」（例：Buster ＋ 寶具威力）
+    const [tags, setTags] = useState<EquipTag[]>([]);
+    const [tagMap, setTagMap] = useState<{ jp: boolean; map: ReadonlyMap<number, readonly EquipTag[]> } | null>(null);
+    const [tagFailed, setTagFailed] = useState(false);
+    const [tagAttempt, setTagAttempt] = useState(0);
+    const wantTags = !!tagFilter && tags.length > 0;
+    const tagReady = tagMap !== null && tagMap.jp === includeJp;
 
     const toggleJp = (on: boolean) => {
         setIncludeJp(on);
@@ -77,6 +121,23 @@ export default function PickerModal({
         };
     }, [load, includeJp, attempt]);
 
+    useEffect(() => {
+        if (!wantTags || tagReady || !tagFilter) return;
+        let alive = true;
+        tagFilter
+            .load(includeJp)
+            .then((map) => alive && setTagMap({ jp: includeJp, map }))
+            .catch(() => alive && setTagFailed(true));
+        return () => {
+            alive = false;
+        };
+    }, [wantTags, tagReady, tagFilter, includeJp, tagAttempt]);
+
+    const toggleTag = (tag: EquipTag) => {
+        setTagFailed(false);
+        setTags((cur) => (cur.includes(tag) ? cur.filter((x) => x !== tag) : [...cur, tag]));
+    };
+
     const filtered = useMemo(() => {
         if (!items) return [];
         const q = query.trim().toLowerCase();
@@ -84,9 +145,11 @@ export default function PickerModal({
             (it) =>
                 (!q || it.name.toLowerCase().includes(q)) &&
                 (cls === null || it.className === cls) &&
-                (rarity === null || it.rarity === rarity),
+                (rarity === null || it.rarity === rarity) &&
+                (!wantKinds || (it.kind !== undefined && kindSel.includes(it.kind))) &&
+                (!wantTags || !tagMap || tags.every((tag) => tagMap.map.get(it.id)?.includes(tag))),
         );
-    }, [items, query, cls, rarity]);
+    }, [items, query, cls, rarity, wantKinds, kindSel, wantTags, tagMap, tags]);
 
     const chip = (active: boolean) =>
         cn(
@@ -139,22 +202,60 @@ export default function PickerModal({
                     </button>
                 ))}
             </div>
+            {kinds && (
+                <div className="flex flex-wrap gap-1.5">
+                    <button type="button" className={chip(kindSel.length === 0)} onClick={() => setKinds([])}>
+                        {t("allClasses")}
+                    </button>
+                    {kinds.map((k) => (
+                        <button
+                            key={k}
+                            type="button"
+                            aria-pressed={kindSel.includes(k)}
+                            className={chip(kindSel.includes(k))}
+                            onClick={() => setKinds(kindSel.includes(k) ? kindSel.filter((x) => x !== k) : [...kindSel, k])}
+                        >
+                            {t(`ceKind.${k}`)}
+                        </button>
+                    ))}
+                </div>
+            )}
+            {tagFilter && (
+                <div className="flex flex-col gap-1">
+                    <div className="flex flex-wrap gap-1.5">
+                        <button type="button" className={chip(tags.length === 0)} onClick={() => setTags([])}>
+                            {t("allClasses")}
+                        </button>
+                        {tagFilter.tags.map((tag) => (
+                            <button key={tag} type="button" aria-pressed={tags.includes(tag)} className={chip(tags.includes(tag))} onClick={() => toggleTag(tag)}>
+                                {t(`ceTag.${tag}`)}
+                            </button>
+                        ))}
+                    </div>
+                    {wantTags && <p className="text-xs text-neutral-500">{t("ceTagHint")}</p>}
+                </div>
+            )}
             <div className="min-h-40 overflow-y-auto">
-                {failed ? (
+                {failed || (wantTags && tagFailed) ? (
                     <div className="flex flex-col items-center gap-2 py-10 text-sm text-red-600 dark:text-red-400">
                         {t("loadFailed")}
                         <button
                             type="button"
                             onClick={() => {
-                                setFailed(false);
-                                setAttempt((n) => n + 1);
+                                if (failed) {
+                                    setFailed(false);
+                                    setAttempt((n) => n + 1);
+                                } else {
+                                    setTagFailed(false);
+                                    setTagAttempt((n) => n + 1);
+                                }
                             }}
                             className="rounded border border-neutral-300 px-3 py-1 text-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
                         >
                             {t("retry")}
                         </button>
                     </div>
-                ) : !items ? (
+                ) : !items || (wantTags && !tagReady) ? (
                     <div className="flex justify-center py-10">
                         <Loader2 className="animate-spin text-primary-600" aria-label={t("loading")} />
                     </div>

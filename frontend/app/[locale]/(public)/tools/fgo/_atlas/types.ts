@@ -119,6 +119,9 @@ export interface BasicEquip {
     collectionNo: number;
     name: string;
     type: string;
+    /** 禮裝類型（羈絆、情人節…）；部分禮裝 flag 是 unknown，要看 flags */
+    flag: string;
+    flags?: string[];
     rarity: number;
     face: string;
 }

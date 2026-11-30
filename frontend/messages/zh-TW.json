@@ -1199,6 +1199,27 @@
     "more": "還有 {count} 筆，請輸入關鍵字縮小範圍",
     "close": "關閉",
     "rarity": "{n}★",
+    "ceKind": {
+      "normal": "常駐",
+      "event": "活動卡池",
+      "eventReward": "活動配布",
+      "manaExchange": "稜鏡兌換",
+      "campaign": "紀念",
+      "bond": "羈絆",
+      "valentine": "情人節",
+      "exp": "經驗卡"
+    },
+    "ceTag": {
+      "atk": "攻擊力",
+      "npDamage": "寶具威力",
+      "buster": "Buster",
+      "arts": "Arts",
+      "quick": "Quick",
+      "power": "特攻／威力",
+      "crit": "爆擊威力",
+      "pierce": "必中／貫通"
+    },
+    "ceTagHint": "依禮裝技能直接給的效果判斷（任一突破階段、含限活動關卡）；回合開始等觸發型效果不列入",
     "enemies": "敵人",
     "wave": "第 {n} 波",
     "addWave": "新增一波",

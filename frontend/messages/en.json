@@ -1199,6 +1199,27 @@
     "more": "{count} more — type to narrow down",
     "close": "Close",
     "rarity": "{n}★",
+    "ceKind": {
+      "normal": "Permanent",
+      "event": "Event gacha",
+      "eventReward": "Event reward",
+      "manaExchange": "Mana Prism",
+      "campaign": "Commemorative",
+      "bond": "Bond",
+      "valentine": "Valentine",
+      "exp": "EXP"
+    },
+    "ceTag": {
+      "atk": "ATK",
+      "npDamage": "NP damage",
+      "buster": "Buster",
+      "arts": "Arts",
+      "quick": "Quick",
+      "power": "Power / special",
+      "crit": "Crit damage",
+      "pierce": "Sure hit / pierce"
+    },
+    "ceTagHint": "Based on effects the CE skill grants directly (any limit break, event-only included); triggered effects such as turn-start ones are not counted",
     "enemies": "Enemies",
     "wave": "Wave {n}",
     "addWave": "Add wave",

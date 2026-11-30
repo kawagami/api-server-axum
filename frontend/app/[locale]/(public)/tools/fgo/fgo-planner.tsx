@@ -9,7 +9,7 @@ import { PUBLIC_INPUT } from "@/libs/input-styles";
 import EnemyWaves from "./enemy-waves";
 import FieldPicker from "./field-picker";
 import PartySlot from "./party-slot";
-import PickerModal, { type PickerItem } from "./picker-modal";
+import PickerModal, { type PickerItem, type TagFilter } from "./picker-modal";
 import QuestImportModal from "./quest-import-modal";
 import TeamPresetsModal from "./team-presets-modal";
 import { applyTeam, teamToPlanner } from "./team-presets";
@@ -30,14 +30,16 @@ import {
     type PlannerState,
     type SlotConfig,
 } from "./planner-model";
-import { fetchEquipIndex, fetchServantIndex } from "./_atlas/client";
+import { fetchEquipIndex, fetchEquipTags, fetchServantIndex } from "./_atlas/client";
+import { EQUIP_KINDS, EQUIP_TAGS, equipKind } from "./_atlas/equip-tags";
 import { buildMysticCode, buildUnit } from "./_atlas/normalize";
 import type { UnitSpec } from "./_engine/types";
 
 type Picker = { kind: "servant" | "ce"; slot: number };
 
 const loadServants = (includeJp: boolean): Promise<PickerItem[]> => fetchServantIndex(includeJp);
-const loadEquips = (includeJp: boolean): Promise<PickerItem[]> => fetchEquipIndex(includeJp);
+const loadEquips = (includeJp: boolean): Promise<PickerItem[]> => fetchEquipIndex(includeJp).then((l) => l.map((e) => ({ ...e, kind: equipKind(e) })));
+const equipTagFilter: TagFilter = { tags: EQUIP_TAGS, load: fetchEquipTags };
 
 export default function FgoPlanner() {
     const t = useTranslations("FgoPlanner");
@@ -408,6 +410,8 @@ export default function FgoPlanner() {
                     title={picker.kind === "servant" ? t("pickServant") : t("pickCe")}
                     load={picker.kind === "servant" ? loadServants : loadEquips}
                     withClassFilter={picker.kind === "servant"}
+                    tagFilter={picker.kind === "ce" ? equipTagFilter : undefined}
+                    kinds={picker.kind === "ce" ? EQUIP_KINDS : undefined}
                     onPick={pick}
                     onClose={() => setPicker(null)}
                 />

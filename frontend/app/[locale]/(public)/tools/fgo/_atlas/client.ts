@@ -8,6 +8,7 @@
 // 從者、禮裝、技能、活動的 ID 兩服共用，所以同一個 ID 先問台服、404 才問日服。
 
 import { cachedLoad, indexedDbStore } from "./cache";
+import { equipTags, type EquipTag, type RawNiceEquip } from "./equip-tags";
 import { futureEvents, type FutureEvent } from "./future";
 import { buildTables, mergeTables } from "./normalize";
 import type {
@@ -106,6 +107,29 @@ export function fetchServantIndex(includeJp = false): Promise<IndexEntry<BasicSe
 
 export function fetchEquipIndex(includeJp = false): Promise<IndexEntry<BasicEquip>[]> {
     return mergedIndex<BasicEquip>("basic_equip", includeJp, (e) => e.type === "servantEquip" && e.collectionNo > 0);
+}
+
+/** 改了 equip-tags.ts 的判斷規則就把版本加一，舊快取自然失效 */
+const EQUIP_TAGS_VERSION = 1;
+
+/**
+ * 禮裝效果標籤（id → 標籤）。要下載整份 nice_equip（台服 gzip 約 1MB、解開約 18MB），
+ * 所以只在使用者點效果篩選時才叫；快取只存算好的標籤，不存原始資料。
+ */
+export async function fetchEquipTags(includeJp = false): Promise<Map<number, readonly EquipTag[]>> {
+    const load = (r: Region) => {
+        const path = `/export/${r}/nice_equip.json`;
+        return remember(`equip-tags:${r}`, () =>
+            cachedLoad<Record<number, EquipTag[]>>(`equip-tags:v${EQUIP_TAGS_VERSION}:${r}`, {
+                store,
+                version: () => regionVersion(r),
+                fetchJson: () => fetchJson<RawNiceEquip[]>(path).then(equipTags),
+            }),
+        );
+    };
+    // 日服的放前面、台服的後蓋：兩服都有的禮裝以台服為準
+    const [tw, jp] = await Promise.all([load("TW"), includeJp ? load("JP") : Promise.resolve<Record<number, EquipTag[]>>({})]);
+    return new Map(Object.entries({ ...jp, ...tw }).map(([id, tags]) => [Number(id), tags] as const));
 }
 
 export function fetchServant(id: number): Promise<RawServant> {
