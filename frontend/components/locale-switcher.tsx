@@ -20,16 +20,19 @@ export default function LocaleSwitcher() {
     };
 
     return (
-        <div className="flex items-center gap-1 text-sm">
+        <div className="flex items-center text-sm">
             {routing.locales.map((l, i) => (
-                <span key={l} className="flex items-center gap-1">
+                <span key={l} className="flex items-center">
                     {i > 0 && <span className="text-neutral-400 dark:text-neutral-600">|</span>}
+                    {/* px/py 撐開點擊範圍（原本只有字的大小，約 20px 高） */}
                     <button
                         onClick={() => handleChange(l)}
-                        className={locale === l
+                        lang={l}
+                        aria-current={locale === l ? 'true' : undefined}
+                        className={`rounded-sm px-1.5 py-2 ${locale === l
                             ? 'font-bold text-primary-500 dark:text-primary-400'
                             : 'hover:text-primary-400 text-neutral-500 dark:text-neutral-400'
-                        }
+                        }`}
                     >
                         {LOCALE_LABELS[l]}
                     </button>

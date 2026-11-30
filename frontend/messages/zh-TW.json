@@ -4,25 +4,26 @@
   },
   "Contact": {
     "title": "留言給我",
-    "subtitle": "有任何想法、問題或合作提案,都歡迎在這裡留言。",
+    "subtitle": "有任何想法、問題或合作提案，都歡迎在這裡留言。",
     "nameLabel": "名字",
-    "namePlaceholder": "怎麼稱呼你?(可留空)",
+    "namePlaceholder": "怎麼稱呼你？（可留空）",
     "emailLabel": "Email",
-    "emailPlaceholder": "you@example.com(可留空)",
-    "emailHint": "留下 Email 我才回得了信;不填也可以匿名留言。",
+    "emailPlaceholder": "you@example.com（可留空）",
+    "emailHint": "留下 Email 我才回得了信；不填也可以匿名留言。",
     "contentLabel": "留言內容",
     "contentPlaceholder": "想說的話…",
     "submit": "送出留言",
     "submitting": "送出中…",
     "result": {
-      "success": "留言已送出,謝謝你!",
+      "success": "留言已送出，謝謝你！",
       "empty": "請輸入留言內容",
-      "rateLimit": "送出太頻繁,請稍後再試",
-      "invalid": "內容格式不正確,請檢查後再送出",
-      "failed": "送出失敗,請稍後再試"
+      "rateLimit": "送出太頻繁，請稍後再試",
+      "invalid": "內容格式不正確，請檢查後再送出",
+      "failed": "送出失敗，請稍後再試"
     }
   },
   "Header": {
+    "theme": "主題",
     "tools": "工具",
     "games": "遊戲",
     "about": "關於",
@@ -34,8 +35,8 @@
     "portfolio": "投資組合",
     "foodLog": "飲食紀錄",
     "vocab": "單字闖關",
-    "openMenu": "開啟導航菜單",
-    "closeMenu": "關閉導航菜單",
+    "openMenu": "開啟導覽選單",
+    "closeMenu": "關閉導覽選單",
     "openToolsMenu": "開啟工具選單",
     "openGamesMenu": "開啟遊戲選單",
     "openMemberMenu": "開啟會員選單",
@@ -258,30 +259,31 @@
     "author": "作者"
   },
   "BlogArticle": {
+    "updated": "更新於",
     "toc": "目錄"
   },
   "BlogComments": {
-    "loadFailed": "載入失敗,請稍後再試",
+    "loadFailed": "載入失敗，請稍後再試",
     "title": "留言",
-    "empty": "還沒有留言,搶頭香吧!",
+    "empty": "還沒有留言，搶頭香吧！",
     "guest": "訪客",
     "memberBadge": "會員",
     "asMember": "將以你的會員身分留言。",
-    "namePlaceholder": "怎麼稱呼你?(可留空)",
+    "namePlaceholder": "怎麼稱呼你？（可留空）",
     "contentPlaceholder": "留下你的想法…",
     "submit": "送出留言",
     "error": {
       "empty": "請輸入留言內容",
-      "rateLimit": "送出太頻繁,請稍後再試",
-      "invalid": "內容格式不正確,請檢查後再送出",
-      "failed": "送出失敗,請稍後再試"
+      "rateLimit": "送出太頻繁，請稍後再試",
+      "invalid": "內容格式不正確，請檢查後再送出",
+      "failed": "送出失敗，請稍後再試"
     },
     "loadMore": "載入更多"
   },
   "About": {
     "title": "關於本站",
-    "tagline": "kawa 的個人小站 —— 一個部落格,加上一堆自己會用到的小工具,從 Rust 後端到部署全都自己來。",
-    "intro": "與其把工具散在各處,不如收進同一個站慢慢養。這裡是我的練功場,也是實驗場:想學的技術在這裡試、想要的功能在這裡長。",
+    "tagline": "kawa 的個人小站 —— 一個部落格，加上一堆自己會用到的小工具，從 Rust 後端到部署全都自己來。",
+    "intro": "與其把工具散在各處，不如收進同一個站慢慢養。這裡是我的練功場，也是實驗場：想學的技術在這裡試、想要的功能在這裡長。",
     "techHeading": "技術棧",
     "tech": [
       "Rust",
@@ -299,15 +301,15 @@
     "principles": [
       {
         "title": "一手包辦",
-        "desc": "後端 API、前端頁面到部署編排全部自己來,整站是長期練功與實驗的成果。"
+        "desc": "後端 API、前端頁面到部署編排全部自己來，整站是長期練功與實驗的成果。"
       },
       {
         "title": "持續長大",
-        "desc": "想到有用的東西就加進來,工具與遊戲會不定期冒出新功能,UI/UX 也持續打磨。"
+        "desc": "想到有用的東西就加進來，工具與遊戲會不定期冒出新功能，UI/UX 也持續打磨。"
       },
       {
         "title": "全部開源",
-        "desc": "前端、後端與部署編排都放在同一個 repo,歡迎到 GitHub 逛逛原始碼。"
+        "desc": "前端、後端與部署編排都放在同一個 repo，歡迎到 GitHub 逛逛原始碼。"
       }
     ],
     "linksHeading": "連結",
@@ -320,10 +322,10 @@
   },
   "Changelog": {
     "title": "更新紀錄",
-    "subtitle": "這個站最近改了什麼。內容直接來自 repo 的 commit,不另外手寫。",
-    "empty": "暫時拿不到更新紀錄,晚點再回來看看。",
+    "subtitle": "這個站最近改了什麼。內容直接來自 repo 的 commit，不另外手寫。",
+    "empty": "暫時拿不到更新紀錄，晚點再回來看看。",
     "breaking": "重大變更",
-    "footnote": "只列出功能、修正、效能、重構與安全性相關的變更;升版與文件整理等雜項不顯示。每小時更新一次。",
+    "footnote": "只列出功能、修正、效能、重構與安全性相關的變更；升版與文件整理等雜項不顯示。每小時更新一次。",
     "viewAll": "看完整 commit 紀錄",
     "types": {
       "feat": "新功能",
@@ -333,7 +335,7 @@
       "security": "安全性"
     },
     "metaTitle": "更新紀錄",
-    "metaDescription": "Kawa's Homes 的更新紀錄:新功能、修正、效能與安全性變更,直接來自 repo commit。"
+    "metaDescription": "Kawa's Homes 的更新紀錄：新功能、修正、效能與安全性變更，直接來自 repo commit。"
   },
   "Ws": {
     "feedTitle": "即時通知",
@@ -814,18 +816,18 @@
   },
   "Home": {
     "metaTitle": "Kawa's Homes — 個人部落格與工具整合平台",
-    "metaDescription": "個人部落格,結合投資組合、單字闖關、對戰遊戲等多種實用工具的整合平台。",
+    "metaDescription": "個人部落格，結合投資組合、單字闖關、對戰遊戲等多種實用工具的整合平台。",
     "title": "Kawa's Homes",
     "tagline": "一個結合部落格與多種實用工具的個人整合平台。",
-    "techStack": "前端以 Next.js（React）打造,後端由 Rust Axum 提供 API。",
+    "techStack": "前端以 Next.js（React）打造，後端由 Rust Axum 提供 API。",
     "features": {
       "blog": {
         "title": "文章",
-        "desc": "程式開發、前後端與工具筆記,支援 Markdown 與標籤篩選。"
+        "desc": "程式開發、前後端與工具筆記，支援 Markdown 與標籤篩選。"
       },
       "vocab": {
         "title": "單字闖關",
-        "desc": "英文單字連續答題,賺經驗值升級。"
+        "desc": "英文單字連續答題，賺經驗值升級。"
       },
       "games": {
         "title": "對戰遊戲",
@@ -833,7 +835,7 @@
       },
       "portfolio": {
         "title": "投資組合",
-        "desc": "持股即時損益,含除權息還原成本。"
+        "desc": "持股即時損益，含除權息還原成本。"
       },
       "tools": {
         "title": "實用工具",
@@ -917,7 +919,7 @@
     "reviewHint": "答對次數追上答錯次數就會移出錯題本。",
     "mistakeBook": "錯題本",
     "mistakeCount": "共 {count} 字",
-    "mistakeEmpty": "還沒有答錯的單字,先去挑戰吧!",
+    "mistakeEmpty": "還沒有答錯的單字，先去挑戰吧！",
     "wrongCount": "答錯次數",
     "correctCount": "答對次數",
     "mastered": "已掌握",
@@ -930,8 +932,8 @@
     "bestShort": "最佳 {n}",
     "timeLimit": "時長",
     "minutes": "{n} 分",
-    "timeUpOver": "時間到!",
-    "guestBanner": "訪客可直接遊玩,登入後才會累積經驗、解鎖複習與排名。",
+    "timeUpOver": "時間到！",
+    "guestBanner": "訪客可直接遊玩，登入後才會累積經驗、解鎖複習與排名。",
     "login": "登入",
     "guestSavePrompt": "登入即可累積經驗並上排名",
     "loginToReview": "登入才能複習錯字",
@@ -939,21 +941,21 @@
     "mute": "靜音",
     "unmute": "開啟音效",
     "titleJa": "日文單字闖關",
-    "subtitleJa": "連續答題累積經驗值,漢字與讀音一起練",
-    "spellingHintJa": "提示:{letter} 開頭,共 {length} 拍",
+    "subtitleJa": "連續答題累積經驗值，漢字與讀音一起練",
+    "spellingHintJa": "提示：{letter} 開頭，共 {length} 拍",
     "inputPlaceholderJa": "輸入羅馬字或假名",
-    "readingIs": "讀音:{reading}",
+    "readingIs": "讀音：{reading}",
     "switchToJa": "日文版 →",
     "switchToEn": "← 英文版",
-    "jmdictAttribution": "詞彙資料取自 JMdict(EDRDG),依 CC BY-SA 4.0 授權使用;JLPT 分級為社群整理之估計值。",
+    "jmdictAttribution": "詞彙資料取自 JMdict(EDRDG)，依 CC BY-SA 4.0 授權使用；JLPT 分級為社群整理之估計值。",
     "leaderboard": "排行榜",
     "lbWeekly": "週榜",
     "lbMonthly": "月榜",
-    "lbEmpty": "這個週期還沒有紀錄,搶下第一個名次吧!",
+    "lbEmpty": "這個週期還沒有紀錄，搶下第一個名次吧！",
     "lbRuns": "{count} 局",
-    "lbMyRank": "我的名次:第 {rank} 名 · {exp} EXP",
+    "lbMyRank": "我的名次：第 {rank} 名 · {exp} EXP",
     "rulesToggle": "玩法說明",
-    "keyboardHint": "選擇題可直接按 1–4 作答;答題回饋時按 Enter 或點畫面立刻下一題。",
+    "keyboardHint": "選擇題可直接按 1–4 作答；答題回饋時按 Enter 或點畫面立刻下一題。",
     "continueHint": "按 Enter 或點一下繼續",
     "speak": "發音",
     "backToMenu": "回選單",
@@ -961,7 +963,7 @@
     "lastPlayed": "上次",
     "streakLabel": "連續天數",
     "daysUnit": "天",
-    "streakAtRisk": "今天還沒玩,打一局保住連續紀錄",
+    "streakAtRisk": "今天還沒玩，打一局保住連續紀錄",
     "totalRunsLabel": "累計局數",
     "wordsLearnedLabel": "學過單字",
     "livesLeft": "剩餘 {count} 條命",
@@ -979,9 +981,9 @@
     "mistakeUnmastered": "只看未掌握",
     "mistakeNoMatch": "找不到符合的錯字",
     "mistakeError": "錯題本載入失敗",
-    "loadMore": "載入更多({count})",
+    "loadMore": "載入更多（{count}）",
     "guestLocalTitle": "訪客紀錄",
-    "guestLocalHint": "只存在這個瀏覽器,不會上排行榜",
+    "guestLocalHint": "只存在這個瀏覽器，不會上排行榜",
     "guestLocalRuns": "局數",
     "guestLocalBest": "最佳答對",
     "guestLocalExp": "累計 EXP"

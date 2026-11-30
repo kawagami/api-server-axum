@@ -310,8 +310,10 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                         </>}
 
                         <Link href="/about" className={`${mobileItemClass} ${isAboutActive ? activeNavClass : ''}`} onClick={closeAll}>{t('about')}</Link>
-                        <div className="px-4 py-2">
+                        {/* 手機選單裡只有圓形圖示看不出是什麼，旁邊補一個看得到的名稱 */}
+                        <div className="flex items-center gap-3 px-4 py-2">
                             <ThemeButton initialMode={colorMode} defaultIsDark={defaultIsDark} labels={themeLabels} />
+                            <span aria-hidden="true" className="text-sm text-neutral-600 dark:text-neutral-300">{t('theme')}</span>
                         </div>
                         <div className="px-4 py-2">
                             <LocaleSwitcher />

@@ -46,7 +46,8 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar' }:
 
     const isBar = variant === 'bar'
     const container = isBar
-        ? 'flex gap-1.5 overflow-x-auto pb-1'
+        // 右緣淡出：提示還能往右滑（手機上最後一顆常被切一半，看不出可以捲）
+        ? 'flex gap-1.5 overflow-x-auto pb-1 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]'
         : 'sticky top-2 flex flex-col gap-1.5'
 
     const btnBase = `text-xs font-semibold px-2.5 py-1 rounded transition-colors ${

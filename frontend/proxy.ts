@@ -8,6 +8,7 @@ import {
     setMemberSessionCookies,
     type MemberTokens,
 } from './libs/member-session';
+import { blogIdFromPath, createBlogExistenceChecker } from './libs/blog-existence';
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -79,6 +80,25 @@ async function refreshMemberTokens(req: NextRequest): Promise<MemberTokens | nul
         return null;
     }
 }
+
+/** 文章不存在就回真正的 404（理由與快取策略見 libs/blog-existence.ts） */
+const blogMayExist = createBlogExistenceChecker({
+    head: async (id) => {
+        const res = await fetch(`${process.env.API_URL}/blogs/${id}`, {
+            method: 'HEAD',
+            cache: 'no-store',
+            signal: AbortSignal.timeout(1_500),
+        });
+        return res.status;
+    },
+});
+
+/**
+ * 沒有任何路由對應的路徑：走 `app/not-found.tsx`，是**真的** HTTP 404。
+ * 不能指向 `(public)` 底下的頁面再 notFound()：那邊被 `(public)/loading.tsx` 包著，
+ * 就算同步丟也已經開始串流，只會拿到 200 + noindex（2026-11-30 用 production build 實測過）
+ */
+const MISSING_PATH = '__missing';
 
 const OVERRIDE_HEADERS = 'x-middleware-override-headers';
 const REQUEST_HEADER_PREFIX = 'x-middleware-request-';
@@ -157,6 +177,21 @@ export default async function proxy(req: NextRequest) {
             loginUrl.searchParams.set('redirect', path + req.nextUrl.search);
             return NextResponse.redirect(loginUrl);
         }
+    }
+
+    // 不存在的文章：rewrite 到沒有對應頁面的路徑拿真正的 404（網址列不變）。
+    // router prefetch 不查：列表頁一次 prefetch 十篇，全部打後端不划算，真的點進去時才查
+    const blogId = req.headers.has('next-router-prefetch') ? null : blogIdFromPath(path, routing.locales);
+    if (blogId !== null && !(await blogMayExist(blogId))) {
+        const locale = path.split('/')[1];
+        const url = req.nextUrl.clone();
+        url.pathname = `/${locale}/${MISSING_PATH}`;
+        // 這條沒經過 intl middleware，要自己帶語系，否則 app/not-found.tsx 會落回預設語系（英日文頁出中文）
+        const headers = new Headers(req.headers);
+        headers.set('X-NEXT-INTL-LOCALE', locale);
+        const missing = NextResponse.rewrite(url, { request: { headers } });
+        if (tokens) setMemberSessionCookies(missing.cookies, tokens);
+        return missing;
     }
 
     // Apply intl routing for all public routes

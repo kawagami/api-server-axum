@@ -23,6 +23,7 @@
     }
   },
   "Header": {
+    "theme": "Theme",
     "tools": "Tools",
     "games": "Games",
     "about": "About",
@@ -258,6 +259,7 @@
     "author": "Author"
   },
   "BlogArticle": {
+    "updated": "Updated",
     "toc": "Contents"
   },
   "BlogComments": {

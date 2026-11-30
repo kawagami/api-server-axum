@@ -56,11 +56,11 @@ export default function BlogListCard({ id, toc, excerpt, tags, created_at, updat
                 </div>
             </Link>
             {author_name && (
-                <div className="px-5 pb-3 text-xs">
+                <div className="px-5 pb-1.5 text-xs">
                     <span className="text-neutral-400 dark:text-neutral-500">{t("author")}: </span>
                     <Link
                         href={`/blogs/author/${encodeURIComponent(author_name)}`}
-                        className="text-primary-600 dark:text-primary-300 hover:underline"
+                        className="inline-block py-1.5 text-primary-600 dark:text-primary-300 hover:underline"
                     >
                         {author_name}
                     </Link>

@@ -7,6 +7,8 @@
  * 都釘死（後台不走 i18n，一律繁中 + 台北時間），server / client 兩邊結果一致。
  */
 
+import { plainSpaces } from "./intl-spaces";
+
 export const ADMIN_LOCALE = "zh-TW";
 export const ADMIN_TIME_ZONE = "Asia/Taipei";
 
@@ -40,7 +42,7 @@ type DateInput = string | number | Date | null | undefined;
 function apply(fmt: Intl.DateTimeFormat, value: DateInput): string {
     if (value === null || value === undefined || value === "") return DASH;
     const d = value instanceof Date ? value : new Date(value);
-    return Number.isNaN(d.getTime()) ? DASH : fmt.format(d);
+    return Number.isNaN(d.getTime()) ? DASH : plainSpaces(fmt.format(d));
 }
 
 /** 2026/07/29 14:03 —— 一般清單、詳情頁用 */

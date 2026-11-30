@@ -23,6 +23,7 @@
     }
   },
   "Header": {
+    "theme": "テーマ",
     "tools": "ツール",
     "games": "ゲーム",
     "about": "このサイトについて",
@@ -258,6 +259,7 @@
     "author": "著者"
   },
   "BlogArticle": {
+    "updated": "更新",
     "toc": "目次"
   },
   "BlogComments": {

@@ -103,7 +103,7 @@ export default async function Changelog({ params }: { params: Promise<{ locale: 
                                                 href={entry.url}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1 text-xs font-mono text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors shrink-0"
+                                                className="inline-flex items-center gap-1 py-1.5 text-xs font-mono text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors shrink-0"
                                             >
                                                 {entry.sha}
                                                 <ExternalLink className="w-3 h-3" />

@@ -94,6 +94,9 @@ export default async function BlogPage({ params }: { params: Params }) {
             <BlogArticle
                 markdown={blog.markdown}
                 images={blog.images}
+                createdAt={blog.created_at}
+                updatedAt={blog.updated_at}
+                tags={blog.tags}
                 comments={<CommentSection blogId={id} isMember={isMember} />}
             />
         </>
