@@ -4,6 +4,7 @@ import type { VocabQuestion, VocabRunMode } from "@/types";
 import { BookOpenCheck, Check, Clock, Flame, Heart, X } from "lucide-react";
 import { type Feedback, diffMarks, hasLives, hasTimer } from "./model";
 import { SpeakButton, type T, fmtTime } from "./ui";
+import { cjkPunct } from "@/libs/cjk-punct";
 
 /** 連對分級:5 / 10 / 20 連各換一次火焰樣式 */
 const COMBO_TIER = [
@@ -106,7 +107,13 @@ function FeedbackBanner({ feedback, t }: { feedback: Feedback; t: T }) {
 }
 
 function ContinueHint({ t }: { t: T }) {
-    return <p className="text-xs text-neutral-400 dark:text-neutral-500">{t("continueHint")}</p>;
+    // 觸控裝置沒有 Enter 鍵，只說「點一下」
+    return (
+        <p className="text-xs text-neutral-400 dark:text-neutral-500">
+            <span className="pointer-coarse:hidden">{t("continueHint")}</span>
+            <span className="hidden pointer-coarse:inline">{t("continueHintTouch")}</span>
+        </p>
+    );
 }
 
 export function ChoiceCard({ question, feedback, busy, ja, canTts, onPick, onSpeak, t }: {
@@ -143,7 +150,7 @@ export function ChoiceCard({ question, feedback, busy, ja, canTts, onPick, onSpe
                             <kbd className="shrink-0 w-5 h-5 rounded border border-current/30 text-[11px] font-mono flex items-center justify-center opacity-60">
                                 {i + 1}
                             </kbd>
-                            <span className="flex-1 min-w-0">{opt}</span>
+                            <span className="flex-1 min-w-0">{cjkPunct(opt)}</span>
                             {/* 對錯不能只靠顏色 */}
                             {isAnswer && <Check size={16} className="shrink-0" aria-label={t("correctCount")} />}
                             {isWrongPick && <X size={16} className="shrink-0" aria-label={t("wrongCount")} />}
@@ -178,7 +185,7 @@ export function SpellingCard({ question, feedback, busy, ja, canTts, value, onCh
         <div className="bg-white dark:bg-neutral-800 rounded-xl p-6 shadow-sm flex flex-col gap-5">
             <div className="flex flex-col items-center gap-2">
                 <DifficultyDots difficulty={question.difficulty} t={t} />
-                <span className="text-2xl font-bold">{question.meaning_zh}</span>
+                <span className="text-2xl font-bold">{cjkPunct(question.meaning_zh ?? "")}</span>
                 <span className="text-sm text-neutral-500 dark:text-neutral-400">{question.part_of_speech}</span>
                 {question.sentence_masked && (
                     <p className="text-neutral-600 dark:text-neutral-300 text-center font-mono text-sm bg-neutral-50 dark:bg-neutral-700/50 rounded-lg px-4 py-3 w-full">

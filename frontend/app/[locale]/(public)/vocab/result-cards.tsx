@@ -26,11 +26,12 @@ function Confetti() {
     );
 }
 
-export function ScoredResultCard({ mode, result, busy, isMember, loginHref, onAgain, onMenu, t }: {
-    mode: VocabRunMode; result: VocabRunResult; busy: boolean; isMember: boolean; loginHref: string;
+export function ScoredResultCard({ timeUp, result, busy, isMember, loginHref, onAgain, onMenu, t }: {
+    /** 這局是倒數歸零結束的（命用完、主動結束都不是，標題不該寫「時間到」） */
+    timeUp: boolean; result: VocabRunResult; busy: boolean; isMember: boolean; loginHref: string;
     onAgain: () => void; onMenu: () => void; t: T;
 }) {
-    const overKey = mode === "timed" || mode === "timed_survival" ? "timeUpOver" : "runOver";
+    const overKey = timeUp ? "timeUpOver" : "runOver";
     const celebrate = isMember && (result.leveled_up || result.new_best);
 
     // 升級／新紀錄的音效在結算卡出現時播(稍微延後,不跟「時間到」的音效疊在一起)

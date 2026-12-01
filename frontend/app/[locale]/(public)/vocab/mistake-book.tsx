@@ -4,6 +4,7 @@ import type { VocabMistake, VocabMistakeSort, VocabMistakesPage } from "@/types"
 import { BookOpenCheck, CheckCircle2, Loader2, Search } from "lucide-react";
 import type { MistakeQuery } from "./model";
 import { SpeakButton, type T } from "./ui";
+import { cjkPunct } from "@/libs/cjk-punct";
 
 const SORTS: VocabMistakeSort[] = ["wrong", "recent", "difficulty", "word"];
 const SORT_KEYS: Record<VocabMistakeSort, "msWrong" | "msRecent" | "msDifficulty" | "msWord"> = {
@@ -114,7 +115,7 @@ function MistakeRow({ m, canTts, ja, onSpeak, t }: {
                     <SpeakButton text={speakText} canTts={canTts} onSpeak={onSpeak} t={t} size={14} />
                     <span className="text-xs text-neutral-400 dark:text-neutral-500 shrink-0">{m.part_of_speech}</span>
                 </div>
-                <div className="text-sm text-neutral-500 dark:text-neutral-400 truncate">{m.meaning_zh}</div>
+                <div className="text-sm text-neutral-500 dark:text-neutral-400 truncate">{cjkPunct(m.meaning_zh)}</div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
                 <span className="text-xs text-red-500" title={t("wrongCount")}>

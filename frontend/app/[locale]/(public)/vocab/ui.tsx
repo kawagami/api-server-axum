@@ -25,7 +25,7 @@ export function SpeakButton({ text, canTts, onSpeak, t, size = 16 }: {
     return (
         <button type="button" onClick={(e) => { e.stopPropagation(); onSpeak(text); }}
             aria-label={t("speak")} title={t("speak")}
-            className="shrink-0 p-1 rounded text-neutral-400 hover:text-primary-500 transition-colors">
+            className="shrink-0 p-2 -m-1 rounded text-neutral-400 hover:text-primary-500 transition-colors">
             <Volume2 size={size} />
         </button>
     );
@@ -58,9 +58,28 @@ export function MuteButton({ muted, onToggle, t }: { muted: boolean; onToggle: (
             onClick={onToggle}
             aria-label={muted ? t("unmute") : t("mute")}
             title={muted ? t("unmute") : t("mute")}
-            className="shrink-0 p-2 rounded-lg text-neutral-400 hover:text-primary-500 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
+            className="shrink-0 p-2.5 rounded-lg text-neutral-400 hover:text-primary-500 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
         >
             {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+        </button>
+    );
+}
+
+/**
+ * 結束這局：第一次按只「上膛」、字樣換成再按一次確認，3 秒內沒再按就自動取消（呼叫端管 armed）。
+ * 手機上很容易誤觸，直接結束會把正在衝的局斷掉
+ */
+export function QuitButton({ armed, disabled, onClick, t }: { armed: boolean; disabled: boolean; onClick: () => void; t: T }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            disabled={disabled}
+            className={`shrink-0 rounded-lg px-3 py-2 text-sm transition-colors disabled:opacity-50 ${armed
+                ? "bg-red-500 text-white hover:bg-red-600"
+                : "text-neutral-500 hover:bg-neutral-100 hover:text-red-500 dark:text-neutral-400 dark:hover:bg-neutral-700"}`}
+        >
+            {armed ? t("quitConfirm") : t("quit")}
         </button>
     );
 }
@@ -73,7 +92,7 @@ export function AutoSpeakButton({ on, onToggle, t }: { on: boolean; onToggle: ()
             aria-pressed={on}
             aria-label={t("autoSpeak")}
             title={on ? t("autoSpeakOn") : t("autoSpeakOff")}
-            className={`shrink-0 p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors ${on
+            className={`shrink-0 p-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors ${on
                 ? "text-primary-500"
                 : "text-neutral-300 dark:text-neutral-600 hover:text-primary-500"}`}
         >

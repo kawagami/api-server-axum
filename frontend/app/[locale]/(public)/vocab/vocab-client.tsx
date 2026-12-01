@@ -15,7 +15,7 @@ import { MistakeBook } from "./mistake-book";
 import { DEFAULT_MISTAKE_QUERY, type Feedback, type MistakeQuery, type Pending, type Phase, hasTimer, isComboMilestone } from "./model";
 import { ChoiceCard, PlayHeader, ReviewHeader, SpellingCard } from "./play-cards";
 import { ReviewResultCard, ScoredResultCard } from "./result-cards";
-import { AutoSpeakButton, ErrorNote, GuestBanner, GuestStatsCard, LevelCard, ModeButton, MuteButton, VocabHeading } from "./ui";
+import { AutoSpeakButton, ErrorNote, GuestBanner, GuestStatsCard, LevelCard, ModeButton, MuteButton, QuitButton, VocabHeading } from "./ui";
 
 export default function VocabClient({ initialMe, initialMistakes, initialLeaderboard, isMember, language = "en" }: {
     initialMe: VocabMe | null; initialMistakes: VocabMistakesPage | null;
@@ -36,6 +36,9 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     const [durationMin, setDurationMin] = useState<number>(10);
     const [lastMode, setLastMode] = useState<VocabRunMode | null>(null);
     const [busy, setBusy] = useState(false);
+    const [quitArmed, setQuitArmed] = useState(false);
+    // 結算卡標題用：只有倒數歸零才是「時間到」（以前看模式判斷，限時生存命用完也寫時間到）
+    const [endedByTime, setEndedByTime] = useState(false);
     const [error, setError] = useState(false);
     const [canTts, setCanTts] = useState(false);
     const [guest, setGuest] = useState<GuestStats | null>(null);
@@ -215,9 +218,39 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     async function timeUp() {
         if (endedRef.current) return;
         endedRef.current = true;
+        setEndedByTime(true);
         if (timerRef.current) clearTimeout(timerRef.current);
         pendingRef.current = null;
         vocabSound.timeUp();
+        try {
+            const res = await finishVocabRun(runIdRef.current);
+            if (res.result) {
+                setFeedback(null);
+                settle(res.result);
+            }
+        } catch {
+            setError(true);
+        }
+    }
+
+    // 「結束這局」上膛 3 秒沒再按就自動取消
+    useEffect(() => {
+        if (!quitArmed) return;
+        const id = setTimeout(() => setQuitArmed(false), 3000);
+        return () => clearTimeout(id);
+    }, [quitArmed]);
+
+    /** 玩家主動結束：第一次按只上膛，再按一次才結算（流程同 timeUp，只是不播時間到的音效） */
+    async function quit() {
+        if (!quitArmed) {
+            setQuitArmed(true);
+            return;
+        }
+        setQuitArmed(false);
+        if (endedRef.current) return;
+        endedRef.current = true;
+        if (timerRef.current) clearTimeout(timerRef.current);
+        pendingRef.current = null;
         try {
             const res = await finishVocabRun(runIdRef.current);
             if (res.result) {
@@ -277,6 +310,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             const res = await startVocabRun(runMode, hasTimer(runMode) ? durationMin : undefined, language);
             endedRef.current = false;
             pendingRef.current = null;
+            setEndedByTime(false);
             runIdRef.current = res.run_id;
             deadlineRef.current = res.remaining_secs != null ? Date.now() + res.remaining_secs * 1000 : null;
             setMode(res.mode);
@@ -405,6 +439,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                     </div>
                     {canTts && <AutoSpeakButton on={autoSpeak} onToggle={toggleAutoSpeak} t={t} />}
                     <MuteButton muted={muted} onToggle={toggleMute} t={t} />
+                    <QuitButton armed={quitArmed} disabled={busy} onClick={() => void quit()} t={t} />
                 </div>
                 {/* 回饋期間整塊可點 = 立刻續題 */}
                 <div className={`relative ${fxClass}`} onClick={feedback ? advance : undefined}>
@@ -454,7 +489,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                 {mode === "review"
                     ? <ReviewResultCard result={result} busy={busy} onAgain={() => start("review")}
                         onMenu={abort} t={t} />
-                    : <ScoredResultCard mode={mode} result={result} busy={busy} isMember={isMember}
+                    : <ScoredResultCard timeUp={endedByTime} result={result} busy={busy} isMember={isMember}
                         loginHref={loginHref} onAgain={() => start(mode)} onMenu={abort} t={t} />}
                 {me && <LevelCard me={me} t={t} />}
                 {!isMember && guest && <GuestStatsCard stats={guest} t={t} />}
@@ -471,7 +506,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             <div className="flex items-start justify-between gap-2">
                 <VocabHeading ja={ja} t={t} />
                 <Link href={ja ? "/vocab" : "/vocab-ja"}
-                    className="shrink-0 text-sm text-primary-600 dark:text-primary-400 hover:underline mt-1">
+                    className="shrink-0 py-2 text-sm text-primary-600 dark:text-primary-400 hover:underline">
                     {ja ? t("switchToEn") : t("switchToJa")}
                 </Link>
             </div>
@@ -507,7 +542,8 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                         <button
                             key={d}
                             onClick={() => pickDuration(d)}
-                            className={`px-3 py-1 rounded-full border transition-colors ${durationMin === d
+                            aria-pressed={durationMin === d}
+                            className={`px-3 py-1.5 rounded-full border transition-colors ${durationMin === d
                                 ? "border-primary-500 bg-primary-500 text-white"
                                 : "border-neutral-200 dark:border-neutral-600 hover:border-primary-400"}`}
                         >

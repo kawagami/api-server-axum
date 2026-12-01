@@ -845,6 +845,8 @@ Docker build 是 `rust:bookworm`（glibc 動態連結）→ `gcr.io/distroless/c
 
 member 端單字生存模式,**多語言**(en 英文 / ja 日文,`words.language` 區分;`/member/vocab`:`POST /runs` 開局(body 帶 `language`,缺省 en)、`POST /runs/{id}/answer` 答題、`GET /me?language=` 統計)。進行中對局存 Redis(`vocab:run:{id}`,TTL 30 分,**正解只在 server 端**),結束落地 `vocab_runs`(含 language)+ 發 `member_vocab_exp`(**經驗分語言**;`members.exp` 已凍結待清理,等級曲線 `100×(n-1)^1.5` 純函式在 `services/vocab/engine.rs` 附測試)。學習進度逐題 upsert `member_word_stats`。
 
+**主動結束**:`POST /runs/{id}/finish` 所有模式都接受(2026-12-02 起;之前只收限時模式,生存局只能等命用完或離開、經驗白做)。沒有可鑽的漏洞:提早結束只是在當下結算已拿到的經驗,不會比玩到命用完拿得多,複習局本來就不計榜。
+
 **週期排行榜**:`GET /member/vocab/leaderboard?language=&period=`(weekly/monthly,缺省 en+weekly;訪客可看,登入多回 `me` 名次)。排「週期內 exp 總和」top 20,複習局不計,同分先達成(最後一局較早)在前;台北時間週界(週一 00:00 / 每月 1 日,`services/vocab/engine.rs::period_start` 純函式附測試)。直接 SQL 聚合 `vocab_runs`(索引 `(language, ended_at)`),無 snapshot 表、無結算 job、無 cache;要做歷史榜/週結算獎勵時再加 snapshot 表。
 
 **多語言鐵律:`repositories/vocab/` 所有「依條件篩選」words / vocab_runs 的查詢都必須帶 language,新查詢不得漏**(漏了會混語言——複習池、干擾項、個人最佳全會串)。例外是**主鍵定位**的查詢(`word_by_id` / `count_mastered_among` / `admin_word_language` / `admin_update_word`),language 由 id 決定,不必也不該再帶——但 `count_mastered_among` 的 id 來源必須是已濾過 language 的清單(目前來自 `review_word_ids`),換來源時要重新確認。最容易漏的位置是**fallback 查詢**:`random_word` 的主查詢與回退查詢兩段都要帶。難度窗口依 RunState 的 `diff_min/diff_max`(開局查該語言題庫上下界)clamp,ja 只有 N5+N4 時不會抽不到字。

@@ -232,18 +232,17 @@ pub(super) fn finished_response(
     }
 }
 
-/// 限時到時或玩家主動結束:結算並回結果(限時模式專用)
+/// 限時到時或玩家主動結束:結算並回結果。
+///
+/// 所有模式都接受(2026-12-02 起;之前只收限時模式,生存局只能等命用完或直接離開、經驗白做)。
+/// 沒有可鑽的漏洞:提早結束只是在當下結算已拿到的經驗,不會比繼續玩到命用完拿得多;
+/// 複習局本來就不計排行榜。
 pub async fn finish(
     state: &AppState,
     run_id: Uuid,
     caller: Option<i64>,
 ) -> Result<AnswerResponse, AppError> {
     let run = load_run(state, run_id, caller).await?;
-    if !run.mode.has_time() {
-        return Err(AppError::RequestError(RequestError::UnprocessableContent(
-            "此模式不支援手動結束".to_string(),
-        )));
-    }
     let result = finalize(state, run_id, &run).await?;
     Ok(finished_response(&run, result, false, None, None, None, 0))
 }
