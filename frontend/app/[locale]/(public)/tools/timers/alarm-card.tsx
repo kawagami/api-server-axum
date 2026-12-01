@@ -46,33 +46,33 @@ export default function AlarmCard() {
                         id="alarm-hour"
                         ref={hourRef}
                         type="number"
-                        value={hour}
+                        value={hour ?? ''}
                         onChange={(e) => setHour(Math.min(23, Math.max(0, Number(e.target.value))))}
                         onFocus={(e) => e.target.select()}
                         onMouseEnter={() => selectOnHover(hourRef.current, disabled)}
                         min="0"
                         max="23"
                         disabled={disabled}
-                        aria-label={t('timeLabel')}
+                        aria-label={t('hourLabel')}
                         className={`${NUMBER_INPUT} text-center text-xl`}
                     />
                     <span className="text-2xl font-bold text-neutral-700 dark:text-neutral-300">:</span>
                     <input
                         ref={minuteRef}
                         type="number"
-                        value={minute}
+                        value={minute ?? ''}
                         onChange={(e) => setMinute(Math.min(59, Math.max(0, Number(e.target.value))))}
                         onFocus={(e) => e.target.select()}
                         onMouseEnter={() => selectOnHover(minuteRef.current, disabled)}
                         min="0"
                         max="59"
                         disabled={disabled}
-                        aria-label={t('timeLabel')}
+                        aria-label={t('minuteLabel')}
                         className={`${NUMBER_INPUT} text-center text-xl`}
                     />
                 </div>
                 <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400 text-center">
-                    {t('setAt', { time: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` })}
+                    {t('setAt', { time: hour === null || minute === null ? '--:--' : `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` })}
                 </p>
                 <button type="submit" className="hidden" />
             </form>

@@ -18,7 +18,7 @@ export default async function Footer({ enabledFeatures = null }: { enabledFeatur
                     {t("contact")}
                 </Link>
             )}
-            <NextLink className="hover:scale-90" target="_blank" href="https://github.com/kawagami">
+            <NextLink className="hover:scale-90" target="_blank" rel="noopener noreferrer" href="https://github.com/kawagami" aria-label={t("github")}>
                 <GithubMark className="text-neutral-900 dark:text-white" />
             </NextLink>
         </footer>

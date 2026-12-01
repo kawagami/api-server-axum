@@ -250,15 +250,15 @@ export default function FgoPlanner() {
                 <div className="flex items-center justify-between gap-2">
                     <h2 className={sectionTitle}>{t("party")}</h2>
                     <div className="flex items-center gap-3">
-                        <button type="button" onClick={() => setTeamsOpen(true)} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-primary-600">
+                        <button type="button" onClick={() => setTeamsOpen(true)} className="flex items-center gap-1 py-2 text-xs text-neutral-500 hover:text-primary-600">
                             <BookMarked size={14} />
                             {t("teams")}
                         </button>
-                        <button type="button" onClick={() => share()} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-primary-600">
+                        <button type="button" onClick={() => share()} className="flex items-center gap-1 py-2 text-xs text-neutral-500 hover:text-primary-600">
                             <Share2 size={14} />
                             {t("share")}
                         </button>
-                        <button type="button" onClick={reset} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-red-600">
+                        <button type="button" onClick={reset} className="flex items-center gap-1 py-2 text-xs text-neutral-500 hover:text-red-600">
                             <RotateCcw size={14} />
                             {t("reset")}
                         </button>
@@ -311,7 +311,7 @@ export default function FgoPlanner() {
             <section className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
                     <h2 className={sectionTitle}>{t("enemies")}</h2>
-                    <button type="button" onClick={() => setImportOpen(true)} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-primary-600">
+                    <button type="button" onClick={() => setImportOpen(true)} className="flex items-center gap-1 py-2 text-xs text-neutral-500 hover:text-primary-600">
                         <Download size={14} />
                         {t("importQuest")}
                     </button>

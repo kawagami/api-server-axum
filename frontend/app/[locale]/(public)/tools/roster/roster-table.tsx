@@ -57,7 +57,8 @@ export default function RosterTable({ entries, startDate, onToggle }: Props) {
         [days, startDate, dateFormat, weekdayFormat, t],
     );
 
-    const stickyCell = "sticky left-0 bg-white/95 dark:bg-neutral-800/95";
+    // whitespace-nowrap：手機上表格很寬，第一欄被擠到一字一行（「小／明」）
+    const stickyCell = "sticky left-0 whitespace-nowrap bg-white/95 dark:bg-neutral-800/95";
 
     return (
         <div className="overflow-x-auto">

@@ -1,6 +1,7 @@
 {
   "Footer": {
-    "contact": "Leave a message"
+    "contact": "Leave a message",
+    "github": "GitHub (opens in a new tab)"
   },
   "Contact": {
     "title": "Leave me a message",
@@ -41,8 +42,8 @@
     "openGamesMenu": "Open games menu",
     "openMemberMenu": "Open member menu",
     "backToHome": "Back to home",
-    "toolNewPassword": "New Password",
-    "toolConvertText": "Convert Text",
+    "toolNewPassword": "Password generator",
+    "toolConvertText": "Chinese converter",
     "toolTimers": "Timers",
     "toolRoster": "Roster",
     "gameChess": "Online Xiangqi",
@@ -994,6 +995,8 @@
   "Alarm": {
     "title": "Alarm",
     "timeLabel": "Alarm time",
+    "hourLabel": "Alarm hour",
+    "minuteLabel": "Alarm minute",
     "setAt": "Set for {time}",
     "start": "Set alarm",
     "cancel": "Cancel alarm",
@@ -1040,7 +1043,7 @@
     "speechLang": "en-US"
   },
   "ConvertText": {
-    "title": "Chinese conversion",
+    "title": "Chinese converter",
     "s2t": "Simplified → Traditional",
     "t2s": "Traditional → Simplified",
     "directionLabel": "Conversion direction",

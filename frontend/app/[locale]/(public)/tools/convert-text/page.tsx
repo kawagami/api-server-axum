@@ -196,7 +196,8 @@ export default function ConvertText() {
                     >
                         {t("clear")}
                     </button>
-                    <span className="text-xs text-neutral-500 dark:text-neutral-400">{t("shortcutHint")}</span>
+                    {/* 觸控裝置沒有實體鍵盤，看到快捷鍵提示只是雜訊 */}
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400 pointer-coarse:hidden">{t("shortcutHint")}</span>
                 </div>
             </form>
 

@@ -1,6 +1,7 @@
 {
   "Footer": {
-    "contact": "留言給我"
+    "contact": "留言給我",
+    "github": "GitHub（另開新分頁）"
   },
   "Contact": {
     "title": "留言給我",
@@ -41,8 +42,8 @@
     "openGamesMenu": "開啟遊戲選單",
     "openMemberMenu": "開啟會員選單",
     "backToHome": "返回首頁",
-    "toolNewPassword": "新密碼",
-    "toolConvertText": "文字轉換",
+    "toolNewPassword": "密碼產生器",
+    "toolConvertText": "簡繁轉換",
     "toolTimers": "計時工具",
     "toolRoster": "排班",
     "gameChess": "線上象棋",
@@ -994,6 +995,8 @@
   "Alarm": {
     "title": "鬧鐘",
     "timeLabel": "設定鬧鐘時間",
+    "hourLabel": "鬧鐘（時）",
+    "minuteLabel": "鬧鐘（分）",
     "setAt": "鬧鐘設定：{time}",
     "start": "設定鬧鐘",
     "cancel": "取消鬧鐘",
@@ -1040,7 +1043,7 @@
     "speechLang": "zh-TW"
   },
   "ConvertText": {
-    "title": "中文轉換",
+    "title": "簡繁轉換",
     "s2t": "簡→繁",
     "t2s": "繁→簡",
     "directionLabel": "轉換方向",

@@ -30,7 +30,7 @@ export default function RosterStatsPanel({ stats }: { stats: RosterStats }) {
                     <caption className="sr-only">{t("statsHeading")}</caption>
                     <thead>
                         <tr className="text-neutral-500">
-                            <th scope="col" className="py-2 pr-4 font-semibold">{t("statsPerson")}</th>
+                            <th scope="col" className="py-2 pr-4 font-semibold whitespace-nowrap">{t("statsPerson")}</th>
                             {[t("statsWork"), t("statsMorning"), t("statsNight"), t("statsOff"), t("statsMaxStreak")].map(label => (
                                 <th key={label} scope="col" className="py-2 px-3 font-semibold text-right whitespace-nowrap">{label}</th>
                             ))}
@@ -39,7 +39,7 @@ export default function RosterStatsPanel({ stats }: { stats: RosterStats }) {
                     <tbody>
                         {stats.perPerson.map(person => (
                             <tr key={person.name} className="border-t border-neutral-200 dark:border-neutral-700">
-                                <th scope="row" className="py-2 pr-4 font-medium text-left">{person.name}</th>
+                                <th scope="row" className="py-2 pr-4 font-medium text-left whitespace-nowrap">{person.name}</th>
                                 {[person.work, person.morning, person.night, person.off, person.maxStreak].map((value, i) => (
                                     <td key={i} className="py-2 px-3 text-right font-mono">{value}</td>
                                 ))}

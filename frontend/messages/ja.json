@@ -1,6 +1,7 @@
 {
   "Footer": {
-    "contact": "メッセージを送る"
+    "contact": "メッセージを送る",
+    "github": "GitHub（新しいタブで開く）"
   },
   "Contact": {
     "title": "メッセージを送る",
@@ -42,7 +43,7 @@
     "openMemberMenu": "会員メニューを開く",
     "backToHome": "ホームに戻る",
     "toolNewPassword": "パスワード生成",
-    "toolConvertText": "文字変換",
+    "toolConvertText": "簡体字・繁体字変換",
     "toolTimers": "タイマー",
     "toolRoster": "シフト作成",
     "gameChess": "オンラインシャンチー",
@@ -994,6 +995,8 @@
   "Alarm": {
     "title": "アラーム",
     "timeLabel": "アラーム時刻を設定",
+    "hourLabel": "アラーム（時）",
+    "minuteLabel": "アラーム（分）",
     "setAt": "アラーム設定：{time}",
     "start": "アラームを設定",
     "cancel": "アラームを解除",
@@ -1040,7 +1043,7 @@
     "speechLang": "ja-JP"
   },
   "ConvertText": {
-    "title": "中国語変換",
+    "title": "簡体字・繁体字変換",
     "s2t": "簡→繁",
     "t2s": "繁→簡",
     "directionLabel": "変換方向",
