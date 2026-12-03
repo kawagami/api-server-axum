@@ -82,7 +82,10 @@
     "addEntry": "Add Position",
     "editEntry": "Edit Position",
     "deleteEntry": "Delete",
-    "confirmDelete": "Delete this position?",
+    "sharesCount": "{count} shares",
+    "currentPriceValue": "Price: {price}",
+    "stockCodePlaceholder": "e.g. 2330",
+    "deleteConfirm": "Tap again to delete",
     "stockCode": "Stock Code",
     "buyDate": "Buy Date",
     "costPerShare": "Cost per Share",
@@ -110,7 +113,6 @@
     "partialSuffix": " (partial)",
     "totalCost": "Total Cost",
     "currentValue": "Current Value",
-    "currentPrice": "Price",
     "noPriceData": "No quote"
   },
   "FoodLog": {
@@ -160,7 +162,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
-    "confirmDelete": "Delete this entry?",
+    "deleteConfirm": "Tap again to delete",
     "dayTotal": "Total",
     "noAmount": "Free",
     "dayNote": "Day note",
@@ -220,7 +222,7 @@
     "welcomeBack": "Welcome back",
     "myFeatures": "My features",
     "items": {
-      "profile": "View and manage your account.",
+      "profile": "View your account and vocabulary-challenge level.",
       "notifications": "Real-time in-site notifications.",
       "portfolio": "Live holdings P&L and history.",
       "vocab": "Vocabulary survival quiz — earn EXP and level up.",
@@ -340,6 +342,7 @@
   "Ws": {
     "feedTitle": "Live notifications",
     "waiting": "Waiting for events…",
+    "waitingHint": "New posts and messages from the site owner appear here in real time; they are not kept after you leave the page.",
     "blogCreated": "New post published",
     "stockCompleted": "Stock completed ✓",
     "stockFailed": "Stock failed ✗",

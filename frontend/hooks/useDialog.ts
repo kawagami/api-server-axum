@@ -15,6 +15,10 @@ const FOCUSABLE = [
  * modal / drawer 的共用行為：Esc 關閉、開啟時鎖住背景捲動、焦點移進容器並困在裡面、
  * 關閉後把焦點還給原本的元素。
  *
+ * 開啟時的焦點：容器裡有 `data-autofocus` 的元素就聚焦它，沒有才聚焦第一個可聚焦元素。
+ * **不要在對話框內容用 React 的 `autoFocus`**：它在掛載時就先把焦點移進來，這裡記下的「關閉後要還的元素」
+ * 會變成那個欄位（關閉後跟著卸載、焦點就丟了），而且會被下面聚焦第一個元素的動作蓋掉（2026-12-03 飲食紀錄表單實測）。
+ *
  * 用法：把回傳的 ref 掛在對話框容器上，並自行補 role="dialog" aria-modal="true"。
  * 容器常駐 DOM（靠 transform 滑出）的 drawer 記得在關閉時加 `inert`，
  * 否則鍵盤仍可 Tab 進看不見的內容。
@@ -34,7 +38,7 @@ export default function useDialog<T extends HTMLElement>(open: boolean, onClose:
                   )
                 : [];
 
-        focusables()[0]?.focus();
+        (node?.querySelector<HTMLElement>("[data-autofocus]") ?? focusables()[0])?.focus();
 
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key === "Escape") {

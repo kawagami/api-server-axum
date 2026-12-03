@@ -25,6 +25,25 @@ interface FeedEntry {
 
 let seq = 0;
 
+type WsT = (key: string, values?: Record<string, string>) => string;
+
+/** 事件 → 給人看的標題與內容（資料形狀同 ws-toast.tsx）；會員收不到的上線／下線事件回 null 不顯示 */
+function describeEntry(entry: FeedEntry, t: WsT): { title: string; body?: string; from?: string } | null {
+    const d = (entry.data ?? {}) as Record<string, string | undefined>;
+    switch (entry.type) {
+        case "blog_created":
+            return { title: t("blogCreated"), body: d.title };
+        case "stock_completed":
+            return { title: t("stockCompleted"), body: d.stock_name ? `${d.stock_name}（${d.stock_no ?? ""}）` : d.stock_no };
+        case "stock_failed":
+            return { title: t("stockFailed"), body: t("stockNo", { no: d.stock_no ?? "" }) };
+        case "admin_message":
+            return { title: t("adminMessage"), body: d.content, from: d.from };
+        default:
+            return null;
+    }
+}
+
 export default function NotificationFeed() {
     const { subscribe, unsubscribe } = useWsContext();
     const t = useTranslations("Ws");
@@ -58,19 +77,27 @@ export default function NotificationFeed() {
         <PageShell width="form" className="flex flex-col gap-3">
             <PageTitle title={t("feedTitle")} />
             {entries.length === 0 ? (
-                <p className="text-neutral-500 dark:text-neutral-400 text-sm">{t("waiting")}</p>
+                <>
+                    <p className="text-neutral-500 dark:text-neutral-400 text-sm">{t("waiting")}</p>
+                    {/* 只說「等待事件」看不出會收到什麼、會不會保留 */}
+                    <p className="text-neutral-400 dark:text-neutral-500 text-xs">{t("waitingHint")}</p>
+                </>
             ) : (
-                entries.map(entry => (
-                    <div key={entry.key} className="bg-white dark:bg-neutral-800 rounded-lg p-4 shadow-sm text-sm font-mono">
-                        <div className="flex items-center gap-3 mb-1">
-                            <span className="text-primary-600 dark:text-primary-400 font-semibold">{entry.type}</span>
-                            <span className="text-neutral-400 text-xs">{entry.ts}</span>
+                entries.map(entry => {
+                    // 以前直接印事件代號（blog_created）加 JSON，像除錯畫面；改成和右下角 toast（ws-toast.tsx）同一套說法
+                    const text = describeEntry(entry, t);
+                    if (!text) return null;
+                    return (
+                        <div key={entry.key} className="bg-white dark:bg-neutral-800 rounded-lg p-4 shadow-sm text-sm flex flex-col gap-1">
+                            <div className="flex items-baseline justify-between gap-3">
+                                <span className="text-primary-600 dark:text-primary-400 font-semibold">{text.title}</span>
+                                <span className="text-neutral-400 text-xs tabular-nums shrink-0">{entry.ts}</span>
+                            </div>
+                            {text.body && <p className="text-neutral-700 dark:text-neutral-300 wrap-break-word">{text.body}</p>}
+                            {text.from && <p className="text-neutral-500 dark:text-neutral-400 text-xs">— {text.from}</p>}
                         </div>
-                        <pre className="text-neutral-700 dark:text-neutral-300 whitespace-pre-wrap break-all text-xs">
-                            {JSON.stringify(entry.data, null, 2)}
-                        </pre>
-                    </div>
-                ))
+                    );
+                })
             )}
         </PageShell>
     );

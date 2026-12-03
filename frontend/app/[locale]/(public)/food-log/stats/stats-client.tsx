@@ -6,6 +6,7 @@ import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import { getFoodLogStats } from "@/api/food-log";
 import type { FoodLogStats } from "@/types";
+import { dateWithWeekday } from "@/libs/intl-spaces";
 import { formatAmount } from "../model";
 import SpendChart, { type SpendBar } from "./spend-chart";
 import Ranking from "./ranking";
@@ -42,7 +43,8 @@ export default function StatsClient({ initial, initialDays }: Props) {
     }
 
     // 日期字串沒有時區：取台北正午格式化，避免任何時區換算跨日（同 day-card.tsx）
-    const dayFmt = new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric", weekday: "short", timeZone: "Asia/Taipei" });
+    // 日期與星期分開格式化再組（一起格式化時 server 與瀏覽器 ICU 輸出不同，見 libs/intl-spaces.ts）
+    const dayLabel = (d: Date) => dateWithWeekday(locale, d, { month: "numeric", day: "numeric" });
     const monthFmt = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "Asia/Taipei" });
     const monthLongFmt = new Intl.DateTimeFormat(locale, { year: "numeric", month: "long", timeZone: "Asia/Taipei" });
     const noon = (date: string) => new Date(`${date}T12:00:00+08:00`);
@@ -52,7 +54,7 @@ export default function StatsClient({ initial, initialDays }: Props) {
     const recordedDaily = daily.filter(d => d.recorded);
     const dailyAvg = average(recordedDaily.reduce((s, d) => s + d.total, 0), recordedDaily.length);
     const dailyBars: SpendBar[] = daily.map((d, i) => {
-        const date = dayFmt.format(noon(d.date));
+        const date = dayLabel(noon(d.date));
         return {
             key: d.date,
             // 今天一定標，往回每 7 天標一次

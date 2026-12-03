@@ -9,6 +9,7 @@ import { PUBLIC_INPUT } from "@/libs/input-styles";
 import type { FoodLogDay, FoodLogEntry } from "@/types";
 import { MEALS, formatAmount, isPendingEntry } from "./model";
 import { Stars } from "./rating";
+import { dateWithWeekday } from "@/libs/intl-spaces";
 
 interface Props {
     className: string;
@@ -21,13 +22,9 @@ interface Props {
 export default function DayCard({ className, day, onEdit, onSaveNote }: Props) {
     const t = useTranslations("FoodLog");
     const locale = useLocale();
-    // 正午 +08:00：日期字串本身沒有時區，取當天中間避免任何時區換算跨日
-    const heading = new Intl.DateTimeFormat(locale, {
-        month: "long",
-        day: "numeric",
-        weekday: "short",
-        timeZone: "Asia/Taipei",
-    }).format(new Date(`${day.date}T12:00:00+08:00`));
+    // 正午 +08:00：日期字串本身沒有時區，取當天中間避免任何時區換算跨日。
+    // 日期與星期分開格式化：一起格式化時 server 與瀏覽器的 ICU 輸出不同（有沒有空白），會 hydration 失敗
+    const heading = dateWithWeekday(locale, new Date(`${day.date}T12:00:00+08:00`), { month: "long", day: "numeric" });
 
     return (
         <article className={cn(className, "p-4 flex flex-col gap-3")}>

@@ -82,7 +82,10 @@
     "addEntry": "新增持股",
     "editEntry": "編輯持股",
     "deleteEntry": "刪除",
-    "confirmDelete": "確定刪除此筆持股？",
+    "sharesCount": "{count} 股",
+    "currentPriceValue": "現價：{price}",
+    "stockCodePlaceholder": "例：2330",
+    "deleteConfirm": "再按一次刪除",
     "stockCode": "股票代號",
     "buyDate": "買入日期",
     "costPerShare": "每股成本",
@@ -110,7 +113,6 @@
     "partialSuffix": "（部分）",
     "totalCost": "總成本",
     "currentValue": "目前市值",
-    "currentPrice": "現價",
     "noPriceData": "無報價"
   },
   "FoodLog": {
@@ -160,7 +162,7 @@
     "save": "儲存",
     "cancel": "取消",
     "delete": "刪除",
-    "confirmDelete": "確定刪除這筆紀錄？",
+    "deleteConfirm": "再按一次刪除",
     "dayTotal": "合計",
     "noAmount": "免費",
     "dayNote": "當天備註",
@@ -220,7 +222,7 @@
     "welcomeBack": "歡迎回來",
     "myFeatures": "我的功能",
     "items": {
-      "profile": "查看與管理帳號資料。",
+      "profile": "查看帳號資料與單字闖關的會員等級。",
       "notifications": "即時站內通知。",
       "portfolio": "持股即時損益與歷史走勢。",
       "vocab": "英文單字闖關，答題賺經驗值升級。",
@@ -340,6 +342,7 @@
   "Ws": {
     "feedTitle": "即時通知",
     "waiting": "等待事件…",
+    "waitingHint": "有新文章發布或站長發送訊息時，會即時顯示在這裡；離開頁面後不保留。",
     "blogCreated": "新文章發布",
     "stockCompleted": "股票完成 ✓",
     "stockFailed": "股票失敗 ✗",

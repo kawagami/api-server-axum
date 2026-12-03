@@ -82,7 +82,10 @@
     "addEntry": "保有株を追加",
     "editEntry": "保有株を編集",
     "deleteEntry": "削除",
-    "confirmDelete": "この保有株を削除しますか?",
+    "sharesCount": "{count} 株",
+    "currentPriceValue": "現在値：{price}",
+    "stockCodePlaceholder": "例：2330",
+    "deleteConfirm": "もう一度押して削除",
     "stockCode": "銘柄コード",
     "buyDate": "購入日",
     "costPerShare": "1株あたりコスト",
@@ -110,7 +113,6 @@
     "partialSuffix": "（一部）",
     "totalCost": "総コスト",
     "currentValue": "現在の評価額",
-    "currentPrice": "現在値",
     "noPriceData": "株価なし"
   },
   "FoodLog": {
@@ -160,7 +162,7 @@
     "save": "保存",
     "cancel": "キャンセル",
     "delete": "削除",
-    "confirmDelete": "この記録を削除しますか?",
+    "deleteConfirm": "もう一度押して削除",
     "dayTotal": "合計",
     "noAmount": "無料",
     "dayNote": "その日のメモ",
@@ -220,7 +222,7 @@
     "welcomeBack": "おかえりなさい",
     "myFeatures": "マイ機能",
     "items": {
-      "profile": "アカウント情報の確認と管理。",
+      "profile": "アカウント情報と単語チャレンジの会員レベルを確認。",
       "notifications": "リアルタイムのサイト内通知。",
       "portfolio": "保有株のリアルタイム損益と推移。",
       "vocab": "英単語チャレンジ。正解で経験値を稼いでレベルアップ。",
@@ -340,6 +342,7 @@
   "Ws": {
     "feedTitle": "リアルタイム通知",
     "waiting": "イベントを待機中…",
+    "waitingHint": "新しい記事の公開や管理者からのメッセージがここにリアルタイムで表示されます。ページを離れると消えます。",
     "blogCreated": "新しい記事が公開されました",
     "stockCompleted": "銘柄 完了 ✓",
     "stockFailed": "銘柄 失敗 ✗",

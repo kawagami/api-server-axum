@@ -89,7 +89,7 @@ export default function QuickAdd({
                     ) : (
                         <p className="text-sm text-neutral-500 dark:text-neutral-400">{t("noMatches")}</p>
                     )}
-                    <AddButton label={t("addNew", { text: query.trim() })} onClick={() => onNew(query.trim())} />
+                    <AddButton label={t("addNew", { text: query.trim() })} onClick={() => { onNew(query.trim()); setQuery(""); }} />
                 </div>
             ) : (
                 <>

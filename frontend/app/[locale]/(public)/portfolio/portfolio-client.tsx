@@ -73,8 +73,21 @@ export default function PortfolioClient({ initialEntries }: Props) {
         setMode({ type: 'list' });
     }
 
+    // 刪除要按兩次：第一次只上膛（圖示換成紅底「再按一次刪除」），3 秒沒再按自動取消。
+    // 不用 window.confirm —— 瀏覽器停用原生對話框時它直接回 false，按刪除完全沒反應
+    const [armedDelete, setArmedDelete] = useState<string | null>(null);
+    useEffect(() => {
+        if (!armedDelete) return;
+        const timer = setTimeout(() => setArmedDelete(null), 3000);
+        return () => clearTimeout(timer);
+    }, [armedDelete]);
+
     async function handleDelete(id: string) {
-        if (!confirm(t('confirmDelete'))) return;
+        if (armedDelete !== id) {
+            setArmedDelete(id);
+            return;
+        }
+        setArmedDelete(null);
         setMutating(true);
         try {
             await deletePortfolio(id);
@@ -202,14 +215,15 @@ export default function PortfolioClient({ initialEntries }: Props) {
                                     </div>
                                     {/* Meta */}
                                     <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                                        {entry.buy_date} · {entry.shares.toLocaleString()} {t('shares')} · @{entry.cost_per_share}
+                                        {entry.buy_date} · {t('sharesCount', { count: entry.shares.toLocaleString() })} · @{entry.cost_per_share}
                                     </span>
                                     {/* P&L */}
-                                    <div className="flex items-center gap-3 mt-1 text-sm">
+                                    {/* flex-wrap：手機上卡片窄，損益數字會被擠出卡片右緣 */}
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-sm">
                                         {hasPnl ? (
                                             <>
                                                 <span className="text-neutral-500 dark:text-neutral-400">
-                                                    {t('currentPrice')}: {entry.current_price?.toFixed(2)}
+                                                    {t('currentPriceValue', { price: entry.current_price?.toFixed(2) ?? '' })}
                                                 </span>
                                                 {(() => {
                                                     const c = entry.changes[period];
@@ -239,6 +253,7 @@ export default function PortfolioClient({ initialEntries }: Props) {
                                     <button
                                         onClick={() => setMode({ type: 'history', entry })}
                                         title={t('viewHistory')}
+                                        aria-label={t('viewHistory')}
                                         className="p-2 rounded-sm hover:bg-neutral-100 dark:hover:bg-neutral-700 text-primary-500"
                                     >
                                         <BarChart2 size={16} />
@@ -246,6 +261,7 @@ export default function PortfolioClient({ initialEntries }: Props) {
                                     <button
                                         onClick={() => setMode({ type: 'edit', entry })}
                                         title={t('editEntry')}
+                                        aria-label={t('editEntry')}
                                         className="p-2 rounded-sm hover:bg-neutral-100 dark:hover:bg-neutral-700"
                                     >
                                         <Pencil size={16} />
@@ -253,10 +269,12 @@ export default function PortfolioClient({ initialEntries }: Props) {
                                     <button
                                         onClick={() => handleDelete(entry.id)}
                                         disabled={mutating}
-                                        title={t('deleteEntry')}
-                                        className="p-2 rounded-sm hover:bg-neutral-100 dark:hover:bg-neutral-700 text-red-500 disabled:opacity-50"
+                                        title={armedDelete === entry.id ? t('deleteConfirm') : t('deleteEntry')}
+                                        aria-label={armedDelete === entry.id ? t('deleteConfirm') : t('deleteEntry')}
+                                        className={`flex items-center gap-1 p-2 rounded-sm disabled:opacity-50 ${armedDelete === entry.id ? 'bg-red-500 text-white text-xs' : 'hover:bg-neutral-100 dark:hover:bg-neutral-700 text-red-500'}`}
                                     >
                                         <Trash2 size={16} />
+                                        {armedDelete === entry.id && t('deleteConfirm')}
                                     </button>
                                 </div>
                             </div>

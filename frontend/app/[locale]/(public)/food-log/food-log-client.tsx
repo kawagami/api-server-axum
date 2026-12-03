@@ -124,9 +124,8 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
         return ok;
     }
 
-    /** 確認後立刻關表單、從時間軸拿掉；失敗時那筆會自動回來並出 toast */
+    /** 立刻關表單、從時間軸拿掉；失敗時那筆會自動回來並出 toast（二次確認在表單的刪除鈕上） */
     async function removeEntry(entry: FoodLogEntry): Promise<boolean> {
-        if (!confirm(t("confirmDelete"))) return false;
         setEditor(null);
         startTransition(async () => {
             addOptimistic({ kind: "delete", entry });

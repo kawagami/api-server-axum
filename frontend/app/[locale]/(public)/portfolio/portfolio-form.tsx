@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { PublicPendingButton } from "@/components/pending-button";
 import type { PortfolioEntry, PortfolioEntryInput } from "@/types";
@@ -24,6 +24,7 @@ function taipeiToday(): string {
 
 export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
     const t = useTranslations('Portfolio');
+    const id = useId();
     const [stockCode, setStockCode] = useState(initial?.stock_code ?? '');
     const [buyDate, setBuyDate] = useState(initial?.buy_date ?? '');
     const [costPerShare, setCostPerShare] = useState(initial?.cost_per_share?.toString() ?? '');
@@ -53,19 +54,21 @@ export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium">{t('stockCode')}</label>
+                    <label htmlFor={`${id}-code`} className="text-sm font-medium">{t('stockCode')}</label>
                     <input
+                        id={`${id}-code`}
                         type="text"
                         value={stockCode}
                         onChange={e => setStockCode(e.target.value)}
                         required
-                        placeholder="e.g. 2330"
+                        placeholder={t('stockCodePlaceholder')}
                         className="border rounded-sm px-3 py-2 text-sm dark:bg-neutral-700 dark:border-neutral-600"
                     />
                 </div>
                 <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium">{t('buyDate')}</label>
+                    <label htmlFor={`${id}-date`} className="text-sm font-medium">{t('buyDate')}</label>
                     <input
+                        id={`${id}-date`}
                         type="date"
                         value={buyDate}
                         onChange={e => setBuyDate(e.target.value)}
@@ -76,8 +79,9 @@ export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
                     />
                 </div>
                 <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium">{t('costPerShare')}</label>
+                    <label htmlFor={`${id}-cost`} className="text-sm font-medium">{t('costPerShare')}</label>
                     <input
+                        id={`${id}-cost`}
                         type="number"
                         value={costPerShare}
                         onChange={e => setCostPerShare(e.target.value)}
@@ -88,8 +92,9 @@ export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
                     />
                 </div>
                 <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium">{t('shares')}</label>
+                    <label htmlFor={`${id}-shares`} className="text-sm font-medium">{t('shares')}</label>
                     <input
+                        id={`${id}-shares`}
                         type="number"
                         value={shares}
                         onChange={e => setShares(e.target.value)}

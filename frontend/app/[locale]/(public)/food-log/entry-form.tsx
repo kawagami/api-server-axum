@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Trash2 } from "lucide-react";
 import Modal from "@/components/modal";
@@ -57,6 +57,14 @@ export default function EntryForm({ initial, isEdit, today, stores, itemsByStore
     const [amount, setAmount] = useState(initial.amount == null ? "" : String(initial.amount));
     const [rating, setRating] = useState<number | null>(initial.rating ?? null);
     const [note, setNote] = useState(initial.note ?? "");
+    // 刪除要按兩次：第一次只上膛（字樣變「再按一次刪除」），3 秒沒再按自動取消。
+    // 不用 window.confirm —— 瀏覽器停用原生對話框時它直接回 false，按刪除完全沒反應
+    const [deleteArmed, setDeleteArmed] = useState(false);
+    useEffect(() => {
+        if (!deleteArmed) return;
+        const id = setTimeout(() => setDeleteArmed(false), 3000);
+        return () => clearTimeout(id);
+    }, [deleteArmed]);
     const [busy, setBusy] = useState(false);
 
     // 品項建議：選了店家就只列那家點過的，沒選就列全部
@@ -107,7 +115,9 @@ export default function EntryForm({ initial, isEdit, today, stores, itemsByStore
                     </Field>
 
                     <Field label={t("store")} htmlFor={`${id}-store`}>
+                        {/* 新增時的初始焦點（useDialog 看 data-autofocus）：品項已從搜尋框帶入就先填店家，空白新增先填品項 */}
                         <input id={`${id}-store`} value={store} maxLength={MAX_STORE} list={`${id}-stores`}
+                            data-autofocus={!isEdit && initial.item ? true : undefined}
                             onChange={e => setStore(e.target.value)} className={PUBLIC_INPUT} />
                         <datalist id={`${id}-stores`}>
                             {stores.map(s => <option key={s} value={s} />)}
@@ -115,7 +125,7 @@ export default function EntryForm({ initial, isEdit, today, stores, itemsByStore
                     </Field>
                     <Field label={t("item")} htmlFor={`${id}-item`}>
                         <input id={`${id}-item`} value={item} required maxLength={MAX_ITEM} list={`${id}-items`}
-                            autoFocus={!isEdit}
+                            data-autofocus={!isEdit && !initial.item ? true : undefined}
                             onChange={e => setItem(e.target.value)} className={PUBLIC_INPUT} />
                         <datalist id={`${id}-items`}>
                             {itemOptions.map(s => <option key={s} value={s} />)}
@@ -146,16 +156,20 @@ export default function EntryForm({ initial, isEdit, today, stores, itemsByStore
                         onChange={e => setMealLabel(e.target.value)} className={PUBLIC_INPUT} />
                 </Field>
 
-                <div className="flex items-center gap-2">
+                {/* 按鈕列黏在對話框底部：手機上表單比一屏長，不黏的話要捲到底才看得到「儲存」 */}
+                <div className="sticky -bottom-5 -mx-5 -mb-5 flex items-center gap-2 border-t border-neutral-200 bg-white px-5 py-3 dark:border-neutral-700 dark:bg-neutral-800">
                     {onDelete && (
                         <button
                             type="button"
-                            onClick={() => run(onDelete)}
+                            onClick={() => (deleteArmed ? run(onDelete) : setDeleteArmed(true))}
                             disabled={busy}
-                            className="flex items-center gap-1 px-3 py-2 text-sm rounded-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50"
+                            className={cn(
+                                "flex items-center gap-1 px-3 py-2 text-sm rounded-sm disabled:opacity-50",
+                                deleteArmed ? "bg-red-500 text-white hover:bg-red-600" : "text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20",
+                            )}
                         >
                             <Trash2 size={16} />
-                            {t("delete")}
+                            {deleteArmed ? t("deleteConfirm") : t("delete")}
                         </button>
                     )}
                     <div className="ml-auto flex gap-2">
