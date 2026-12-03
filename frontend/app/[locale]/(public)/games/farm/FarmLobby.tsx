@@ -22,6 +22,7 @@ export function FarmLobby({
     if (connecting) {
         return (
             <div className="flex h-[calc(100svh-120px)] flex-col items-center justify-center gap-3">
+                <h1 className="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{t('lobbyTitle')}</h1>
                 <Loader2 className="h-10 w-10 animate-spin text-primary-500" />
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('connecting')}</p>
             </div>
@@ -29,7 +30,7 @@ export function FarmLobby({
     }
 
     return (
-        <div className="mx-auto flex w-full max-w-lg flex-col gap-5 py-6">
+        <div className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 py-6">
             <h1 className="text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100">{t('lobbyTitle')}</h1>
             <HowToPlayButton title={t('title')} rules={t.raw('rules') as string[]} />
 
@@ -52,6 +53,7 @@ export function FarmLobby({
                 <input
                     value={roomName} onChange={e => setRoomName(e.target.value)} maxLength={40}
                     placeholder={t('roomNamePlaceholder')}
+                    aria-label={t('roomNamePlaceholder')}
                     className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
                 />
                 <button onClick={() => onCreate(roomName.trim(), nickname.trim())}

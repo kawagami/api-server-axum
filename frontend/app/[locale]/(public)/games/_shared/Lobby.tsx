@@ -30,7 +30,9 @@ export function Lobby({
 
     if (phase === 'connecting') {
         return (
+            // 連線約要 2～3 秒，期間至少讓人知道自己在哪個遊戲（以前整頁只有轉圈、沒有標題）
             <Centered>
+                <h1 className="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{title}</h1>
                 <Loader2 className="h-10 w-10 animate-spin text-primary-500" />
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('connecting')}</p>
             </Centered>
@@ -66,7 +68,8 @@ export function Lobby({
     // lobby
     const waiting = tables.filter(tb => tb.status === 'waiting');
     return (
-        <div className="mx-auto flex w-full max-w-lg flex-col gap-5 py-6">
+        <div className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 py-6">
+            {/* px-4：main 沒有左右留白，不加的話手機上整個大廳頂到螢幕邊緣（2026-12-02 巡檢） */}
             <h1 className="text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100">{title}</h1>
             <HowToPlayButton title={title} rules={rules} />
 
@@ -92,6 +95,7 @@ export function Lobby({
                     onChange={e => setName(e.target.value)}
                     maxLength={40}
                     placeholder={t('tableNamePlaceholder')}
+                    aria-label={t('tableNamePlaceholder')}
                     className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 transition-colors dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
                 />
                 <button type="submit" className="flex flex-none items-center gap-2 rounded-lg border border-primary-400 px-3 py-2 text-sm text-primary-700 transition-colors hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-950">

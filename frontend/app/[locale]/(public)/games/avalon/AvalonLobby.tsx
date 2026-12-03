@@ -24,6 +24,7 @@ export function AvalonLobby({
     if (connecting) {
         return (
             <div className="flex h-[calc(100svh-120px)] flex-col items-center justify-center gap-3">
+                <h1 className="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{t('lobbyTitle')}</h1>
                 <Loader2 className="h-10 w-10 animate-spin text-primary-500" />
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('connecting')}</p>
             </div>
@@ -31,7 +32,7 @@ export function AvalonLobby({
     }
 
     return (
-        <div className="mx-auto flex w-full max-w-lg flex-col gap-5 py-6">
+        <div className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 py-6">
             <h1 className="text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100">{t('lobbyTitle')}</h1>
             <HowToPlayButton title={t('title')} rules={t.raw('rules') as string[]} />
 
@@ -55,18 +56,21 @@ export function AvalonLobby({
                 <input
                     value={roomName} onChange={e => setRoomName(e.target.value)} maxLength={40}
                     placeholder={t('roomNamePlaceholder')}
+                    aria-label={t('roomNamePlaceholder')}
                     className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
                 />
-                <div className="flex gap-4 text-sm text-neutral-600 dark:text-neutral-300">
-                    <label className="flex items-center gap-1.5">
-                        <input type="checkbox" checked={mordred} onChange={e => setMordred(e.target.checked)} />
-                        {t('optMordred')}
+                {/* 只寫角色名沒人看得懂是什麼，補標題與一句效果說明 */}
+                <fieldset className="flex flex-col gap-1.5 text-sm text-neutral-600 dark:text-neutral-300">
+                    <legend className="mb-1 text-xs text-neutral-500 dark:text-neutral-400">{t('optRolesLabel')}</legend>
+                    <label className="flex items-start gap-2 py-1">
+                        <input type="checkbox" className="mt-1 size-4" checked={mordred} onChange={e => setMordred(e.target.checked)} />
+                        <span>{t('optMordred')}<span className="block text-xs text-neutral-500 dark:text-neutral-400">{t('optMordredHint')}</span></span>
                     </label>
-                    <label className="flex items-center gap-1.5">
-                        <input type="checkbox" checked={oberon} onChange={e => setOberon(e.target.checked)} />
-                        {t('optOberon')}
+                    <label className="flex items-start gap-2 py-1">
+                        <input type="checkbox" className="mt-1 size-4" checked={oberon} onChange={e => setOberon(e.target.checked)} />
+                        <span>{t('optOberon')}<span className="block text-xs text-neutral-500 dark:text-neutral-400">{t('optOberonHint')}</span></span>
                     </label>
-                </div>
+                </fieldset>
                 <button
                     onClick={() => onCreate(roomName.trim(), nickname.trim(), { mordred, oberon })}
                     className="flex items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-2 font-medium text-white transition-colors hover:bg-primary-700"
