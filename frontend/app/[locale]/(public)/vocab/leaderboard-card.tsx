@@ -35,7 +35,8 @@ export function LeaderboardCard({ board, period, loading, error, isMember, onPer
 }) {
     return (
         <div className="bg-white dark:bg-neutral-800 rounded-xl p-4 shadow-sm flex flex-col gap-2">
-            <div className="flex items-center justify-between px-2">
+            {/* flex-wrap：英文「Leaderboard」加三個分頁在手機上擠不下，「All time」會超出卡片 */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2">
                 <h2 className="font-bold flex items-center gap-1">
                     <Trophy size={18} className="text-primary-500" aria-hidden />{t("leaderboard")}
                 </h2>
@@ -43,7 +44,7 @@ export function LeaderboardCard({ board, period, loading, error, isMember, onPer
                     {PERIODS.map(p => (
                         <button key={p} onClick={() => onPeriod(p)} disabled={loading}
                             aria-pressed={period === p}
-                            className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${period === p
+                            className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs border transition-colors ${period === p
                                 ? "border-primary-500 bg-primary-500 text-white"
                                 : "border-neutral-200 dark:border-neutral-600 hover:border-primary-400"}`}>
                             {t(PERIOD_KEYS[p])}

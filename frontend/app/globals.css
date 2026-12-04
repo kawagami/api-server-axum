@@ -183,6 +183,12 @@ svg [tabindex]:focus:not(:focus-visible) {
   transform: translateY(0);
 }
 
+/* 日文沒有空格，預設會斷在任意兩字之間（「タイムサバイバ／ル」）。
+   auto-phrase 讓瀏覽器照詞組斷行（Chrome 119+；不支援的瀏覽器忽略、維持原狀）。html lang 跟著語系，只影響 /ja */
+:lang(ja) {
+  word-break: auto-phrase;
+}
+
 /* 錨點捲動要避開 sticky header（TOC、留言區連結都靠這個） */
 html {
   scroll-behavior: smooth;

@@ -86,7 +86,8 @@ export default async function Changelog({ params }: { params: Promise<{ locale: 
                                                 {t(`types.${entry.type}`)}
                                             </span>
                                             <div className="min-w-0 flex-1">
-                                                <p className="text-neutral-800 dark:text-neutral-100 wrap-break-word">
+                                                {/* commit 訊息一律是中文：標 lang，英日文頁的螢幕閱讀器才不會用英文／日文語音唸 */}
+                                                <p lang="zh-TW" className="text-neutral-800 dark:text-neutral-100 wrap-break-word">
                                                     {entry.breaking && (
                                                         <span className="mr-1 font-semibold text-red-600 dark:text-red-400">
                                                             {t("breaking")}

@@ -535,15 +535,16 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                 </div>
 
                 {/* 限時模式共用的時長選擇 */}
-                <div className="flex items-center justify-center gap-2 text-sm">
+                {/* flex-wrap + nowrap：英文「3 min」「Time limit」在手機上會被擠成兩行 */}
+                <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
                     <Clock size={16} className="text-neutral-400" />
-                    <span className="text-neutral-500 dark:text-neutral-400">{t("timeLimit")}</span>
+                    <span className="whitespace-nowrap text-neutral-500 dark:text-neutral-400">{t("timeLimit")}</span>
                     {DURATIONS.map(d => (
                         <button
                             key={d}
                             onClick={() => pickDuration(d)}
                             aria-pressed={durationMin === d}
-                            className={`px-3 py-1.5 rounded-full border transition-colors ${durationMin === d
+                            className={`whitespace-nowrap px-3 py-1.5 rounded-full border transition-colors ${durationMin === d
                                 ? "border-primary-500 bg-primary-500 text-white"
                                 : "border-neutral-200 dark:border-neutral-600 hover:border-primary-400"}`}
                         >
