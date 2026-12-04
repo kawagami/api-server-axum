@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { fetchApi } from "@/libs/fetchApi";
 import { clientIpHeaders } from "@/libs/client-ip";
 import adminRequest from "@/libs/adminRequest";
-import type { BlogComment, NewBlogComment, BlogCommentListResponse } from "@/types";
+import type { BlogComment, NewBlogComment, BlogCommentListResponse, AdminBlogCommentListResponse } from "@/types";
 
 // 公開端:單篇 blog 留言列表(舊到新,不需登入)
 export async function getBlogComments(
@@ -38,8 +38,8 @@ export async function postBlogComment(blogId: string, input: NewBlogComment): Pr
 export async function getAllBlogComments(
     page = 1,
     per_page = 50,
-): Promise<BlogCommentListResponse> {
-    const res = await adminRequest<BlogCommentListResponse>({
+): Promise<AdminBlogCommentListResponse> {
+    const res = await adminRequest<AdminBlogCommentListResponse>({
         url: `${process.env.API_URL}/admin/blog_comments?page=${page}&per_page=${per_page}`,
     });
     return res ?? { data: [], total: 0 };

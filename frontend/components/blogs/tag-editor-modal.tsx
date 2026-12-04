@@ -44,7 +44,7 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
         const tag = raw.trim();
         if (!tag) return;
         if (isAdded(tag)) {
-            setHint(`「${tag}」已加入(tag 不分大小寫)`);
+            setHint(`「${tag}」已加入（tag 不分大小寫）`);
             return;
         }
         onTagsChange([...tags, tag]);
@@ -58,12 +58,12 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
         <Modal label="編輯 Tag" onClose={onClose} size="md" className="p-6 max-h-[80vh] overflow-auto">
             <h2 className="text-lg font-semibold mb-1">編輯 Tag</h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-4">
-                變更會先存為本機草稿,按「存檔」後才寫入文章。
+                變更會先存為本機草稿，按「存檔」後才寫入文章。
             </p>
 
             <div className="flex flex-wrap gap-2 mb-4">
                 {tags.length === 0 && (
-                    <span className="text-sm text-neutral-400">尚未加入任何 tag</span>
+                    <span className="text-sm text-neutral-500 dark:text-neutral-400">尚未加入任何 tag</span>
                 )}
                 {tags.map((tag) => (
                     <span
@@ -74,7 +74,7 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
                         <button
                             onClick={() => removeTag(tag)}
                             aria-label={`移除 ${tag}`}
-                            className="p-1.5 rounded-sm text-neutral-400 hover:text-red-600 transition-colors"
+                            className="p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
                         >
                             <X size={14} />
                         </button>
@@ -103,11 +103,11 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
             {hint && <p className="text-xs text-red-500 mb-1">{hint}</p>}
 
             <h3 className="text-sm font-medium mt-4 mb-2 text-neutral-600 dark:text-neutral-300">
-                所有 Tag(點擊加入或移除)
+                所有 Tag（點擊加入或移除）
             </h3>
             <div className="flex flex-wrap gap-2 max-h-48 overflow-auto border-t border-neutral-200 dark:border-neutral-700 pt-3">
                 {filtered.length === 0 && (
-                    <span className="text-sm text-neutral-400">沒有符合的 tag,可直接新增</span>
+                    <span className="text-sm text-neutral-500 dark:text-neutral-400">沒有符合的 tag，可直接新增</span>
                 )}
                 {filtered.map((tag) => {
                     const added = isAdded(tag);

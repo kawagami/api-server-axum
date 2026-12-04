@@ -18,3 +18,10 @@ export interface NewBlogComment {
 }
 
 export type BlogCommentListResponse = PaginatedResponse<BlogComment>;
+
+// 後台全站留言列表的一列(對應後端 AdminBlogComment):多帶所屬文章標題,文章沒有標題時為 null
+export interface AdminBlogComment extends BlogComment {
+    blog_title: string | null;
+}
+
+export type AdminBlogCommentListResponse = PaginatedResponse<AdminBlogComment>;

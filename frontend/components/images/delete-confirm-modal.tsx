@@ -26,9 +26,16 @@ export default function DeleteConfirmModal({ image, deleting, onConfirm, onClose
                     className="rounded-lg object-cover max-h-40 w-auto ring-1 ring-neutral-200 dark:ring-neutral-700"
                 />
             </div>
-            <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-6 text-center">
-                此操作無法復原，已引用此圖片的內容將失效。
-            </p>
+            {/* 使用中的圖片要講白：刪了文章裡就會破圖（以前不論狀態都是同一句泛泛的提醒） */}
+            {image.status === 'active' ? (
+                <p className="text-sm text-amber-700 dark:text-amber-400 mb-6 text-center">
+                    這張圖片<strong className="font-semibold">正被文章使用</strong>，刪除後該文章會顯示破圖。此操作無法復原。
+                </p>
+            ) : (
+                <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-6 text-center">
+                    此操作無法復原。
+                </p>
+            )}
             <div className="flex gap-2">
                 <button
                     onClick={onClose}

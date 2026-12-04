@@ -9,9 +9,11 @@ export function useBlogDraft(id: string, blog: Blog) {
     const [markdown, setMarkdown] = useState(blog.markdown || '');
     const [tags, setTags] = useState<string[]>(blog.tags || []);
     const [draftRestored, setDraftRestored] = useState(false);
+    // 「已存檔」的基準：一開始是伺服器版本，存檔後換成剛送出的內容（存完留在編輯器，不再跳回列表）
+    const [saved, setSaved] = useState(() => ({ markdown: blog.markdown || '', tags: blog.tags || [] }));
 
-    const dirty = markdown !== (blog.markdown || '')
-        || JSON.stringify(tags) !== JSON.stringify(blog.tags || []);
+    const dirty = markdown !== saved.markdown
+        || JSON.stringify(tags) !== JSON.stringify(saved.tags);
 
     // Restore a local draft on mount if it diverges from the saved blog.
     useEffect(() => {
@@ -53,7 +55,12 @@ export function useBlogDraft(id: string, blog: Blog) {
         return () => window.removeEventListener('beforeunload', handler);
     }, [dirty]);
 
-    const clearDraft = () => localStorage.removeItem(draftKey);
+    /** 存檔成功後呼叫：以送出的內容當新基準（存檔期間又改的字仍算未存檔）；
+     *  基準一致後 dirty 轉 false，上面的 effect 會自己清掉本機草稿 */
+    const markSaved = (sent: { markdown: string; tags: string[] }) => {
+        setSaved(sent);
+        setDraftRestored(false);
+    };
 
-    return { markdown, setMarkdown, tags, setTags, draftRestored, clearDraft };
+    return { markdown, setMarkdown, tags, setTags, draftRestored, dirty, markSaved };
 }

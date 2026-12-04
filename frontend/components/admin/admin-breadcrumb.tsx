@@ -22,7 +22,7 @@ function shorten(segment: string): string {
  * 最後一層一律純文字；nav 查不到的路徑 fallback 顯示原始段。
  */
 function resolveCrumbs(pathname: string): Crumb[] {
-    const crumbs: Crumb[] = [{ label: "Admin", href: "/admin" }];
+    const crumbs: Crumb[] = [{ label: "後台", href: "/admin" }];
     if (pathname === "/admin") return crumbs;
 
     let best: { group: string; item: { label: string; href: string } } | null = null;

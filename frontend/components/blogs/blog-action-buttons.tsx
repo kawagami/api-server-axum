@@ -22,7 +22,7 @@ export function CreateButton({ label = "新增文章" }: { label?: string }) {
         <button
             disabled={isPending}
             onClick={() => startTransition(() => router.push(`/admin/blogs/${uuidv4()}`))}
-            className={`px-4 py-2 bg-primary-700 text-white text-sm font-medium rounded-lg shadow-md flex items-center gap-1.5 transition-colors ${isPending ? "opacity-60 cursor-not-allowed" : "hover:bg-primary-700"}`}
+            className={`px-4 py-2 bg-primary-700 text-white text-sm font-medium rounded-lg shadow-md flex items-center gap-1.5 transition-colors ${isPending ? "opacity-60 cursor-not-allowed" : "hover:bg-primary-800"}`}
         >
             {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
             {label}

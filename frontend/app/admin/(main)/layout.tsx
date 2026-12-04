@@ -32,7 +32,8 @@ export default async function AdminMainLayout({ children }: { children: React.Re
                 colorMode={colorMode}
                 defaultIsDark={defaultIsDark}
             />
-            <div className="flex-1 overflow-auto px-4 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
+            {/* <main> landmark：螢幕閱讀器可直接跳到內容區、略過側欄（以前整頁沒有 main） */}
+            <main className="flex-1 overflow-auto px-4 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
                 {/* 內容寬度的單一來源：頁面不要再自己加 max-w / mx-auto，否則切頁時卡片會左右跳。
                     表單、詳情這類窄版頁在自己的最外層用 max-w-2xl（靠左，不置中）。 */}
                 {/* h-full + flex 欄：讓「表格吃剩餘高度」的頁面（AdminTableContainer 的 fill）
@@ -43,7 +44,7 @@ export default async function AdminMainLayout({ children }: { children: React.Re
                     <AdminBreadcrumb className="min-h-8 pl-12 sm:pl-0 mb-3" />
                     {children}
                 </div>
-            </div>
+            </main>
         </div>
     );
 }

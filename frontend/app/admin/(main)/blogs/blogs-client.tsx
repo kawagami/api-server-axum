@@ -223,12 +223,13 @@ export default function BlogsClient({
                             ) : (
                                 blogs.map(blog => (
                                     <AdminRow key={blog.id}>
-                                        <AdminTd className="truncate">
-                                            {/* 標題本身就是編輯連結：中鍵開新分頁、複製連結、hover 看網址都要靠真的 <a> */}
+                                        <AdminTd>
+                                            {/* 標題本身就是編輯連結：中鍵開新分頁、複製連結、hover 看網址都要靠真的 <a>。
+                                                最多兩行（以前單行 truncate，手機上只剩「Docker 多…」幾個字） */}
                                             <Link
                                                 href={`/admin/blogs/${blog.id}`}
                                                 title={blogTitle(blog)}
-                                                className="font-medium text-neutral-800 dark:text-neutral-100 hover:text-primary-600 dark:hover:text-primary-300 hover:underline"
+                                                className="line-clamp-2 wrap-break-word font-medium text-neutral-800 dark:text-neutral-100 hover:text-primary-600 dark:hover:text-primary-300 hover:underline"
                                             >
                                                 {blogTitle(blog)}
                                             </Link>
@@ -261,7 +262,7 @@ export default function BlogsClient({
                                                     target="_blank"
                                                     title="在新分頁看公開頁"
                                                     aria-label={`查看公開頁：${blogTitle(blog)}`}
-                                                    className="p-1.5 rounded-sm text-neutral-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
+                                                    className="p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
                                                 >
                                                     <ExternalLink className="w-3.5 h-3.5" />
                                                 </Link>
@@ -269,7 +270,7 @@ export default function BlogsClient({
                                                     <button
                                                         onClick={() => setTarget(blog)}
                                                         aria-label={`刪除 ${blogTitle(blog)}`}
-                                                        className="p-1.5 rounded-sm text-neutral-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                                                        className="p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
                                                     >
                                                         <Trash2 className="w-3.5 h-3.5" />
                                                     </button>

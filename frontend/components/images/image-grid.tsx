@@ -30,7 +30,7 @@ function imageMeta({ url, width, height, size_bytes }: ManagedImage): string {
 const ImageGrid = ({ images, copiedImage, onRequestDelete, onCopy, emptyHint }: Props) => {
     if (images.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center gap-3 py-16 text-neutral-400">
+            <div className="flex flex-col items-center justify-center gap-3 py-16 text-neutral-500 dark:text-neutral-400">
                 <ImageOff className="w-10 h-10" />
                 <p className="text-sm">{emptyHint ?? '尚無圖片'}</p>
             </div>
@@ -84,7 +84,7 @@ const ImageGrid = ({ images, copiedImage, onRequestDelete, onCopy, emptyHint }: 
                             <button
                                 onClick={() => onRequestDelete(image)}
                                 aria-label="刪除圖片"
-                                className="p-2 rounded-lg text-neutral-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                                className="p-2 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
                             >
                                 <Trash2 size={16} />
                             </button>

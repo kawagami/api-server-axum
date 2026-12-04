@@ -3,7 +3,7 @@ use crate::{
     repositories::blog_comments as repo,
     structs::auth::AuthenticatedUser,
     structs::pagination::Paginated,
-    structs::blog_comments::{BlogComment, NewComment},
+    structs::blog_comments::{AdminBlogComment, BlogComment, NewComment},
     utils::text::normalize_optional,
 };
 use sqlx::{Pool, Postgres};
@@ -73,7 +73,7 @@ pub async fn list_all(
     pool: &Pool<Postgres>,
     limit: i64,
     offset: i64,
-) -> Result<Paginated<BlogComment>, AppError> {
+) -> Result<Paginated<AdminBlogComment>, AppError> {
     let (data, total) = tokio::try_join!(repo::list_all(pool, limit, offset), repo::count_all(pool))?;
     Ok(Paginated::new(data, total))
 }

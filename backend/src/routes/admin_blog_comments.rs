@@ -5,7 +5,7 @@ use crate::{
     state::AppState,
     structs::{
         auth::AuthenticatedUser,
-        blog_comments::BlogComment,
+        blog_comments::AdminBlogComment,
         pagination::{PageQuery, Paginated},
         roles::Perm
     }
@@ -31,7 +31,7 @@ async fn list_comments(
     Extension(auth_user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
     Query(page): Query<PageQuery>,
-) -> Result<Json<Paginated<BlogComment>>, AppError> {
+) -> Result<Json<Paginated<AdminBlogComment>>, AppError> {
     auth_user.require_permission(Perm::CommentRead)?;
     let (limit, offset) = page.to_limit_offset(50);
     Ok(Json(

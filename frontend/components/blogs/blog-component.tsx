@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -34,10 +34,12 @@ function previewTitle(markdown: string): string | undefined {
 
 export default function BlogComponent({ id, blog, allTags, compressConfig }: Props) {
     const router = useRouter();
-    const { markdown, setMarkdown, tags, setTags, draftRestored, clearDraft } = useBlogDraft(id, blog);
+    const { markdown, setMarkdown, tags, setTags, draftRestored, dirty, markSaved } = useBlogDraft(id, blog);
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
+    // 最近一次存檔成功的時間；有未存檔變更時不顯示
+    const [savedAt, setSavedAt] = useState<Date | null>(null);
     const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [uploadNotice, setUploadNotice] = useState<string | null>(null);
@@ -53,19 +55,43 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
     );
 
     const handleSave = async () => {
+        if (isSaving) return;
+        // 空白內容不送：以前會直接建出一篇「未命名文章」（新增文章按存檔就中，清單裡多一筆空殼）
+        if (!markdown.trim()) {
+            setSaveError('內容是空的，寫點東西再存檔');
+            textareaRef.current?.focus();
+            return;
+        }
         setIsSaving(true);
         setSaveError(null);
         try {
             // tocs（含文章標題）由後端從 markdown 解析，不再由編輯器算好送上去
-            await putBlog(id, { markdown, tags });
-            clearDraft();
-            router.push('/admin/blogs');
+            // 存完留在編輯器（以前直接跳回列表，寫到一半想先存一下就被帶走）；
+            // refresh 讓麵包屑標題、圖片清單等伺服器資料跟上，編輯中的內容是 client state 不受影響
+            const sent = { markdown, tags };
+            await putBlog(id, sent);
+            markSaved(sent);
+            setSavedAt(new Date());
+            router.refresh();
         } catch (err) {
             if ((err as { digest?: string }).digest?.startsWith('NEXT_REDIRECT')) throw err;
             setSaveError('存檔失敗，請再試一次');
+        } finally {
             setIsSaving(false);
         }
     };
+
+    // Ctrl/⌘+S 存檔：掛在 window，焦點在預覽或 Tag 按鈕上也能存，且一律擋掉瀏覽器的「另存網頁」
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                void handleSave();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
 
     async function handleImageUpload(files: File | FileList | File[] | null) {
         if (!files || isUploading) return;
@@ -112,19 +138,20 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                 {draftRestored && (
                     <p className="text-primary-600 dark:text-primary-400 text-sm text-center mt-2">已從本機草稿復原未存檔內容</p>
                 )}
-                {saveError && <p className="text-red-500 text-sm text-center mt-2">{saveError}</p>}
+                {saveError && <p role="alert" className="text-red-600 dark:text-red-400 text-sm text-center mt-2">{saveError}</p>}
                 {uploadError && <p className="text-red-500 text-sm text-center mt-2">{uploadError}</p>}
                 {uploadNotice && <p className="text-amber-600 dark:text-amber-400 text-sm text-center mt-2">{uploadNotice}</p>}
-                <div className="flex flex-wrap justify-evenly items-center m-4 gap-2">
+                <div className="flex flex-wrap items-center m-4 gap-2">
                     <button
                         onClick={handleSave}
                         disabled={isSaving}
+                        title="Ctrl+S"
                         className={`px-6 py-2 font-semibold rounded-lg shadow-md transition-colors ${isSaving
                             ? 'bg-neutral-400 text-neutral-700 cursor-not-allowed'
                             : 'bg-primary-700 text-white hover:bg-primary-800'}`}
                     >
                         {isSaving ? (
-                            <span className="flex items-center gap-1"><Loader2 className="w-4 h-4 animate-spin" />存檔中...</span>
+                            <span className="flex items-center gap-1"><Loader2 className="w-4 h-4 animate-spin" />存檔中…</span>
                         ) : '存檔'}
                     </button>
                     <button
@@ -152,6 +179,11 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                         className="hidden"
                         onChange={(e) => handleImageUpload(e.target.files)}
                     />
+                    <span role="status" className="ml-auto text-sm text-neutral-500 dark:text-neutral-400">
+                        {dirty
+                            ? '有未存檔的變更'
+                            : savedAt && `已存檔 ${savedAt.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`}
+                    </span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 px-4 mb-2">
@@ -164,7 +196,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                             <button
                                 onClick={() => setTags(tags.filter((t) => t !== tag))}
                                 aria-label={`移除 ${tag}`}
-                                className="p-1.5 rounded-sm text-neutral-400 hover:text-red-600 transition-colors"
+                                className="p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
                             >
                                 <X size={14} />
                             </button>
@@ -197,7 +229,8 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                             onScroll={handleEditorScroll}
                             {...editorHandlers}
                             className="w-full h-full p-4 rounded-sm border border-neutral-300 font-mono resize-none dark:bg-neutral-800 dark:text-white dark:border-neutral-600"
-                            placeholder="輸入 Markdown 內容..."
+                            aria-label="Markdown 內容"
+                            placeholder="輸入 Markdown 內容…"
                         />
                     </div>
                     <div ref={previewRef} className="p-4 h-full min-h-[300px] overflow-auto border border-neutral-300 bg-white dark:bg-neutral-800 dark:text-white rounded-sm prose max-w-none dark:prose-invert prose-code:before:content-none prose-code:after:content-none">

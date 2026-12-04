@@ -62,7 +62,7 @@ const UploadSection = ({
                 <p className="text-sm text-neutral-600 dark:text-neutral-300">
                     <span className="font-semibold text-primary-600 dark:text-primary-400">點選選擇</span> 或將圖片拖放到這裡
                 </p>
-                <p className="text-xs text-neutral-400">支援多張,上傳前會自動壓縮轉檔</p>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">支援多張，上傳前會自動壓縮轉檔</p>
             </div>
 
             {/* 已選取預覽 */}
@@ -72,7 +72,7 @@ const UploadSection = ({
                         <span className="text-sm text-neutral-600 dark:text-neutral-300">已選取 {selectedFiles.length} 張</span>
                         <button
                             onClick={onRemoveSelectedImage}
-                            className="text-xs text-neutral-400 hover:text-red-600 transition-colors"
+                            className="text-xs text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
                         >
                             清空
                         </button>

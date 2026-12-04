@@ -65,18 +65,18 @@ export default function TagManager({ tags, onChanged }: { tags: TagCount[]; onCh
                             className="flex items-center gap-1.5 bg-primary-50 dark:bg-primary-900/40 border border-primary-200 dark:border-primary-800 rounded-lg pl-3 pr-1.5 py-1"
                         >
                             <span className="text-sm text-neutral-700 dark:text-neutral-200">{tag}</span>
-                            <span className="text-xs text-neutral-400 tabular-nums">{count}</span>
+                            <span className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">{count}</span>
                             <button
                                 onClick={() => setRenaming(tag)}
                                 aria-label={`改名 ${tag}`}
-                                className="ml-1 p-1.5 rounded-sm text-neutral-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
+                                className="ml-1 p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
                             >
                                 <Pencil size={14} />
                             </button>
                             <button
                                 onClick={() => setDeleting(tag)}
                                 aria-label={`刪除 ${tag}`}
-                                className="p-1.5 rounded-sm text-neutral-400 hover:text-red-600 transition-colors"
+                                className="p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
                             >
                                 <Trash2 size={14} />
                             </button>

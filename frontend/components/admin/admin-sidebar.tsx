@@ -74,7 +74,7 @@ function SidebarFooter({ admin, colorMode, defaultIsDark, onOpenPalette, onNavig
                     stopTokenRefresh();
                     clearSession();
                 }}
-                className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
             >
                 <LogOut size={16} />
                 登出
@@ -217,13 +217,13 @@ export default function AdminSidebar({
     return (
         <>
             {/* Desktop sidebar */}
-            <aside className="hidden sm:flex flex-col w-52 shrink-0 border-r border-neutral-200 dark:border-neutral-700 bg-white/60 dark:bg-neutral-900/60 h-screen sticky top-0">
+            <aside className="hidden sm:flex flex-col w-52 shrink-0 border-r border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 h-screen sticky top-0">
                 <div className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-700">
                     <Link
                         href="/admin"
                         className="font-semibold text-neutral-800 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
                     >
-                        Admin
+                        後台
                     </Link>
                 </div>
                 <SidebarContent groups={groups} pathname={pathname} />
@@ -269,7 +269,7 @@ export default function AdminSidebar({
                         onClick={closeDrawer}
                         className="font-semibold text-neutral-800 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
                     >
-                        Admin
+                        後台
                     </Link>
                     <button onClick={closeDrawer} aria-label="關閉選單">
                         <X size={20} />

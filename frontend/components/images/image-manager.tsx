@@ -92,7 +92,7 @@ export default function ImageManager({ initialImages, compressConfig }: { initia
                         {tab.label} <span className="opacity-70">{counts[tab.key]}</span>
                     </button>
                 ))}
-                <span className="ml-auto text-xs text-neutral-400">「未使用」未被任何內容引用，會由排程自動清除</span>
+                <span className="ml-auto text-xs text-neutral-500 dark:text-neutral-400">「未使用」未被任何內容引用，會由排程自動清除</span>
             </div>
 
             <ImageGrid
@@ -100,7 +100,7 @@ export default function ImageManager({ initialImages, compressConfig }: { initia
                 copiedImage={copiedImage}
                 onRequestDelete={setPendingDelete}
                 onCopy={handleCopy}
-                emptyHint={filter === 'all' ? '尚無圖片,拖放或點選上方區塊上傳' : '此分類沒有圖片'}
+                emptyHint={filter === 'all' ? '尚無圖片，拖放或點選上方區塊上傳' : '此分類沒有圖片'}
             />
 
             {pendingDelete && (

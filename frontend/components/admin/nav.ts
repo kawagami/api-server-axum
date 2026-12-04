@@ -31,6 +31,7 @@ export const adminNavGroups: AdminNavGroup[] = [
         items: [
             { label: "文章", href: "/admin/blogs", permission: "blog:read", feature: "blog" },
             { label: "文章留言", href: "/admin/blog-comments", permission: "comment:read", feature: "blog" },
+            { label: "訪客留言", href: "/admin/messages", permission: "message:read", feature: "message" },
             { label: "圖片", href: "/admin/images", permission: "image:read", feature: "blog" },
             { label: "單字題庫", href: "/admin/vocab", permission: "vocab:read", feature: "vocab" },
         ],
@@ -68,7 +69,6 @@ export const adminNavGroups: AdminNavGroup[] = [
         label: "觀測",
         icon: ScrollText,
         items: [
-            { label: "訪客留言", href: "/admin/messages", permission: "message:read", feature: "message" },
             { label: "政府標案", href: "/admin/gov_tenders", permission: "gov_tender:read", feature: "gov_tenders" },
             { label: "到訪統計", href: "/admin/stats", permission: "stat:read" },
             { label: "系統指標", href: "/admin/metrics", permission: "metric:read" },

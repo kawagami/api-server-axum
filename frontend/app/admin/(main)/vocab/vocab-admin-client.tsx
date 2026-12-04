@@ -177,13 +177,13 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
                                             <AdminTd className="whitespace-nowrap text-xs">
                                                 {w.enabled
                                                     ? <span className="text-green-600 dark:text-green-400">上架</span>
-                                                    : <span className="text-neutral-400">下架</span>}
+                                                    : <span className="text-neutral-500 dark:text-neutral-400">下架</span>}
                                             </AdminTd>
                                             {canUpdate && (
                                                 <AdminTd className="whitespace-nowrap">
                                                     <div className="flex items-center gap-2">
                                                         <button onClick={() => setEditing(w)}
-                                                            className="p-2 rounded-sm text-neutral-400 hover:text-primary-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                                                            className="p-2 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                                                             title="編輯" aria-label={`編輯 ${w.word}`}>
                                                             <Pencil size={15} />
                                                         </button>
@@ -291,16 +291,16 @@ function EditModal({ word, onClose, onSaved }: {
             className="max-h-[90svh] overflow-y-auto p-5 flex flex-col gap-3"
         >
             <h2 className="font-semibold text-neutral-800 dark:text-neutral-100">
-                編輯:<span lang={ja ? 'ja' : undefined}>{word.word}</span>
-                <span className="ml-2 text-xs font-normal text-neutral-400">{word.language} / id {word.id}</span>
+                編輯：<span lang={ja ? 'ja' : undefined}>{word.word}</span>
+                <span className="ml-2 text-xs font-normal text-neutral-500 dark:text-neutral-400">{word.language} / id {word.id}</span>
             </h2>
             {ja && (
                 <>
-                    <Field label="讀音(平假名)">
+                    <Field label="讀音（平假名）">
                         <input value={form.reading} lang="ja"
                             onChange={e => setForm(f => ({ ...f, reading: e.target.value }))} className={fieldClass} />
                     </Field>
-                    <Field label="可接受讀音(以 | 分隔;主讀音會自動補入)">
+                    <Field label="可接受讀音（以 | 分隔；主讀音會自動補入）">
                         <input value={form.accepted} lang="ja"
                             onChange={e => setForm(f => ({ ...f, accepted: e.target.value }))} className={fieldClass} />
                     </Field>
@@ -314,7 +314,7 @@ function EditModal({ word, onClose, onSaved }: {
                 <input value={form.meaning_zh}
                     onChange={e => setForm(f => ({ ...f, meaning_zh: e.target.value }))} className={fieldClass} />
             </Field>
-            <Field label="例句(拼字題挖空用;日文目前未使用)">
+            <Field label="例句（拼字題挖空用；日文目前未使用）">
                 <textarea value={form.example_sentence} rows={2}
                     onChange={e => setForm(f => ({ ...f, example_sentence: e.target.value }))} className={fieldClass} />
             </Field>

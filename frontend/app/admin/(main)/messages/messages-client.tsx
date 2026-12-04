@@ -149,7 +149,7 @@ export default function MessagesClient({ canDelete }: { canDelete: boolean }) {
                                                             aria-expanded={isExpanded}
                                                             title={isExpanded ? '收合' : '展開全文'}
                                                             aria-label={isExpanded ? '收合' : '展開全文'}
-                                                            className="mt-0.5 shrink-0 rounded-sm text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+                                                            className="mt-0.5 shrink-0 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
                                                         >
                                                             <Chevron className="h-3.5 w-3.5" aria-hidden="true" />
                                                         </button>
