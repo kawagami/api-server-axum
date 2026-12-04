@@ -60,7 +60,7 @@ export default function QuickAdd({
                             className={cn(
                                 "px-3 py-1.5 text-sm rounded-full border transition-colors",
                                 m === meal
-                                    ? "bg-primary-500 border-primary-500 text-white"
+                                    ? "bg-primary-700 border-primary-700 text-white"
                                     : "border-neutral-300 dark:border-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-700",
                             )}
                         >

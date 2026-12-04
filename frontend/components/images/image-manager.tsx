@@ -85,7 +85,7 @@ export default function ImageManager({ initialImages, compressConfig }: { initia
                         onClick={() => setFilter(tab.key)}
                         className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
                             filter === tab.key
-                                ? 'bg-primary-600 text-white'
+                                ? 'bg-primary-700 text-white'
                                 : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
                         }`}
                     >

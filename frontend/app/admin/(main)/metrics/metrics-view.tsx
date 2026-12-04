@@ -168,7 +168,7 @@ export default function MetricsView({
                                 onClick={() => onPickHours(h)}
                                 className={`px-4 py-1.5 text-sm font-medium transition-colors ${
                                     h === hours
-                                        ? "bg-primary-600 text-white"
+                                        ? "bg-primary-700 text-white"
                                         : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800"
                                 }`}
                             >

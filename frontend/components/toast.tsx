@@ -39,7 +39,7 @@ export default function Toast({ toast }: { toast: ToastState | null }) {
             role="status"
             aria-live="polite"
             className={`fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white shadow-lg ${
-                toast.kind === "success" ? "bg-primary-600" : "bg-red-500"
+                toast.kind === "success" ? "bg-primary-700" : "bg-red-500"
             }`}
         >
             {toast.message}

@@ -11,7 +11,7 @@ import { PATH_LABEL, RECEIVE_WARN_BYTES, describeDevice, totalSize, type Transfe
 
 const CARD = "bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg p-4 flex flex-col gap-3";
 const BTN = "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
-const BTN_PRIMARY = cn(BTN, "bg-primary-600 text-white hover:bg-primary-700");
+const BTN_PRIMARY = cn(BTN, "bg-primary-700 text-white hover:bg-primary-800");
 const BTN_GHOST = cn(BTN, "border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800");
 
 // RTCPeerConnection 只在瀏覽器存在；server render 時當作支援，避免 hydration 不一致

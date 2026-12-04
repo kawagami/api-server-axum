@@ -177,7 +177,7 @@ export default function NewPasswordPage() {
                 <button
                     onClick={regenerate}
                     disabled={!hasCharset}
-                    className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white rounded-md hover:bg-primary-600 disabled:opacity-50 disabled:hover:bg-primary-500 transition-colors"
+                    className="flex items-center gap-2 px-4 py-2 bg-primary-700 text-white rounded-md hover:bg-primary-800 disabled:opacity-50 disabled:hover:bg-primary-700 transition-colors"
                 >
                     <RefreshCw size={16} />
                     {t("regenerate")}

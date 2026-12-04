@@ -545,7 +545,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                             onClick={() => pickDuration(d)}
                             aria-pressed={durationMin === d}
                             className={`whitespace-nowrap px-3 py-1.5 rounded-full border transition-colors ${durationMin === d
-                                ? "border-primary-500 bg-primary-500 text-white"
+                                ? "border-primary-700 bg-primary-700 text-white"
                                 : "border-neutral-200 dark:border-neutral-600 hover:border-primary-400"}`}
                         >
                             {t("minutes", { n: d })}

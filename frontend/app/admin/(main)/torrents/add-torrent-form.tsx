@@ -51,7 +51,7 @@ export default function AddTorrentForm({ onAdded }: Props) {
                 <button
                     type="submit"
                     disabled={adding || !magnet.trim()}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-700 hover:bg-primary-800 text-white text-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                     {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                     新增

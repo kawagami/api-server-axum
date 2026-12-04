@@ -58,7 +58,7 @@ export default function RosterResult({
                                 aria-pressed={view === option.key}
                                 className={`px-3 py-1.5 rounded-full border transition-colors ${
                                     view === option.key
-                                        ? "bg-primary-500 text-white border-primary-500"
+                                        ? "bg-primary-700 text-white border-primary-700"
                                         : "border-neutral-300 dark:border-neutral-600 hover:bg-white/60 dark:hover:bg-neutral-800"
                                 }`}
                             >

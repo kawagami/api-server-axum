@@ -164,7 +164,7 @@ export default function CommentSection({ blogId, isMember }: { blogId: string; i
                     <PublicPendingButton
                         type="submit"
                         pending={submitting}
-                        className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition-colors"
+                        className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary-700 hover:bg-primary-800 text-white text-sm font-medium transition-colors"
                     >
                         {t("submit")}
                     </PublicPendingButton>

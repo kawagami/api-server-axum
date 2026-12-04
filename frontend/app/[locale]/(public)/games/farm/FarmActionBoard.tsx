@@ -163,7 +163,7 @@ function CompoundDialog({ action, me, onClose, onConfirm }: {
             <div className="flex justify-end gap-2">
                 <button type="button" onClick={onClose} className="rounded-lg border border-neutral-300 px-4 py-1.5 text-sm transition-colors hover:bg-neutral-100 dark:border-neutral-600 dark:hover:bg-neutral-700">{t('cancel')}</button>
                 <button type="button" onClick={confirm} disabled={!!error}
-                    className="rounded-lg bg-primary-600 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-40">
+                    className="rounded-lg bg-primary-700 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-40">
                     {t('confirm')}
                 </button>
             </div>

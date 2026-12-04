@@ -70,7 +70,7 @@ export default function RosterForm({
                         <button
                             onClick={addNames}
                             aria-label={t("addName")}
-                            className="p-2 bg-primary-500 text-white rounded-xl hover:bg-primary-600 transition-colors"
+                            className="p-2 bg-primary-700 text-white rounded-xl hover:bg-primary-800 transition-colors"
                         >
                             <UserPlus size={20} />
                         </button>
@@ -156,7 +156,7 @@ export default function RosterForm({
                                 aria-pressed={manualSlots === option.manual}
                                 className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
                                     manualSlots === option.manual
-                                        ? "bg-primary-500 text-white border-primary-500"
+                                        ? "bg-primary-700 text-white border-primary-700"
                                         : "border-neutral-300 dark:border-neutral-600 hover:bg-white/60 dark:hover:bg-neutral-700"
                                 }`}
                             >
@@ -211,7 +211,7 @@ export default function RosterForm({
                 pending={loading}
                 pendingLabel={t("generating")}
                 disabled={names.length === 0}
-                className="w-full mt-6 py-3 bg-linear-to-r from-primary-600 to-primary-700 text-white rounded-2xl font-bold shadow-lg flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity active:scale-[0.98]"
+                className="w-full mt-6 py-3 bg-linear-to-r from-primary-700 to-primary-800 text-white rounded-2xl font-bold shadow-lg flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity active:scale-[0.98]"
             >
                 <Send size={18} />
                 {t("generate")}

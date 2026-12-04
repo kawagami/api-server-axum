@@ -45,7 +45,7 @@ export function LeaderboardCard({ board, period, loading, error, isMember, onPer
                         <button key={p} onClick={() => onPeriod(p)} disabled={loading}
                             aria-pressed={period === p}
                             className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs border transition-colors ${period === p
-                                ? "border-primary-500 bg-primary-500 text-white"
+                                ? "border-primary-700 bg-primary-700 text-white"
                                 : "border-neutral-200 dark:border-neutral-600 hover:border-primary-400"}`}>
                             {t(PERIOD_KEYS[p])}
                         </button>
@@ -65,7 +65,7 @@ export function LeaderboardCard({ board, period, loading, error, isMember, onPer
                     {board.top.map(row => (
                         <div key={`${row.rank}|${row.name}`} className="flex items-center gap-3 py-2 px-2">
                             <span className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${row.rank <= 3
-                                ? "bg-primary-500 text-white"
+                                ? "bg-primary-700 text-white"
                                 : "bg-neutral-100 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400"}`}>
                                 {row.rank}
                             </span>

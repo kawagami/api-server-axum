@@ -85,7 +85,7 @@ export default function TagRenameModal({
                     onClick={() => onConfirm(trimmed)}
                     pending={busy}
                     disabled={!busy && unchanged}
-                    className="flex-1 flex items-center justify-center gap-1 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white disabled:bg-neutral-500 disabled:cursor-not-allowed transition-colors"
+                    className="flex-1 flex items-center justify-center gap-1 px-4 py-2 rounded-lg bg-primary-700 hover:bg-primary-800 text-white disabled:bg-neutral-500 disabled:cursor-not-allowed transition-colors"
                 >
                     {mergeTarget ? '合併' : '改名'}
                 </PendingButton>

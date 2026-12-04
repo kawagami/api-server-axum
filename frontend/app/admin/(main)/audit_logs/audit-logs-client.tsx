@@ -188,7 +188,7 @@ export default function AuditLogsClient() {
                         <button
                             onClick={handleSearch}
                             disabled={isPending}
-                            className="px-4 py-1.5 text-sm font-medium rounded-sm bg-primary-600 hover:bg-primary-700 text-white disabled:opacity-50 transition-colors"
+                            className="px-4 py-1.5 text-sm font-medium rounded-sm bg-primary-700 hover:bg-primary-800 text-white disabled:opacity-50 transition-colors"
                         >
                             搜尋
                         </button>

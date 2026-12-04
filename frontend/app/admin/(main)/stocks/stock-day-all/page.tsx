@@ -41,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                     <label className="text-xs text-neutral-500 dark:text-neutral-400">頁碼</label>
                     <input type="number" name="page" defaultValue={page} min={1} className={`${ADMIN_FILTER_INPUT} w-20`} />
                 </div>
-                <button type="submit" className="px-4 py-1.5 text-sm font-medium rounded-sm bg-primary-600 hover:bg-primary-700 text-white transition-colors">
+                <button type="submit" className="px-4 py-1.5 text-sm font-medium rounded-sm bg-primary-700 hover:bg-primary-800 text-white transition-colors">
                     查詢
                 </button>
             </form>

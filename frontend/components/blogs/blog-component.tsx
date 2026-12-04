@@ -121,7 +121,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                         disabled={isSaving}
                         className={`px-6 py-2 font-semibold rounded-lg shadow-md transition-colors ${isSaving
                             ? 'bg-neutral-400 text-neutral-700 cursor-not-allowed'
-                            : 'bg-primary-600 text-white hover:bg-primary-700'}`}
+                            : 'bg-primary-700 text-white hover:bg-primary-800'}`}
                     >
                         {isSaving ? (
                             <span className="flex items-center gap-1"><Loader2 className="w-4 h-4 animate-spin" />存檔中...</span>
@@ -130,7 +130,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                     <button
                         onClick={() => fileInputRef.current?.click()}
                         disabled={isSaving || isUploading}
-                        className="px-6 py-2 font-semibold bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-neutral-400 disabled:cursor-not-allowed flex items-center gap-2 transition-colors"
+                        className="px-6 py-2 font-semibold bg-primary-700 text-white rounded-lg hover:bg-primary-800 disabled:bg-neutral-400 disabled:cursor-not-allowed flex items-center gap-2 transition-colors"
                     >
                         {isUploading && <Loader2 className="w-4 h-4 animate-spin" />}
                         {isUploading ? uploadProgressLabel(uploadProgress) : '上傳圖片'}

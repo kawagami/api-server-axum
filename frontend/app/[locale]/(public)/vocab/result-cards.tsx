@@ -106,7 +106,7 @@ function ResultActions({ busy, onAgain, onMenu, againLabel, t }: {
     return (
         <div className="mt-2 flex items-center gap-3">
             <button onClick={onAgain} disabled={busy}
-                className="px-6 py-2 rounded-lg bg-primary-500 hover:bg-primary-600 text-white font-semibold transition-colors disabled:opacity-50 flex items-center gap-2">
+                className="px-6 py-2 rounded-lg bg-primary-700 hover:bg-primary-800 text-white font-semibold transition-colors disabled:opacity-50 flex items-center gap-2">
                 {busy ? <Loader2 size={18} className="animate-spin" /> : againLabel}
             </button>
             <button onClick={onMenu} disabled={busy}

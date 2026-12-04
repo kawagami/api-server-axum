@@ -100,7 +100,7 @@ export default function HourlyChimeCard() {
                     aria-pressed={enabled}
                     className={`flex items-center justify-center gap-2 px-6 py-3 rounded-full text-lg font-semibold transition-colors ${
                         enabled
-                            ? 'bg-primary-600 hover:bg-primary-700 text-white'
+                            ? 'bg-primary-700 hover:bg-primary-800 text-white'
                             : 'bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 text-neutral-800 dark:text-neutral-200'
                     }`}
                 >

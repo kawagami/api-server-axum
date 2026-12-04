@@ -117,7 +117,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
                 />
                 <button
                     type="submit"
-                    className="flex items-center justify-center gap-1 px-4 py-2 text-sm text-white bg-primary-600 rounded-md hover:bg-primary-700"
+                    className="flex items-center justify-center gap-1 px-4 py-2 text-sm text-white bg-primary-700 rounded-md hover:bg-primary-800"
                 >
                     <Plus size={14} />
                     新增

@@ -73,7 +73,7 @@ export function AvalonLobby({
                 </fieldset>
                 <button
                     onClick={() => onCreate(roomName.trim(), nickname.trim(), { mordred, oberon })}
-                    className="flex items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-2 font-medium text-white transition-colors hover:bg-primary-700"
+                    className="flex items-center justify-center gap-2 rounded-lg bg-primary-700 px-4 py-2 font-medium text-white transition-colors hover:bg-primary-800"
                 >
                     <Plus className="h-5 w-5" />{t('createRoom')}
                 </button>
@@ -101,7 +101,7 @@ export function AvalonLobby({
                                     <button
                                         onClick={() => onJoin(r.id, nickname.trim())}
                                         disabled={!joinable}
-                                        className="flex flex-none items-center gap-1.5 rounded-md bg-primary-600 px-3 py-1.5 text-sm text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-40"
+                                        className="flex flex-none items-center gap-1.5 rounded-md bg-primary-700 px-3 py-1.5 text-sm text-white transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-40"
                                     >
                                         <LogIn className="h-4 w-4" />{joinable ? t('join') : t(`status_${r.status}`)}
                                     </button>

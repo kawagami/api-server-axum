@@ -117,7 +117,7 @@ export default function WebauthnSettings({ initialRpId, initialRpOrigin }: Props
                     pending={saving}
                     pendingLabel="儲存中…"
                     disabled={!saving && !dirty}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-primary-700 hover:bg-primary-800 disabled:opacity-50 text-white rounded-lg transition-colors"
                 >
                     儲存
                 </PendingButton>

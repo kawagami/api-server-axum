@@ -63,7 +63,7 @@ export function AvalonTable({
                             return (
                                 <div key={i} title={twoFails ? t('twoFails') : undefined}
                                     aria-label={`${t('questN', { n: i + 1 })}：${sz}${success === true ? ` ${t('questSuccess')}` : success === false ? ` ${t('questFail')}` : ''}${twoFails ? `（${t('twoFails')}）` : ''}`}
-                                    className={`relative flex size-8 items-center justify-center rounded-full border-2 text-sm font-bold shadow-md sm:size-10 sm:text-base ${success === true ? 'piece-flip border-primary-200 bg-primary-600 text-white'
+                                    className={`relative flex size-8 items-center justify-center rounded-full border-2 text-sm font-bold shadow-md sm:size-10 sm:text-base ${success === true ? 'piece-flip border-primary-200 bg-primary-700 text-white'
                                         : success === false ? 'piece-flip border-red-300 bg-red-700 text-white'
                                             : current ? 'border-amber-200 bg-amber-100/90 text-amber-950 ring-2 ring-amber-300'
                                                 : 'border-amber-900/40 bg-amber-50/70 text-amber-950/70'}`}>

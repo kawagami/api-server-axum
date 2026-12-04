@@ -67,7 +67,7 @@ export default function Pagination({ page, totalPages }: Props) {
                         aria-current={item === page ? 'page' : undefined}
                         className={`min-w-8 h-8 px-2 rounded text-sm transition-colors ${
                             item === page
-                                ? 'bg-primary-600 text-white dark:bg-primary-500 font-semibold'
+                                ? 'bg-primary-700 text-white font-semibold'
                                 : 'text-neutral-600 dark:text-neutral-400 hover:bg-primary-100 dark:hover:bg-primary-900'
                         }`}
                     >

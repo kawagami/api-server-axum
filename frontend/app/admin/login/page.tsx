@@ -221,7 +221,7 @@ export default function Login() {
                             pending={upgradePending}
                             pendingLabel="建立中…"
                             slowLabel="建立中…"
-                            className="w-full flex items-center justify-center gap-2 px-4 py-2 text-white bg-primary-600 rounded-md hover:bg-primary-700 transition-colors"
+                            className="w-full flex items-center justify-center gap-2 px-4 py-2 text-white bg-primary-700 rounded-md hover:bg-primary-800 transition-colors"
                         >
                             <KeyRound className="w-4 h-4" />建立 Passkey
                         </PendingButton>
@@ -251,7 +251,7 @@ export default function Login() {
                                 type="submit"
                                 pending={pending}
                                 pendingLabel="登入中…"
-                                className="w-full flex items-center justify-center gap-2 px-4 py-2 text-white bg-primary-600 rounded-md hover:bg-primary-700 transition-colors"
+                                className="w-full flex items-center justify-center gap-2 px-4 py-2 text-white bg-primary-700 rounded-md hover:bg-primary-800 transition-colors"
                             >
                                 登入
                             </PendingButton>

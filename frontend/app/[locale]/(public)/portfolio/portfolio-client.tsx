@@ -162,7 +162,7 @@ export default function PortfolioClient({ initialEntries }: Props) {
                 <div className="flex justify-end">
                     <button
                         onClick={() => setMode({ type: 'add' })}
-                        className="flex items-center gap-2 px-4 py-2 rounded-sm bg-primary-500 text-white hover:bg-primary-600 text-sm"
+                        className="flex items-center gap-2 px-4 py-2 rounded-sm bg-primary-700 text-white hover:bg-primary-800 text-sm"
                     >
                         <Plus size={16} />
                         {t('addEntry')}

@@ -32,7 +32,7 @@ export default function FieldPicker({ field, onChange }: { field: number[]; onCh
                         className={cn(
                             "rounded-full border px-2.5 py-0.5 transition-colors",
                             on
-                                ? "border-primary-600 bg-primary-600 text-white"
+                                ? "border-primary-700 bg-primary-700 text-white"
                                 : "border-neutral-300 text-neutral-600 hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-700",
                         )}
                     >

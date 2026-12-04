@@ -187,7 +187,7 @@ export default function TurnCard({
                                 onClick={() => toggleNp(slot)}
                                 className={cn(
                                     "ml-auto rounded px-3 py-1.5 text-sm font-semibold transition-colors",
-                                    npOrder >= 0 ? "bg-primary-600 text-white" : "border border-neutral-300 text-neutral-600 hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-700",
+                                    npOrder >= 0 ? "bg-primary-700 text-white" : "border border-neutral-300 text-neutral-600 hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-700",
                                 )}
                             >
                                 {npOrder >= 0 ? t("npOrder", { n: npOrder + 1 }) : t("np")}

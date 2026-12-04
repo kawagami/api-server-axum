@@ -81,7 +81,7 @@ export function Lobby({
 
             <button
                 onClick={onQuickMatch}
-                className="flex items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-3 font-medium text-white transition-colors hover:bg-primary-700"
+                className="flex items-center justify-center gap-2 rounded-lg bg-primary-700 px-4 py-3 font-medium text-white transition-colors hover:bg-primary-800"
             >
                 <Swords className="h-5 w-5" />{t('quickMatch')}
             </button>
@@ -119,7 +119,7 @@ export function Lobby({
                                 <span className="truncate text-sm text-neutral-700 dark:text-neutral-200">{tb.name}</span>
                                 <button
                                     onClick={() => onJoinTable(tb.id)}
-                                    className="flex flex-none items-center gap-1.5 rounded-md bg-primary-600 px-3 py-1.5 text-sm text-white transition-colors hover:bg-primary-700"
+                                    className="flex flex-none items-center gap-1.5 rounded-md bg-primary-700 px-3 py-1.5 text-sm text-white transition-colors hover:bg-primary-800"
                                 >
                                     <LogIn className="h-4 w-4" />{t('join')}
                                 </button>

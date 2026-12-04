@@ -41,7 +41,7 @@ export default async function PublicLayout({ children }: { children: React.React
     return (
         <>
             {/* 第一個可聚焦元素：鍵盤使用者不必逐一 Tab 過整組導航 */}
-            <a href="#main-content" className="skip-link rounded-lg bg-primary-600 px-4 py-2 text-sm text-white shadow-lg">
+            <a href="#main-content" className="skip-link rounded-lg bg-primary-700 px-4 py-2 text-sm text-white shadow-lg">
                 {t('skipToContent')}
             </a>
             <Header member={member} colorMode={colorMode} defaultIsDark={defaultIsDark} enabledFeatures={enabledFeatures} />

@@ -63,7 +63,7 @@ export function RoleIntro({ role, knownHint, onDone }: { role: AvalonRole; known
                     : <RoleBack label={t('tapToReveal')} />}
             </button>
             <button type="button" onClick={onDone} disabled={!open}
-                className="rounded-lg bg-primary-600 px-6 py-2 font-medium text-white transition-colors hover:bg-primary-700 disabled:opacity-40">
+                className="rounded-lg bg-primary-700 px-6 py-2 font-medium text-white transition-colors hover:bg-primary-800 disabled:opacity-40">
                 {t('gotIt')}
             </button>
         </Modal>

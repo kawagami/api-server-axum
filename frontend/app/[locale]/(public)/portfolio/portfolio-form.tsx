@@ -119,7 +119,7 @@ export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
                 <PublicPendingButton
                     type="submit"
                     pending={saving}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-sm bg-primary-500 text-white hover:bg-primary-600"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-sm bg-primary-700 text-white hover:bg-primary-800"
                 >
                     {t('save')}
                 </PublicPendingButton>

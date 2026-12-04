@@ -105,7 +105,7 @@ export function GameFrame({
                         )}
                         <button
                             onClick={actions.backToLobby}
-                            className="mt-2 flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
+                            className="mt-2 flex items-center gap-2 rounded-lg bg-primary-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-800"
                         >
                             {/* 這顆是回大廳（backToLobby），不是跟同一個對手再下一局；字樣以前寫「再來一局」 */}
                             <ArrowLeft className="h-4 w-4" />{t('backToLobby')}

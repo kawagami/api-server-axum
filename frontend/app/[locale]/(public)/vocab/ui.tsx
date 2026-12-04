@@ -38,7 +38,7 @@ export function ModeButton({ label, desc, best, busy, last, onClick, t }: {
         <button
             onClick={onClick}
             disabled={busy}
-            className="relative flex flex-col items-center justify-center gap-1 px-4 py-4 rounded-lg bg-primary-500 hover:bg-primary-600 text-white font-semibold transition-colors disabled:opacity-50"
+            className="relative flex flex-col items-center justify-center gap-1 px-4 py-4 rounded-lg bg-primary-700 hover:bg-primary-800 text-white font-semibold transition-colors disabled:opacity-50"
         >
             {last && (
                 <span className="absolute top-1 right-2 text-[10px] font-normal text-primary-100">
@@ -147,7 +147,7 @@ export function GuestBanner({ loginHref, t }: { loginHref: string; t: T }) {
             <p className="text-sm text-primary-700 dark:text-primary-300">{t("guestBanner")}</p>
             <Link
                 href={loginHref}
-                className="shrink-0 flex items-center gap-1 px-4 py-2 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold transition-colors"
+                className="shrink-0 flex items-center gap-1 px-4 py-2 rounded-lg bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold transition-colors"
             >
                 <LogIn size={16} />{t("login")}
             </Link>

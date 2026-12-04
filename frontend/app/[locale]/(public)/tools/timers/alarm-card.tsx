@@ -80,7 +80,7 @@ export default function AlarmCard() {
             <TimeDisplay seconds={timeLeft} placeholder={isRunning ? undefined : '--:--'} />
 
             {!disabled && (
-                <button onClick={startAlarm} className={`${ACTION_BTN} bg-primary-500 hover:bg-primary-600`}>
+                <button onClick={startAlarm} className={`${ACTION_BTN} bg-primary-700 hover:bg-primary-800`}>
                     {t('start')}
                 </button>
             )}

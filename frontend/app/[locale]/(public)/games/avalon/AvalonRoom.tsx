@@ -49,7 +49,7 @@ export function AvalonRoom({
                 <button
                     onClick={onStart}
                     disabled={!room.can_start}
-                    className="flex items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-3 font-medium text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex items-center justify-center gap-2 rounded-lg bg-primary-700 px-4 py-3 font-medium text-white transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                     <Play className="h-5 w-5" />{room.can_start ? t('startGame') : t('needMorePlayers')}
                 </button>

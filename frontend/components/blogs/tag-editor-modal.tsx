@@ -95,7 +95,7 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
                 <button
                     onClick={() => addTag(input)}
                     disabled={!input.trim()}
-                    className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-neutral-400 disabled:cursor-not-allowed transition-colors"
+                    className="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 disabled:bg-neutral-400 disabled:cursor-not-allowed transition-colors"
                 >
                     新增
                 </button>
@@ -117,7 +117,7 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
                             onClick={() => (added ? removeTag(tag) : addTag(tag))}
                             aria-pressed={added}
                             className={`flex items-center gap-1 px-2.5 py-1.5 text-sm rounded-lg border transition-colors ${added
-                                ? 'bg-primary-600 border-primary-600 text-white'
+                                ? 'bg-primary-700 border-primary-700 text-white'
                                 : 'bg-white dark:bg-neutral-700 border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-200 hover:border-primary-400'}`}
                         >
                             {added && <Check size={14} />}

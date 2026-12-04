@@ -19,7 +19,7 @@ export default function PeriodTabs<T extends string>({ options, value, onChange,
                     aria-pressed={o === value}
                     className={`px-3 py-1 text-xs rounded-md transition-colors ${
                         o === value
-                            ? 'bg-primary-500 text-white'
+                            ? 'bg-primary-700 text-white'
                             : 'text-neutral-500 dark:text-neutral-400 hover:text-primary-500 dark:hover:text-primary-400'
                     }`}
                 >

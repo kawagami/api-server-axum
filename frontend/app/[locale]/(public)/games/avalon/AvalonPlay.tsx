@@ -175,7 +175,7 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                 <div className="flex flex-col gap-2">
                     <p className="text-sm font-medium">{t('pickOnTable', { n: picked.length, size: gamePhase.quest_size })}</p>
                     <button onClick={onPropose} disabled={picked.length !== gamePhase.quest_size}
-                        className="self-start rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700 disabled:opacity-40">
+                        className="self-start rounded-lg bg-primary-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-800 disabled:opacity-40">
                         {t('proposeTeam')}（{picked.length}/{gamePhase.quest_size}）
                     </button>
                 </div>

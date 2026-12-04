@@ -44,7 +44,7 @@ function BlogCreatedToast({ data, onDismiss }: ToastItemProps) {
     const t = useTranslations('Ws');
     const blog = data as BlogData;
     return (
-        <ToastShell bg="bg-primary-600 dark:bg-primary-700" onDismiss={onDismiss}>
+        <ToastShell bg="bg-primary-700" onDismiss={onDismiss}>
             <p className="font-semibold">{t('blogCreated')}</p>
             <p>{blog.title}</p>
         </ToastShell>

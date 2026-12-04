@@ -63,7 +63,7 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar' }:
                 aria-pressed={selectedTag === null}
                 className={`${btnBase} ${
                     selectedTag === null
-                        ? 'bg-primary-600 text-white dark:bg-primary-500'
+                        ? 'bg-primary-700 text-white'
                         : 'bg-primary-100 dark:bg-primary-900 text-primary-600 dark:text-primary-300 hover:bg-primary-200 dark:hover:bg-primary-800'
                 }`}
             >
@@ -77,7 +77,7 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar' }:
                     aria-pressed={selectedTag === tag}
                     className={`${btnBase} ${
                         selectedTag === tag
-                            ? 'bg-primary-600 text-white dark:bg-primary-500'
+                            ? 'bg-primary-700 text-white'
                             : 'bg-primary-100 dark:bg-primary-900 text-primary-600 dark:text-primary-300 hover:bg-primary-200 dark:hover:bg-primary-800'
                     }`}
                 >

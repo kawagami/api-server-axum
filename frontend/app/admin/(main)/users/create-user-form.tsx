@@ -49,7 +49,7 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
         return (
             <button
                 onClick={() => setOpen(true)}
-                className="mb-4 inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors"
+                className="mb-4 inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium bg-primary-700 hover:bg-primary-800 text-white rounded-lg transition-colors"
             >
                 <UserPlus size={16} />
                 新增管理員
@@ -117,7 +117,7 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
                     pending={isPending}
                     pendingLabel="建立中…"
                     disabled={!isPending && (!name || !password)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-primary-700 hover:bg-primary-800 disabled:opacity-50 text-white rounded-lg transition-colors"
                 >
                     建立
                 </PendingButton>

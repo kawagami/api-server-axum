@@ -235,7 +235,7 @@ export default function SedentaryCard() {
                     <TimeDisplay seconds={timeLeft} />
 
                     {!running ? (
-                        <button onClick={start} className={`${ACTION_BTN} bg-primary-500 hover:bg-primary-600`}>
+                        <button onClick={start} className={`${ACTION_BTN} bg-primary-700 hover:bg-primary-800`}>
                             {t('start')}
                         </button>
                     ) : (

@@ -128,7 +128,7 @@ export default function TeamPresetsModal({
                 <button
                     type="submit"
                     disabled={!hasServant || full || !name.trim()}
-                    className="flex shrink-0 items-center gap-1 rounded bg-primary-600 px-3 py-1.5 text-sm text-white hover:bg-primary-700 disabled:opacity-50"
+                    className="flex shrink-0 items-center gap-1 rounded bg-primary-700 px-3 py-1.5 text-sm text-white hover:bg-primary-800 disabled:opacity-50"
                 >
                     <Save size={14} />
                     {t("teamSave")}

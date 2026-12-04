@@ -116,7 +116,7 @@ export default function QuestImportModal({
     const chip = (active: boolean) =>
         cn(
             "rounded-full border px-3 py-0.5 text-sm transition-colors",
-            active ? "border-primary-600 bg-primary-600 text-white" : "border-neutral-300 text-neutral-600 dark:border-neutral-600 dark:text-neutral-300",
+            active ? "border-primary-700 bg-primary-700 text-white" : "border-neutral-300 text-neutral-600 dark:border-neutral-600 dark:text-neutral-300",
         );
     const row = "flex w-full items-center justify-between gap-2 rounded px-2 py-2 text-left text-sm transition-colors hover:bg-primary-50 dark:hover:bg-primary-900/30";
 

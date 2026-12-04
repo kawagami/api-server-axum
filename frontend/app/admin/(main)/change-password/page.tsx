@@ -98,7 +98,7 @@ export default function ChangePasswordPage() {
                     type="submit"
                     pending={pending}
                     pendingLabel="處理中…"
-                    className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors"
+                    className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-primary-700 hover:bg-primary-800 text-white rounded-lg text-sm font-medium transition-colors"
                 >
                     變更密碼
                 </PendingButton>

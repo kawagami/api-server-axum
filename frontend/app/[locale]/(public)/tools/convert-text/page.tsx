@@ -129,7 +129,7 @@ export default function ConvertText() {
                                 onClick={() => changeDirection(value)}
                                 onKeyDown={e => handleDirectionKeyDown(e, index)}
                                 className={`px-4 py-1.5 rounded-md border text-sm font-medium transition-colors ${direction === value
-                                    ? "bg-primary-500 text-white border-primary-500"
+                                    ? "bg-primary-700 text-white border-primary-700"
                                     : `${neutralBorder} hover:border-primary-400`}`}
                             >
                                 {t(labelKey)}
@@ -181,7 +181,7 @@ export default function ConvertText() {
                 <div className="flex flex-wrap items-center gap-3">
                     <PublicPendingButton
                         type="submit"
-                        className={`${buttonBase} inline-flex items-center gap-1.5 bg-primary-500 text-white hover:bg-primary-600`}
+                        className={`${buttonBase} inline-flex items-center gap-1.5 bg-primary-700 text-white hover:bg-primary-800`}
                         pending={isPending}
                         pendingLabel={t("converting")}
                         disabled={!isPending && !canSubmit}

@@ -102,7 +102,7 @@ export default function PasskeysPage() {
                     type="button"
                     onClick={handleCreate}
                     disabled={creating}
-                    className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors"
+                    className="px-4 py-2 bg-primary-700 hover:bg-primary-800 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors"
                 >
                     {creating ? (
                         <span className="flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />建立中…</span>

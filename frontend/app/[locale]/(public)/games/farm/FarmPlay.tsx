@@ -121,7 +121,7 @@ export function FarmPlay({ farm }: { farm: UseFarmRoom }) {
                                     </li>
                                 ))}
                         </ul>
-                        <button onClick={actions.backToLobby} className="flex items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-2 font-medium text-white transition-colors hover:bg-primary-700">
+                        <button onClick={actions.backToLobby} className="flex items-center justify-center gap-2 rounded-lg bg-primary-700 px-4 py-2 font-medium text-white transition-colors hover:bg-primary-800">
                             <RotateCcw className="h-4 w-4" />{t('backToLobby')}
                         </button>
                     </div>

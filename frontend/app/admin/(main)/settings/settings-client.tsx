@@ -146,7 +146,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
                         pending={!!saving[setting.key]}
                         pendingLabel="儲存中…"
                         disabled={!saving[setting.key] && !dirty}
-                        className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg transition-colors"
+                        className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-primary-700 hover:bg-primary-800 disabled:opacity-50 text-white rounded-lg transition-colors"
                     >
                         儲存
                     </PendingButton>

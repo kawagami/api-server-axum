@@ -74,7 +74,7 @@ export default function SaySomethingForm({ addr, online, focusToken }: Props) {
                 type="submit"
                 pending={isPending}
                 pendingLabel="送出中…"
-                className="self-start flex items-center gap-1.5 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-sm transition-colors"
+                className="self-start flex items-center gap-1.5 px-4 py-2 bg-primary-700 hover:bg-primary-800 text-white text-sm font-medium rounded-sm transition-colors"
             >
                 <Send className="w-4 h-4" />
                 送出

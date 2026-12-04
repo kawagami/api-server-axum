@@ -124,7 +124,7 @@ export default async function About() {
                     )}
                     <Link
                         href="/"
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-600 text-white shadow-md hover:bg-primary-700 hover:shadow-lg transition-all"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-700 text-white shadow-md hover:bg-primary-800 hover:shadow-lg transition-all"
                     >
                         {t("home")}
                         <ArrowRight className="w-4 h-4" />

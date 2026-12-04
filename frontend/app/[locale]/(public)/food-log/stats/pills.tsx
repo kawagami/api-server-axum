@@ -23,7 +23,7 @@ export default function Pills<T extends string | number>({ options, value, onCha
                     className={cn(
                         "px-3 py-1 rounded-full text-xs border transition-colors disabled:opacity-50",
                         o.value === value
-                            ? "border-primary-500 bg-primary-500 text-white"
+                            ? "border-primary-700 bg-primary-700 text-white"
                             : "border-neutral-200 dark:border-neutral-600 hover:border-primary-400",
                     )}
                 >

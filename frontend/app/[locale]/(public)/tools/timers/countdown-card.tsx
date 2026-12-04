@@ -59,7 +59,7 @@ export default function CountdownCard() {
             <TimeDisplay seconds={timeLeft} />
 
             {!disabled && (
-                <button onClick={startCountdown} className={`${ACTION_BTN} bg-primary-500 hover:bg-primary-600`}>
+                <button onClick={startCountdown} className={`${ACTION_BTN} bg-primary-700 hover:bg-primary-800`}>
                     {t('start')}
                 </button>
             )}

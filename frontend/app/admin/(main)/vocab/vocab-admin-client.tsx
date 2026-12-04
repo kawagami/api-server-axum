@@ -126,7 +126,7 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
                     </label>
                     <div className="flex gap-2">
                         <button onClick={() => search(filters)} disabled={isPending}
-                            className="px-4 py-1.5 text-sm font-medium rounded-sm bg-primary-600 hover:bg-primary-700 text-white disabled:opacity-50 transition-colors">
+                            className="px-4 py-1.5 text-sm font-medium rounded-sm bg-primary-700 hover:bg-primary-800 text-white disabled:opacity-50 transition-colors">
                             搜尋
                         </button>
                         <button onClick={() => { setFilters(defaultFilters); search(defaultFilters); }} disabled={isPending}
@@ -339,7 +339,7 @@ function EditModal({ word, onClose, onSaved }: {
                     取消
                 </button>
                 <PendingButton onClick={save} pending={saving}
-                    className="px-4 py-1.5 text-sm font-medium rounded-sm bg-primary-600 hover:bg-primary-700 text-white transition-colors flex items-center gap-1">
+                    className="px-4 py-1.5 text-sm font-medium rounded-sm bg-primary-700 hover:bg-primary-800 text-white transition-colors flex items-center gap-1">
                     儲存
                 </PendingButton>
             </div>
