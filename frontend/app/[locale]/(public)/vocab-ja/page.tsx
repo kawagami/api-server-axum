@@ -18,7 +18,7 @@ export default async function VocabJaPage() {
             <VocabClient isMember={isMember} initialMe={me} initialMistakes={mistakes}
                 initialLeaderboard={leaderboard} language="ja" />
             {/* JMdict 為 CC BY-SA 授權,出處標註是硬需求 */}
-            <p className="text-xs text-neutral-400 dark:text-neutral-500 text-center">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 text-center">
                 {t("jmdictAttribution")}
             </p>
         </PageShell>

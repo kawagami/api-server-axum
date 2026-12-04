@@ -109,7 +109,7 @@ function FeedbackBanner({ feedback, t }: { feedback: Feedback; t: T }) {
 function ContinueHint({ t }: { t: T }) {
     // 觸控裝置沒有 Enter 鍵，只說「點一下」
     return (
-        <p className="text-xs text-neutral-400 dark:text-neutral-500">
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">
             <span className="pointer-coarse:hidden">{t("continueHint")}</span>
             <span className="hidden pointer-coarse:inline">{t("continueHintTouch")}</span>
         </p>
@@ -192,7 +192,7 @@ export function SpellingCard({ question, feedback, busy, ja, canTts, value, onCh
                         {question.sentence_masked}
                     </p>
                 )}
-                <span className="text-xs text-neutral-400 dark:text-neutral-500">
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">
                     {t(ja ? "spellingHintJa" : "spellingHint", { letter: question.hint_first_letter ?? "?", length: question.hint_length ?? 0 })}
                 </span>
                 {/* 英文才畫字母格:日文的 hint_length 是「拍數」,拗音（きゃ）兩個字算一拍,格數會對不上 */}

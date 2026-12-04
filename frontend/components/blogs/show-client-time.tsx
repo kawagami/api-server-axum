@@ -23,5 +23,5 @@ export default function ShowClientTime({ datetimeString, variant = "full", class
         timeZone: "Asia/Taipei",
     }).format(new Date(datetimeString)));
 
-    return <span className={className ?? "text-neutral-500 italic"}>{formatted}</span>;
+    return <span className={className ?? "text-neutral-500 dark:text-neutral-400 italic"}>{formatted}</span>;
 }

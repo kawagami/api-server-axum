@@ -155,7 +155,7 @@ export default function QuestImportModal({
                             {t("futureEvents")}
                         </button>
                     </div>
-                    {tab === "future" && <p className="text-xs text-neutral-500">{t("futureHint")}</p>}
+                    {tab === "future" && <p className="text-xs text-neutral-500 dark:text-neutral-400">{t("futureHint")}</p>}
                     <input
                         type="search"
                         value={query}
@@ -174,7 +174,7 @@ export default function QuestImportModal({
                     </div>
                 ) : war ? (
                     quests.length === 0 ? (
-                        <p className="py-10 text-center text-sm text-neutral-500">{t("noFreeQuests")}</p>
+                        <p className="py-10 text-center text-sm text-neutral-500 dark:text-neutral-400">{t("noFreeQuests")}</p>
                     ) : (
                         <ul className="flex flex-col">
                             {quests.map((q) => (
@@ -182,9 +182,9 @@ export default function QuestImportModal({
                                     <button type="button" className={row} onClick={() => pickQuest(q)}>
                                         <span className="min-w-0">
                                             <span className="block truncate font-medium">{q.name}</span>
-                                            {q.spotName && q.spotName !== q.name && <span className="block truncate text-xs text-neutral-500">{q.spotName}</span>}
+                                            {q.spotName && q.spotName !== q.name && <span className="block truncate text-xs text-neutral-500 dark:text-neutral-400">{q.spotName}</span>}
                                         </span>
-                                        <span className="shrink-0 text-xs tabular-nums text-neutral-500">{t("ap", { n: q.consume })}</span>
+                                        <span className="shrink-0 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{t("ap", { n: q.consume })}</span>
                                     </button>
                                 </li>
                             ))}
@@ -192,7 +192,7 @@ export default function QuestImportModal({
                     )
                 ) : tab === "future" ? (
                     shownFuture.length === 0 ? (
-                        <p className="py-10 text-center text-sm text-neutral-500">{t("noResult")}</p>
+                        <p className="py-10 text-center text-sm text-neutral-500 dark:text-neutral-400">{t("noResult")}</p>
                     ) : (
                         <ul className="flex flex-col">
                             {shownFuture.map((e) => (
@@ -204,7 +204,7 @@ export default function QuestImportModal({
                                             </span>
                                             <span className="truncate">{e.name}</span>
                                         </span>
-                                        <span className="shrink-0 text-xs tabular-nums text-neutral-500">
+                                        <span className="shrink-0 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
                                             {t("jpDate", { date: new Date(e.jpStartedAt * 1000).toLocaleDateString(locale, { year: "numeric", month: "2-digit", day: "2-digit" }) })}
                                         </span>
                                     </button>

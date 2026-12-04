@@ -77,7 +77,7 @@ export function QuitButton({ armed, disabled, onClick, t }: { armed: boolean; di
             disabled={disabled}
             className={`shrink-0 rounded-lg px-3 py-2 text-sm transition-colors disabled:opacity-50 ${armed
                 ? "bg-red-500 text-white hover:bg-red-600"
-                : "text-neutral-500 hover:bg-neutral-100 hover:text-red-500 dark:text-neutral-400 dark:hover:bg-neutral-700"}`}
+                : "text-neutral-500 hover:bg-neutral-100 hover:text-red-500 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-red-500"}`}
         >
             {armed ? t("quitConfirm") : t("quit")}
         </button>
@@ -161,7 +161,7 @@ export function GuestStatsCard({ stats, t }: { stats: GuestStats; t: T }) {
         <div className="bg-white dark:bg-neutral-800 rounded-xl p-4 shadow-sm flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-2">
                 <h2 className="font-bold text-sm">{t("guestLocalTitle")}</h2>
-                <span className="text-xs text-neutral-400 dark:text-neutral-500">{t("guestLocalHint")}</span>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">{t("guestLocalHint")}</span>
             </div>
             <div className="grid grid-cols-3 gap-2 text-center">
                 <Stat label={t("guestLocalRuns")} value={stats.runs} />

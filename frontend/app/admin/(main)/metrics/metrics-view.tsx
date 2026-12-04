@@ -58,7 +58,7 @@ function SnapshotCard({
             <div className="text-3xl font-bold text-neutral-800 dark:text-neutral-100 tabular-nums">
                 {value}
             </div>
-            <div className="text-xs text-neutral-400 dark:text-neutral-500 min-h-4">{hint}</div>
+            <div className="text-xs text-neutral-500 dark:text-neutral-400 min-h-4">{hint}</div>
         </div>
     );
 }
@@ -182,7 +182,7 @@ export default function MetricsView({
             {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
             {latest === null ? (
-                <p className="text-center text-neutral-400 dark:text-neutral-500 text-sm py-16 bg-white dark:bg-neutral-900 rounded-lg shadow-sm border border-neutral-200 dark:border-neutral-700">
+                <p className="text-center text-neutral-500 dark:text-neutral-400 text-sm py-16 bg-white dark:bg-neutral-900 rounded-lg shadow-sm border border-neutral-200 dark:border-neutral-700">
                     近 {hours} 小時尚無採樣資料
                 </p>
             ) : (
@@ -269,7 +269,7 @@ export default function MetricsView({
                         />
                     )}
 
-                    <p className="text-xs text-neutral-400 dark:text-neutral-500">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
                         資料由後端定時採樣，時間以台北時區顯示；此頁每分鐘自動拉取最新採樣。
                         CPU 為整個採樣間隔（1 分鐘）的平均，不含 hypervisor 抽走的 steal。
                         {bucketMinutes > 1 && `範圍較長時會聚合顯示，圖上每點為 ${bucketMinutes} 分鐘內最忙的那一分鐘。`}

@@ -94,7 +94,7 @@ export default function ThemePicker({
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg p-4">
             <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-3">
                 網站風格
-                <span className="ml-2 text-xs text-neutral-400 dark:text-neutral-500 font-mono">site_theme</span>
+                <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400 font-mono">site_theme</span>
             </p>
             <div className="flex flex-wrap gap-3">
                 {SITE_THEMES.map((name) => {
@@ -161,7 +161,7 @@ export default function ThemePicker({
             )}
 
             {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
-            <p className="mt-2 text-xs text-neutral-400 dark:text-neutral-500">
+            <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
                 全站設定，所有訪客生效（公開頁最多延遲 60 秒）
             </p>
         </div>

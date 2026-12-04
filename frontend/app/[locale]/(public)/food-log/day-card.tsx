@@ -74,7 +74,7 @@ function EntryRow({ entry, onClick }: { entry: FoodLogEntry; onClick: () => void
             <span className="flex flex-col min-w-0">
                 <span className="text-sm">
                     {entry.item}
-                    {entry.quantity > 1 && <span className="text-neutral-500"> ×{entry.quantity}</span>}
+                    {entry.quantity > 1 && <span className="text-neutral-500 dark:text-neutral-400"> ×{entry.quantity}</span>}
                     {entry.rating !== null && <Stars value={entry.rating} className="ml-2" />}
                 </span>
                 {(entry.store || entry.meal_label) && (

@@ -77,7 +77,7 @@ export default function PartySlot({
             <button
                 type="button"
                 onClick={onPickServant}
-                className={cn(card, "min-h-32 items-center justify-center text-neutral-500 transition-colors hover:text-primary-600 dark:hover:text-primary-400")}
+                className={cn(card, "min-h-32 items-center justify-center text-neutral-500 dark:text-neutral-400 transition-colors hover:text-primary-600 dark:hover:text-primary-400")}
             >
                 <Plus size={28} />
                 <span className="text-sm">{t("pickServant")}</span>
@@ -109,12 +109,12 @@ export default function PartySlot({
                         <span className="truncate">{servant.name}</span>
                         {servant.region === "JP" && <JpBadge />}
                     </p>
-                    <p className="text-xs text-neutral-500">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
                         {CLASS_LABEL[servant.className] ?? servant.className} · {"★".repeat(servant.rarity)}
                     </p>
-                    {unit && <p className="text-xs text-neutral-500">ATK {unit.atk.toLocaleString("en-US")}</p>}
+                    {unit && <p className="text-xs text-neutral-500 dark:text-neutral-400">ATK {unit.atk.toLocaleString("en-US")}</p>}
                 </div>
-                <button type="button" onClick={onClear} aria-label={t("remove")} className="rounded p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700">
+                <button type="button" onClick={onClear} aria-label={t("remove")} className="rounded p-1 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700">
                     <X size={16} />
                 </button>
             </div>
@@ -164,11 +164,11 @@ export default function PartySlot({
                         ) : cfg.ceId !== null ? (
                             <Loader2 size={16} className="animate-spin" aria-label={t("loading")} />
                         ) : (
-                            <span className="text-neutral-500">{t("pickCe")}</span>
+                            <span className="text-neutral-500 dark:text-neutral-400">{t("pickCe")}</span>
                         )}
                     </button>
                     {cfg.ceId !== null && (
-                        <button type="button" onClick={() => set({ ceId: null })} aria-label={t("remove")} className="rounded p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700">
+                        <button type="button" onClick={() => set({ ceId: null })} aria-label={t("remove")} className="rounded p-1 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700">
                             <X size={16} />
                         </button>
                     )}

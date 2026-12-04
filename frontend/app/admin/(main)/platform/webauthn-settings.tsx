@@ -81,7 +81,7 @@ export default function WebauthnSettings({ initialRpId, initialRpOrigin }: Props
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg p-4">
             <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-3">
                 Passkey（WebAuthn）
-                <span className="ml-2 text-xs text-neutral-400 dark:text-neutral-500 font-mono">webauthn_rp_id / webauthn_rp_origin</span>
+                <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400 font-mono">webauthn_rp_id / webauthn_rp_origin</span>
             </p>
 
             <div className="space-y-3">
@@ -133,7 +133,7 @@ export default function WebauthnSettings({ initialRpId, initialRpOrigin }: Props
             <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
                 ⚠️ 已有使用者建立 passkey 後，RP ID 不可再改——改了所有既有 passkey 立即作廢（密碼登入不受影響）。
             </p>
-            <p className="mt-1 text-xs text-neutral-400 dark:text-neutral-500">
+            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
                 RP ID 必須是 Origin 的有效網域（設註冊網域可涵蓋所有子網域）；設定不完整時 passkey 登入/註冊不可用。
             </p>
         </div>

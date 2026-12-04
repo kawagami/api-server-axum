@@ -210,7 +210,7 @@ export default function SedentaryCard() {
                             />
                         </div>
                     </div>
-                    <p className="text-xs text-neutral-400 dark:text-neutral-500">{t('hint')}</p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">{t('hint')}</p>
                     <button type="submit" className="hidden" />
                 </form>
 

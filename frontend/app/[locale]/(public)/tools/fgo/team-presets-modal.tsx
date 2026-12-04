@@ -97,7 +97,7 @@ export default function TeamPresetsModal({
         onApply(team);
     };
 
-    const iconBtn = "rounded p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-primary-600 disabled:opacity-40 dark:hover:bg-neutral-700";
+    const iconBtn = "rounded p-1.5 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 hover:text-primary-600 disabled:opacity-40 dark:hover:bg-neutral-700 dark:hover:text-primary-600";
 
     return (
         <Modal label={t("teams")} onClose={onClose} size="xl" surface="public" className="flex max-h-[85svh] flex-col gap-3 p-4 sm:p-6">
@@ -107,7 +107,7 @@ export default function TeamPresetsModal({
                     <X size={18} />
                 </button>
             </div>
-            <p className="text-xs text-neutral-500">{t("teamsHint")}</p>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">{t("teamsHint")}</p>
 
             <form
                 className="flex gap-2"
@@ -139,7 +139,7 @@ export default function TeamPresetsModal({
 
             <div className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1">
                 {teams.length === 0 ? (
-                    <p className="py-8 text-center text-sm text-neutral-500">{t("teamEmpty")}</p>
+                    <p className="py-8 text-center text-sm text-neutral-500 dark:text-neutral-400">{t("teamEmpty")}</p>
                 ) : (
                     teams.map((team) => (
                         <div key={team.id} className="flex flex-col gap-2 rounded-lg border border-neutral-200 p-3 dark:border-neutral-700">
@@ -206,7 +206,7 @@ export default function TeamPresetsModal({
                                         </span>
                                     ))}
                                 </div>
-                                {team.mc && <span className="text-xs text-neutral-500">{mcName.get(team.mc.id) ?? `#${team.mc.id}`}</span>}
+                                {team.mc && <span className="text-xs text-neutral-500 dark:text-neutral-400">{mcName.get(team.mc.id) ?? `#${team.mc.id}`}</span>}
                                 <button
                                     type="button"
                                     onClick={() => apply(team)}

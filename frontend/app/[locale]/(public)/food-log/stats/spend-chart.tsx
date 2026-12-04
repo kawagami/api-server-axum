@@ -62,7 +62,7 @@ export default function SpendChart({ bars, ariaLabel, formatValue, reference, hi
     return (
         <div className="flex flex-col gap-2">
             <p className="text-sm tabular-nums min-h-5 text-neutral-600 dark:text-neutral-300" aria-live="polite">
-                {current ? current.detail : <span className="text-neutral-400 dark:text-neutral-500">{hint}</span>}
+                {current ? current.detail : <span className="text-neutral-500 dark:text-neutral-400">{hint}</span>}
             </p>
             <div className="overflow-x-auto">
                 <svg
@@ -82,7 +82,7 @@ export default function SpendChart({ bars, ariaLabel, formatValue, reference, hi
                             />
                             <text
                                 x={PAD_L - 8} y={y(v) + 3} textAnchor="end"
-                                className="fill-neutral-400 dark:fill-neutral-500 text-[10px] tabular-nums"
+                                className="fill-neutral-500 dark:fill-neutral-400 text-[10px] tabular-nums"
                             >
                                 {formatValue(v)}
                             </text>
@@ -109,7 +109,7 @@ export default function SpendChart({ bars, ariaLabel, formatValue, reference, hi
                                 {b.label && (
                                     <text
                                         x={cx} y={H - 8} textAnchor="middle"
-                                        className="fill-neutral-400 dark:fill-neutral-500 text-[10px] tabular-nums"
+                                        className="fill-neutral-500 dark:fill-neutral-400 text-[10px] tabular-nums"
                                     >
                                         {b.label}
                                     </text>

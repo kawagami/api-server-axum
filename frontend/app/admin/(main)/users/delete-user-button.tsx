@@ -21,7 +21,7 @@ export default function DeleteUserButton({ user, isSelf }: Props) {
     if (isSelf) {
         return (
             <span
-                className="text-xs text-neutral-400 dark:text-neutral-500"
+                className="text-xs text-neutral-500 dark:text-neutral-400"
                 title="無法刪除目前登入的帳號"
             >
                 本人

@@ -53,7 +53,7 @@ export default async function LatestPosts() {
                                         <ShowClientTime
                                             datetimeString={blog.created_at}
                                             variant="date"
-                                            className="text-xs text-neutral-400 dark:text-neutral-500"
+                                            className="text-xs text-neutral-500 dark:text-neutral-400"
                                         />
                                     )}
                                     {(blog.tags ?? []).slice(0, 2).map((tag) => (

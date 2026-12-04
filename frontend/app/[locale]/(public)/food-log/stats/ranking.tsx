@@ -62,7 +62,7 @@ export default function Ranking({ className, title, rows, countText }: Props) {
                         const secondary = sort === "count" ? formatAmount(r.total, locale) : countText(r.count);
                         return (
                             <li key={r.key} className="flex items-start gap-3">
-                                <span className="w-5 shrink-0 text-right text-sm tabular-nums text-neutral-400 dark:text-neutral-500">
+                                <span className="w-5 shrink-0 text-right text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
                                     {i + 1}
                                 </span>
                                 <div className="flex-1 min-w-0 flex flex-col gap-1">

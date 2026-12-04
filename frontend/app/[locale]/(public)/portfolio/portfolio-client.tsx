@@ -243,7 +243,7 @@ export default function PortfolioClient({ initialEntries }: Props) {
                                                 </span>
                                             </>
                                         ) : (
-                                            <span className="text-neutral-400 dark:text-neutral-500 text-xs">{t('noPriceData')}</span>
+                                            <span className="text-neutral-500 dark:text-neutral-400 text-xs">{t('noPriceData')}</span>
                                         )}
                                     </div>
                                 </div>

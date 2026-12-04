@@ -71,7 +71,7 @@ export function LeaderboardCard({ board, period, loading, error, isMember, onPer
                             </span>
                             <Avatar row={row} />
                             <span className="flex-1 min-w-0 truncate font-medium">{row.name}</span>
-                            <span className="text-xs text-neutral-400 dark:text-neutral-500 shrink-0">{t("lbRuns", { count: row.runs })}</span>
+                            <span className="text-xs text-neutral-500 dark:text-neutral-400 shrink-0">{t("lbRuns", { count: row.runs })}</span>
                             <span className="text-sm font-semibold text-primary-600 dark:text-primary-400 shrink-0">{row.exp} EXP</span>
                         </div>
                     ))}

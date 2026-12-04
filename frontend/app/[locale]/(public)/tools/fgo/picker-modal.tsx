@@ -232,7 +232,7 @@ export default function PickerModal({
                             </button>
                         ))}
                     </div>
-                    {wantTags && <p className="text-xs text-neutral-500">{t("ceTagHint")}</p>}
+                    {wantTags && <p className="text-xs text-neutral-500 dark:text-neutral-400">{t("ceTagHint")}</p>}
                 </div>
             )}
             <div className="min-h-40 overflow-y-auto">
@@ -260,7 +260,7 @@ export default function PickerModal({
                         <Loader2 className="animate-spin text-primary-600" aria-label={t("loading")} />
                     </div>
                 ) : filtered.length === 0 ? (
-                    <p className="py-10 text-center text-sm text-neutral-500">{t("noResult")}</p>
+                    <p className="py-10 text-center text-sm text-neutral-500 dark:text-neutral-400">{t("noResult")}</p>
                 ) : (
                     <>
                         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
@@ -279,7 +279,7 @@ export default function PickerModal({
                             ))}
                         </ul>
                         {filtered.length > LIMIT && (
-                            <p className="py-3 text-center text-xs text-neutral-500">{t("more", { count: filtered.length - LIMIT })}</p>
+                            <p className="py-3 text-center text-xs text-neutral-500 dark:text-neutral-400">{t("more", { count: filtered.length - LIMIT })}</p>
                         )}
                     </>
                 )}

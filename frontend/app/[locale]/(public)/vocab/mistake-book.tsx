@@ -44,7 +44,7 @@ export function MistakeBook({ page, query, searchInput, loading, error, canTts, 
                 <h2 className="font-bold flex items-center gap-1">
                     <BookOpenCheck size={18} className="text-primary-500" aria-hidden />{t("mistakeBook")}
                 </h2>
-                <span className="text-xs text-neutral-400 dark:text-neutral-500">{t("mistakeCount", { count: total })}</span>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">{t("mistakeCount", { count: total })}</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 px-2">
@@ -108,12 +108,12 @@ function MistakeRow({ m, canTts, ja, onSpeak, t }: {
                     <span className={`font-semibold truncate ${m.reading ? "font-ja" : ""}`}
                         lang={m.reading ? "ja" : undefined}>{m.word}</span>
                     {m.reading && (
-                        <span className="text-xs text-neutral-400 dark:text-neutral-500 shrink-0 font-ja" lang="ja">
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400 shrink-0 font-ja" lang="ja">
                             {m.reading}
                         </span>
                     )}
                     <SpeakButton text={speakText} canTts={canTts} onSpeak={onSpeak} t={t} size={14} />
-                    <span className="text-xs text-neutral-400 dark:text-neutral-500 shrink-0">{m.part_of_speech}</span>
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400 shrink-0">{m.part_of_speech}</span>
                 </div>
                 <div className="text-sm text-neutral-500 dark:text-neutral-400 truncate">{cjkPunct(m.meaning_zh)}</div>
             </div>

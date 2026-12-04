@@ -149,7 +149,7 @@ export default async function AdminDashboardPage() {
                 })}
             </section>
 
-            <p className="text-xs text-neutral-400 dark:text-neutral-500">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 統計為載入當下快照；線上連線為記憶體即時值，伺服器重啟後歸零。
             </p>
         </div>

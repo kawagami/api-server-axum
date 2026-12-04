@@ -28,7 +28,7 @@ export default async function FgoPage() {
         <PageShell width="wide" className="flex flex-col gap-6">
             <PageTitle title={t('title')} description={t('intro')} />
             <FgoPlanner />
-            <p className="text-xs text-neutral-500">{t('dataNote')}</p>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">{t('dataNote')}</p>
         </PageShell>
     );
 }

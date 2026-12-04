@@ -35,7 +35,7 @@ function StatCard({
             <div className="text-3xl font-bold text-neutral-800 dark:text-neutral-100 tabular-nums">
                 {value}
             </div>
-            <div className="text-xs text-neutral-400 dark:text-neutral-500 min-h-4">{hint}</div>
+            <div className="text-xs text-neutral-500 dark:text-neutral-400 min-h-4">{hint}</div>
         </div>
     );
 }
@@ -138,7 +138,7 @@ export default function VisitorStatsView({
                 <VisitorTrendChart history={stats.history} />
             </section>
 
-            <p className="text-xs text-neutral-400 dark:text-neutral-500">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 今日數字來自 Redis 即時 HLL（會隨時間增長、約 ±0.8% 誤差）；昨日以前為資料庫落地值。
                 「近 {days} 天不重複」為跨日去重，必定 ≤ 每日數字相加。
             </p>

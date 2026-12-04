@@ -75,7 +75,7 @@ export default function RosterForm({
                             <UserPlus size={20} />
                         </button>
                     </div>
-                    <p className="text-xs text-neutral-500">{t("namesHint")}</p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">{t("namesHint")}</p>
                     <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto p-1">
                         {names.map((name, i) => (
                             <span
@@ -96,7 +96,7 @@ export default function RosterForm({
                     {names.length > 0 && (
                         <button
                             onClick={() => update("names", [])}
-                            className="text-xs text-neutral-500 hover:text-red-500 transition-colors"
+                            className="text-xs text-neutral-500 dark:text-neutral-400 hover:text-red-500 transition-colors dark:hover:text-red-500"
                         >
                             {t("clearNames")}
                         </button>
@@ -124,7 +124,7 @@ export default function RosterForm({
                             onChange={e => update("startDate", e.target.value)}
                             className={`mt-1 ${fieldClass}`}
                         />
-                        <p className="mt-1 text-xs text-neutral-500">{t("startDateHint")}</p>
+                        <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{t("startDateHint")}</p>
                     </div>
                     <div>
                         <label htmlFor="roster-rule" className={labelClass}>{t("ruleLabel")}</label>

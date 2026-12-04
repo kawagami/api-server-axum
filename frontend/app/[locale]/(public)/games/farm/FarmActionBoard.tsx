@@ -82,7 +82,7 @@ function ActionCard({
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-sm font-medium text-neutral-800 dark:text-neutral-100">{t(`action_${action}`)}</span>
                 <span className="text-[11px] leading-tight text-neutral-500 dark:text-neutral-400">{t(`hint_${action}`)}</span>
-                {locked && <span className="flex items-center gap-1 text-[11px] text-neutral-500"><Lock className="h-3 w-3" />{t('locked')}</span>}
+                {locked && <span className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400"><Lock className="h-3 w-3" />{t('locked')}</span>}
                 {occupiedSeat !== undefined && (
                     <span className={cn('flex items-center gap-1 text-[11px] font-medium', seatColor(occupiedSeat).text)}>
                         <span className={cn('h-2 w-2 rounded-full', seatColor(occupiedSeat).dot)} />{occupiedName}
@@ -155,7 +155,7 @@ function CompoundDialog({ action, me, onClose, onConfirm }: {
                         </span>
                     );
                 })}
-                {Object.values(cost).every(v => !v) && <span className="text-neutral-500">—</span>}
+                {Object.values(cost).every(v => !v) && <span className="text-neutral-500 dark:text-neutral-400">—</span>}
             </div>
 
             {error && <p className="text-sm text-red-600 dark:text-red-400">{t(error)}</p>}
@@ -180,7 +180,7 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
                 <button type="button" className={btn} onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={`${label} -1`}><Minus className="h-4 w-4" /></button>
                 <span className="w-6 text-center font-mono text-base font-semibold" aria-live="polite">{value}</span>
                 <button type="button" className={btn} onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={`${label} +1`}><Plus className="h-4 w-4" /></button>
-                <span className="w-10 text-xs text-neutral-500">≤ {max}</span>
+                <span className="w-10 text-xs text-neutral-500 dark:text-neutral-400">≤ {max}</span>
             </span>
         </div>
     );

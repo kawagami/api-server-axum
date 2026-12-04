@@ -137,7 +137,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
             <div key={setting.key} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg p-4">
                 <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                     {setting.description}
-                    <span className="ml-2 text-xs text-neutral-400 dark:text-neutral-500 font-mono">{setting.key}</span>
+                    <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400 font-mono">{setting.key}</span>
                 </label>
                 <div className="flex gap-2 mt-2">
                     {renderInput(setting)}
@@ -169,7 +169,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
                 <section key={category}>
                     <h2 className="flex items-baseline gap-2 text-sm font-semibold text-neutral-900 dark:text-white mb-3">
                         {CATEGORY_LABELS[category] ?? category}
-                        <span className="text-xs font-normal text-neutral-400 dark:text-neutral-500 font-mono">{category}</span>
+                        <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400 font-mono">{category}</span>
                     </h2>
                     <div className="space-y-3">{items.map(renderSetting)}</div>
                 </section>

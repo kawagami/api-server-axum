@@ -52,7 +52,7 @@ export default function RosterDayView({ entries, startDate }: { entries: RosterE
                                 const uncovered = people.length === 0 && group.shift !== SHIFT_OFF;
                                 return (
                                     <div key={group.shift} className="flex gap-2">
-                                        <dt className="w-12 shrink-0 text-neutral-500">{group.label}</dt>
+                                        <dt className="w-12 shrink-0 text-neutral-500 dark:text-neutral-400">{group.label}</dt>
                                         {/* 0 人是警示語意（橘），跟表尾的人力列同一套 */}
                                         <dd className={uncovered ? "text-orange-600 dark:text-orange-400 font-bold" : ""}>
                                             {people.length ? people.map(p => p.name).join("、") : t("dayNobody")}

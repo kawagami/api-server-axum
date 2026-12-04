@@ -110,7 +110,7 @@ export default function TurnCard({
             <div className="flex items-center justify-between gap-2">
                 <h3 className="font-semibold">
                     {t("turn", { n: index + 1 })}
-                    <span className="ml-2 text-sm font-normal text-neutral-500">{t("wave", { n: start.wave + 1 })}</span>
+                    <span className="ml-2 text-sm font-normal text-neutral-500 dark:text-neutral-400">{t("wave", { n: start.wave + 1 })}</span>
                     {/* 戰鬥中的場地變化（例：千年城），回合開始時還剩幾回合 */}
                     {start.fieldChanges.map((c, ci) => (
                         <span key={ci} className="ml-2 rounded bg-primary-50 px-1.5 py-0.5 text-xs font-normal text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
@@ -119,7 +119,7 @@ export default function TurnCard({
                     ))}
                 </h3>
                 {onRemove && (
-                    <button type="button" onClick={onRemove} aria-label={t("removeTurn")} className="rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-700">
+                    <button type="button" onClick={onRemove} aria-label={t("removeTurn")} className="rounded p-1 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-700 dark:hover:text-red-600">
                         <Trash2 size={16} />
                     </button>
                 )}
@@ -151,17 +151,17 @@ export default function TurnCard({
                             <span className="h-1 overflow-hidden rounded bg-neutral-200 dark:bg-neutral-700">
                                 <span className="block h-full bg-red-500" style={{ width: `${Math.max(0, Math.min(100, (e.hp / e.spec.hp) * 100))}%` }} />
                             </span>
-                            {!dead && <span className="tabular-nums text-neutral-500">{t("kill", { pct: Math.round((analysis.killChance[ei] ?? 0) * 100) })}</span>}
+                            {!dead && <span className="tabular-nums text-neutral-500 dark:text-neutral-400">{t("kill", { pct: Math.round((analysis.killChance[ei] ?? 0) * 100) })}</span>}
                         </button>
                     );
                 })}
             </div>
 
-            {start.reserve.length > 0 && <p className="-mt-2 text-xs text-neutral-500">{t("reserve", { n: start.reserve.length })}</p>}
+            {start.reserve.length > 0 && <p className="-mt-2 text-xs text-neutral-500 dark:text-neutral-400">{t("reserve", { n: start.reserve.length })}</p>}
 
             {/* 我方：技能與寶具 */}
             <div className="flex flex-col gap-2">
-                {index === 0 && <p className="text-xs text-neutral-500">{t("allyTargetHint")}</p>}
+                {index === 0 && <p className="text-xs text-neutral-500 dark:text-neutral-400">{t("allyTargetHint")}</p>}
                 {fieldSlots.map((slot) => {
                     const u = units[slot]!;
                     const p = slotParty(slot);
@@ -196,7 +196,7 @@ export default function TurnCard({
                     );
                 })}
                 {benchSlots.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
                         <span>{t("bench")}</span>
                         {benchSlots.map((slot) => (
                             <span key={slot} className="flex items-center gap-1 opacity-70">
@@ -233,7 +233,7 @@ export default function TurnCard({
                             <span className="max-w-24 truncate">{slotName(slot)}</span>
                         </button>
                     ))}
-                    <button type="button" onClick={() => setPending(null)} className="text-neutral-500 underline">
+                    <button type="button" onClick={() => setPending(null)} className="text-neutral-500 dark:text-neutral-400 underline">
                         {t("cancel")}
                     </button>
                 </div>
@@ -241,7 +241,7 @@ export default function TurnCard({
 
             {/* 施放順序 */}
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="text-neutral-500">{t("actions")}</span>
+                <span className="text-neutral-500 dark:text-neutral-400">{t("actions")}</span>
                 {plan.skills.length === 0 && <span className="text-neutral-400">{t("noActions")}</span>}
                 {plan.skills.map((a, i) => {
                     const spec = skillOf(a);
@@ -254,7 +254,7 @@ export default function TurnCard({
                                 {a.ally !== undefined && ` → ${slotName(a.ally)}`}
                                 {a.swap && ` ${slotName(a.swap.out)} ⇄ ${slotName(a.swap.in)}`}
                             </span>
-                            <button type="button" aria-label={t("remove")} onClick={() => onChange({ ...plan, skills: plan.skills.filter((_, j) => j !== i) })} className="text-neutral-500 hover:text-red-600">
+                            <button type="button" aria-label={t("remove")} onClick={() => onChange({ ...plan, skills: plan.skills.filter((_, j) => j !== i) })} className="text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-600">
                                 <X size={12} />
                             </button>
                         </span>
@@ -268,7 +268,7 @@ export default function TurnCard({
                     <p className={cn("font-semibold", clear >= 1 ? "text-primary-700 dark:text-primary-400" : clear <= 0 ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}>{clearLabel}</p>
                     {worst.nps.map((np, k) => (
                         <div key={k} className="flex flex-col gap-1">
-                            <p className="text-xs text-neutral-500">
+                            <p className="text-xs text-neutral-500 dark:text-neutral-400">
                                 {t("npOrder", { n: k + 1 })} · {partyName(np.unit)} · OC{np.oc} · {t("refund")} {npPercent(np.refund)}%
                             </p>
                             <ul className="grid gap-1 sm:grid-cols-3">
@@ -284,11 +284,11 @@ export default function TurnCard({
                         </div>
                     ))}
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                        <span className="text-neutral-500">{t("npAfter")}</span>
+                        <span className="text-neutral-500 dark:text-neutral-400">{t("npAfter")}</span>
                         {worst.npAfter.map((np, p) => (
                             <span key={p} className="tabular-nums">
                                 {partyName(p)} {npPercent(np)}%
-                                {average.npAfter[p] !== np && <span className="text-neutral-500"> ({npPercent(average.npAfter[p])}%)</span>}
+                                {average.npAfter[p] !== np && <span className="text-neutral-500 dark:text-neutral-400"> ({npPercent(average.npAfter[p])}%)</span>}
                             </span>
                         ))}
                     </div>

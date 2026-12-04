@@ -52,7 +52,7 @@ export default function MetricsAuditPanel({
                     <h2 className="font-semibold text-sm text-neutral-700 dark:text-neutral-200">
                         這段時間的後台操作紀錄
                     </h2>
-                    <p className="text-xs text-neutral-400 dark:text-neutral-500 tabular-nums">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
                         {fmtRange.format(new Date(from))} – {fmtRange.format(new Date(to))}
                         {/* 端點回 total，不必再用「已載入筆數 +」暗示可能還有 */}
                         {total > 0 && `・${total} 筆`}

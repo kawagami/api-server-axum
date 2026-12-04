@@ -25,7 +25,7 @@ function EnemyRow({ enemy, backRow, onChange, onRemove }: { enemy: EnemyInput; b
     const set = (patch: Partial<EnemyInput>) => onChange({ ...enemy, ...patch });
     return (
         <div className={cn("flex flex-col gap-2 rounded border p-2", backRow ? "border-dashed border-neutral-300 dark:border-neutral-600" : "border-neutral-200 dark:border-neutral-700")}>
-            {backRow && <span className="text-xs text-neutral-500">{t("backRow")}</span>}
+            {backRow && <span className="text-xs text-neutral-500 dark:text-neutral-400">{t("backRow")}</span>}
             {enemy.name && (
                 <p className="flex items-center gap-2 text-sm font-medium">
                     <AtlasImg src={enemy.face} alt="" size={28} />
@@ -108,7 +108,7 @@ function EnemyRow({ enemy, backRow, onChange, onRemove }: { enemy: EnemyInput; b
                     </div>
                 </details>
                 {onRemove && (
-                    <button type="button" onClick={onRemove} aria-label={t("removeEnemy")} className="rounded p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-700">
+                    <button type="button" onClick={onRemove} aria-label={t("removeEnemy")} className="rounded p-1 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700">
                         <X size={14} />
                     </button>
                 )}
@@ -128,7 +128,7 @@ export default function EnemyWaves({ waves, onChange }: { waves: EnemyInput[][];
                     <div className="flex items-center justify-between">
                         <h3 className="font-semibold">{t("wave", { n: wi + 1 })}</h3>
                         {waves.length > 1 && (
-                            <button type="button" onClick={() => onChange(waves.filter((_, i) => i !== wi))} className="text-xs text-neutral-500 hover:text-red-600">
+                            <button type="button" onClick={() => onChange(waves.filter((_, i) => i !== wi))} className="text-xs text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-600">
                                 {t("removeWave")}
                             </button>
                         )}

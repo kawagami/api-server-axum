@@ -107,7 +107,7 @@ export default function RosterResult({
                 )}
 
                 {view === "person" && (
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-500">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400">
                         <span>{t("editHint")}</span>
                         {edited && (
                             <>

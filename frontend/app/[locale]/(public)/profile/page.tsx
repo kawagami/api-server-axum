@@ -84,7 +84,7 @@ export default async function ProfilePage() {
                             style={{ width: `${levelProgress}%` }}
                         />
                     </div>
-                    <span className="text-xs text-neutral-400 dark:text-neutral-500 self-end">
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400 self-end">
                         {vocabMe.exp} / {vocabMe.next_level_exp} EXP
                     </span>
                 </div>

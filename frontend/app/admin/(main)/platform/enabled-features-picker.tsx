@@ -68,7 +68,7 @@ export default function EnabledFeaturesPicker({ initialValue }: { initialValue: 
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg p-4">
             <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-3">
                 功能開關
-                <span className="ml-2 text-xs text-neutral-400 dark:text-neutral-500 font-mono">enabled_features</span>
+                <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400 font-mono">enabled_features</span>
             </p>
 
             <label className="flex items-center gap-2 mb-3 text-sm text-neutral-700 dark:text-neutral-300">
@@ -102,7 +102,7 @@ export default function EnabledFeaturesPicker({ initialValue }: { initialValue: 
                                     : <PowerOff size={14} className="shrink-0" />}
                                 <span className="flex-1 min-w-0 truncate">
                                     {label}
-                                    <span className="ml-2 text-xs text-neutral-400 dark:text-neutral-500 font-mono hidden sm:inline">{key}</span>
+                                    <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400 font-mono hidden sm:inline">{key}</span>
                                 </span>
                             </button>
                         );
@@ -126,7 +126,7 @@ export default function EnabledFeaturesPicker({ initialValue }: { initialValue: 
             </div>
 
             {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
-            <p className="mt-2 text-xs text-neutral-400 dark:text-neutral-500">
+            <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
                 關閉的功能：API 回 404、排程停跑、前台/後台導航隱藏（公開頁最多延遲 60 秒）。
                 投資組合依賴股票追蹤的排程資料，會連動開關。
             </p>

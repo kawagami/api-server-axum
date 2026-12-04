@@ -530,7 +530,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                         className="flex flex-col items-center justify-center gap-1 px-4 py-4 rounded-lg border border-primary-500 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950 font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                         <span className="flex items-center gap-1"><BookOpenCheck size={18} />{t("reviewMistakes", { count: isMember ? reviewableCount : 0 })}</span>
-                        <span className="text-xs font-normal text-neutral-400 dark:text-neutral-500">{isMember ? t("reviewMode") : t("memberOnly")}</span>
+                        <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400">{isMember ? t("reviewMode") : t("memberOnly")}</span>
                     </button>
                 </div>
 

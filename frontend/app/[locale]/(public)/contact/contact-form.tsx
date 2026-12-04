@@ -40,7 +40,7 @@ export default function ContactForm() {
                 </label>
                 <input id="email" name="email" type="email" maxLength={200}
                     placeholder={t("emailPlaceholder")} className={inputClass} />
-                <span className="text-xs text-neutral-400 dark:text-neutral-500">{t("emailHint")}</span>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">{t("emailHint")}</span>
             </div>
 
             <div className="flex flex-col gap-1">

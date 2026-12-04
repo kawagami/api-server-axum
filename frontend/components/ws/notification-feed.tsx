@@ -80,7 +80,7 @@ export default function NotificationFeed() {
                 <>
                     <p className="text-neutral-500 dark:text-neutral-400 text-sm">{t("waiting")}</p>
                     {/* 只說「等待事件」看不出會收到什麼、會不會保留 */}
-                    <p className="text-neutral-400 dark:text-neutral-500 text-xs">{t("waitingHint")}</p>
+                    <p className="text-neutral-500 dark:text-neutral-400 text-xs">{t("waitingHint")}</p>
                 </>
             ) : (
                 entries.map(entry => {

@@ -123,7 +123,7 @@ export default function HourlyChimeCard() {
             </div>
 
             {!enabled && (
-                <p className="text-xs text-neutral-400 dark:text-neutral-500 text-center md:text-left">
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 text-center md:text-left">
                     {t('hint')}
                 </p>
             )}

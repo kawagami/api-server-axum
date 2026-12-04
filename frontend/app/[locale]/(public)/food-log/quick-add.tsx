@@ -140,7 +140,7 @@ function ChipList({ items, onPick }: {
                         {s.store && <span className="text-xs text-neutral-500 dark:text-neutral-400">{s.store}</span>}
                         <span className="text-sm">
                             {s.item}
-                            {s.last_quantity > 1 && <span className="text-neutral-500"> ×{s.last_quantity}</span>}
+                            {s.last_quantity > 1 && <span className="text-neutral-500 dark:text-neutral-400"> ×{s.last_quantity}</span>}
                             <span className="ml-2 text-neutral-500 dark:text-neutral-400 tabular-nums">
                                 {s.last_amount === null ? t("noAmount") : formatAmount(s.last_amount, locale)}
                             </span>

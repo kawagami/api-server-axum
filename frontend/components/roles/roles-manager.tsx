@@ -165,7 +165,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
                                                     <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-200">
                                                         {resource}
                                                     </span>
-                                                    <span className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                                                    <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                                                         {activeCount}/{perms.length}
                                                     </span>
                                                     <button

@@ -29,7 +29,7 @@ export default function RosterStatsPanel({ stats }: { stats: RosterStats }) {
                 <table className="w-full text-sm text-left border-collapse">
                     <caption className="sr-only">{t("statsHeading")}</caption>
                     <thead>
-                        <tr className="text-neutral-500">
+                        <tr className="text-neutral-500 dark:text-neutral-400">
                             <th scope="col" className="py-2 pr-4 font-semibold whitespace-nowrap">{t("statsPerson")}</th>
                             {[t("statsWork"), t("statsMorning"), t("statsNight"), t("statsOff"), t("statsMaxStreak")].map(label => (
                                 <th key={label} scope="col" className="py-2 px-3 font-semibold text-right whitespace-nowrap">{label}</th>

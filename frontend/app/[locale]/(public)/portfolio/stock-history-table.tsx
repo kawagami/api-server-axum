@@ -70,7 +70,7 @@ export default function StockHistoryTable({ entry, period, onClose }: Props) {
                     <PeriodTabs options={RANGES} value={range} onChange={setRange} label={r => t(`period.${r}`)} />
                     <button
                         onClick={onClose}
-                        className="text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 text-xl leading-none px-2"
+                        className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 text-xl leading-none px-2"
                     >
                         ✕
                     </button>
@@ -103,11 +103,11 @@ export default function StockHistoryTable({ entry, period, onClose }: Props) {
             {/* Table */}
             <div className="overflow-auto flex-1">
                 {loading ? (
-                    <p className="text-center py-8 text-neutral-500">{t('loading')}</p>
+                    <p className="text-center py-8 text-neutral-500 dark:text-neutral-400">{t('loading')}</p>
                 ) : error ? (
                     <p className="text-center py-8 text-red-500">{t('errorLoad')}</p>
                 ) : rows.length === 0 ? (
-                    <p className="text-center py-8 text-neutral-500">{t('noHistory')}</p>
+                    <p className="text-center py-8 text-neutral-500 dark:text-neutral-400">{t('noHistory')}</p>
                 ) : (
                     <table className="w-full min-w-[480px] text-sm">
                         <thead className="sticky top-0 bg-white dark:bg-neutral-800 border-b dark:border-neutral-700">

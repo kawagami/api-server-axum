@@ -68,7 +68,7 @@ export default function MetricsTrendChart({
 
     if (rows.length === 0) {
         return (
-            <p className="text-center text-neutral-400 dark:text-neutral-500 text-sm py-12">
+            <p className="text-center text-neutral-500 dark:text-neutral-400 text-sm py-12">
                 尚無資料
             </p>
         );
@@ -178,7 +178,7 @@ export default function MetricsTrendChart({
                             x={padL - 8}
                             y={y(v) + 3}
                             textAnchor="end"
-                            className="fill-neutral-400 dark:fill-neutral-500 text-[10px] tabular-nums"
+                            className="fill-neutral-500 dark:fill-neutral-400 text-[10px] tabular-nums"
                         >
                             {format(v)}
                         </text>
@@ -233,7 +233,7 @@ export default function MetricsTrendChart({
                             x={x(i)}
                             y={H - 8}
                             textAnchor="middle"
-                            className="fill-neutral-400 dark:fill-neutral-500 text-[10px] tabular-nums"
+                            className="fill-neutral-500 dark:fill-neutral-400 text-[10px] tabular-nums"
                         >
                             {fmtAxisTime(r.t)}
                         </text>

@@ -44,7 +44,7 @@ export default function BlogListCard({ id, toc, excerpt, tags, created_at, updat
                             {excerpt}
                         </p>
                     )}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-2 text-xs text-neutral-400 dark:text-neutral-500">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-2 text-xs text-neutral-500 dark:text-neutral-400">
                         {created_at && <ShowClientTime datetimeString={created_at} variant="date" className="" />}
                         {showUpdated && (
                             <span>
@@ -79,7 +79,7 @@ export default function BlogListCard({ id, toc, excerpt, tags, created_at, updat
             </Link>
             {author_name && (
                 <div className="px-5 pb-1.5 text-xs">
-                    <span className="text-neutral-400 dark:text-neutral-500">{t("author")}: </span>
+                    <span className="text-neutral-500 dark:text-neutral-400">{t("author")}: </span>
                     <Link
                         href={`/blogs/author/${encodeURIComponent(author_name)}`}
                         className="inline-block py-1.5 text-primary-600 dark:text-primary-300 hover:underline"
