@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Flag, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Flag, Volume2, VolumeX } from 'lucide-react';
 import { Clock } from './Clock';
 import { Lobby } from './Lobby';
 import { sound } from './sound';
@@ -33,6 +33,13 @@ export function GameFrame({
 }) {
     const t = useTranslations('GameLobby');
     const [muted, setMuted] = useState(false);
+    // 認輸要按兩次：第一次只上膛（字樣變「再按一次認輸」），3 秒沒再按自動取消；手機上一碰就輸太容易誤觸
+    const [resignArmed, setResignArmed] = useState(false);
+    useEffect(() => {
+        if (!resignArmed) return;
+        const id = setTimeout(() => setResignArmed(false), 3000);
+        return () => clearTimeout(id);
+    }, [resignArmed]);
     const { phase, myColor, turn, clock, clockAt, result, shake, moveError, actions } = room;
 
     if (phase === 'connecting' || phase === 'lobby' || phase === 'queued' || phase === 'hosting') {
@@ -66,7 +73,8 @@ export function GameFrame({
     const resultTitle = !result ? '' : result.winner === null ? t('draw') : result.winner === myColor ? t('win') : t('lose');
 
     return (
-        <div className="mx-auto flex h-[calc(100svh-120px)] w-full max-w-xl flex-col items-center gap-3 overflow-hidden py-2 lg:max-w-2xl xl:max-w-3xl">
+        // px-3：main 沒有左右留白，不加的話手機上時鐘列與按鈕頂到螢幕邊緣（大廳同一個問題，見 Lobby.tsx）
+        <div className="mx-auto flex h-[calc(100svh-120px)] w-full max-w-xl flex-col items-center gap-3 overflow-hidden px-3 py-2 lg:max-w-2xl xl:max-w-3xl">
             {/* 對手時鐘（上） */}
             <div className="w-full flex-none">
                 <Clock
@@ -99,7 +107,8 @@ export function GameFrame({
                             onClick={actions.backToLobby}
                             className="mt-2 flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
                         >
-                            <RotateCcw className="h-4 w-4" />{t('playAgain')}
+                            {/* 這顆是回大廳（backToLobby），不是跟同一個對手再下一局；字樣以前寫「再來一局」 */}
+                            <ArrowLeft className="h-4 w-4" />{t('backToLobby')}
                         </button>
                     </div>
                 )}
@@ -126,17 +135,24 @@ export function GameFrame({
                 {phase === 'playing' && extraControls}
                 {phase === 'playing' && (
                     <button
-                        onClick={actions.resign}
-                        className="flex items-center gap-2 rounded-lg border border-red-300 px-3 py-2 text-sm text-red-600 transition-colors hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950"
+                        onClick={() => {
+                            if (!resignArmed) { setResignArmed(true); return; }
+                            setResignArmed(false);
+                            actions.resign();
+                        }}
+                        className={resignArmed
+                            ? 'flex items-center gap-2 rounded-lg border border-red-600 bg-red-600 px-3 py-2 text-sm text-white transition-colors hover:bg-red-700'
+                            : 'flex items-center gap-2 rounded-lg border border-red-300 px-3 py-2 text-sm text-red-600 transition-colors hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950'}
                     >
-                        <Flag className="h-4 w-4" />{t('resign')}
+                        <Flag className="h-4 w-4" />{resignArmed ? t('resignConfirm') : t('resign')}
                     </button>
                 )}
             </div>
 
             {/* 狀態提示 */}
             <p aria-live="polite" className="flex-none text-sm text-neutral-500 dark:text-neutral-400">
-                {moveError
+                {/* 對局結束後不再顯示上一步的錯誤（以前結局畫面下方還掛著「這個子不能這樣走」） */}
+                {moveError && phase === 'playing'
                     ? <span className="font-medium text-red-500">{t(moveError)}</span>
                     : phase === 'playing' && (myTurn ? t('yourTurn') : t('opponentTurn'))}
                 {extraStatus}
