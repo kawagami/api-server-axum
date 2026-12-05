@@ -64,10 +64,11 @@ export default function GamesOverview({ initial }: { initial: GameOverview[] }) 
                             />
                             自動更新（每 {POLL_INTERVAL_MS / 1000} 秒）
                         </label>
+                        {/* 不用 disabled：自動更新每 7 秒會讓按鈕閃一次停用，鍵盤焦點停在上面就掉到 body */}
                         <button
-                            onClick={refresh}
-                            disabled={refreshing}
-                            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-700 hover:bg-primary-800 disabled:opacity-50 text-white text-sm font-medium rounded-sm transition-colors"
+                            onClick={() => { if (!refreshing) void refresh(); }}
+                            aria-busy={refreshing || undefined}
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-700 hover:bg-primary-800 aria-busy:opacity-50 text-white text-sm font-medium rounded-sm transition-colors"
                         >
                             {refreshing
                                 ? <Loader2 className="w-4 h-4 animate-spin" />
@@ -92,7 +93,8 @@ export default function GamesOverview({ initial }: { initial: GameOverview[] }) 
                     <thead>
                         <AdminHeadRow>
                             <AdminTh>遊戲</AdminTh>
-                            <AdminTh>類型</AdminTh>
+                            {/* 手機上七欄擠不下、遊戲名被壓成一行一字：類型欄藏起來 */}
+                            <AdminTh className="hidden sm:table-cell">類型</AdminTh>
                             <AdminTh>進行中（桌）</AdminTh>
                             <AdminTh>對局人數</AdminTh>
                             <AdminTh>等待中（桌）</AdminTh>
@@ -107,13 +109,13 @@ export default function GamesOverview({ initial }: { initial: GameOverview[] }) 
                             rows.map((g) => {
                                 const meta = GAME_LABELS[g.game];
                                 const idle = isIdle(g);
-                                const dim = idle ? "text-neutral-400 dark:text-neutral-600" : "";
+                                const dim = idle ? "text-neutral-500 dark:text-neutral-500" : "";
                                 return (
                                     <AdminRow key={g.game}>
-                                        <AdminTd className={`font-medium ${dim}`}>
+                                        <AdminTd className={`font-medium whitespace-nowrap ${dim}`}>
                                             {meta?.name ?? g.game}
                                         </AdminTd>
-                                        <AdminTd className={`text-sm ${dim || "text-neutral-500 dark:text-neutral-400"}`}>
+                                        <AdminTd className={`hidden sm:table-cell text-sm ${dim || "text-neutral-500 dark:text-neutral-400"}`}>
                                             {meta?.type ?? "—"}
                                         </AdminTd>
                                         <AdminTd className={dim}>{g.playing}</AdminTd>

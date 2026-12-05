@@ -5,7 +5,6 @@ import type { Metadata } from "next";
 import StockTable from "@/components/stocks/stock-table";
 import PageHeader from "@/components/admin/page-header";
 import AdminTableContainer from "@/components/admin/admin-table-container";
-import { StatusLink } from "./status-link";
 import { getStockChanges } from "@/app/admin/(main)/stocks/actions";
 import type { StockChange } from "@/types";
 
@@ -34,7 +33,8 @@ function buildHref(status: string | undefined, page: number) {
 async function StockContent({ status, page }: { status: string | undefined; page: number }) {
     const { data, total } = await getStockChanges(status ?? null, page, PER_PAGE);
     const totalChange = data.reduce((sum: number, item: StockChange) => sum + (item.change ?? 0), 0);
-    const totalCount = data.reduce((sum: number, item: StockChange) => sum + (item.change ? 1 : 0), 0);
+    // change 為 0 也是有資料（舊寫法用 truthy 判斷會把持平的列漏掉）
+    const totalCount = data.reduce((sum: number, item: StockChange) => sum + (item.change != null ? 1 : 0), 0);
     const offset = (page - 1) * PER_PAGE;
     const hasPrev = page > 1;
     const hasNext = offset + PER_PAGE < total;
@@ -69,7 +69,7 @@ async function StockContent({ status, page }: { status: string | undefined; page
             </AdminTableContainer>
             <div className="flex items-center justify-between">
                 <span className="text-sm text-neutral-500 dark:text-neutral-400">
-                    {offset + 1}–{Math.min(offset + PER_PAGE, total)} / {total}
+                    {total > 0 ? `${offset + 1}–${Math.min(offset + PER_PAGE, total)} / ${total}` : "0 / 0"}
                 </span>
                 <div className="flex gap-2">
                     {hasPrev ? (
@@ -117,13 +117,25 @@ export default async function List({ searchParams }: { searchParams: Promise<{ s
     return (
         <div className="w-full flex min-h-0 flex-1 flex-col gap-4">
             <PageHeader title="股票異動列表" />
-            <div className="flex gap-2 overflow-x-auto">
-                {STATUS_TABS.map(({ value, label }) => (
-                    <StatusLink key={value || 'all'} status={value} currentStatus={status ?? ''}>
-                        {label}
-                    </StatusLink>
-                ))}
-            </div>
+            {/* 用 Link 而非 router.push 按鈕：可新分頁開、有 aria-current，點擊回饋交給 NavigationProgress */}
+            <nav aria-label="狀態篩選" className="flex gap-2 overflow-x-auto">
+                {STATUS_TABS.map(({ value, label }) => {
+                    const isActive = (status ?? "") === value;
+                    return (
+                        <Link
+                            key={value || "all"}
+                            href={buildHref(value, 1)}
+                            aria-current={isActive ? "true" : undefined}
+                            className={`shrink-0 px-4 py-2 rounded-lg border border-neutral-300 dark:border-neutral-600 text-sm transition-colors ${isActive
+                                ? "bg-primary-700 text-white"
+                                : "bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700"
+                                }`}
+                        >
+                            {label}
+                        </Link>
+                    );
+                })}
+            </nav>
             <Suspense key={`${status ?? ''}-${page}`} fallback={<StockContentSkeleton />}>
                 <StockContent status={status} page={page} />
             </Suspense>

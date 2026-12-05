@@ -15,6 +15,7 @@ import { formatBytes } from "@/libs/format-bytes";
 import { formatDateTime, formatElapsed } from "@/libs/admin-datetime";
 import ErrorBanner from "@/components/admin/error-banner";
 import AdminTableContainer from "@/components/admin/admin-table-container";
+import ConfirmDialog from "@/components/admin/confirm-dialog";
 import type { Torrent, TorrentFile, TorrentStorage } from "@/types";
 
 interface Props {
@@ -54,6 +55,8 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
     const [playing, setPlaying] = useState<{ torrentId: number; file: TorrentFile } | null>(null);
     // 操作失敗一律顯示在頁面上的 ErrorBanner，不用 window.alert
     const [actionError, setActionError] = useState<string | null>(null);
+    // 原生 confirm() 換成後台確認框（瀏覽器停用對話框時 confirm 直接回 false，按了沒反應）
+    const [deleteTarget, setDeleteTarget] = useState<Torrent | null>(null);
 
     // 點擊當下才產生連結（效期以回應的 expires_at 為準，後端 torrent_link_ttl_minutes 可調）
     const fetchLink = async (torrentId: number, fileIndex: number): Promise<string | null> => {
@@ -112,11 +115,11 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
 
     const handleDelete = async (t: Torrent) => {
         if (busyId) return;
-        if (!confirm(`確定刪除「${displayName(t)}」？伺服器上的檔案會一併刪除。`)) return;
         setActionError(null);
         setBusyId(t.id);
         const result = await deleteTorrent(t.id);
         setBusyId(null);
+        setDeleteTarget(null);
         if (!result.ok) setActionError(`刪除失敗：${result.message}`);
         refresh();
     };
@@ -139,7 +142,8 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                             <AdminTh>狀態</AdminTh>
                             <AdminTh>大小</AdminTh>
                             <AdminTh className="min-w-44">進度</AdminTh>
-                            <AdminTh>建立時間</AdminTh>
+                            {/* 1280 寬時七欄超出內容區、操作欄被切掉：建立時間在 2xl 以下併進名稱欄第二行 */}
+                            <AdminTh className="hidden 2xl:table-cell">建立時間</AdminTh>
                             <AdminTh>完成時間</AdminTh>
                             <AdminTh>操作</AdminTh>
                         </AdminHeadRow>
@@ -159,11 +163,12 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                         </span>
                                         <span className="block text-xs text-neutral-500 dark:text-neutral-400">
                                             {t.created_by}
+                                            <span className="2xl:hidden"> · {formatDateTime(t.created_at)}</span>
                                         </span>
                                     </AdminTd>
                                     <AdminTd>
                                         <span
-                                            className={`inline-block px-2 py-0.5 rounded-sm text-xs font-medium ${TORRENT_STATUS_BADGE[t.status]}`}
+                                            className={`inline-block whitespace-nowrap px-2 py-0.5 rounded-sm text-xs font-medium ${TORRENT_STATUS_BADGE[t.status]}`}
                                             title={t.error ?? undefined}
                                         >
                                             {TORRENT_STATUS_LABEL[t.status] ?? t.status}
@@ -188,7 +193,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                         ) : t.status === "completed" ? (
                                             <span className="text-sm text-green-600 dark:text-green-400">100%</span>
                                         ) : t.status === "failed" ? (
-                                            <span className="block text-xs text-red-500 truncate max-w-44" title={t.error ?? undefined}>
+                                            <span className="block text-xs text-red-600 dark:text-red-400 truncate max-w-44" title={t.error ?? undefined}>
                                                 {t.error ?? "失敗"}
                                             </span>
                                         ) : t.error ? (
@@ -200,10 +205,10 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                 {t.error}
                                             </span>
                                         ) : (
-                                            <span className="text-sm text-neutral-400">—</span>
+                                            <span className="text-sm text-neutral-500 dark:text-neutral-400">—</span>
                                         )}
                                     </AdminTd>
-                                    <AdminTd className="whitespace-nowrap text-sm">
+                                    <AdminTd className="hidden 2xl:table-cell whitespace-nowrap text-sm">
                                         {formatDateTime(t.created_at)}
                                     </AdminTd>
                                     <AdminTd className="whitespace-nowrap text-sm">
@@ -219,7 +224,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                 </span>
                                             </>
                                         ) : (
-                                            <span className="text-neutral-400">—</span>
+                                            <span className="text-neutral-500 dark:text-neutral-400">—</span>
                                         )}
                                     </AdminTd>
                                     <AdminTd>
@@ -230,6 +235,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                     disabled={downloadingKey !== null}
                                                     className="p-2 rounded-sm text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors disabled:opacity-50"
                                                     title="下載"
+                                                    aria-label={`下載「${displayName(t)}」`}
                                                 >
                                                     {downloadingKey?.startsWith(`${t.id}:`) && !modalTorrent
                                                         ? <Loader2 className="w-4 h-4 animate-spin" />
@@ -241,6 +247,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                     onClick={() => setPlaying({ torrentId: t.id, file: t.files![0] })}
                                                     className="p-2 rounded-sm text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                                                     title="線上播放"
+                                                    aria-label={`線上播放「${displayName(t)}」`}
                                                 >
                                                     <Play className="w-4 h-4" />
                                                 </button>
@@ -251,6 +258,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                     disabled={downloadingKey !== null}
                                                     className="p-2 rounded-sm text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors disabled:opacity-50"
                                                     title="複製下載連結"
+                                                    aria-label={`複製下載連結「${displayName(t)}」`}
                                                 >
                                                     {copiedKey === `${t.id}:${t.files?.[0]?.index ?? 0}`
                                                         ? <Check className="w-4 h-4 text-green-500" />
@@ -268,10 +276,11 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                 </button>
                                             )}
                                             <button
-                                                onClick={() => handleDelete(t)}
+                                                onClick={() => setDeleteTarget(t)}
                                                 disabled={isBusy}
                                                 className="p-2 rounded-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
                                                 title="刪除"
+                                                aria-label={`刪除「${displayName(t)}」`}
                                             >
                                                 {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                                             </button>
@@ -322,6 +331,19 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                     onCopy={copyLink}
                     onPlay={(torrentId, file) => setPlaying({ torrentId, file })}
                 />
+            )}
+
+            {deleteTarget && (
+                <ConfirmDialog
+                    title="刪除 Torrent"
+                    confirmLabel="刪除"
+                    busy={busyId === deleteTarget.id}
+                    onConfirm={() => handleDelete(deleteTarget)}
+                    onClose={() => setDeleteTarget(null)}
+                >
+                    確定刪除「<strong className="break-all text-neutral-900 dark:text-neutral-100">{displayName(deleteTarget)}</strong>」？
+                    伺服器上已下載的檔案會一併刪除，此操作無法復原。
+                </ConfirmDialog>
             )}
 
             {playing && (

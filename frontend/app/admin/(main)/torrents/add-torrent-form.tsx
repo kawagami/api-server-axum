@@ -46,6 +46,7 @@ export default function AddTorrentForm({ onAdded }: Props) {
                     value={magnet}
                     onChange={(e) => setMagnet(e.target.value)}
                     placeholder="magnet:?xt=urn:btih:..."
+                    aria-label="magnet 連結"
                     className="flex-1 px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-sm text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 dark:placeholder-neutral-500"
                 />
                 <button
@@ -57,7 +58,7 @@ export default function AddTorrentForm({ onAdded }: Props) {
                     新增
                 </button>
             </div>
-            {formError && <p className="text-sm text-red-500">{formError}</p>}
+            {formError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{formError}</p>}
         </form>
     );
 }

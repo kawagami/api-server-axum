@@ -4,7 +4,8 @@ import type { StockChange } from "@/types";
 
 export default function StockTable({ data }: { data: StockChange[] }) {
     return (
-        <AdminTable className="text-sm">
+        // whitespace-nowrap：九欄在手機上會把股名、狀態擠成一行一字，寧可橫向捲動
+        <AdminTable className="text-sm whitespace-nowrap">
             <thead>
                 <AdminHeadRow>
                     <AdminTh>股票代號</AdminTh>

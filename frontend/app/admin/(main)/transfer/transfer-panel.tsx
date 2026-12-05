@@ -80,6 +80,9 @@ export default function TransferPanel() {
 
             <section className={CARD}>
                 <h2 className="font-medium text-neutral-800 dark:text-neutral-100">2. 傳給哪台裝置</h2>
+                {peers.length > 0 && files.length === 0 && (
+                    <p className="text-sm text-neutral-500 dark:text-neutral-400">先在上一步選擇檔案，才能傳送。</p>
+                )}
                 {peers.length === 0 ? (
                     <p className="text-sm text-neutral-500 dark:text-neutral-400">
                         目前沒有其他裝置。在另一台裝置用同一個帳號登入後台，打開這一頁就會出現在這裡。

@@ -36,7 +36,7 @@ export default async function Page() {
                 description={`共 ${info.length} 筆・價差總和 ${totalDiffPercent.toFixed(2)}%・平均 ${avgDiffPercent.toFixed(2)}%`}
             />
             <AdminTableContainer stickyHead fill>
-                <AdminTable className="text-sm">
+                <AdminTable className="text-sm whitespace-nowrap">
                     <thead>
                         <AdminHeadRow>
                             <AdminTh>股票代號</AdminTh>

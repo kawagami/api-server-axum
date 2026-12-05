@@ -105,6 +105,7 @@ export default function ThemePicker({
                             key={name}
                             onClick={() => applySetting(name)}
                             disabled={saving}
+                            aria-pressed={active}
                             className={`flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-medium transition-colors disabled:opacity-60 ${
                                 active
                                     ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300'
@@ -120,6 +121,7 @@ export default function ThemePicker({
                 <button
                     onClick={() => applySetting(AUTO_THEME)}
                     disabled={saving}
+                    aria-pressed={autoActive}
                     className={`flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-medium transition-colors disabled:opacity-60 ${
                         autoActive
                             ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300'
@@ -160,7 +162,7 @@ export default function ThemePicker({
                 </div>
             )}
 
-            {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
+            {error && <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
             <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
                 全站設定，所有訪客生效（公開頁最多延遲 60 秒）
             </p>

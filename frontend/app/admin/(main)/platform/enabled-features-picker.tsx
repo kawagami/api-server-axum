@@ -89,8 +89,10 @@ export default function EnabledFeaturesPicker({ initialValue }: { initialValue: 
                         return (
                             <button
                                 key={key}
+                                type="button"
                                 onClick={() => toggle(key)}
                                 disabled={saving}
+                                aria-pressed={on}
                                 className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-left text-sm transition-colors
                                     ${on
                                         ? "border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/30 text-neutral-800 dark:text-neutral-200"
@@ -125,7 +127,7 @@ export default function EnabledFeaturesPicker({ initialValue }: { initialValue: 
                 )}
             </div>
 
-            {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
+            {error && <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
             <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
                 關閉的功能：API 回 404、排程停跑、前台/後台導航隱藏（公開頁最多延遲 60 秒）。
                 投資組合依賴股票追蹤的排程資料，會連動開關。

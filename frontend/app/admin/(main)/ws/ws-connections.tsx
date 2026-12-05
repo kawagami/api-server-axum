@@ -183,10 +183,11 @@ export default function WsConnections({ initial }: { initial: WsConnection[] }) 
                                 />
                                 自動更新（每 {POLL_INTERVAL_MS / 1000} 秒）
                             </label>
+                            {/* 不用 disabled：自動更新每 7 秒會讓按鈕閃一次停用，鍵盤焦點停在上面就掉到 body */}
                             <button
-                                onClick={refresh}
-                                disabled={refreshing}
-                                className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-700 hover:bg-primary-800 disabled:opacity-50 text-white text-sm font-medium rounded-sm transition-colors"
+                                onClick={() => { if (!refreshing) void refresh(); }}
+                                aria-busy={refreshing || undefined}
+                                className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-700 hover:bg-primary-800 aria-busy:opacity-50 text-white text-sm font-medium rounded-sm transition-colors"
                             >
                                 {refreshing
                                     ? <Loader2 className="w-4 h-4 animate-spin" />
@@ -245,7 +246,7 @@ export default function WsConnections({ initial }: { initial: WsConnection[] }) 
                                             {/* wrap-break-word 而非 break-all：break-all 會讓這欄的
                                                 min-content 掉到 1 字寬，鄰欄一擠就把 email 拆成一行一字 */}
                                             <AdminTd className="text-sm wrap-break-word">
-                                                {conn.user_name ?? <span className="text-neutral-400">匿名訪客</span>}
+                                                {conn.user_name ?? <span className="text-neutral-500 dark:text-neutral-400">匿名訪客</span>}
                                             </AdminTd>
                                             <AdminTd className="hidden sm:table-cell text-sm">
                                                 <span title={conn.user_agent || undefined}>
@@ -263,10 +264,12 @@ export default function WsConnections({ initial }: { initial: WsConnection[] }) 
                                                 <button
                                                     type="button"
                                                     onClick={() => selectTarget(conn.addr)}
+                                                    aria-label={`發訊息給 ${conn.user_name || conn.real_ip || conn.addr}`}
                                                     className="flex items-center gap-1 px-2 py-1 whitespace-nowrap text-xs font-medium rounded-sm border border-primary-600 text-primary-700 dark:text-primary-300 hover:bg-primary-100 dark:hover:bg-primary-900 transition-colors"
                                                 >
                                                     <Send className="w-3 h-3" />
-                                                    發訊息
+                                                    {/* 手機上四欄擠不下，使用者欄被壓成一行一字：只留圖示 */}
+                                                    <span className="hidden sm:inline">發訊息</span>
                                                 </button>
                                             </AdminTd>
                                         </AdminRow>

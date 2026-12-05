@@ -17,6 +17,7 @@ export const FIELD_CONFIGS: Record<string, FieldConfig> = {
     image_client_compress: { kind: "enum", options: ["true", "false"] },
     image_client_quality: { kind: "number", min: 1, max: 100 },
     image_client_max_edge: { kind: "number", min: 64, max: 16383 },
+    log_db_level: { kind: "enum", options: ["ERROR", "WARN", "INFO"] },
 };
 
 // category slug → 中文標題(未登記的 fallback 顯示原字串)
@@ -30,4 +31,5 @@ export const CATEGORY_LABELS: Record<string, string> = {
     gov_tender: "標案追蹤",
     user: "管理員",
     integration: "整合",
+    observability: "觀測",
 };

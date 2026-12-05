@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 import { Send } from "lucide-react";
 import { saySomethingToSomeone, type SaySomethingResult } from "./actions";
 import PendingButton from "@/components/pending-button";
@@ -41,7 +41,18 @@ export default function SaySomethingForm({ addr, online, focusToken }: Props) {
     }
 
     return (
-        <form ref={formRef} action={formAction} className="flex flex-col gap-3">
+        // 不用 <form action>：React 19 送出後一律重設表單，送失敗（連線已斷）時打好的訊息會被清掉。
+        // 改 onSubmit 自己派發，只有成功才 reset（見上方 effect）
+        <form
+            ref={formRef}
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (isPending) return;
+                const fd = new FormData(e.currentTarget);
+                startTransition(() => formAction(fd));
+            }}
+            className="flex flex-col gap-3"
+        >
             <input type="hidden" name="addr" value={addr} />
             <div className="flex flex-col gap-1">
                 <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">目標連線</span>

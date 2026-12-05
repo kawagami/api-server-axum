@@ -13,7 +13,7 @@ import { usePathname, useSearchParams } from "next/navigation";
  *
  * 做法：document 層攔站內 `<a>` 的點擊開始跑，pathname / searchParams 變了就收尾。
  * - `useLinkStatus` 只能用在個別 `<Link>` 底下，做不到全域，所以不用它
- * - 只吃連結點擊；`router.push` 的呼叫端（分頁、搜尋、篩選、status-link）各自已有 `isPending` 回饋
+ * - 只吃連結點擊；`router.push` 的呼叫端（分頁、搜尋、篩選）各自已有 `isPending` 回饋
  * - 前 150ms 不顯示：prefetch 命中的換頁幾乎瞬間完成，不該閃一下
  * - 20 秒保底收掉：避免換頁失敗 / 連結被別的 handler 攔下時永遠卡著
  */

@@ -86,10 +86,11 @@ export default function WebauthnSettings({ initialRpId, initialRpOrigin }: Props
 
             <div className="space-y-3">
                 <div>
-                    <label className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">
+                    <label htmlFor="webauthn-rp-id" className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">
                         RP ID（綁定網域，如 kawa.homes）
                     </label>
                     <input
+                        id="webauthn-rp-id"
                         type="text"
                         value={rpId}
                         disabled={saving}
@@ -98,10 +99,11 @@ export default function WebauthnSettings({ initialRpId, initialRpOrigin }: Props
                     />
                 </div>
                 <div>
-                    <label className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">
+                    <label htmlFor="webauthn-rp-origin" className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">
                         Origin（登入頁所在的前端來源，如 https://kawa.homes）
                     </label>
                     <input
+                        id="webauthn-rp-origin"
                         type="text"
                         value={rpOrigin}
                         disabled={saving}
@@ -129,7 +131,7 @@ export default function WebauthnSettings({ initialRpId, initialRpOrigin }: Props
                 )}
             </div>
 
-            {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
+            {error && <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
             <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
                 ⚠️ 已有使用者建立 passkey 後，RP ID 不可再改——改了所有既有 passkey 立即作廢（密碼登入不受影響）。
             </p>

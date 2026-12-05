@@ -78,7 +78,7 @@ export default function HomeFeaturesPicker({ initialEnabled }: { initialEnabled:
                                 onClick={() => move(key, -1)}
                                 disabled={saving || index === 0}
                                 className="p-2 rounded-sm text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700 disabled:opacity-30 transition-colors"
-                                aria-label="上移"
+                                aria-label={`上移「${feature.label}」`}
                             >
                                 <ArrowUp size={14} />
                             </button>
@@ -86,13 +86,15 @@ export default function HomeFeaturesPicker({ initialEnabled }: { initialEnabled:
                                 onClick={() => move(key, 1)}
                                 disabled={saving || index === enabled.length - 1}
                                 className="p-2 rounded-sm text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700 disabled:opacity-30 transition-colors"
-                                aria-label="下移"
+                                aria-label={`下移「${feature.label}」`}
                             >
                                 <ArrowDown size={14} />
                             </button>
                             <button
                                 onClick={() => toggle(key)}
                                 disabled={saving}
+                                aria-pressed
+                                aria-label={`「${feature.label}」顯示中，按下隱藏`}
                                 className="flex items-center gap-1 px-2 py-1.5 rounded-sm text-xs text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
                             >
                                 <Eye size={14} />
@@ -114,6 +116,8 @@ export default function HomeFeaturesPicker({ initialEnabled }: { initialEnabled:
                             <button
                                 onClick={() => toggle(feature.key)}
                                 disabled={saving}
+                                aria-pressed={false}
+                                aria-label={`「${feature.label}」已隱藏，按下顯示`}
                                 className="flex items-center gap-1 px-2 py-1.5 rounded-sm text-xs text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
                             >
                                 <EyeOff size={14} />
@@ -139,7 +143,7 @@ export default function HomeFeaturesPicker({ initialEnabled }: { initialEnabled:
                 )}
             </div>
 
-            {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
+            {error && <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
             <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
                 全站設定，所有訪客生效（公開頁最多延遲 60 秒）；全部隱藏時首頁只剩簡介區塊
             </p>

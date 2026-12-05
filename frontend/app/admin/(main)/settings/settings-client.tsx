@@ -60,6 +60,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
 
     const renderInput = (setting: Setting) => {
         const config = FIELD_CONFIGS[setting.key];
+        const id = `setting-${setting.key}`;
         const draft = drafts[setting.key] ?? "";
         const onChange = (value: string) =>
             setDrafts(prev => ({ ...prev, [setting.key]: value }));
@@ -67,6 +68,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
         if (config?.kind === "enum") {
             return (
                 <select
+                    id={id}
                     value={draft}
                     onChange={e => onChange(e.target.value)}
                     className={`${inputClass} flex-1 min-w-0`}
@@ -85,6 +87,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
         if (config?.kind === "number") {
             return (
                 <input
+                    id={id}
                     type="number"
                     min={config.min}
                     max={config.max}
@@ -101,6 +104,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
             return (
                 <div className="relative flex-1 min-w-0">
                     <input
+                        id={id}
                         type={shown ? "text" : "password"}
                         autoComplete="new-password"
                         value={draft}
@@ -112,7 +116,8 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
                         type="button"
                         onClick={() => setRevealed(prev => ({ ...prev, [setting.key]: !shown }))}
                         className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-sm text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
-                        aria-label={shown ? "隱藏" : "顯示"}
+                        aria-label={shown ? "隱藏內容" : "顯示內容"}
+                        aria-pressed={!!shown}
                     >
                         {shown ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
@@ -122,6 +127,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
 
         return (
             <input
+                id={id}
                 type="text"
                 value={draft}
                 onChange={e => onChange(e.target.value)}
@@ -135,7 +141,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
         const dirty = (drafts[setting.key] ?? "") !== (values[setting.key] ?? "");
         return (
             <div key={setting.key} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg p-4">
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+                <label htmlFor={`setting-${setting.key}`} className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                     {setting.description}
                     <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400 font-mono">{setting.key}</span>
                 </label>
@@ -152,10 +158,10 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
                     </PendingButton>
                 </div>
                 {errors[setting.key] && (
-                    <p className="mt-1 text-xs text-red-500">{errors[setting.key]}</p>
+                    <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{errors[setting.key]}</p>
                 )}
                 {saved[setting.key] && (
-                    <p className="mt-1 text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
+                    <p role="status" className="mt-1 text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
                         <Check size={12} /> 已儲存
                     </p>
                 )}
