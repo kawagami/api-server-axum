@@ -128,7 +128,7 @@ export default function EnemyWaves({ waves, onChange }: { waves: EnemyInput[][];
                     <div className="flex items-center justify-between">
                         <h3 className="font-semibold">{t("wave", { n: wi + 1 })}</h3>
                         {waves.length > 1 && (
-                            <button type="button" onClick={() => onChange(waves.filter((_, i) => i !== wi))} className="text-xs text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-600">
+                            <button type="button" onClick={() => onChange(waves.filter((_, i) => i !== wi))} className="text-xs text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400">
                                 {t("removeWave")}
                             </button>
                         )}

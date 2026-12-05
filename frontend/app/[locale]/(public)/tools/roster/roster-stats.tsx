@@ -19,7 +19,7 @@ export default function RosterStatsPanel({ stats }: { stats: RosterStats }) {
             <h2 className="text-xl font-bold mb-4">{t("statsHeading")}</h2>
 
             <p
-                className={`flex items-center gap-2 text-sm mb-4 ${gaps ? "text-orange-600 dark:text-orange-400" : "text-neutral-600 dark:text-neutral-300"}`}
+                className={`flex items-center gap-2 text-sm mb-4 ${gaps ? "text-orange-700 dark:text-orange-400" : "text-neutral-600 dark:text-neutral-300"}`}
             >
                 {gaps ? <AlertTriangle size={16} className="shrink-0" /> : <CheckCircle2 size={16} className="shrink-0" />}
                 {gaps ? t("statsGapDays", { count: gaps }) : t("statsNoGap")}

@@ -61,7 +61,7 @@ export default function SaySomethingForm({ addr, online, focusToken }: Props) {
                         {addr}
                     </code>
                     {!online && (
-                        <span className="text-xs text-amber-600 dark:text-amber-400">
+                        <span className="text-xs text-amber-700 dark:text-amber-400">
                             此連線已不在線上，送出會失敗
                         </span>
                     )}
@@ -93,7 +93,7 @@ export default function SaySomethingForm({ addr, online, focusToken }: Props) {
             {state.message && (
                 <p
                     role="status"
-                    className={`text-sm ${state.ok ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
+                    className={`text-sm ${state.ok ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
                 >
                     {state.message}
                 </p>

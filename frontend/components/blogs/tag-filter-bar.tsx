@@ -64,11 +64,11 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar' }:
                 className={`${btnBase} ${
                     selectedTag === null
                         ? 'bg-primary-700 text-white'
-                        : 'bg-primary-100 dark:bg-primary-900 text-primary-600 dark:text-primary-300 hover:bg-primary-200 dark:hover:bg-primary-800'
+                        : 'bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 hover:bg-primary-200 dark:hover:bg-primary-800'
                 }`}
             >
                 <span>{t('all')}</span>
-                {!isBar && <span className="opacity-70 tabular-nums">{totalCount}</span>}
+                {!isBar && <span className="tabular-nums font-normal">{totalCount}</span>}
             </button>
             {tags.map(({ tag, count }) => (
                 <button
@@ -78,11 +78,11 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar' }:
                     className={`${btnBase} ${
                         selectedTag === tag
                             ? 'bg-primary-700 text-white'
-                            : 'bg-primary-100 dark:bg-primary-900 text-primary-600 dark:text-primary-300 hover:bg-primary-200 dark:hover:bg-primary-800'
+                            : 'bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 hover:bg-primary-200 dark:hover:bg-primary-800'
                     }`}
                 >
                     <span className={isBar ? '' : 'truncate'}>{tag}</span>
-                    {!isBar && <span className="opacity-70 tabular-nums shrink-0">{count}</span>}
+                    {!isBar && <span className="tabular-nums font-normal shrink-0">{count}</span>}
                 </button>
             ))}
         </div>

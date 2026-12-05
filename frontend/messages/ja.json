@@ -65,7 +65,7 @@
     "googleLogin": "Google でログイン",
     "githubLogin": "GitHub でログイン",
     "lineLogin": "LINE でログイン",
-    "comingSoon": "近日公開",
+    "comingSoon": "（近日公開）",
     "errorDefault": "ログインに失敗しました。もう一度お試しください",
     "errorOauthFailed": "ログインに失敗しました。もう一度お試しください",
     "errorOauthDenied": "認証がキャンセルされました",

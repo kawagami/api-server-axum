@@ -105,7 +105,7 @@ export default async function Changelog({ params }: { params: Promise<{ locale: 
                                                 href={entry.url}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1 py-1.5 text-xs font-mono text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors shrink-0"
+                                                className="inline-flex items-center gap-1 py-1.5 text-xs font-mono text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-400 transition-colors shrink-0"
                                             >
                                                 {entry.sha}
                                                 <ExternalLink className="w-3 h-3" />
@@ -127,7 +127,7 @@ export default async function Changelog({ params }: { params: Promise<{ locale: 
                     href={`https://github.com/${repo}/commits`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white dark:bg-neutral-800 shadow-md text-neutral-700 dark:text-neutral-200 hover:text-primary-600 dark:hover:text-primary-400 hover:shadow-lg transition-all"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white dark:bg-neutral-800 shadow-md text-neutral-700 dark:text-neutral-200 hover:text-primary-700 dark:hover:text-primary-400 hover:shadow-lg transition-all"
                 >
                     <GithubMark className="w-5 h-5 text-neutral-900 dark:text-white" />
                     {t("viewAll")}

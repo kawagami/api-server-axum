@@ -161,7 +161,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
                     <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{errors[setting.key]}</p>
                 )}
                 {saved[setting.key] && (
-                    <p role="status" className="mt-1 text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
+                    <p role="status" className="mt-1 text-xs text-green-700 dark:text-green-400 flex items-center gap-1">
                         <Check size={12} /> 已儲存
                     </p>
                 )}

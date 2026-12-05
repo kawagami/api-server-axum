@@ -43,7 +43,7 @@ export default function RosterDayView({ entries, startDate }: { entries: RosterE
                         key={index}
                         className="rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-white/70 dark:bg-neutral-800/60 p-4"
                     >
-                        <p className={`text-sm font-bold mb-2 ${isWeekend(date) ? "text-primary-600 dark:text-primary-400" : ""}`}>
+                        <p className={`text-sm font-bold mb-2 ${isWeekend(date) ? "text-primary-700 dark:text-primary-400" : ""}`}>
                             {date ? dateFormat.format(date) : t("dayColumn", { n: index + 1 })}
                         </p>
                         <dl className="space-y-1 text-sm">
@@ -54,7 +54,7 @@ export default function RosterDayView({ entries, startDate }: { entries: RosterE
                                     <div key={group.shift} className="flex gap-2">
                                         <dt className="w-12 shrink-0 text-neutral-500 dark:text-neutral-400">{group.label}</dt>
                                         {/* 0 人是警示語意（橘），跟表尾的人力列同一套 */}
-                                        <dd className={uncovered ? "text-orange-600 dark:text-orange-400 font-bold" : ""}>
+                                        <dd className={uncovered ? "text-orange-700 dark:text-orange-400 font-bold" : ""}>
                                             {people.length ? people.map(p => p.name).join("、") : t("dayNobody")}
                                         </dd>
                                     </div>

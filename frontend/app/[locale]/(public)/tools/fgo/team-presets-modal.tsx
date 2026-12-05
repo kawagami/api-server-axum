@@ -97,7 +97,7 @@ export default function TeamPresetsModal({
         onApply(team);
     };
 
-    const iconBtn = "rounded p-1.5 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 hover:text-primary-600 disabled:opacity-40 dark:hover:bg-neutral-700 dark:hover:text-primary-600";
+    const iconBtn = "rounded p-1.5 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 hover:text-primary-700 disabled:opacity-40 dark:hover:bg-neutral-700 dark:hover:text-primary-400";
 
     return (
         <Modal label={t("teams")} onClose={onClose} size="xl" surface="public" className="flex max-h-[85svh] flex-col gap-3 p-4 sm:p-6">

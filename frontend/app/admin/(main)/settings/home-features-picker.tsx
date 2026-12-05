@@ -69,7 +69,7 @@ export default function HomeFeaturesPicker({ initialEnabled }: { initialEnabled:
                     const Icon = feature.icon;
                     return (
                         <div key={key} className={rowClass}>
-                            <Icon size={16} className="text-primary-600 dark:text-primary-400 shrink-0" />
+                            <Icon size={16} className="text-primary-700 dark:text-primary-400 shrink-0" />
                             <span className="flex-1 min-w-0 truncate text-sm text-neutral-800 dark:text-neutral-200">
                                 {feature.label}
                                 <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400 font-mono hidden sm:inline">{key}</span>

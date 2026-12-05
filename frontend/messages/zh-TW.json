@@ -65,7 +65,7 @@
     "googleLogin": "Google 登入",
     "githubLogin": "GitHub 登入",
     "lineLogin": "LINE 登入",
-    "comingSoon": "即將推出",
+    "comingSoon": "（即將推出）",
     "errorDefault": "登入失敗，請重試",
     "errorOauthFailed": "登入失敗，請重試",
     "errorOauthDenied": "已取消授權",

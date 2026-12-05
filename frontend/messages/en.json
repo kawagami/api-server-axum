@@ -65,7 +65,7 @@
     "googleLogin": "Login with Google",
     "githubLogin": "Login with GitHub",
     "lineLogin": "Login with LINE",
-    "comingSoon": "Coming soon",
+    "comingSoon": "(Coming soon)",
     "errorDefault": "Login failed, please try again",
     "errorOauthFailed": "Login failed, please try again",
     "errorOauthDenied": "Authorization cancelled",

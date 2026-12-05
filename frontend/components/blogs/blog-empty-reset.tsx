@@ -15,7 +15,7 @@ export default function BlogEmptyReset() {
         <button
             onClick={() => startTransition(() => router.push(pathname))}
             disabled={isPending}
-            className="mt-3 text-sm font-semibold text-primary-600 dark:text-primary-300 hover:underline disabled:opacity-50"
+            className="mt-3 text-sm font-semibold text-primary-700 dark:text-primary-300 hover:underline disabled:opacity-50"
         >
             {t('clearFilters')}
         </button>

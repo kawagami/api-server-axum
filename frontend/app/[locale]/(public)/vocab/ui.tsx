@@ -77,7 +77,7 @@ export function QuitButton({ armed, disabled, onClick, t }: { armed: boolean; di
             disabled={disabled}
             className={`shrink-0 rounded-lg px-3 py-2 text-sm transition-colors disabled:opacity-50 ${armed
                 ? "bg-red-500 text-white hover:bg-red-600"
-                : "text-neutral-500 hover:bg-neutral-100 hover:text-red-500 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-red-500"}`}
+                : "text-neutral-500 hover:bg-neutral-100 hover:text-red-600 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-red-400"}`}
         >
             {armed ? t("quitConfirm") : t("quit")}
         </button>
@@ -178,7 +178,7 @@ export function LevelCard({ me, t }: { me: VocabMe; t: T }) {
     return (
         <div className="bg-white dark:bg-neutral-800 rounded-xl p-6 shadow-sm flex flex-col gap-3">
             <div className="flex items-end justify-between">
-                <span className="text-lg font-bold text-primary-600 dark:text-primary-400">
+                <span className="text-lg font-bold text-primary-700 dark:text-primary-400">
                     {t("levelBadge", { level: me.level })}
                 </span>
                 <span className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -194,7 +194,7 @@ export function LevelCard({ me, t }: { me: VocabMe; t: T }) {
                 <Stat label={t("totalRunsLabel")} value={me.total_runs} />
             </div>
             {me.streak_days > 0 && !me.played_today && (
-                <p className="flex items-center justify-center gap-1 text-xs text-primary-600 dark:text-primary-400">
+                <p className="flex items-center justify-center gap-1 text-xs text-primary-700 dark:text-primary-400">
                     <Flame size={14} />{t("streakAtRisk")}
                 </p>
             )}
@@ -214,5 +214,5 @@ export function Stat({ label, value, suffix, animate = false }: { label: string;
 }
 
 export function ErrorNote({ t }: { t: T }) {
-    return <p role="alert" className="text-sm text-red-500 text-center">{t("requestError")}</p>;
+    return <p role="alert" className="text-sm text-red-600 dark:text-red-400 text-center">{t("requestError")}</p>;
 }

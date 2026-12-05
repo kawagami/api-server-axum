@@ -89,7 +89,7 @@ export default function ImageManager({ initialImages, compressConfig }: { initia
                                 : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
                         }`}
                     >
-                        {tab.label} <span className="opacity-70">{counts[tab.key]}</span>
+                        {tab.label} <span className="font-normal">{counts[tab.key]}</span>
                     </button>
                 ))}
                 <span className="ml-auto text-xs text-neutral-500 dark:text-neutral-400">「未使用」未被任何內容引用，會由排程自動清除</span>

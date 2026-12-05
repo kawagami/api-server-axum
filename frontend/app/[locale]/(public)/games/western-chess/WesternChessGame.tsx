@@ -52,7 +52,7 @@ export default function WesternChessGame() {
             sideDotClass={(s) => (s === 'white' ? WHITE_DOT : BLACK_DOT)}
             reasonLabel={(r) => t(`reason_${r}`)}
             extraStatus={checkSide && room.phase === 'playing'
-                ? <span className="ml-2 font-semibold text-red-500">{t('check')}</span>
+                ? <span className="ml-2 font-semibold text-red-600 dark:text-red-400">{t('check')}</span>
                 : null}
             board={
                 <WesternChessBoard

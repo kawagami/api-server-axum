@@ -81,10 +81,10 @@ export default function GamesOverview({ initial }: { initial: GameOverview[] }) 
 
             <div className="text-sm text-neutral-600 dark:text-neutral-400">
                 目前在對局中的人數：
-                <span className="font-semibold text-primary-600 dark:text-primary-400 ml-1">
+                <span className="font-semibold text-primary-700 dark:text-primary-400 ml-1">
                     {totalInGame}
                 </span>
-                {error && <span className="ml-3 text-red-500">{error}</span>}
+                {error && <span className="ml-3 text-red-600 dark:text-red-400">{error}</span>}
             </div>
 
             <div className="bg-white dark:bg-neutral-900 shadow-lg rounded-lg overflow-hidden">
@@ -109,7 +109,7 @@ export default function GamesOverview({ initial }: { initial: GameOverview[] }) 
                             rows.map((g) => {
                                 const meta = GAME_LABELS[g.game];
                                 const idle = isIdle(g);
-                                const dim = idle ? "text-neutral-500 dark:text-neutral-500" : "";
+                                const dim = idle ? "text-neutral-500 dark:text-neutral-400" : "";
                                 return (
                                     <AdminRow key={g.game}>
                                         <AdminTd className={`font-medium whitespace-nowrap ${dim}`}>

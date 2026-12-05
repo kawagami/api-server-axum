@@ -23,7 +23,7 @@ function Avatar({ row }: { row: VocabLeaderboardRow }) {
         );
     }
     return (
-        <span className="w-7 h-7 shrink-0 rounded-full bg-primary-100 dark:bg-primary-900 text-primary-600 dark:text-primary-300 flex items-center justify-center text-xs font-semibold">
+        <span className="w-7 h-7 shrink-0 rounded-full bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 flex items-center justify-center text-xs font-semibold">
             {row.name.charAt(0)}
         </span>
     );
@@ -57,7 +57,7 @@ export function LeaderboardCard({ board, period, loading, error, isMember, onPer
                     <Loader2 size={20} className="animate-spin text-neutral-400" />
                 </div>
             ) : error ? (
-                <p className="text-center text-sm text-red-500 py-4">{t("lbError")}</p>
+                <p className="text-center text-sm text-red-600 dark:text-red-400 py-4">{t("lbError")}</p>
             ) : board.top.length === 0 ? (
                 <p className="text-center text-sm text-neutral-500 dark:text-neutral-400 py-4">{t("lbEmpty")}</p>
             ) : (
@@ -72,7 +72,7 @@ export function LeaderboardCard({ board, period, loading, error, isMember, onPer
                             <Avatar row={row} />
                             <span className="flex-1 min-w-0 truncate font-medium">{row.name}</span>
                             <span className="text-xs text-neutral-500 dark:text-neutral-400 shrink-0">{t("lbRuns", { count: row.runs })}</span>
-                            <span className="text-sm font-semibold text-primary-600 dark:text-primary-400 shrink-0">{row.exp} EXP</span>
+                            <span className="text-sm font-semibold text-primary-700 dark:text-primary-400 shrink-0">{row.exp} EXP</span>
                         </div>
                     ))}
                 </div>

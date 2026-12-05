@@ -52,7 +52,7 @@ function pop(el: HTMLElement, label: string | null) {
     const r = el.getBoundingClientRect();
     const tag = document.createElement('span');
     tag.textContent = label;
-    tag.className = 'pointer-events-none fixed z-50 text-sm font-bold text-primary-600 dark:text-primary-300';
+    tag.className = 'pointer-events-none fixed z-50 text-sm font-bold text-primary-700 dark:text-primary-300';
     tag.style.left = `${r.left + r.width / 2}px`;
     tag.style.top = `${r.top}px`;
     document.body.appendChild(tag);

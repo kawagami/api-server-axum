@@ -58,7 +58,7 @@ export default function ContactForm() {
             </PublicPendingButton>
 
             {state.status && state.messageKey && (
-                <p className={`text-sm text-center ${state.status === "success" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                <p className={`text-sm text-center ${state.status === "success" ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
                     {t(`result.${state.messageKey}`)}
                 </p>
             )}

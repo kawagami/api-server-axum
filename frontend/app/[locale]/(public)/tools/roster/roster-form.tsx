@@ -86,7 +86,7 @@ export default function RosterForm({
                                 <button
                                     onClick={() => removeName(i)}
                                     aria-label={`${t("removeName")} ${name}`}
-                                    className="hover:text-red-500 transition-colors"
+                                    className="hover:text-red-600 transition-colors"
                                 >
                                     <Trash2 size={14} />
                                 </button>
@@ -96,7 +96,7 @@ export default function RosterForm({
                     {names.length > 0 && (
                         <button
                             onClick={() => update("names", [])}
-                            className="text-xs text-neutral-500 dark:text-neutral-400 hover:text-red-500 transition-colors dark:hover:text-red-500"
+                            className="text-xs text-neutral-500 dark:text-neutral-400 hover:text-red-600 transition-colors dark:hover:text-red-400"
                         >
                             {t("clearNames")}
                         </button>

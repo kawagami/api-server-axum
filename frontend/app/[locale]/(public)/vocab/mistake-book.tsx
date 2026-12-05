@@ -23,7 +23,7 @@ export function MistakeBook({ page, query, searchInput, loading, error, canTts, 
     // page 為 null = 從沒拿到資料(SSR 那趟就掛了),不能當成「沒錯過字」
     if (!page) {
         return (
-            <div className="bg-white dark:bg-neutral-800 rounded-xl p-6 shadow-sm flex justify-center text-sm text-red-500">
+            <div className="bg-white dark:bg-neutral-800 rounded-xl p-6 shadow-sm flex justify-center text-sm text-red-600 dark:text-red-400">
                 {loading
                     ? <Loader2 size={20} className="animate-spin text-neutral-400" />
                     : t("mistakeError")}
@@ -70,7 +70,7 @@ export function MistakeBook({ page, query, searchInput, loading, error, canTts, 
                 </label>
             </div>
 
-            {error && <p className="text-center text-sm text-red-500">{t("mistakeError")}</p>}
+            {error && <p className="text-center text-sm text-red-600 dark:text-red-400">{t("mistakeError")}</p>}
 
             {items.length === 0 ? (
                 loading
@@ -118,13 +118,13 @@ function MistakeRow({ m, canTts, ja, onSpeak, t }: {
                 <div className="text-sm text-neutral-500 dark:text-neutral-400 truncate">{cjkPunct(m.meaning_zh)}</div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs text-red-500" title={t("wrongCount")}>
+                <span className="text-xs text-red-600 dark:text-red-400" title={t("wrongCount")}>
                     <span className="sr-only">{t("wrongCount")}</span>✗{m.wrong_count}
                 </span>
-                <span className="text-xs text-green-600 dark:text-green-400" title={t("correctCount")}>
+                <span className="text-xs text-green-700 dark:text-green-400" title={t("correctCount")}>
                     <span className="sr-only">{t("correctCount")}</span>✓{m.correct_count}
                 </span>
-                {mastered && <CheckCircle2 size={16} className="text-green-500" aria-label={t("mastered")} />}
+                {mastered && <CheckCircle2 size={16} className="text-green-700 dark:text-green-400" aria-label={t("mastered")} />}
             </div>
         </div>
     );

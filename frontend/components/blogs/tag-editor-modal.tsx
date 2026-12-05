@@ -100,7 +100,7 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
                     新增
                 </button>
             </div>
-            {hint && <p className="text-xs text-red-500 mb-1">{hint}</p>}
+            {hint && <p className="text-xs text-red-600 dark:text-red-400 mb-1">{hint}</p>}
 
             <h3 className="text-sm font-medium mt-4 mb-2 text-neutral-600 dark:text-neutral-300">
                 所有 Tag（點擊加入或移除）

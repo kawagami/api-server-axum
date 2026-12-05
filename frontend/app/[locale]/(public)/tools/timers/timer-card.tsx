@@ -15,7 +15,7 @@ export default function TimerCard({
     return (
         <section className={`bg-white dark:bg-neutral-800 shadow-lg rounded-lg p-6 flex flex-col gap-4 ${className ?? ''}`}>
             <h2 className="flex items-center gap-2 text-lg font-semibold text-neutral-800 dark:text-neutral-100">
-                <Icon size={20} className="text-primary-600 dark:text-primary-400" />
+                <Icon size={20} className="text-primary-700 dark:text-primary-400" />
                 {title}
             </h2>
             {children}

@@ -39,7 +39,7 @@ export default async function MembersPage() {
                             members.map(member => (
                                 <AdminRow key={member.id}>
                                     <AdminTd className="text-xs hidden sm:table-cell">
-                                        <Link href={`/admin/members/${member.id}`} className="text-primary-600 dark:text-primary-400 hover:underline">
+                                        <Link href={`/admin/members/${member.id}`} className="text-primary-700 dark:text-primary-400 hover:underline">
                                             {member.id}
                                         </Link>
                                     </AdminTd>

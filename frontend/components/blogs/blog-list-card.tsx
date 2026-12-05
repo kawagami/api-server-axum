@@ -54,7 +54,7 @@ export default function BlogListCard({ id, toc, excerpt, tags, created_at, updat
                         {tags.map((tag) => (
                             <span
                                 key={tag}
-                                className="bg-primary-100 dark:bg-primary-900 text-primary-600 dark:text-primary-300 font-semibold px-2.5 py-0.5 rounded-sm"
+                                className="bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 font-semibold px-2.5 py-0.5 rounded-sm"
                             >
                                 {tag}
                             </span>
@@ -82,7 +82,7 @@ export default function BlogListCard({ id, toc, excerpt, tags, created_at, updat
                     <span className="text-neutral-500 dark:text-neutral-400">{t("author")}: </span>
                     <Link
                         href={`/blogs/author/${encodeURIComponent(author_name)}`}
-                        className="inline-block py-1.5 text-primary-600 dark:text-primary-300 hover:underline"
+                        className="inline-block py-1.5 text-primary-700 dark:text-primary-300 hover:underline"
                     >
                         {author_name}
                     </Link>

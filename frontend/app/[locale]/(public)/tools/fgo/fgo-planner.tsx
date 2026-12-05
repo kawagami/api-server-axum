@@ -216,7 +216,7 @@ export default function FgoPlanner() {
     if (!data.tables) {
         return (
             <div className="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500 dark:text-neutral-400">
-                <Loader2 className="animate-spin text-primary-600" />
+                <Loader2 className="animate-spin text-primary-700 dark:text-primary-400" />
                 {t("loading")}
                 {/* 分享連結解析失敗的提示可能在資料載完前就出現 */}
                 <Toast toast={toast} />
@@ -250,15 +250,15 @@ export default function FgoPlanner() {
                 <div className="flex items-center justify-between gap-2">
                     <h2 className={sectionTitle}>{t("party")}</h2>
                     <div className="flex items-center gap-3">
-                        <button type="button" onClick={() => setTeamsOpen(true)} className="flex items-center gap-1 py-2 text-xs text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-600">
+                        <button type="button" onClick={() => setTeamsOpen(true)} className="flex items-center gap-1 py-2 text-xs text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-400">
                             <BookMarked size={14} />
                             {t("teams")}
                         </button>
-                        <button type="button" onClick={() => share()} className="flex items-center gap-1 py-2 text-xs text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-600">
+                        <button type="button" onClick={() => share()} className="flex items-center gap-1 py-2 text-xs text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-400">
                             <Share2 size={14} />
                             {t("share")}
                         </button>
-                        <button type="button" onClick={reset} className="flex items-center gap-1 py-2 text-xs text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-600">
+                        <button type="button" onClick={reset} className="flex items-center gap-1 py-2 text-xs text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400">
                             <RotateCcw size={14} />
                             {t("reset")}
                         </button>
@@ -311,7 +311,7 @@ export default function FgoPlanner() {
             <section className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
                     <h2 className={sectionTitle}>{t("enemies")}</h2>
-                    <button type="button" onClick={() => setImportOpen(true)} className="flex items-center gap-1 py-2 text-xs text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-600">
+                    <button type="button" onClick={() => setImportOpen(true)} className="flex items-center gap-1 py-2 text-xs text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-400">
                         <Download size={14} />
                         {t("importQuest")}
                     </button>

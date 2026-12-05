@@ -90,7 +90,7 @@ export default function NotificationFeed() {
                     return (
                         <div key={entry.key} className="bg-white dark:bg-neutral-800 rounded-lg p-4 shadow-sm text-sm flex flex-col gap-1">
                             <div className="flex items-baseline justify-between gap-3">
-                                <span className="text-primary-600 dark:text-primary-400 font-semibold">{text.title}</span>
+                                <span className="text-primary-700 dark:text-primary-400 font-semibold">{text.title}</span>
                                 <span className="text-neutral-400 text-xs tabular-nums shrink-0">{entry.ts}</span>
                             </div>
                             {text.body && <p className="text-neutral-700 dark:text-neutral-300 wrap-break-word">{text.body}</p>}

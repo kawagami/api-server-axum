@@ -153,7 +153,7 @@ export function GameFrame({
             <p aria-live="polite" className="flex-none text-sm text-neutral-500 dark:text-neutral-400">
                 {/* 對局結束後不再顯示上一步的錯誤（以前結局畫面下方還掛著「這個子不能這樣走」） */}
                 {moveError && phase === 'playing'
-                    ? <span className="font-medium text-red-500">{t(moveError)}</span>
+                    ? <span className="font-medium text-red-600 dark:text-red-400">{t(moveError)}</span>
                     : phase === 'playing' && (myTurn ? t('yourTurn') : t('opponentTurn'))}
                 {extraStatus}
             </p>

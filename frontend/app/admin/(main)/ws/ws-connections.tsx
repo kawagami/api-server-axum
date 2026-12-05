@@ -63,7 +63,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
             className="shrink-0 p-1 rounded-sm text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
         >
             {copied
-                ? <Check className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
+                ? <Check className="w-3.5 h-3.5 text-green-700 dark:text-green-400" />
                 : <Copy className="w-3.5 h-3.5" />}
         </button>
     );

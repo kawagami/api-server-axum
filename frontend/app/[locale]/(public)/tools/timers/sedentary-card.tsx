@@ -222,7 +222,7 @@ export default function SedentaryCard() {
                                     ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
                                     : phase === 'sitting'
                                         ? 'bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-300'
-                                        : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-400'
+                                        : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-300'
                             }`}
                         >
                             {t(`phase.${phase}`)}

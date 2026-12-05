@@ -69,7 +69,7 @@ export default function TagManager({ tags, onChanged }: { tags: TagCount[]; onCh
                             <button
                                 onClick={() => setRenaming(tag)}
                                 aria-label={`改名 ${tag}`}
-                                className="ml-1 p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
+                                className="ml-1 p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
                             >
                                 <Pencil size={14} />
                             </button>

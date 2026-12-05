@@ -209,7 +209,7 @@ export default function BlogsClient({
                                     {isPending ? '載入中…' : filtered ? (
                                         <>
                                             沒有符合條件的文章。
-                                            <button onClick={handleReset} className="ml-1 text-primary-600 dark:text-primary-300 hover:underline">
+                                            <button onClick={handleReset} className="ml-1 text-primary-700 dark:text-primary-300 hover:underline">
                                                 清除條件
                                             </button>
                                         </>
@@ -229,7 +229,7 @@ export default function BlogsClient({
                                             <Link
                                                 href={`/admin/blogs/${blog.id}`}
                                                 title={blogTitle(blog)}
-                                                className="line-clamp-2 wrap-break-word font-medium text-neutral-800 dark:text-neutral-100 hover:text-primary-600 dark:hover:text-primary-300 hover:underline"
+                                                className="line-clamp-2 wrap-break-word font-medium text-neutral-800 dark:text-neutral-100 hover:text-primary-700 dark:hover:text-primary-300 hover:underline"
                                             >
                                                 {blogTitle(blog)}
                                             </Link>
@@ -262,7 +262,7 @@ export default function BlogsClient({
                                                     target="_blank"
                                                     title="在新分頁看公開頁"
                                                     aria-label={`查看公開頁：${blogTitle(blog)}`}
-                                                    className="p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
+                                                    className="p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
                                                 >
                                                     <ExternalLink className="w-3.5 h-3.5" />
                                                 </Link>

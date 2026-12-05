@@ -14,7 +14,7 @@ function changeClass(value: number | null) {
     if (value == null) return '';
     return value >= 0
         ? 'text-red-600 dark:text-red-400'
-        : 'text-green-600 dark:text-green-400';
+        : 'text-green-700 dark:text-green-400';
 }
 
 function show(value: number | null, suffix = '') {

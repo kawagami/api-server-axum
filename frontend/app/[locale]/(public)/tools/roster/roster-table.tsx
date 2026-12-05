@@ -73,7 +73,7 @@ export default function RosterTable({ entries, startDate, onToggle }: Props) {
                             <th
                                 key={col.key}
                                 scope="col"
-                                className={`p-2 border-b dark:border-neutral-700 font-semibold text-center min-w-[76px] ${col.weekend ? "text-primary-600 dark:text-primary-400" : ""}`}
+                                className={`p-2 border-b dark:border-neutral-700 font-semibold text-center min-w-[76px] ${col.weekend ? "text-primary-700 dark:text-primary-400" : ""}`}
                             >
                                 <div className="text-xs font-mono">{col.label}</div>
                                 {col.weekday && <div className="text-[10px] text-neutral-500 dark:text-neutral-400">{col.weekday}</div>}
@@ -119,7 +119,7 @@ export default function RosterTable({ entries, startDate, onToggle }: Props) {
                                 <td
                                     key={day.index}
                                     // 0 人是警示語意（橘），跟班別 badge 的未知值同一套
-                                    className={`p-3 text-center font-mono ${row.pick(day) === 0 ? "text-orange-600 dark:text-orange-400 font-bold" : "text-neutral-500 dark:text-neutral-400"}`}
+                                    className={`p-3 text-center font-mono ${row.pick(day) === 0 ? "text-orange-700 dark:text-orange-400 font-bold" : "text-neutral-500 dark:text-neutral-400"}`}
                                 >
                                     {row.pick(day)}
                                 </td>

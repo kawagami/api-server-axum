@@ -13,7 +13,7 @@ export default async function Footer({ enabledFeatures = null }: { enabledFeatur
     return (
         <footer className="min-h-[50px] flex items-center justify-center gap-4 text-center">
             {showContact && (
-                <Link href="/contact" className="inline-flex items-center gap-1 text-sm text-neutral-600 dark:text-neutral-300 hover:text-primary-600 dark:hover:text-primary-400 hover:underline transition-colors">
+                <Link href="/contact" className="inline-flex items-center gap-1 text-sm text-neutral-600 dark:text-neutral-300 hover:text-primary-700 dark:hover:text-primary-400 hover:underline transition-colors">
                     <MessageSquare className="w-4 h-4" />
                     {t("contact")}
                 </Link>

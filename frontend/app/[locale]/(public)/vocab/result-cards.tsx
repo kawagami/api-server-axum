@@ -51,7 +51,7 @@ export function ScoredResultCard({ timeUp, result, busy, isMember, loginHref, on
             <Trophy size={40} className="text-primary-500" aria-hidden />
             <h2 className="text-xl font-bold">{t(overKey)}</h2>
             {isMember && result.new_best && (
-                <span className="px-3 py-1 rounded-full bg-primary-100 dark:bg-primary-900 text-primary-600 dark:text-primary-300 text-sm font-semibold">
+                <span className="px-3 py-1 rounded-full bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 text-sm font-semibold">
                     {t("newBest")}
                 </span>
             )}
@@ -62,9 +62,9 @@ export function ScoredResultCard({ timeUp, result, busy, isMember, loginHref, on
             </div>
             <div className="flex flex-col items-center gap-1">
                 <span className="text-sm text-neutral-500 dark:text-neutral-400">{t("expGained")}</span>
-                <span className="text-3xl font-bold tabular-nums text-primary-600 dark:text-primary-400">+<CountUp value={result.exp_gained} /></span>
+                <span className="text-3xl font-bold tabular-nums text-primary-700 dark:text-primary-400">+<CountUp value={result.exp_gained} /></span>
                 {isMember && result.leveled_up && (
-                    <span className="flex items-center gap-1 text-primary-600 dark:text-primary-300 font-semibold">
+                    <span className="flex items-center gap-1 text-primary-700 dark:text-primary-300 font-semibold">
                         <Sparkles size={16} aria-hidden />{t("levelUp", { level: result.level })}
                     </span>
                 )}
@@ -72,7 +72,7 @@ export function ScoredResultCard({ timeUp, result, busy, isMember, loginHref, on
             {!isMember && (
                 <Link
                     href={loginHref}
-                    className="flex items-center gap-1 text-sm text-primary-600 dark:text-primary-400 hover:underline"
+                    className="flex items-center gap-1 text-sm text-primary-700 dark:text-primary-400 hover:underline"
                 >
                     <LogIn size={15} />{t("guestSavePrompt")}
                 </Link>

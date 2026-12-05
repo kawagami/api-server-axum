@@ -136,11 +136,11 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
         <>
             <div className="lg:h-[calc(100svh-224px)] w-full flex flex-col">
                 {draftRestored && (
-                    <p className="text-primary-600 dark:text-primary-400 text-sm text-center mt-2">已從本機草稿復原未存檔內容</p>
+                    <p className="text-primary-700 dark:text-primary-400 text-sm text-center mt-2">已從本機草稿復原未存檔內容</p>
                 )}
                 {saveError && <p role="alert" className="text-red-600 dark:text-red-400 text-sm text-center mt-2">{saveError}</p>}
-                {uploadError && <p className="text-red-500 text-sm text-center mt-2">{uploadError}</p>}
-                {uploadNotice && <p className="text-amber-600 dark:text-amber-400 text-sm text-center mt-2">{uploadNotice}</p>}
+                {uploadError && <p className="text-red-600 dark:text-red-400 text-sm text-center mt-2">{uploadError}</p>}
+                {uploadNotice && <p className="text-amber-700 dark:text-amber-400 text-sm text-center mt-2">{uploadNotice}</p>}
                 <div className="flex flex-wrap items-center m-4 gap-2">
                     <button
                         onClick={handleSave}
@@ -204,7 +204,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                     ))}
                     <button
                         onClick={() => setShowTagModal(true)}
-                        className="flex items-center gap-1 px-2.5 py-0.5 text-sm rounded-lg border border-dashed border-neutral-300 dark:border-neutral-600 text-neutral-500 dark:text-neutral-400 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
+                        className="flex items-center gap-1 px-2.5 py-0.5 text-sm rounded-lg border border-dashed border-neutral-300 dark:border-neutral-600 text-neutral-500 dark:text-neutral-400 hover:border-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
                     >
                         <Plus size={14} /> 編輯 Tag
                     </button>

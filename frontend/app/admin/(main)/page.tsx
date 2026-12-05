@@ -64,7 +64,7 @@ async function StatValue({ load }: { load: Stat["load"] }) {
         <>
             <div className={VALUE_ROW}>{value ?? "—"}</div>
             <div className={HINT_ROW}>
-                {value === null && <span className="text-red-500">載入失敗</span>}
+                {value === null && <span className="text-red-600 dark:text-red-400">載入失敗</span>}
             </div>
         </>
     );
@@ -138,7 +138,7 @@ export default async function AdminDashboardPage() {
                                     <Link
                                         key={item.href}
                                         href={item.href}
-                                        className="px-4 py-3 text-sm font-medium text-neutral-700 dark:text-neutral-200 bg-white dark:bg-neutral-900 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:border-primary-400 dark:hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                                        className="px-4 py-3 text-sm font-medium text-neutral-700 dark:text-neutral-200 bg-white dark:bg-neutral-900 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:border-primary-400 dark:hover:border-primary-500 hover:text-primary-700 dark:hover:text-primary-400 transition-colors"
                                     >
                                         {item.label}
                                     </Link>

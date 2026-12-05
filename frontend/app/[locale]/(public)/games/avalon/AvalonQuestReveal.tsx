@@ -71,7 +71,7 @@ export function AvalonQuestReveal({ round, size, fails, success, onDone }: {
                     <div key={`b${i}`} className="h-24 w-16 rounded-lg border-2 border-amber-200/40 bg-[repeating-linear-gradient(45deg,#3b2410_0_8px,#4a2e16_8px_16px)] shadow-lg sm:h-28 sm:w-20" />
                 ))}
             </div>
-            <p aria-live="polite" className={`min-h-8 text-2xl font-bold transition-opacity ${finished ? 'opacity-100' : 'opacity-0'} ${success ? 'text-primary-600 dark:text-primary-300' : 'text-red-600 dark:text-red-400'}`}>
+            <p aria-live="polite" className={`min-h-8 text-2xl font-bold transition-opacity ${finished ? 'opacity-100' : 'opacity-0'} ${success ? 'text-primary-700 dark:text-primary-300' : 'text-red-600 dark:text-red-400'}`}>
                 {finished && (success ? t('questSuccess') : t('questFail'))}
             </p>
         </Modal>

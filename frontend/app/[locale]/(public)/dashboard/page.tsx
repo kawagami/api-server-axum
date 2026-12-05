@@ -34,7 +34,7 @@ export default async function DashboardPage() {
                         className="w-14 h-14 rounded-full object-cover"
                     />
                 ) : (
-                    <div className="w-14 h-14 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-xl font-bold text-primary-600 dark:text-primary-300">
+                    <div className="w-14 h-14 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-xl font-bold text-primary-700 dark:text-primary-300">
                         {member.name.charAt(0).toUpperCase()}
                     </div>
                 )}

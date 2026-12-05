@@ -26,7 +26,7 @@ export default async function LatestPosts() {
                 </h2>
                 <Link
                     href="/blogs"
-                    className="group inline-flex items-center gap-1 text-sm text-primary-600 dark:text-primary-300 hover:underline underline-offset-4"
+                    className="group inline-flex items-center gap-1 text-sm text-primary-700 dark:text-primary-300 hover:underline underline-offset-4"
                 >
                     {t("latest.viewAll")}
                     <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
@@ -42,7 +42,7 @@ export default async function LatestPosts() {
                                 href={`/blogs/${blog.id}`}
                                 className="group flex w-full flex-col gap-2 rounded-xl bg-white dark:bg-neutral-800 p-5 shadow-md hover:shadow-lg transition-shadow duration-300"
                             >
-                                <h3 className="line-clamp-2 font-semibold text-neutral-800 dark:text-neutral-100 group-hover:text-primary-600 dark:group-hover:text-primary-300 transition-colors">
+                                <h3 className="line-clamp-2 font-semibold text-neutral-800 dark:text-neutral-100 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
                                     {title}
                                 </h3>
                                 <p className="line-clamp-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
@@ -59,7 +59,7 @@ export default async function LatestPosts() {
                                     {(blog.tags ?? []).slice(0, 2).map((tag) => (
                                         <span
                                             key={tag}
-                                            className="rounded-sm bg-primary-100 dark:bg-primary-900 px-2 py-0.5 text-xs font-semibold text-primary-600 dark:text-primary-300"
+                                            className="rounded-sm bg-primary-100 dark:bg-primary-900 px-2 py-0.5 text-xs font-semibold text-primary-700 dark:text-primary-300"
                                         >
                                             {tag}
                                         </span>

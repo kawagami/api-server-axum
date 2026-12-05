@@ -257,7 +257,7 @@ export default function PickerModal({
                     </div>
                 ) : !items || (wantTags && !tagReady) ? (
                     <div className="flex justify-center py-10">
-                        <Loader2 className="animate-spin text-primary-600" aria-label={t("loading")} />
+                        <Loader2 className="animate-spin text-primary-700 dark:text-primary-400" aria-label={t("loading")} />
                     </div>
                 ) : filtered.length === 0 ? (
                     <p className="py-10 text-center text-sm text-neutral-500 dark:text-neutral-400">{t("noResult")}</p>

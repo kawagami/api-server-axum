@@ -7,7 +7,7 @@ import type { StockChange } from "@/types";
 // 台股慣例：紅漲綠跌；0 與沒資料不上色
 function changeClass(value: number | null | undefined) {
     if (value == null || value === 0) return "";
-    return value > 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400";
+    return value > 0 ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400";
 }
 
 export default function StockTableRow({ stock }: { stock: StockChange }) {

@@ -117,7 +117,7 @@ export function AvalonTable({
                                     : 'border-neutral-300 dark:border-neutral-600'}`}>
                             {/* 頭像放座位號：沒填暱稱時後端預設「玩家N」，取首字會全變成「玩」；號碼也方便聊天時互相指稱 */}
                             {p.seat + 1}
-                            {isLeader && <Crown className="absolute -top-3.5 left-1/2 h-5 w-5 -translate-x-1/2 fill-amber-400 text-amber-600" />}
+                            {isLeader && <Crown className="absolute -top-3.5 left-1/2 h-5 w-5 -translate-x-1/2 fill-amber-400 text-amber-700 dark:text-amber-400" />}
                             {(inTeam || isPicked) && (
                                 <Shield className={`absolute -bottom-1.5 -left-1.5 h-5 w-5 fill-primary-500 text-primary-800 ${isPicked && !inTeam ? 'opacity-60' : ''}`} />
                             )}

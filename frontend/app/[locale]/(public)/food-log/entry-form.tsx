@@ -165,7 +165,7 @@ export default function EntryForm({ initial, isEdit, today, stores, itemsByStore
                             disabled={busy}
                             className={cn(
                                 "flex items-center gap-1 px-3 py-2 text-sm rounded-sm disabled:opacity-50",
-                                deleteArmed ? "bg-red-500 text-white hover:bg-red-600" : "text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20",
+                                deleteArmed ? "bg-red-500 text-white hover:bg-red-600" : "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20",
                             )}
                         >
                             <Trash2 size={16} />

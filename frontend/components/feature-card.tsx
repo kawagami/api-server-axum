@@ -16,10 +16,10 @@ export default function FeatureCard({ href, icon: Icon, title, desc }: FeatureCa
             className="group flex flex-col bg-white dark:bg-neutral-800 shadow-md rounded-xl p-5 hover:shadow-lg transition-shadow duration-300"
         >
             <div className="flex items-center gap-3 mb-2">
-                <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary-100 dark:bg-primary-900 text-primary-600 dark:text-primary-300">
+                <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300">
                     <Icon size={20} />
                 </span>
-                <h2 className="text-lg font-semibold text-neutral-800 dark:text-neutral-100 group-hover:text-primary-600 dark:group-hover:text-primary-300 transition-colors">
+                <h2 className="text-lg font-semibold text-neutral-800 dark:text-neutral-100 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
                     {title}
                 </h2>
             </div>

@@ -14,7 +14,7 @@ export function HowToPlayButton({ title, rules }: { title: string; rules: string
         <>
             <button
                 onClick={() => setOpen(true)}
-                className="mx-auto flex items-center gap-1.5 py-2 text-sm text-primary-600 transition-colors hover:text-primary-700 hover:underline dark:text-primary-300"
+                className="mx-auto flex items-center gap-1.5 py-2 text-sm text-primary-700 transition-colors hover:text-primary-800 hover:underline dark:text-primary-300"
             >
                 <HelpCircle className="h-4 w-4" />{t('howToPlay')}
             </button>

@@ -26,7 +26,7 @@ export function FarmRoom({
             <ul className="grid grid-cols-2 gap-2">
                 {room.players.map(p => (
                     <li key={p.seat} className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-800">
-                        {p.seat === room.host_seat && <Crown className="h-4 w-4 flex-none text-amber-500" />}
+                        {p.seat === room.host_seat && <Crown className="h-4 w-4 flex-none text-amber-700 dark:text-amber-400" />}
                         <span className="truncate text-neutral-700 dark:text-neutral-200">{p.name || t('playerN', { n: p.seat + 1 })}</span>
                     </li>
                 ))}

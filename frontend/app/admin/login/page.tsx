@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { KeyRound } from 'lucide-react';
 import {
@@ -62,7 +62,11 @@ export default function Login() {
     const [showUpgrade, setShowUpgrade] = useState(false);
     const [upgradePending, setUpgradePending] = useState(false);
     const [upgradeError, setUpgradeError] = useState<string | null>(null);
+    // 改用 passkey 登入時把密碼登入的舊錯誤收掉；下次送出密碼才再顯示
+    const [passwordErrorVisible, setPasswordErrorVisible] = useState(true);
     const labelRef = useRef<HTMLInputElement>(null);
+    const passwordRef = useRef<HTMLInputElement>(null);
+    const upgradeHeadingRef = useRef<HTMLHeadingElement>(null);
 
     const completeLogin = useCallback(() => {
         startTokenRefresh();
@@ -93,6 +97,7 @@ export default function Login() {
 
     const handlePasskeyButton = async () => {
         setPasskeyError(null);
+        setPasswordErrorVisible(false); // 兩種登入的錯誤只留最新一則，不然畫面上同時掛兩行紅字
         setPasskeyPending(true);
         try {
             await passkeyLoginOnce(false);
@@ -136,7 +141,19 @@ export default function Login() {
         { error: null, ok: false }
     );
 
-    const error = state.error;
+    const error = passwordErrorVisible ? state.error : null;
+
+    // 密碼錯誤：清掉密碼、焦點回密碼欄重打；名稱保留（見 onSubmit 的說明）
+    useEffect(() => {
+        if (!state.error || !passwordRef.current) return;
+        passwordRef.current.value = '';
+        passwordRef.current.focus();
+    }, [state]);
+
+    // 切到「建立 Passkey」畫面時整塊內容換掉，焦點會掉到 body：移到新標題
+    useEffect(() => {
+        if (showUpgrade) upgradeHeadingRef.current?.focus();
+    }, [showUpgrade]);
 
     // 密碼登入成功 → 沒有 passkey 且未略過提示時，先問要不要升級，否則照舊導向
     useEffect(() => {
@@ -195,11 +212,11 @@ export default function Login() {
 
     return (
         // 後台登入頁沒有 header / footer，不能沿用前台扣 120px 的公式（會多出一段空白）
-        <div className="w-full min-h-screen overflow-auto flex justify-center items-center p-4">
+        <main className="w-full min-h-screen overflow-auto flex justify-center items-center p-4">
             <div className="w-full max-w-md p-8 space-y-6 bg-white dark:bg-neutral-900 rounded-lg shadow-md">
                 {showUpgrade ? (
                     <div className="space-y-4">
-                        <h2 className="text-2xl font-bold text-center text-neutral-800 dark:text-neutral-100">建立 Passkey</h2>
+                        <h1 ref={upgradeHeadingRef} tabIndex={-1} className="text-2xl font-bold text-center text-neutral-800 dark:text-neutral-100">建立 Passkey</h1>
                         <p className="text-sm text-neutral-600 dark:text-neutral-400">
                             使用指紋、臉部辨識或裝置密碼登入，下次免輸入密碼。
                         </p>
@@ -211,10 +228,10 @@ export default function Login() {
                                 ref={labelRef}
                                 defaultValue="我的裝置"
                                 maxLength={64}
-                                className="w-full px-4 py-2 mt-1 text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-700 border dark:border-neutral-600 rounded-md shadow-xs"
+                                className="w-full px-4 py-2 mt-1 text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded-md shadow-xs"
                             />
                         </div>
-                        {upgradeError && <p role="alert" className="text-sm text-red-500">{upgradeError}</p>}
+                        {upgradeError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{upgradeError}</p>}
                         {/* passkey 的等待多半是使用者在操作驗證器，不是網路慢，所以慢網路文案沿用進行中文字 */}
                         <PendingButton
                             onClick={handleUpgradeCreate}
@@ -236,17 +253,29 @@ export default function Login() {
                     </div>
                 ) : (
                     <>
-                        <h2 className="text-2xl font-bold text-center text-neutral-800 dark:text-neutral-100">後台登入</h2>
-                        <form action={formAction} className="space-y-4">
+                        <h1 className="text-2xl font-bold text-center text-neutral-800 dark:text-neutral-100">後台登入</h1>
+                        {/* 不用 <form action>：React 19 送出後一律重設表單，打錯密碼連名稱也一起被清掉。
+                            改 onSubmit 自己派發，失敗時只清密碼（見上方 effect） */}
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                if (pending) return;
+                                setPasswordErrorVisible(true);
+                                setPasskeyError(null);
+                                const fd = new FormData(e.currentTarget);
+                                startTransition(() => formAction(fd));
+                            }}
+                            className="space-y-4"
+                        >
                             <div>
                                 <label htmlFor="name" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300">名稱</label>
-                                <input type="text" id="name" name="name" autoComplete="username webauthn" className="w-full px-4 py-2 mt-1 text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-700 border dark:border-neutral-600 rounded-md shadow-xs" placeholder="輸入管理員名稱" required />
+                                <input type="text" id="name" name="name" autoComplete="username webauthn" className="w-full px-4 py-2 mt-1 text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded-md shadow-xs" placeholder="輸入管理員名稱" required />
                             </div>
                             <div>
                                 <label htmlFor="password" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300">密碼</label>
-                                <input type="password" id="password" name="password" autoComplete="current-password" className="w-full px-4 py-2 mt-1 text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-700 border dark:border-neutral-600 rounded-md shadow-xs" placeholder="輸入密碼" required />
+                                <input ref={passwordRef} type="password" id="password" name="password" autoComplete="current-password" className="w-full px-4 py-2 mt-1 text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded-md shadow-xs" placeholder="輸入密碼" required />
                             </div>
-                            {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+                            {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
                             <PendingButton
                                 type="submit"
                                 pending={pending}
@@ -257,23 +286,23 @@ export default function Login() {
                             </PendingButton>
                         </form>
                         <div className="flex items-center gap-3">
-                            <div className="flex-1 border-t dark:border-neutral-600" />
-                            <span className="text-xs text-neutral-400">或</span>
-                            <div className="flex-1 border-t dark:border-neutral-600" />
+                            <div className="flex-1 border-t border-neutral-200 dark:border-neutral-600" />
+                            <span className="text-xs text-neutral-500 dark:text-neutral-400">或</span>
+                            <div className="flex-1 border-t border-neutral-200 dark:border-neutral-600" />
                         </div>
-                        {passkeyError && <p role="alert" className="text-sm text-red-500">{passkeyError}</p>}
+                        {passkeyError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{passkeyError}</p>}
                         <PendingButton
                             onClick={handlePasskeyButton}
                             pending={passkeyPending}
                             pendingLabel="驗證中…"
                             slowLabel="驗證中…"
-                            className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-primary-600 text-primary-600 dark:text-primary-400 dark:border-primary-400 rounded-md hover:bg-primary-50 dark:hover:bg-neutral-700 transition-colors"
+                            className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-primary-600 text-primary-700 dark:text-primary-400 dark:border-primary-400 rounded-md hover:bg-primary-50 dark:hover:bg-neutral-700 transition-colors"
                         >
                             <KeyRound className="w-4 h-4" />使用 Passkey 登入
                         </PendingButton>
                     </>
                 )}
             </div>
-        </div>
+        </main>
     );
 }

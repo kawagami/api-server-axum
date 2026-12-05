@@ -25,8 +25,8 @@ import {
 
 const STRENGTH_STYLE = {
     weak: { bar: "bg-red-500", text: "text-red-600 dark:text-red-400", filled: 1 },
-    fair: { bar: "bg-amber-500", text: "text-amber-600 dark:text-amber-400", filled: 2 },
-    good: { bar: "bg-primary-400", text: "text-primary-600 dark:text-primary-400", filled: 3 },
+    fair: { bar: "bg-amber-500", text: "text-amber-700 dark:text-amber-400", filled: 2 },
+    good: { bar: "bg-primary-400", text: "text-primary-700 dark:text-primary-400", filled: 3 },
     strong: { bar: "bg-primary-600", text: "text-primary-700 dark:text-primary-300", filled: 4 },
 } as const;
 
@@ -139,7 +139,7 @@ export default function NewPasswordPage() {
                         hint={t("excludeAmbiguousHint")}
                     />
                     {!hasCharset && (
-                        <p role="alert" className="text-sm text-red-500 dark:text-red-400">
+                        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
                             {t("noCharsetSelected")}
                         </p>
                     )}
@@ -211,7 +211,7 @@ export default function NewPasswordPage() {
                                                     key={i}
                                                     className={
                                                         DIGITS.includes(char) || SYMBOLS.includes(char)
-                                                            ? "text-primary-600 dark:text-primary-400"
+                                                            ? "text-primary-700 dark:text-primary-400"
                                                             : undefined
                                                     }
                                                 >

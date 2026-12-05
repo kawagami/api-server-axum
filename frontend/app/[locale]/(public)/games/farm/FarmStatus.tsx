@@ -38,7 +38,7 @@ export function FarmStatus({
                 <p className="flex items-center gap-2 text-lg font-bold text-neutral-800 dark:text-neutral-100">
                     {cur !== null && <span className={cn('h-3 w-3 flex-none rounded-full', seatColor(cur).dot)} />}
                     {state.phase === 'game_over' || cur === null ? t('settling')
-                        : myTurn ? <span className="text-primary-600 dark:text-primary-400">{t('yourTurnWorkers', { n: state.workers_left[cur] ?? 0 })}</span>
+                        : myTurn ? <span className="text-primary-700 dark:text-primary-400">{t('yourTurnWorkers', { n: state.workers_left[cur] ?? 0 })}</span>
                             : t('currentTurn', { name: seatName(cur) })}
                 </p>
                 <div className="flex items-center gap-1.5">
@@ -48,7 +48,7 @@ export function FarmStatus({
                         </button>
                         <button type="button" onClick={voice.toggle} aria-pressed={voice.enabled}
                             aria-label={voice.enabled ? t('voiceOff') : t('voiceOn')} title={voice.enabled ? t('voiceOff') : t('voiceOn')}
-                            className={cn(ICON_BTN, voice.enabled ? 'text-primary-600 dark:text-primary-400' : 'opacity-60')}>
+                            className={cn(ICON_BTN, voice.enabled ? 'text-primary-700 dark:text-primary-400' : 'opacity-60')}>
                             <Speech className="h-5 w-5" />
                         </button>
                     </>)}

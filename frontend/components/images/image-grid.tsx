@@ -74,7 +74,7 @@ const ImageGrid = ({ images, copiedImage, onRequestDelete, onCopy, emptyHint }: 
                                 onClick={() => onCopy(image.url)}
                                 className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                                     copied
-                                        ? 'text-primary-600 dark:text-primary-400'
+                                        ? 'text-primary-700 dark:text-primary-400'
                                         : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700'
                                 }`}
                             >

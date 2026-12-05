@@ -24,6 +24,10 @@ export default async function AdminMainLayout({ children }: { children: React.Re
 
     return (
         <div className="flex w-full h-screen">
+            {/* 第一個可聚焦元素：桌機側欄有十幾個可 Tab 的項目，鍵盤使用者不必每頁都逐一跳過 */}
+            <a href="#admin-main" className="skip-link rounded-lg bg-primary-700 px-4 py-2 text-sm text-white shadow-lg">
+                跳至主要內容
+            </a>
             <TokenRefreshInit />
             <AdminSidebar
                 admin={{ name: admin.name, isSuperAdmin: admin.is_super_admin }}
@@ -33,7 +37,7 @@ export default async function AdminMainLayout({ children }: { children: React.Re
                 defaultIsDark={defaultIsDark}
             />
             {/* <main> landmark：螢幕閱讀器可直接跳到內容區、略過側欄（以前整頁沒有 main） */}
-            <main className="flex-1 overflow-auto px-4 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
+            <main id="admin-main" className="flex-1 overflow-auto px-4 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
                 {/* 內容寬度的單一來源：頁面不要再自己加 max-w / mx-auto，否則切頁時卡片會左右跳。
                     表單、詳情這類窄版頁在自己的最外層用 max-w-2xl（靠左，不置中）。 */}
                 {/* h-full + flex 欄：讓「表格吃剩餘高度」的頁面（AdminTableContainer 的 fill）

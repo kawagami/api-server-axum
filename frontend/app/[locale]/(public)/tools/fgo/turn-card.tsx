@@ -119,7 +119,7 @@ export default function TurnCard({
                     ))}
                 </h3>
                 {onRemove && (
-                    <button type="button" onClick={onRemove} aria-label={t("removeTurn")} className="rounded p-1 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-700 dark:hover:text-red-600">
+                    <button type="button" onClick={onRemove} aria-label={t("removeTurn")} className="rounded p-1 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-700 dark:hover:text-red-400">
                         <Trash2 size={16} />
                     </button>
                 )}
@@ -143,7 +143,7 @@ export default function TurnCard({
                             )}
                         >
                             <span className="flex min-w-0 items-center gap-1 font-medium">
-                                {selected && !dead && <Crosshair size={12} className="shrink-0 text-primary-600" />}
+                                {selected && !dead && <Crosshair size={12} className="shrink-0 text-primary-700 dark:text-primary-400" />}
                                 {e.spec.face && <AtlasImg src={e.spec.face} size={20} />}
                                 <span className="truncate">{e.spec.name}</span>
                             </span>
@@ -178,7 +178,7 @@ export default function TurnCard({
                                 className={cn("relative shrink-0 rounded", targeted ? "ring-2 ring-primary-500" : "hover:ring-2 hover:ring-primary-300")}
                             >
                                 <AtlasImg src={u.face} alt={u.name} size={36} />
-                                {targeted && <Crosshair size={14} className="absolute -right-1 -top-1 rounded-full bg-white text-primary-600 dark:bg-neutral-800" />}
+                                {targeted && <Crosshair size={14} className="absolute -right-1 -top-1 rounded-full bg-white text-primary-700 dark:text-primary-400 dark:bg-neutral-800" />}
                             </button>
                             <span className="w-16 text-xs tabular-nums text-neutral-600 dark:text-neutral-300">NP {npPercent(afterSkills.party[p]?.np ?? 0)}%</span>
                             <div className="flex gap-1">{u.skills.map((s, k) => skillBtn({ kind: "skill", unit: slot, skill: k }, s))}</div>
@@ -254,7 +254,7 @@ export default function TurnCard({
                                 {a.ally !== undefined && ` → ${slotName(a.ally)}`}
                                 {a.swap && ` ${slotName(a.swap.out)} ⇄ ${slotName(a.swap.in)}`}
                             </span>
-                            <button type="button" aria-label={t("remove")} onClick={() => onChange({ ...plan, skills: plan.skills.filter((_, j) => j !== i) })} className="text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-600">
+                            <button type="button" aria-label={t("remove")} onClick={() => onChange({ ...plan, skills: plan.skills.filter((_, j) => j !== i) })} className="text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400">
                                 <X size={12} />
                             </button>
                         </span>

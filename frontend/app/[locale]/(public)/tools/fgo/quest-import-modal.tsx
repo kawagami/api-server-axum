@@ -170,7 +170,7 @@ export default function QuestImportModal({
             <div className="min-h-40 overflow-y-auto">
                 {busy || (!error && !war && !(tab === "future" ? future : wars)) ? (
                     <div className="flex justify-center py-10">
-                        <Loader2 className="animate-spin text-primary-600" aria-label={t("loading")} />
+                        <Loader2 className="animate-spin text-primary-700 dark:text-primary-400" aria-label={t("loading")} />
                     </div>
                 ) : war ? (
                     quests.length === 0 ? (

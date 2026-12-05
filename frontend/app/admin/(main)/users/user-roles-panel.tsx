@@ -46,7 +46,7 @@ export default function UserRolesPanel({ userId, userName, initialRoles, allRole
                 onClick={() => setExpanded(prev => !prev)}
                 aria-expanded={expanded}
                 aria-label={`${userName} 的角色：${assignedNames || '無'}（點擊${expanded ? '收合' : '編輯'}）`}
-                className="flex items-center gap-1 py-1.5 text-left text-sm text-primary-600 dark:text-primary-400 hover:underline"
+                className="flex items-center gap-1 py-1.5 text-left text-sm text-primary-700 dark:text-primary-400 hover:underline"
             >
                 {expanded ? <ChevronDown size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
                 {assignedNames || '無角色'}

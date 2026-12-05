@@ -40,7 +40,7 @@ export default function DayCard({ className, day, onEdit, onSaveNote }: Props) {
                 if (entries.length === 0) return null;
                 return (
                     <div key={meal} className="flex flex-col gap-1">
-                        <h4 className="text-xs font-semibold text-primary-600 dark:text-primary-400">{t(`meals.${meal}`)}</h4>
+                        <h4 className="text-xs font-semibold text-primary-700 dark:text-primary-400">{t(`meals.${meal}`)}</h4>
                         <ul className="flex flex-col">
                             {entries.map(e => (
                                 <li key={e.id}>
@@ -115,7 +115,7 @@ function DayNote({ note, onSave }: { note: string | null; onSave: (note: string)
             <button
                 type="button"
                 onClick={() => { setDraft(note ?? ""); setEditing(true); }}
-                className="flex items-start gap-2 text-left text-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 border-t dark:border-neutral-700 pt-2 transition-colors"
+                className="flex items-start gap-2 text-left text-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-400 border-t dark:border-neutral-700 pt-2 transition-colors"
             >
                 <NotebookPen size={14} className="mt-0.5 shrink-0" aria-hidden />
                 {note ? (

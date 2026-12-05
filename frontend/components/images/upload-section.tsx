@@ -60,7 +60,7 @@ const UploadSection = ({
             >
                 <UploadCloud className="w-8 h-8 text-primary-500" />
                 <p className="text-sm text-neutral-600 dark:text-neutral-300">
-                    <span className="font-semibold text-primary-600 dark:text-primary-400">點選選擇</span> 或將圖片拖放到這裡
+                    <span className="font-semibold text-primary-700 dark:text-primary-400">點選選擇</span> 或將圖片拖放到這裡
                 </p>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400">支援多張，上傳前會自動壓縮轉檔</p>
             </div>
@@ -95,8 +95,8 @@ const UploadSection = ({
                 </div>
             )}
 
-            {uploadError && <p className="text-red-500 text-sm text-center mt-4">{uploadError}</p>}
-            {uploadNotice && <p className="text-amber-600 dark:text-amber-400 text-sm text-center mt-2">{uploadNotice}</p>}
+            {uploadError && <p className="text-red-600 dark:text-red-400 text-sm text-center mt-4">{uploadError}</p>}
+            {uploadNotice && <p className="text-amber-700 dark:text-amber-400 text-sm text-center mt-2">{uploadNotice}</p>}
 
             <div className="flex justify-center mt-4">
                 <button

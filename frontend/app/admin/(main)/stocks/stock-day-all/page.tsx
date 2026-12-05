@@ -37,7 +37,7 @@ function clampInt(raw: string | undefined, fallback: number, min: number, max = 
 function changeClass(value: number | string | null | undefined) {
     const n = Number(value);
     if (value == null || Number.isNaN(n) || n === 0) return "";
-    return n > 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400";
+    return n > 0 ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400";
 }
 
 function pageHref(trade_date: string, stock_code: string, perPage: number, page: number) {

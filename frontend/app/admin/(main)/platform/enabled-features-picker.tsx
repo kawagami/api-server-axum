@@ -100,7 +100,7 @@ export default function EnabledFeaturesPicker({ initialValue }: { initialValue: 
                                     }`}
                             >
                                 {on
-                                    ? <Power size={14} className="text-primary-600 dark:text-primary-400 shrink-0" />
+                                    ? <Power size={14} className="text-primary-700 dark:text-primary-400 shrink-0" />
                                     : <PowerOff size={14} className="shrink-0" />}
                                 <span className="flex-1 min-w-0 truncate">
                                     {label}

@@ -157,7 +157,7 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
         <button
             type="button"
             onClick={onClick}
-            className="self-start flex items-center gap-1 px-3 py-1.5 text-sm rounded-sm text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
+            className="self-start flex items-center gap-1 px-3 py-1.5 text-sm rounded-sm text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
         >
             <Plus size={16} />
             {label}

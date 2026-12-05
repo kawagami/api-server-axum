@@ -106,7 +106,7 @@ export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
                 </div>
             </div>
 
-            {error && <p className="text-red-500 text-sm">{error}</p>}
+            {error && <p className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
 
             <div className="flex gap-2 justify-end">
                 <button

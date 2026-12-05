@@ -127,12 +127,12 @@ export default function WebauthnSettings({ initialRpId, initialRpOrigin }: Props
                     <span className="text-xs text-neutral-500 dark:text-neutral-400">有未儲存的變更</span>
                 )}
                 {success && !dirty && (
-                    <span className="text-xs text-green-600 dark:text-green-400">已儲存，即時生效</span>
+                    <span className="text-xs text-green-700 dark:text-green-400">已儲存，即時生效</span>
                 )}
             </div>
 
             {error && <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
-            <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
                 ⚠️ 已有使用者建立 passkey 後，RP ID 不可再改——改了所有既有 passkey 立即作廢（密碼登入不受影響）。
             </p>
             <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">

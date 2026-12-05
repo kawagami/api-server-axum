@@ -191,7 +191,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                 </span>
                                             </div>
                                         ) : t.status === "completed" ? (
-                                            <span className="text-sm text-green-600 dark:text-green-400">100%</span>
+                                            <span className="text-sm text-green-700 dark:text-green-400">100%</span>
                                         ) : t.status === "failed" ? (
                                             <span className="block text-xs text-red-600 dark:text-red-400 truncate max-w-44" title={t.error ?? undefined}>
                                                 {t.error ?? "失敗"}
@@ -233,7 +233,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                 <button
                                                     onClick={() => handleDownload(t)}
                                                     disabled={downloadingKey !== null}
-                                                    className="p-2 rounded-sm text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors disabled:opacity-50"
+                                                    className="p-2 rounded-sm text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors disabled:opacity-50"
                                                     title="下載"
                                                     aria-label={`下載「${displayName(t)}」`}
                                                 >
@@ -261,7 +261,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                     aria-label={`複製下載連結「${displayName(t)}」`}
                                                 >
                                                     {copiedKey === `${t.id}:${t.files?.[0]?.index ?? 0}`
-                                                        ? <Check className="w-4 h-4 text-green-500" />
+                                                        ? <Check className="w-4 h-4 text-green-700 dark:text-green-400" />
                                                         : <Copy className="w-4 h-4" />}
                                                 </button>
                                             )}
@@ -269,7 +269,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                 <button
                                                     onClick={() => handleRetry(t)}
                                                     disabled={isBusy}
-                                                    className="p-2 rounded-sm text-yellow-600 dark:text-yellow-400 hover:bg-yellow-50 dark:hover:bg-yellow-900/30 transition-colors disabled:opacity-50"
+                                                    className="p-2 rounded-sm text-yellow-700 dark:text-yellow-400 hover:bg-yellow-50 dark:hover:bg-yellow-900/30 transition-colors disabled:opacity-50"
                                                     title={`重試${t.error ? `（${t.error}）` : ""}`}
                                                 >
                                                     {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
@@ -278,7 +278,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                             <button
                                                 onClick={() => setDeleteTarget(t)}
                                                 disabled={isBusy}
-                                                className="p-2 rounded-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
+                                                className="p-2 rounded-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
                                                 title="刪除"
                                                 aria-label={`刪除「${displayName(t)}」`}
                                             >

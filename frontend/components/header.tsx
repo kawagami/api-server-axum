@@ -21,9 +21,9 @@ interface HeaderProps {
     enabledFeatures: string[] | null
 }
 
-const navLinkClass = "block px-4 rounded-sm hover:text-primary-600 dark:hover:text-primary-300 hover:underline underline-offset-4 whitespace-nowrap";
+const navLinkClass = "block px-4 rounded-sm hover:text-primary-700 dark:hover:text-primary-300 hover:underline underline-offset-4 whitespace-nowrap";
 const navTriggerClass = navLinkClass.replace('block', 'inline-flex items-center gap-1');
-const activeNavClass = "text-primary-600 dark:text-primary-300 font-medium";
+const activeNavClass = "text-primary-700 dark:text-primary-300 font-medium";
 const dropdownItemClass = "flex items-center gap-2 px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700";
 const mobileItemClass = "px-4 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800";
 
@@ -207,7 +207,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                             onMouseLeave={() => setIsMemberOpen(false)}
                         >
                             <button
-                                className="flex items-center gap-1 px-4 rounded-sm hover:text-primary-600 dark:hover:text-primary-300"
+                                className="flex items-center gap-1 px-4 rounded-sm hover:text-primary-700 dark:hover:text-primary-300"
                                 aria-label={t('openMemberMenu')}
                                 aria-expanded={isMemberOpen}
                                 onClick={() => setIsMemberOpen(o => !o)}
@@ -223,7 +223,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                                     </Link>
                                 ))}
                                 <form action={logout}>
-                                    <button type="submit" tabIndex={isMemberOpen ? 0 : -1} className={`w-full ${dropdownItemClass} text-sm text-red-500 dark:text-red-400`}>
+                                    <button type="submit" tabIndex={isMemberOpen ? 0 : -1} className={`w-full ${dropdownItemClass} text-sm text-red-600 dark:text-red-400`}>
                                         {t('logout')}
                                     </button>
                                 </form>
@@ -328,7 +328,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                                     </Link>
                                 ))}
                                 <form action={logout}>
-                                    <button type="submit" className={`w-full ${mobileItemClass} flex items-center gap-2 text-sm text-red-500 dark:text-red-400`}>
+                                    <button type="submit" className={`w-full ${mobileItemClass} flex items-center gap-2 text-sm text-red-600 dark:text-red-400`}>
                                         {t('logout')}
                                     </button>
                                 </form>

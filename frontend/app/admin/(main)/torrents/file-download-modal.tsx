@@ -77,7 +77,7 @@ export default function FileDownloadModal({ torrent, downloadingKey, copiedKey, 
                                 title="複製下載連結"
                             >
                                 {copiedKey === key
-                                    ? <Check className="w-4 h-4 text-green-500" />
+                                    ? <Check className="w-4 h-4 text-green-700 dark:text-green-400" />
                                     : <Copy className="w-4 h-4" />}
                                 <span className="hidden sm:inline">複製</span>
                             </button>

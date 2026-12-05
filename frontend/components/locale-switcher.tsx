@@ -30,8 +30,8 @@ export default function LocaleSwitcher() {
                         lang={l}
                         aria-current={locale === l ? 'true' : undefined}
                         className={`rounded-sm px-1.5 py-2 ${locale === l
-                            ? 'font-bold text-primary-500 dark:text-primary-400'
-                            : 'hover:text-primary-400 text-neutral-500 dark:text-neutral-400'
+                            ? 'font-bold text-primary-700 dark:text-primary-400'
+                            : 'text-neutral-600 hover:text-primary-700 dark:text-neutral-400 dark:hover:text-primary-400'
                         }`}
                     >
                         {LOCALE_LABELS[l]}

@@ -129,7 +129,7 @@ function SidebarContent({ groups, pathname, onNavigate }: { groups: AdminNavGrou
                                 aria-controls={panelId}
                                 className={`w-full flex items-center justify-between px-4 py-2 text-sm font-semibold rounded-lg transition-colors
                                     ${hasActive
-                                        ? "text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30"
+                                        ? "text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30"
                                         : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                                     }`}
                             >
@@ -159,7 +159,7 @@ function SidebarContent({ groups, pathname, onNavigate }: { groups: AdminNavGrou
                                                         aria-current={isActive ? "page" : undefined}
                                                         className={`block px-4 py-1.5 text-sm rounded-lg transition-colors
                                                             ${isActive
-                                                                ? "text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/50 font-medium"
+                                                                ? "text-primary-700 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/50 font-medium"
                                                                 : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                                                             }`}
                                                     >
@@ -221,7 +221,7 @@ export default function AdminSidebar({
                 <div className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-700">
                     <Link
                         href="/admin"
-                        className="font-semibold text-neutral-800 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                        className="font-semibold text-neutral-800 dark:text-white hover:text-primary-700 dark:hover:text-primary-400 transition-colors"
                     >
                         後台
                     </Link>
@@ -267,7 +267,7 @@ export default function AdminSidebar({
                     <Link
                         href="/admin"
                         onClick={closeDrawer}
-                        className="font-semibold text-neutral-800 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                        className="font-semibold text-neutral-800 dark:text-white hover:text-primary-700 dark:hover:text-primary-400 transition-colors"
                     >
                         後台
                     </Link>

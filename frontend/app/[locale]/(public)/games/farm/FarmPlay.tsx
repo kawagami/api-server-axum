@@ -108,7 +108,7 @@ export function FarmPlay({ farm }: { farm: UseFarmRoom }) {
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/80 p-4 backdrop-blur-xs">
                     <div className="flex w-full max-w-md flex-col gap-3 rounded-lg bg-white p-5 dark:bg-neutral-800">
                         <h2 className="flex items-center justify-center gap-2 text-2xl font-bold text-neutral-800 dark:text-neutral-100">
-                            <Trophy className="h-6 w-6 text-amber-500" />{t('gameOverTitle')}
+                            <Trophy className="h-6 w-6 text-amber-700 dark:text-amber-400" />{t('gameOverTitle')}
                         </h2>
                         <ul className="flex flex-col gap-1 text-sm">
                             {gameOver.scores

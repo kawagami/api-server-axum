@@ -90,7 +90,7 @@ export default function StockHistoryTable({ entry, period, onClose }: Props) {
                     </div>
                     <div>
                         <p className="text-neutral-500 dark:text-neutral-400">{t('pnl')}</p>
-                        <p className={`font-semibold ${totalPnl >= 0 ? 'text-red-500' : 'text-green-500'}`}>
+                        <p className={`font-semibold ${totalPnl >= 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
                             {totalPnl >= 0 ? '+' : ''}{totalPnl.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                             <span className="text-xs ml-1">
                                 ({totalPnlPct! >= 0 ? '+' : ''}{totalPnlPct!.toFixed(2)}%)
@@ -105,7 +105,7 @@ export default function StockHistoryTable({ entry, period, onClose }: Props) {
                 {loading ? (
                     <p className="text-center py-8 text-neutral-500 dark:text-neutral-400">{t('loading')}</p>
                 ) : error ? (
-                    <p className="text-center py-8 text-red-500">{t('errorLoad')}</p>
+                    <p className="text-center py-8 text-red-600 dark:text-red-400">{t('errorLoad')}</p>
                 ) : rows.length === 0 ? (
                     <p className="text-center py-8 text-neutral-500 dark:text-neutral-400">{t('noHistory')}</p>
                 ) : (
@@ -124,13 +124,13 @@ export default function StockHistoryTable({ entry, period, onClose }: Props) {
                                     <tr key={r.date} className="border-b dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-700/50">
                                         <td className="px-4 py-2">{r.date}</td>
                                         <td className="px-4 py-2 text-right">{r.close.toFixed(2)}</td>
-                                        <td className={`px-4 py-2 text-right ${chg > 0 ? 'text-red-500' : chg < 0 ? 'text-green-500' : ''}`}>
+                                        <td className={`px-4 py-2 text-right ${chg > 0 ? 'text-red-600 dark:text-red-400' : chg < 0 ? 'text-green-700 dark:text-green-400' : ''}`}>
                                             {chg > 0 ? '+' : ''}{chg.toFixed(2)}
                                         </td>
-                                        <td className={`px-4 py-2 text-right font-medium ${r.pnl >= 0 ? 'text-red-500' : 'text-green-500'}`}>
+                                        <td className={`px-4 py-2 text-right font-medium ${r.pnl >= 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
                                             {r.pnl >= 0 ? '+' : ''}{r.pnl.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                         </td>
-                                        <td className={`px-4 py-2 text-right ${r.pnl_pct >= 0 ? 'text-red-500' : 'text-green-500'}`}>
+                                        <td className={`px-4 py-2 text-right ${r.pnl_pct >= 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
                                             {r.pnl_pct >= 0 ? '+' : ''}{r.pnl_pct.toFixed(2)}%
                                         </td>
                                     </tr>

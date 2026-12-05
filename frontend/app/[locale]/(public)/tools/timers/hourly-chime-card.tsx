@@ -108,7 +108,7 @@ export default function HourlyChimeCard() {
                     {enabled ? t('on') : t('off')}
                 </button>
 
-                <div className="bg-neutral-100 dark:bg-neutral-700 rounded-lg p-4 flex flex-col gap-2 text-sm text-neutral-600 dark:text-neutral-400 md:min-w-56">
+                <div className="bg-neutral-100 dark:bg-neutral-700 rounded-lg p-4 flex flex-col gap-2 text-sm text-neutral-600 dark:text-neutral-300 md:min-w-56">
                     <div className="flex justify-between gap-4">
                         <span>{t('nextChime')}</span>
                         <span className="font-mono font-semibold text-neutral-800 dark:text-neutral-200">{timeLeft || '--:--'}</span>

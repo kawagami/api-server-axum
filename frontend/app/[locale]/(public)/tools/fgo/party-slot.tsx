@@ -77,7 +77,7 @@ export default function PartySlot({
             <button
                 type="button"
                 onClick={onPickServant}
-                className={cn(card, "min-h-32 items-center justify-center text-neutral-500 dark:text-neutral-400 transition-colors hover:text-primary-600 dark:hover:text-primary-400")}
+                className={cn(card, "min-h-32 items-center justify-center text-neutral-500 dark:text-neutral-400 transition-colors hover:text-primary-700 dark:hover:text-primary-400")}
             >
                 <Plus size={28} />
                 <span className="text-sm">{t("pickServant")}</span>
@@ -89,7 +89,7 @@ export default function PartySlot({
     if (!servant) {
         return (
             <div className={cn(card, "min-h-32 items-center justify-center")}>
-                <Loader2 className="animate-spin text-primary-600" aria-label={t("loading")} />
+                <Loader2 className="animate-spin text-primary-700 dark:text-primary-400" aria-label={t("loading")} />
             </div>
         );
     }

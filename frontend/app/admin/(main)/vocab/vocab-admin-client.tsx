@@ -171,19 +171,19 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
                                             <AdminTd className="whitespace-nowrap text-xs">{w.part_of_speech}</AdminTd>
                                             <AdminTd className="whitespace-nowrap text-center">{w.difficulty}</AdminTd>
                                             <AdminTd className="whitespace-nowrap text-xs">
-                                                <span className="text-red-500">✗{w.wrong_total}</span>
-                                                <span className="ml-1 text-green-600 dark:text-green-400">✓{w.correct_total}</span>
+                                                <span className="text-red-600 dark:text-red-400">✗{w.wrong_total}</span>
+                                                <span className="ml-1 text-green-700 dark:text-green-400">✓{w.correct_total}</span>
                                             </AdminTd>
                                             <AdminTd className="whitespace-nowrap text-xs">
                                                 {w.enabled
-                                                    ? <span className="text-green-600 dark:text-green-400">上架</span>
+                                                    ? <span className="text-green-700 dark:text-green-400">上架</span>
                                                     : <span className="text-neutral-500 dark:text-neutral-400">下架</span>}
                                             </AdminTd>
                                             {canUpdate && (
                                                 <AdminTd className="whitespace-nowrap">
                                                     <div className="flex items-center gap-2">
                                                         <button onClick={() => setEditing(w)}
-                                                            className="p-2 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                                                            className="p-2 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                                                             title="編輯" aria-label={`編輯 ${w.word}`}>
                                                             <Pencil size={15} />
                                                         </button>
@@ -332,7 +332,7 @@ function EditModal({ word, onClose, onSaved }: {
                     上架
                 </label>
             </div>
-            {error && <p className="text-sm text-red-500">{error}</p>}
+            {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
             <div className="flex justify-end gap-2 pt-1">
                 <button onClick={onClose} disabled={saving}
                     className="px-4 py-1.5 text-sm rounded-sm bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors">

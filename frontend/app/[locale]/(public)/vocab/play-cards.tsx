@@ -8,7 +8,7 @@ import { cjkPunct } from "@/libs/cjk-punct";
 
 /** 連對分級:5 / 10 / 20 連各換一次火焰樣式 */
 const COMBO_TIER = [
-    "text-primary-600 dark:text-primary-400",
+    "text-primary-700 dark:text-primary-400",
     "text-orange-500 scale-110",
     "text-orange-500 scale-125 drop-shadow-[0_0_6px_rgba(249,115,22,0.7)]",
     "text-red-500 scale-125 drop-shadow-[0_0_10px_rgba(239,68,68,0.8)] animate-pulse",
@@ -35,7 +35,7 @@ export function PlayHeader({ mode, lives, combo, runExp, number, remaining, time
                 )}
                 {hasTimer(mode) && (
                     // aria-live 刻意不開:每秒播報剩餘時間對讀屏是噪音
-                    <span className={`flex items-center gap-1 font-mono font-semibold text-sm ${remaining <= 30 ? "text-red-500" : "text-neutral-600 dark:text-neutral-300"}`}>
+                    <span className={`flex items-center gap-1 font-mono font-semibold text-sm ${remaining <= 30 ? "text-red-600 dark:text-red-400" : "text-neutral-600 dark:text-neutral-300"}`}>
                         <Clock size={16} aria-hidden />
                         <span className="sr-only">{t("timeRemainingLabel")}</span>
                         {fmtTime(remaining)}
@@ -70,7 +70,7 @@ export function ReviewHeader({ number, total, t }: { number: number; total: numb
     return (
         <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1 text-primary-600 dark:text-primary-400 font-semibold text-sm">
+                <span className="flex items-center gap-1 text-primary-700 dark:text-primary-400 font-semibold text-sm">
                     <BookOpenCheck size={16} aria-hidden />{t("reviewMode")}
                 </span>
                 <span className="text-sm font-medium text-neutral-500 dark:text-neutral-400">{number} / {total}</span>
@@ -98,7 +98,7 @@ function DifficultyDots({ difficulty, t }: { difficulty: number; t: T }) {
 function FeedbackBanner({ feedback, t }: { feedback: Feedback; t: T }) {
     return (
         <div role="status" aria-live="polite"
-            className={`text-center font-semibold ${feedback.correct ? "text-green-600 dark:text-green-400" : "text-red-500"}`}>
+            className={`text-center font-semibold ${feedback.correct ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
             {feedback.correct
                 ? <>{t("correct")}{feedback.gainedExp > 0 && <span className="ml-1">+{feedback.gainedExp} EXP</span>}</>
                 : t("wrong")}
@@ -248,7 +248,7 @@ function LetterSlots({ value, length, hint, onClick }: { value: string; length: 
                 const cursor = i === chars.length;
                 return (
                     <span key={i} className={`flex h-9 w-7 items-center justify-center rounded-md border-2 font-mono text-lg font-semibold sm:h-10 sm:w-8 ${over
-                        ? "border-red-400 text-red-500"
+                        ? "border-red-400 text-red-600 dark:text-red-400"
                         : cursor ? "border-primary-500" : ch ? "border-neutral-400 dark:border-neutral-500" : "border-neutral-200 dark:border-neutral-600"}`}>
                         {ch ?? (i === 0 && hint ? <span className="text-neutral-300 dark:text-neutral-600">{hint}</span> : "")}
                     </span>

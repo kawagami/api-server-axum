@@ -68,7 +68,7 @@ export default function AdminBreadcrumb({ className = "" }: { className?: string
                         {crumb.href && !isLast ? (
                             <Link
                                 href={crumb.href}
-                                className="text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                                className="text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-400 transition-colors"
                             >
                                 {crumb.label}
                             </Link>

@@ -32,7 +32,7 @@ function SummaryCard({ label, value, sub, colored, positive }: {
     return (
         <div className="bg-white dark:bg-neutral-800 rounded-xl px-4 py-3 shadow-sm border dark:border-neutral-700">
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-1">{label}</p>
-            <p className={`font-semibold text-lg ${colored ? (positive ? 'text-red-500' : 'text-green-500') : ''}`}>
+            <p className={`font-semibold text-lg ${colored ? (positive ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400') : ''}`}>
                 {value}
                 {sub && <span className="font-normal text-xs ml-1">{sub}</span>}
             </p>
@@ -229,13 +229,13 @@ export default function PortfolioClient({ initialEntries }: Props) {
                                                     const c = entry.changes[period];
                                                     if (!c) return null;
                                                     return (
-                                                        <span className={`text-xs ${c.change >= 0 ? 'text-red-500' : 'text-green-500'}`}>
+                                                        <span className={`text-xs ${c.change >= 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
                                                             {t(`period.${period}`)} {c.change >= 0 ? '+' : ''}{c.change.toFixed(2)}
                                                             <span className="ml-1">({signedPct(c.change_pct)})</span>
                                                         </span>
                                                     );
                                                 })()}
-                                                <span className={`font-semibold ${entry.pnl! >= 0 ? 'text-red-500' : 'text-green-500'}`}>
+                                                <span className={`font-semibold ${entry.pnl! >= 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
                                                     {entry.pnl! >= 0 ? '+' : ''}{entry.pnl!.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                                     <span className="font-normal ml-1 text-xs">
                                                         ({entry.pnl_pct! >= 0 ? '+' : ''}{entry.pnl_pct!.toFixed(2)}%)
@@ -271,7 +271,7 @@ export default function PortfolioClient({ initialEntries }: Props) {
                                         disabled={mutating}
                                         title={armedDelete === entry.id ? t('deleteConfirm') : t('deleteEntry')}
                                         aria-label={armedDelete === entry.id ? t('deleteConfirm') : t('deleteEntry')}
-                                        className={`flex items-center gap-1 p-2 rounded-sm disabled:opacity-50 ${armedDelete === entry.id ? 'bg-red-500 text-white text-xs' : 'hover:bg-neutral-100 dark:hover:bg-neutral-700 text-red-500'}`}
+                                        className={`flex items-center gap-1 p-2 rounded-sm disabled:opacity-50 ${armedDelete === entry.id ? 'bg-red-500 text-white text-xs' : 'hover:bg-neutral-100 dark:hover:bg-neutral-700 text-red-600 dark:text-red-400'}`}
                                     >
                                         <Trash2 size={16} />
                                         {armedDelete === entry.id && t('deleteConfirm')}

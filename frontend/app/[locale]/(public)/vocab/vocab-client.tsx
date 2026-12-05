@@ -473,7 +473,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                     <div className="flex flex-col items-center gap-2">
                         <ErrorNote t={t} />
                         <button onClick={abort}
-                            className="text-sm text-primary-600 dark:text-primary-400 hover:underline">
+                            className="text-sm text-primary-700 dark:text-primary-400 hover:underline">
                             {t("backToMenu")}
                         </button>
                     </div>
@@ -506,7 +506,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             <div className="flex items-start justify-between gap-2">
                 <VocabHeading ja={ja} t={t} />
                 <Link href={ja ? "/vocab" : "/vocab-ja"}
-                    className="shrink-0 py-2 text-sm text-primary-600 dark:text-primary-400 hover:underline">
+                    className="shrink-0 py-2 text-sm text-primary-700 dark:text-primary-400 hover:underline">
                     {ja ? t("switchToEn") : t("switchToJa")}
                 </Link>
             </div>
@@ -527,7 +527,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                         onClick={() => start("review")}
                         disabled={busy || reviewDisabled}
                         title={!isMember ? t("loginToReview") : reviewableCount === 0 ? t("noReview") : undefined}
-                        className="flex flex-col items-center justify-center gap-1 px-4 py-4 rounded-lg border border-primary-500 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950 font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="flex flex-col items-center justify-center gap-1 px-4 py-4 rounded-lg border border-primary-500 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950 font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                         <span className="flex items-center gap-1"><BookOpenCheck size={18} />{t("reviewMistakes", { count: isMember ? reviewableCount : 0 })}</span>
                         <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400">{isMember ? t("reviewMode") : t("memberOnly")}</span>

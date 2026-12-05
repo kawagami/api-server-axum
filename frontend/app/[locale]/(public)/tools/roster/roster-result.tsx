@@ -111,10 +111,10 @@ export default function RosterResult({
                         <span>{t("editHint")}</span>
                         {edited && (
                             <>
-                                <span className="font-semibold text-orange-600 dark:text-orange-400">{t("edited")}</span>
+                                <span className="font-semibold text-orange-700 dark:text-orange-400">{t("edited")}</span>
                                 <button
                                     onClick={onResetEdits}
-                                    className="flex items-center gap-1 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                                    className="flex items-center gap-1 hover:text-primary-700 dark:hover:text-primary-400 transition-colors"
                                 >
                                     <RotateCcw size={13} /> {t("resetEdits")}
                                 </button>

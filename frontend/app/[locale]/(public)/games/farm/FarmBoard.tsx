@@ -96,7 +96,7 @@ export function PlayerPanel({
                 <span className="flex min-w-0 items-center gap-1.5 font-semibold text-neutral-800 dark:text-neutral-100">
                     <span className={cn('h-3 w-3 flex-none rounded-full', color.dot)} />
                     <span className="truncate">{name}</span>
-                    {isMe && <span className="text-xs text-primary-600 dark:text-primary-400">（{t('youTag')}）</span>}
+                    {isMe && <span className="text-xs text-primary-700 dark:text-primary-400">（{t('youTag')}）</span>}
                     {isCurrent && <span className={cn('rounded-full px-1.5 text-[11px] font-medium', color.text)}>▶ {t('currentTag')}</span>}
                 </span>
                 <span className="flex items-center gap-2">

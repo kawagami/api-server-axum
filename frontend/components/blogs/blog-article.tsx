@@ -51,7 +51,7 @@ export default async function BlogArticle({ markdown, images, comments, createdA
                                 <Link
                                     key={tag}
                                     href={{ pathname: '/blogs', query: { tag } }}
-                                    className="rounded-sm bg-primary-100 px-2.5 py-1 text-xs font-semibold text-primary-600 hover:bg-primary-200 dark:bg-primary-900 dark:text-primary-300 dark:hover:bg-primary-800"
+                                    className="rounded-sm bg-primary-100 px-2.5 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-200 dark:bg-primary-900 dark:text-primary-300 dark:hover:bg-primary-800"
                                 >
                                     {tag}
                                 </Link>
@@ -78,7 +78,7 @@ export default async function BlogArticle({ markdown, images, comments, createdA
                                     <li key={i} style={{ paddingLeft: `${(h.level - 2) * 0.75 + 0.75}rem` }}>
                                         <a
                                             href={`#${h.slug}`}
-                                            className="block text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                                            className="block text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-400 transition-colors"
                                         >
                                             {h.text}
                                         </a>

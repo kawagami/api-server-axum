@@ -55,7 +55,7 @@ export default async function ProfilePage() {
                             className="w-20 h-20 rounded-full object-cover"
                         />
                     ) : (
-                        <div className="w-20 h-20 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-2xl font-bold text-primary-600 dark:text-primary-300">
+                        <div className="w-20 h-20 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-2xl font-bold text-primary-700 dark:text-primary-300">
                             {member.name.charAt(0).toUpperCase()}
                         </div>
                     )}
@@ -72,7 +72,7 @@ export default async function ProfilePage() {
                         <span className="text-sm text-neutral-500 dark:text-neutral-400">{t("memberLevel")}</span>
                         <Link
                             href="/vocab"
-                            className="flex items-center gap-1 text-sm font-semibold text-primary-600 dark:text-primary-400 hover:underline"
+                            className="flex items-center gap-1 text-sm font-semibold text-primary-700 dark:text-primary-400 hover:underline"
                         >
                             <GraduationCap size={16} />
                             Lv.{vocabMe.level}

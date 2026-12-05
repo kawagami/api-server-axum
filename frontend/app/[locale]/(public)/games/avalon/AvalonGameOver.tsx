@@ -49,7 +49,7 @@ export function AvalonGameOver({ gameOver, isGood, mySeat, seatName, onBack }: {
                             <li key={r.seat} style={{ animationDelay: `${150 + i * 90}ms`, animationFillMode: 'both' }}
                                 className={`animate-fade-in flex items-center justify-between rounded-md px-2 py-1.5 odd:bg-neutral-100 dark:odd:bg-neutral-700 ${r.seat === mySeat ? 'font-bold' : ''}`}>
                                 <span>{seatName(r.seat)}{r.seat === mySeat && `（${t('youTag')}）`}</span>
-                                <span className={`flex items-center gap-1.5 ${evil ? 'text-red-600 dark:text-red-400' : 'text-primary-600 dark:text-primary-300'}`}>
+                                <span className={`flex items-center gap-1.5 ${evil ? 'text-red-600 dark:text-red-400' : 'text-primary-700 dark:text-primary-300'}`}>
                                     <Icon className="h-4 w-4" />{t(`role_${r.role}`)}
                                 </span>
                             </li>

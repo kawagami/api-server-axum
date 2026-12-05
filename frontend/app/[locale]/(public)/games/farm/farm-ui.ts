@@ -38,7 +38,7 @@ export const HOUSE_ICON: Record<string, string> = { wood: '🏡', clay: '🏠', 
 export const SEAT_COLORS = [
     { dot: 'bg-sky-500', border: 'border-sky-500', text: 'text-sky-600 dark:text-sky-400' },
     { dot: 'bg-rose-500', border: 'border-rose-500', text: 'text-rose-600 dark:text-rose-400' },
-    { dot: 'bg-amber-500', border: 'border-amber-500', text: 'text-amber-600 dark:text-amber-400' },
+    { dot: 'bg-amber-500', border: 'border-amber-500', text: 'text-amber-700 dark:text-amber-400' },
     { dot: 'bg-violet-500', border: 'border-violet-500', text: 'text-violet-600 dark:text-violet-400' },
 ] as const;
 

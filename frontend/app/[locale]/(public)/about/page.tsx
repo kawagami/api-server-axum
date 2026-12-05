@@ -99,7 +99,7 @@ export default async function About() {
                     <NextLink
                         href="https://github.com/kawagami"
                         target="_blank"
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white dark:bg-neutral-800 shadow-md text-neutral-700 dark:text-neutral-200 hover:text-primary-600 dark:hover:text-primary-400 hover:shadow-lg transition-all"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white dark:bg-neutral-800 shadow-md text-neutral-700 dark:text-neutral-200 hover:text-primary-700 dark:hover:text-primary-400 hover:shadow-lg transition-all"
                     >
                         <GithubMark className="w-5 h-5 text-neutral-900 dark:text-white" />
                         {t("github")}
@@ -107,7 +107,7 @@ export default async function About() {
                     {changelogRepo && (
                         <Link
                             href="/changelog"
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white dark:bg-neutral-800 shadow-md text-neutral-700 dark:text-neutral-200 hover:text-primary-600 dark:hover:text-primary-400 hover:shadow-lg transition-all"
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white dark:bg-neutral-800 shadow-md text-neutral-700 dark:text-neutral-200 hover:text-primary-700 dark:hover:text-primary-400 hover:shadow-lg transition-all"
                         >
                             <History className="w-5 h-5" />
                             {t("changelog")}
@@ -116,7 +116,7 @@ export default async function About() {
                     {showContact && (
                         <Link
                             href="/contact"
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white dark:bg-neutral-800 shadow-md text-neutral-700 dark:text-neutral-200 hover:text-primary-600 dark:hover:text-primary-400 hover:shadow-lg transition-all"
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white dark:bg-neutral-800 shadow-md text-neutral-700 dark:text-neutral-200 hover:text-primary-700 dark:hover:text-primary-400 hover:shadow-lg transition-all"
                         >
                             <MessageSquare className="w-5 h-5" />
                             {t("contact")}
