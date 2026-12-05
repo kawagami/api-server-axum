@@ -1,5 +1,4 @@
 import { getMember } from "@/api/members";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AdminTable, AdminTh, AdminTd } from "@/components/admin/table";
@@ -26,15 +25,17 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
             <div className="bg-white dark:bg-neutral-900 shadow-lg rounded-lg p-4 sm:p-6 space-y-4">
                 <div className="flex items-center gap-4">
                     {member.avatar_url ? (
-                        <Image
+                        // OAuth 頭像是外部網址（Google 等），next/image 的 remotePatterns 只放 media.kawa.homes，
+                        // 走 next/image 會被最佳化端點擋成 400 → 破圖（2026-12-05 巡檢）。比照前台用原生 img
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
                             src={member.avatar_url}
-                            alt={member.name}
-                            width={64}
-                            height={64}
-                            className="rounded-full"
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="size-16 shrink-0 rounded-full object-cover"
                         />
                     ) : (
-                        <div className="w-16 h-16 rounded-full bg-neutral-200 dark:bg-neutral-700 flex items-center justify-center text-neutral-500 dark:text-neutral-400 text-xl font-bold">
+                        <div className="size-16 shrink-0 rounded-full bg-neutral-200 dark:bg-neutral-700 flex items-center justify-center text-neutral-500 dark:text-neutral-400 text-xl font-bold">
                             {member.name.charAt(0).toUpperCase()}
                         </div>
                     )}

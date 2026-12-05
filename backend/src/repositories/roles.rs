@@ -1,5 +1,5 @@
 use crate::{
-    errors::AppError,
+    errors::{AppError, RequestError},
     structs::roles::{NewRole, Permission, Role, RoleWithPermissions},
 };
 use sqlx::{Pool, Postgres};
@@ -154,13 +154,20 @@ pub async fn get_ids_by_role_id(
 }
 
 pub async fn create_role(pool: &Pool<Postgres>, new_role: &NewRole) -> Result<Role, AppError> {
-    Ok(sqlx::query_as(
+    sqlx::query_as(
         "INSERT INTO roles (name, description) VALUES ($1, $2) RETURNING id, name, description",
     )
     .bind(&new_role.name)
     .bind(&new_role.description)
     .fetch_one(pool)
-    .await?)
+    .await
+    // roles.name 是 UNIQUE：重複時回 409，不要變成 500
+    .map_err(|e| match &e {
+        sqlx::Error::Database(db) if db.is_unique_violation() => {
+            RequestError::Conflict(format!("角色「{}」已存在", new_role.name)).into()
+        }
+        _ => AppError::from(e),
+    })
 }
 
 pub async fn set_role_permissions(
@@ -193,6 +200,7 @@ pub async fn set_role_permissions(
 
 /// 內建角色：不可刪除、也不可改權限組。
 /// 允許改的話，任何有 `role:update` 的人都能把自己所屬的角色補滿權限來自我提權。
+/// 前端 `components/roles/roles-manager.tsx` 有同名常數（藏刪除鈕、權限唯讀），改這裡要同步。
 const BUILT_IN_ROLES: [&str; 4] = ["guest", "member", "admin", "super_admin"];
 
 /// 這個 role 是不是內建角色；是的話回 400。供 delete_role 與 set_role_permissions 共用。
@@ -204,7 +212,7 @@ pub async fn ensure_not_built_in(pool: &Pool<Postgres>, role_id: i32) -> Result<
 
     if BUILT_IN_ROLES.contains(&name.as_str()) {
         return Err(AppError::RequestError(
-            crate::errors::RequestError::InvalidContent(format!("內建角色 {name} 不可修改")),
+            RequestError::InvalidContent(format!("內建角色 {name} 不可修改")),
         ));
     }
     Ok(())

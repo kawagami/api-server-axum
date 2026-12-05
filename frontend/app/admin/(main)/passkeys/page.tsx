@@ -12,6 +12,9 @@ import {
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd } from "@/components/admin/table";
 import PageHeader from "@/components/admin/page-header";
 import ErrorBanner from "@/components/admin/error-banner";
+import ConfirmDialog from "@/components/admin/confirm-dialog";
+import { cn } from "@/libs/cn";
+import { ADMIN_INPUT } from "@/libs/input-styles";
 import { formatDateTime } from "@/libs/admin-datetime";
 import type { PasskeyItem } from "@/types";
 
@@ -20,6 +23,8 @@ export default function PasskeysPage() {
     const [error, setError] = useState<string | null>(null);
     const [creating, setCreating] = useState(false);
     const [deletingId, setDeletingId] = useState<number | null>(null);
+    // 待確認刪除的那一把（原生 confirm() 換成後台確認框）
+    const [deleteTarget, setDeleteTarget] = useState<PasskeyItem | null>(null);
     const labelRef = useRef<HTMLInputElement>(null);
 
     const reload = useCallback(async () => {
@@ -70,7 +75,6 @@ export default function PasskeysPage() {
     };
 
     const handleDelete = async (item: PasskeyItem) => {
-        if (!confirm(`確定刪除 passkey「${item.label}」？刪除後此裝置需改用密碼登入。`)) return;
         setError(null);
         setDeletingId(item.id);
         try {
@@ -80,6 +84,7 @@ export default function PasskeysPage() {
             setError("刪除失敗，請稍後再試");
         } finally {
             setDeletingId(null);
+            setDeleteTarget(null);
         }
     };
 
@@ -95,8 +100,9 @@ export default function PasskeysPage() {
                     type="text"
                     ref={labelRef}
                     placeholder="名稱（如：工作筆電）"
+                    aria-label="新 Passkey 的名稱"
                     maxLength={64}
-                    className="flex-1 px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
+                    className={cn(ADMIN_INPUT, "flex-1")}
                 />
                 <button
                     type="button"
@@ -115,9 +121,9 @@ export default function PasskeysPage() {
             <ErrorBanner message={error} />
 
             {passkeys === null ? (
-                <div className="flex items-center gap-2 text-neutral-500"><Loader2 className="w-4 h-4 animate-spin" />載入中…</div>
+                <div className="flex items-center gap-2 text-neutral-500 dark:text-neutral-400"><Loader2 className="w-4 h-4 animate-spin" />載入中…</div>
             ) : passkeys.length === 0 ? (
-                <p className="text-sm text-neutral-500">尚未建立任何 passkey。</p>
+                <p className="text-sm text-neutral-500 dark:text-neutral-400">尚未建立任何 Passkey。</p>
             ) : (
                 <div className="overflow-x-auto">
                     <AdminTable>
@@ -138,10 +144,11 @@ export default function PasskeysPage() {
                                     <AdminTd>
                                         <button
                                             type="button"
-                                            onClick={() => handleDelete(item)}
+                                            onClick={() => setDeleteTarget(item)}
                                             disabled={deletingId === item.id}
-                                            className="text-red-500 hover:text-red-600 disabled:opacity-50"
+                                            aria-label={`刪除 Passkey ${item.label}`}
                                             title="刪除"
+                                            className="rounded-sm p-1.5 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-900/20 dark:hover:text-red-300 disabled:opacity-50 transition-colors"
                                         >
                                             {deletingId === item.id ? (
                                                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -155,6 +162,19 @@ export default function PasskeysPage() {
                         </tbody>
                     </AdminTable>
                 </div>
+            )}
+
+            {deleteTarget && (
+                <ConfirmDialog
+                    title="刪除 Passkey"
+                    confirmLabel="刪除"
+                    busy={deletingId === deleteTarget.id}
+                    onConfirm={() => handleDelete(deleteTarget)}
+                    onClose={() => setDeleteTarget(null)}
+                >
+                    確定刪除「<strong className="text-neutral-900 dark:text-neutral-100">{deleteTarget.label}</strong>」？
+                    刪除後這台裝置要改用密碼登入。
+                </ConfirmDialog>
             )}
         </div>
     );

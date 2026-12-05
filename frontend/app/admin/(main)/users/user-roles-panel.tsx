@@ -18,6 +18,7 @@ export default function UserRolesPanel({ userId, userName, initialRoles, allRole
     const [assignedIds, setAssignedIds] = useState<number[]>(initialRoles.map(r => r.id));
     const [isPending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
+    const assignedNames = allRoles.filter(r => assignedIds.includes(r.id)).map(r => r.name).join('、');
 
     function toggle(roleId: number) {
         const prev = assignedIds;
@@ -40,12 +41,15 @@ export default function UserRolesPanel({ userId, userName, initialRoles, allRole
 
     return (
         <div>
+            {/* 收合時直接列出角色名稱：以前只寫「1 role(s)」，要一列一列展開才知道誰是什麼角色 */}
             <button
                 onClick={() => setExpanded(prev => !prev)}
-                className="flex items-center gap-1 py-1.5 text-sm text-primary-600 dark:text-primary-400 hover:underline"
+                aria-expanded={expanded}
+                aria-label={`${userName} 的角色：${assignedNames || '無'}（點擊${expanded ? '收合' : '編輯'}）`}
+                className="flex items-center gap-1 py-1.5 text-left text-sm text-primary-600 dark:text-primary-400 hover:underline"
             >
-                {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                {assignedIds.length > 0 ? `${assignedIds.length} role(s)` : '無'}
+                {expanded ? <ChevronDown size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
+                {assignedNames || '無角色'}
             </button>
 
             {expanded && (
@@ -57,6 +61,7 @@ export default function UserRolesPanel({ userId, userName, initialRoles, allRole
                                 key={role.id}
                                 onClick={() => toggle(role.id)}
                                 disabled={isPending}
+                                aria-pressed={active}
                                 className={`px-2.5 py-1.5 text-xs rounded-full border transition-colors ${
                                     active
                                         ? 'bg-primary-100 border-primary-400 text-primary-700 dark:bg-primary-900 dark:border-primary-500 dark:text-primary-300'

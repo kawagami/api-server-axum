@@ -16,14 +16,19 @@ export default async function MembersPage() {
 
     return (
         <div className="w-full flex min-h-0 flex-1 flex-col gap-4">
-            <PageHeader title="會員列表" description={`共 ${total} 位會員`} />
+            {/* 後端一次最多回 200 筆（前端還沒有分頁）：超過時要講清楚只列了最新的那些，不然看起來像少人 */}
+            <PageHeader
+                title="會員列表"
+                description={members.length < total ? `共 ${total} 位會員，列出最新 ${members.length} 位` : `共 ${total} 位會員`}
+            />
+            {/* 手機版藏 ID 與 Email（點名稱進詳情頁看得到），以前 Email 被不換行的註冊時間擠成一字母一行 */}
             <AdminTableContainer stickyHead fill>
                 <AdminTable>
                     <thead>
                         <AdminHeadRow>
                             <AdminTh className="hidden sm:table-cell">ID</AdminTh>
                             <AdminTh>名稱</AdminTh>
-                            <AdminTh>Email</AdminTh>
+                            <AdminTh className="hidden sm:table-cell">Email</AdminTh>
                             <AdminTh>註冊時間</AdminTh>
                         </AdminHeadRow>
                     </thead>
@@ -39,11 +44,11 @@ export default async function MembersPage() {
                                         </Link>
                                     </AdminTd>
                                     <AdminTd>
-                                        <Link href={`/admin/members/${member.id}`} className="hover:underline">
+                                        <Link href={`/admin/members/${member.id}`} className="break-all hover:underline">
                                             {member.name}
                                         </Link>
                                     </AdminTd>
-                                    <AdminTd className="break-all">{member.email ?? '—'}</AdminTd>
+                                    <AdminTd className="hidden sm:table-cell break-all">{member.email ?? '—'}</AdminTd>
                                     <AdminTd className="text-sm whitespace-nowrap">
                                         {formatDateTime(member.created_at)}
                                     </AdminTd>

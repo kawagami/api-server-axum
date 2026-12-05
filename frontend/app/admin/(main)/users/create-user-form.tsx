@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import { UserPlus } from "lucide-react";
 import { createUser } from "./actions";
 import PendingButton from "@/components/pending-button";
+import { cn } from "@/libs/cn";
+import { ADMIN_INPUT } from "@/libs/input-styles";
 import type { Role } from "@/types";
 
 interface Props {
@@ -32,15 +34,18 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
         setRoleIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
     }
 
-    function submit() {
+    // 包成 <form>：以前三個欄位沒有 form，填完按 Enter 不會送出
+    function submit(e: React.FormEvent) {
+        e.preventDefault();
+        if (isPending || !name.trim() || !password) return;
         setError("");
         startTransition(async () => {
-            const res = await createUser({ name, email, password, role_ids: roleIds });
+            const res = await createUser({ name: name.trim(), email, password, role_ids: roleIds });
             if (res.ok) {
                 reset();
                 setOpen(false);
             } else {
-                setError(res.message ?? "建立失敗，請稍後再試");
+                setError(res.status === 409 ? "這個名稱已經有人用了，換一個再試" : (res.message ?? "建立失敗，請稍後再試"));
             }
         });
     }
@@ -49,7 +54,7 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
         return (
             <button
                 onClick={() => setOpen(true)}
-                className="mb-4 inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium bg-primary-700 hover:bg-primary-800 text-white rounded-lg transition-colors"
+                className="self-start inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium bg-primary-700 hover:bg-primary-800 text-white rounded-lg transition-colors"
             >
                 <UserPlus size={16} />
                 新增管理員
@@ -58,7 +63,7 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
     }
 
     return (
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg p-4 space-y-3">
+        <form onSubmit={submit} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg p-4 space-y-3">
             <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">新增管理員</h2>
 
             <div className="grid gap-3 sm:grid-cols-3">
@@ -67,22 +72,28 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
                     value={name}
                     onChange={e => setName(e.target.value)}
                     placeholder="名稱（登入帳號）"
-                    className="px-3 py-2 text-sm border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
+                    aria-label="名稱（登入帳號）"
+                    autoComplete="off"
+                    autoFocus
+                    maxLength={255}
+                    className={cn(ADMIN_INPUT, "text-sm")}
                 />
                 <input
                     type="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     placeholder="Email（選填）"
-                    className="px-3 py-2 text-sm border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
+                    aria-label="Email（選填）"
+                    className={cn(ADMIN_INPUT, "text-sm")}
                 />
                 <input
                     type="password"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     placeholder="密碼"
+                    aria-label="密碼"
                     autoComplete="new-password"
-                    className="px-3 py-2 text-sm border border-neutral-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
+                    className={cn(ADMIN_INPUT, "text-sm")}
                 />
             </div>
 
@@ -96,6 +107,7 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
                                 key={role.id}
                                 type="button"
                                 onClick={() => toggleRole(role.id)}
+                                aria-pressed={active}
                                 className={`px-2.5 py-1.5 text-xs rounded-full border transition-colors ${
                                     active
                                         ? "bg-primary-100 border-primary-400 text-primary-700 dark:bg-primary-900 dark:border-primary-500 dark:text-primary-300"
@@ -109,19 +121,20 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
                 </div>
             </div>
 
-            {error && <p className="text-xs text-red-500">{error}</p>}
+            {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
             <div className="flex gap-2">
                 <PendingButton
-                    onClick={submit}
+                    type="submit"
                     pending={isPending}
                     pendingLabel="建立中…"
-                    disabled={!isPending && (!name || !password)}
+                    disabled={!isPending && (!name.trim() || !password)}
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-primary-700 hover:bg-primary-800 disabled:opacity-50 text-white rounded-lg transition-colors"
                 >
                     建立
                 </PendingButton>
                 <button
+                    type="button"
                     onClick={() => {
                         reset();
                         setOpen(false);
@@ -132,6 +145,6 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
                     取消
                 </button>
             </div>
-        </div>
+        </form>
     );
 }

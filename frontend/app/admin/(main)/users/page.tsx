@@ -37,13 +37,14 @@ export default async function Users() {
         <div className="w-full flex flex-col gap-4">
             <PageHeader title="管理員" description={`共 ${usersWithRoles.length} 位管理員`} />
             <CreateUserForm allRoles={allRoles} defaultRoleIds={defaultRoleIds} />
+            {/* 手機版藏 ID 與 Email（選填欄位），把寬度留給名稱、角色與刪除鈕；以前 Email 被擠成一字母一行、刪除鈕要橫捲才看得到 */}
             <AdminTableContainer>
                 <AdminTable>
                     <thead>
                         <AdminHeadRow>
                             <AdminTh className="hidden sm:table-cell">ID</AdminTh>
                             <AdminTh>名稱</AdminTh>
-                            <AdminTh>Email</AdminTh>
+                            <AdminTh className="hidden sm:table-cell">Email</AdminTh>
                             <AdminTh>角色</AdminTh>
                             <AdminTh>操作</AdminTh>
                         </AdminHeadRow>
@@ -56,7 +57,7 @@ export default async function Users() {
                                 <AdminRow key={user.id}>
                                     <AdminTd className="text-xs hidden sm:table-cell">{user.id}</AdminTd>
                                     <AdminTd>{user.name}</AdminTd>
-                                    <AdminTd className="break-all">{user.email || "—"}</AdminTd>
+                                    <AdminTd className="hidden sm:table-cell break-all">{user.email || "—"}</AdminTd>
                                     <AdminTd>
                                         <UserRolesPanel
                                             userId={user.id}

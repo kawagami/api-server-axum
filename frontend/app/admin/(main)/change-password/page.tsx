@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 import { postChangePassword } from "@/api/auth";
 import PageHeader from "@/components/admin/page-header";
 import PendingButton from "@/components/pending-button";
@@ -53,11 +53,22 @@ export default function ChangePasswordPage() {
     return (
         <div className="w-full max-w-2xl flex flex-col gap-4">
             <PageHeader title="修改密碼" />
-            <form ref={formRef} action={formAction} className="space-y-4">
+            {/* onSubmit 手動呼叫 formAction，而不是 <form action>：action 送完 React 會自動清空欄位，
+                打錯目前密碼就得三格全部重打（2026-12-05 巡檢）。成功時由上面的 effect 自己 reset */}
+            <form
+                ref={formRef}
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    const data = new FormData(e.currentTarget);
+                    startTransition(() => formAction(data));
+                }}
+                className="space-y-4"
+            >
                 <div>
-                    <label className="block text-sm text-neutral-600 dark:text-neutral-400 mb-1">目前密碼</label>
+                    <label htmlFor="cp-currentPassword" className="block text-sm text-neutral-600 dark:text-neutral-400 mb-1">目前密碼</label>
                     <input
                         type="password"
+                        id="cp-currentPassword"
                         name="currentPassword"
                         required
                         autoComplete="current-password"
@@ -65,9 +76,10 @@ export default function ChangePasswordPage() {
                     />
                 </div>
                 <div>
-                    <label className="block text-sm text-neutral-600 dark:text-neutral-400 mb-1">新密碼</label>
+                    <label htmlFor="cp-newPassword" className="block text-sm text-neutral-600 dark:text-neutral-400 mb-1">新密碼</label>
                     <input
                         type="password"
+                        id="cp-newPassword"
                         name="newPassword"
                         required
                         autoComplete="new-password"
@@ -75,9 +87,10 @@ export default function ChangePasswordPage() {
                     />
                 </div>
                 <div>
-                    <label className="block text-sm text-neutral-600 dark:text-neutral-400 mb-1">確認新密碼</label>
+                    <label htmlFor="cp-confirmPassword" className="block text-sm text-neutral-600 dark:text-neutral-400 mb-1">確認新密碼</label>
                     <input
                         type="password"
+                        id="cp-confirmPassword"
                         name="confirmPassword"
                         required
                         autoComplete="new-password"
@@ -86,12 +99,12 @@ export default function ChangePasswordPage() {
                 </div>
 
                 {state.success && (
-                    <p className="text-sm text-green-600 dark:text-green-400">
+                    <p role="status" className="text-sm text-green-700 dark:text-green-400">
                         密碼已成功變更，即將導向登入頁，請以新密碼重新登入
                     </p>
                 )}
                 {state.error && (
-                    <p className="text-sm text-red-500">{state.error}</p>
+                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">{state.error}</p>
                 )}
 
                 <PendingButton

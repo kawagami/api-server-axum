@@ -88,7 +88,14 @@ pub async fn create_user(
     .bind(&new_user.email)
     .bind(&new_user.password)
     .fetch_one(&mut *tx)
-    .await?;
+    .await
+    // users.name 是 UNIQUE（登入帳號）：重複時以前直接 500「伺服器內部錯誤」，使用者看不出原因
+    .map_err(|e| match &e {
+        sqlx::Error::Database(db) if db.is_unique_violation() => {
+            RequestError::Conflict(format!("名稱「{}」已被使用", new_user.name)).into()
+        }
+        _ => AppError::from(e),
+    })?;
 
     if !role_ids.is_empty() {
         sqlx::query(
