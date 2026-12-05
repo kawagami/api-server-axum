@@ -51,7 +51,7 @@ function toLocalInput(iso: string | null | undefined): string {
 }
 
 export default function AuditLogsClient() {
-    const { items: logs, setItems: setLogs, hasMore, isPending, failed, load, loadMore } = usePagedList<AuditLog>();
+    const { items: logs, setItems: setLogs, total, hasMore, isPending, failed, load, loadMore } = usePagedList<AuditLog>();
     const { initial, write } = useFilterUrl(defaultFilters);
     // 條件全部可從 URL 帶入（供 /admin/metrics 選區跳轉、重新整理、貼連結）；只在首次渲染讀一次。
     // from / to 在 URL 上是 ISO，輸入框吃的是 datetime-local，兩邊各自轉換
@@ -115,12 +115,16 @@ export default function AuditLogsClient() {
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                <PageHeader title="操作紀錄" description="後台 API 的寫入與讀取紀錄，以及會員的寫入操作" />
+                {/* 筆數比照系統日誌放進 description：以前只有「載入更多」，看不出符合條件的共有幾筆 */}
+                <PageHeader
+                    title="操作紀錄"
+                    description={`後台 API 的寫入與讀取紀錄，以及會員的寫入操作・共 ${total} 筆，已載入 ${logs.length} 筆`}
+                />
 
                 {/* Filter bar */}
                 <div className="flex flex-wrap gap-2 items-end bg-neutral-50 dark:bg-neutral-800/50 rounded-lg p-3 border border-neutral-200 dark:border-neutral-700">
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs text-neutral-500 dark:text-neutral-400">身分</label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400">身分</span>
                         <select
                             value={filters.actor_type}
                             onChange={e => setFilters(f => ({ ...f, actor_type: e.target.value as AuditActorType | '' }))}
@@ -130,9 +134,9 @@ export default function AuditLogsClient() {
                             <option value="admin">管理員</option>
                             <option value="member">會員</option>
                         </select>
-                    </div>
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs text-neutral-500 dark:text-neutral-400">操作者</label>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400">操作者</span>
                         <input
                             type="text"
                             value={filters.actor}
@@ -141,9 +145,9 @@ export default function AuditLogsClient() {
                             placeholder="管理員顯示名 / member#1"
                             className={`${ADMIN_FILTER_INPUT} w-48`}
                         />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs text-neutral-500 dark:text-neutral-400">方法</label>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400">方法</span>
                         <select
                             value={filters.method}
                             onChange={e => setFilters(f => ({ ...f, method: e.target.value as HttpMethod | '' }))}
@@ -154,9 +158,9 @@ export default function AuditLogsClient() {
                                 <option key={m} value={m}>{m}</option>
                             ))}
                         </select>
-                    </div>
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs text-neutral-500 dark:text-neutral-400">路徑</label>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400">路徑</span>
                         <input
                             type="text"
                             value={filters.path}
@@ -165,25 +169,25 @@ export default function AuditLogsClient() {
                             placeholder="/images"
                             className={`${ADMIN_FILTER_INPUT} w-36`}
                         />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs text-neutral-500 dark:text-neutral-400">起始時間</label>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400">起始時間</span>
                         <input
                             type="datetime-local"
                             value={filters.from}
                             onChange={e => setFilters(f => ({ ...f, from: e.target.value }))}
                             className={ADMIN_FILTER_INPUT}
                         />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs text-neutral-500 dark:text-neutral-400">結束時間</label>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400">結束時間</span>
                         <input
                             type="datetime-local"
                             value={filters.to}
                             onChange={e => setFilters(f => ({ ...f, to: e.target.value }))}
                             className={ADMIN_FILTER_INPUT}
                         />
-                    </div>
+                    </label>
                     <div className="flex gap-2">
                         <button
                             onClick={handleSearch}
@@ -209,14 +213,14 @@ export default function AuditLogsClient() {
                         {/* table-fixed：auto layout 下路徑欄被 break 掉的字元拉到 1 字寬，
                             而 Query 的長字串不可斷、反過來把寬度全吃走，連狀態欄都被推出右邊。
                             固定配寬讓路徑吃剩餘空間，Query 截斷後靠 title 看全文。 */}
-                        <AdminTable className="text-sm table-fixed">
+                        <AdminTable className="text-sm table-fixed min-w-[48rem]">
                             <thead>
                                 <AdminHeadRow>
                                     <AdminTh className="col-datetime">時間</AdminTh>
-                                    <AdminTh className="w-[13em] hidden md:table-cell">操作者</AdminTh>
+                                    <AdminTh className="w-[13em] hidden xl:table-cell">操作者</AdminTh>
                                     <AdminTh className="col-badge">方法</AdminTh>
                                     <AdminTh>路徑</AdminTh>
-                                    <AdminTh className="w-[18em] hidden lg:table-cell">Query</AdminTh>
+                                    <AdminTh className="w-[18em] hidden 2xl:table-cell">Query</AdminTh>
                                     <AdminTh className="col-badge">狀態</AdminTh>
                                 </AdminHeadRow>
                             </thead>
@@ -231,7 +235,7 @@ export default function AuditLogsClient() {
                                             <AdminTd className="text-neutral-500 dark:text-neutral-400 text-xs whitespace-nowrap">
                                                 {formatDateTimeSeconds(log.created_at)}
                                             </AdminTd>
-                                            <AdminTd className="text-xs font-mono truncate hidden md:table-cell" title={log.actor}>
+                                            <AdminTd className="text-xs font-mono truncate hidden xl:table-cell" title={log.actor}>
                                                 {/* 會員與管理員混在同一張表，身分要一眼分得出來 */}
                                                 {log.actor_type === 'member' && (
                                                     <span className="mr-1 px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300">
@@ -250,7 +254,7 @@ export default function AuditLogsClient() {
                                             </AdminTd>
                                             <AdminTd
                                                 title={log.query ?? undefined}
-                                                className="text-neutral-500 dark:text-neutral-400 font-mono text-xs truncate hidden lg:table-cell"
+                                                className="text-neutral-500 dark:text-neutral-400 font-mono text-xs truncate hidden 2xl:table-cell"
                                             >
                                                 {log.query ?? '—'}
                                             </AdminTd>

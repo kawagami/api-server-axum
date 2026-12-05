@@ -180,10 +180,8 @@ export default function LogsClient() {
                 </div>
 
                 {/* 搜尋 message 與 fields —— 錯誤細節在 fields.self，只搜 message 找不到有用的東西 */}
-                <div className="flex flex-col gap-1 grow min-w-60">
-                    <label className="text-xs text-neutral-500 dark:text-neutral-400">
-                        關鍵字（同時比對訊息與錯誤細節）
-                    </label>
+                <label className="flex flex-col gap-1 grow min-w-60">
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400">關鍵字（同時比對訊息與錯誤細節）</span>
                     <input
                         type="text"
                         value={q}
@@ -192,7 +190,7 @@ export default function LogsClient() {
                         placeholder="例：Cannot assign requested address"
                         className={`${ADMIN_FILTER_INPUT} w-full`}
                     />
-                </div>
+                </label>
                 <button
                     onClick={handleSearch}
                     disabled={isPending}
@@ -215,17 +213,18 @@ export default function LogsClient() {
 
             <div className={`flex min-h-0 flex-1 flex-col transition-opacity ${isPending ? 'opacity-60' : ''}`}>
                 <AdminTableContainer stickyHead fill>
+                    {/* 次要欄（來源模組 xl、檔案 2xl）晚一階才出現：以前 1280 寬就同時顯示，訊息欄只剩 133px（2026-12-06 巡檢）*/}
                     {/* table-fixed（同 audit_logs / gov_tenders / messages / blogs）。auto layout 下訊息欄的 min-content
                         會被 break 掉的字元拉到 1 字寬，而來源模組／檔案的長 token 不可斷、
                         反過來把寬度全吃走 —— 最該讀的欄位變最窄。固定配寬讓訊息吃剩下全部。 */}
-                    <AdminTable className="text-sm table-fixed">
+                    <AdminTable className="text-sm table-fixed min-w-[40rem]">
                         <thead>
                             <AdminHeadRow>
                                 <AdminTh className="col-id hidden sm:table-cell">ID</AdminTh>
                                 <AdminTh className="col-badge">層級</AdminTh>
                                 <AdminTh>訊息</AdminTh>
-                                <AdminTh className="w-[14em] hidden lg:table-cell">來源模組</AdminTh>
-                                <AdminTh className="w-[17em] hidden xl:table-cell">檔案</AdminTh>
+                                <AdminTh className="w-[14em] hidden xl:table-cell">來源模組</AdminTh>
+                                <AdminTh className="w-[17em] hidden 2xl:table-cell">檔案</AdminTh>
                                 <AdminTh className="col-datetime">時間</AdminTh>
                             </AdminHeadRow>
                         </thead>

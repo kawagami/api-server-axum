@@ -24,7 +24,7 @@ interface Filters {
 const defaultFilters: Filters = { q: '', keyword: '', tender_type: '' };
 
 export default function GovTendersClient() {
-    const { items: tenders, hasMore, isPending, failed, load, loadMore } = usePagedList<GovTender>();
+    const { items: tenders, total, hasMore, isPending, failed, load, loadMore } = usePagedList<GovTender>();
     const { initial, write } = useFilterUrl(defaultFilters);
     const [filters, setFilters] = useState<Filters>(initial);
     const [types, setTypes] = useState<string[]>([]);
@@ -52,12 +52,15 @@ export default function GovTendersClient() {
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                <PageHeader title="政府標案" description="由排程每日抓取政府電子採購網，前台唯讀" />
+                <PageHeader
+                    title="政府標案"
+                    description={`共 ${total} 筆，已載入 ${tenders.length} 筆・排程每天早上 7 點依追蹤關鍵字抓取政府電子採購網，新公告會寄信通知；關鍵字在「一般設定 › 標案追蹤」修改`}
+                />
 
                 {/* Filter bar */}
                 <div className="flex flex-wrap gap-2 items-end bg-neutral-50 dark:bg-neutral-800/50 rounded-lg p-3 border border-neutral-200 dark:border-neutral-700">
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs text-neutral-500 dark:text-neutral-400">標案名稱 / 機關</label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400">標案名稱 / 機關</span>
                         <input
                             type="text"
                             value={filters.q}
@@ -66,9 +69,9 @@ export default function GovTendersClient() {
                             placeholder="弱點掃描"
                             className={`${ADMIN_FILTER_INPUT} w-48`}
                         />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs text-neutral-500 dark:text-neutral-400">類型</label>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400">類型</span>
                         <select
                             value={filters.tender_type}
                             onChange={e => setFilters(f => ({ ...f, tender_type: e.target.value }))}
@@ -79,9 +82,9 @@ export default function GovTendersClient() {
                                 <option key={t} value={t}>{t}</option>
                             ))}
                         </select>
-                    </div>
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs text-neutral-500 dark:text-neutral-400">追蹤關鍵字</label>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400">追蹤關鍵字</span>
                         <input
                             type="text"
                             value={filters.keyword}
@@ -90,7 +93,7 @@ export default function GovTendersClient() {
                             placeholder="網站"
                             className={`${ADMIN_FILTER_INPUT} w-32`}
                         />
-                    </div>
+                    </label>
                     <div className="flex gap-2">
                         <button
                             onClick={handleSearch}
@@ -116,14 +119,14 @@ export default function GovTendersClient() {
                         {/* table-fixed：原本只有標案名稱有 min-w / max-w，其餘四欄任 auto layout
                             按 min-content 分配。視窗一窄（側欄收起、瀏覽器放大）表格就被撐過容器寬度，
                             把關鍵字欄推出右邊。固定配寬讓標案名稱吃剩餘空間，其餘欄不再互搶。 */}
-                        <AdminTable className="text-sm table-fixed">
+                        <AdminTable className="text-sm table-fixed min-w-[40rem]">
                             <thead>
                                 <AdminHeadRow>
                                     <AdminTh className="col-date">公告日</AdminTh>
                                     <AdminTh className="w-[9em] hidden sm:table-cell">類型</AdminTh>
                                     <AdminTh>標案名稱</AdminTh>
                                     <AdminTh className="w-[9em]">機關</AdminTh>
-                                    <AdminTh className="w-[15em] hidden lg:table-cell">廠商</AdminTh>
+                                    <AdminTh className="w-[15em] hidden xl:table-cell">廠商</AdminTh>
                                     <AdminTh className="w-[6em]">關鍵字</AdminTh>
                                 </AdminHeadRow>
                             </thead>
@@ -161,7 +164,7 @@ export default function GovTendersClient() {
                                             <AdminTd className="text-xs">
                                                 {t.unit_name}
                                             </AdminTd>
-                                            <AdminTd className="hidden lg:table-cell text-xs">
+                                            <AdminTd className="hidden xl:table-cell text-xs">
                                                 {t.companies.length > 0 ? t.companies.join('、') : '—'}
                                             </AdminTd>
                                             <AdminTd className="text-xs text-neutral-500 dark:text-neutral-400">

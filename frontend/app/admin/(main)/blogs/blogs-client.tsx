@@ -193,7 +193,7 @@ export default function BlogsClient({
 
             <div className={`flex min-h-0 flex-1 flex-col transition-opacity ${isPending ? 'opacity-60' : ''}`}>
                 <AdminTableContainer stickyHead fill>
-                    <AdminTable className="text-sm table-fixed">
+                    <AdminTable className="text-sm table-fixed min-w-[32rem]">
                         <thead>
                             <AdminHeadRow>
                                 <AdminTh>標題</AdminTh>

@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { ADMIN_LOCALE, ADMIN_TIME_ZONE, formatTimeOfDay } from "@/libs/admin-datetime";
+import { plainSpaces } from "@/libs/intl-spaces";
 
 export interface MetricPoint {
     // ISO 時間字串（UTC），已由呼叫端排序成舊→新
@@ -35,7 +36,7 @@ const tooltipFmt = new Intl.DateTimeFormat(ADMIN_LOCALE, {
 function fmtTooltipTime(iso: string) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    return tooltipFmt.format(d);
+    return plainSpaces(tooltipFmt.format(d));
 }
 
 // 純 SVG 折線圖：仿 visitor-trend-chart，單一序列，X 軸時間、Y 軸值

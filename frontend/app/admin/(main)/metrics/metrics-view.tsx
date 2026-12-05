@@ -7,6 +7,7 @@ import type { SystemMetric } from "@/types";
 import PageHeader from "@/components/admin/page-header";
 import usePolling from "@/hooks/usePolling";
 import { ADMIN_LOCALE, ADMIN_TIME_ZONE } from "@/libs/admin-datetime";
+import { plainSpaces } from "@/libs/intl-spaces";
 import MetricsTrendChart, { type TimeRange } from "./metrics-trend-chart";
 import MetricsAuditPanel from "./metrics-audit-panel";
 
@@ -35,7 +36,8 @@ const snapshotFmt = new Intl.DateTimeFormat(ADMIN_LOCALE, {
 function fmtSnapshotTime(iso: string) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    return snapshotFmt.format(d);
+    // SSR 也會算這串：Node ICU 在日期與時間之間放 U+2009，瀏覽器放一般空格 → 不過 plainSpaces 就 #418（2026-12-06 巡檢實測）
+    return plainSpaces(snapshotFmt.format(d));
 }
 
 function SnapshotCard({
@@ -166,6 +168,7 @@ export default function MetricsView({
                                 key={h}
                                 type="button"
                                 onClick={() => onPickHours(h)}
+                                aria-pressed={h === hours}
                                 className={`px-4 py-1.5 text-sm font-medium transition-colors ${
                                     h === hours
                                         ? "bg-primary-700 text-white"
@@ -203,17 +206,18 @@ export default function MetricsView({
                                     : "")
                             }
                         />
+                        {/* 大字只放已用量，總量移到提示列：「0.77 / 1.92 GB」在四欄版面會被 GB 擠成兩行 */}
                         <SnapshotCard
                             icon={MemoryStick}
                             label="記憶體"
-                            value={`${gb(latest.mem_used_mb, 2)} / ${gb(latest.mem_total_mb, 2)} GB`}
-                            hint={`${pct((latest.mem_used_mb / Math.max(1, latest.mem_total_mb)) * 100)} 已用・backend ${latest.backend_rss_mb} MB`}
+                            value={`${gb(latest.mem_used_mb, 2)} GB`}
+                            hint={`共 ${gb(latest.mem_total_mb, 2)} GB・${pct((latest.mem_used_mb / Math.max(1, latest.mem_total_mb)) * 100)} 已用・backend ${latest.backend_rss_mb} MB`}
                         />
                         <SnapshotCard
                             icon={HardDrive}
                             label="磁碟"
-                            value={`${gb(latest.disk_used_mb)} / ${gb(latest.disk_total_mb)} GB`}
-                            hint={`${pct((latest.disk_used_mb / Math.max(1, latest.disk_total_mb)) * 100)} 已用`}
+                            value={`${gb(latest.disk_used_mb)} GB`}
+                            hint={`共 ${gb(latest.disk_total_mb)} GB・${pct((latest.disk_used_mb / Math.max(1, latest.disk_total_mb)) * 100)} 已用`}
                         />
                         <SnapshotCard
                             icon={Activity}

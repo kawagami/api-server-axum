@@ -9,6 +9,7 @@ import ErrorBanner, { LOAD_FAILED } from "@/components/admin/error-banner";
 import usePagedList from "@/hooks/usePagedList";
 import { METHOD_BADGE, httpStatusBadgeClass } from "@/libs/badge-styles";
 import { ADMIN_LOCALE, ADMIN_TIME_ZONE } from "@/libs/admin-datetime";
+import { plainSpaces } from "@/libs/intl-spaces";
 import type { AuditLog } from "@/types";
 import PendingButton from "@/components/pending-button";
 
@@ -53,7 +54,7 @@ export default function MetricsAuditPanel({
                         這段時間的後台操作紀錄
                     </h2>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
-                        {fmtRange.format(new Date(from))} – {fmtRange.format(new Date(to))}
+                        {plainSpaces(fmtRange.format(new Date(from)))} – {plainSpaces(fmtRange.format(new Date(to)))}
                         {/* 端點回 total，不必再用「已載入筆數 +」暗示可能還有 */}
                         {total > 0 && `・${total} 筆`}
                     </p>
@@ -99,7 +100,7 @@ export default function MetricsAuditPanel({
                             logs.map(log => (
                                 <AdminRow key={log.id}>
                                     <AdminTd className="text-neutral-500 dark:text-neutral-400 text-xs whitespace-nowrap tabular-nums">
-                                        {fmtRow.format(new Date(log.created_at))}
+                                        {plainSpaces(fmtRow.format(new Date(log.created_at)))}
                                     </AdminTd>
                                     <AdminTd className="text-xs font-mono hidden md:table-cell">
                                         {log.actor}

@@ -30,7 +30,7 @@ export default function LogRow({ group, expanded: isExpanded, onToggle, onTrace,
     return (
         <>
             <AdminRow tone={LEVEL_ROW_BG[log.level]}>
-                <AdminTd className="text-neutral-500 dark:text-neutral-500 font-mono align-top hidden sm:table-cell">{log.id}</AdminTd>
+                <AdminTd className="text-neutral-500 dark:text-neutral-400 font-mono align-top hidden sm:table-cell">{log.id}</AdminTd>
                 <AdminTd className="align-top">
                     <span className={`px-2 py-0.5 rounded-sm text-xs font-semibold ${LEVEL_BADGE[log.level]}`}>
                         {log.level}
@@ -69,13 +69,13 @@ export default function LogRow({ group, expanded: isExpanded, onToggle, onTrace,
                 </AdminTd>
                 <AdminTd
                     title={log.target}
-                    className="text-neutral-600 dark:text-neutral-400 font-mono text-xs align-top truncate hidden lg:table-cell"
+                    className="text-neutral-600 dark:text-neutral-400 font-mono text-xs align-top truncate hidden xl:table-cell"
                 >
                     {log.target}
                 </AdminTd>
                 <AdminTd
                     title={`${log.file}:${log.line}`}
-                    className="text-neutral-600 dark:text-neutral-400 font-mono text-xs align-top truncate hidden xl:table-cell"
+                    className="text-neutral-600 dark:text-neutral-400 font-mono text-xs align-top truncate hidden 2xl:table-cell"
                 >
                     {log.file}:{log.line}
                 </AdminTd>
@@ -104,8 +104,10 @@ export default function LogRow({ group, expanded: isExpanded, onToggle, onTrace,
                                     <code className="font-mono text-xs break-all">{log.request_id}</code>
                                     <button
                                         onClick={() => onTrace(log.request_id!)}
-                                        disabled={tracePendingId === log.request_id}
-                                        className="px-2 py-0.5 rounded-sm text-xs font-medium bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900 hover:bg-neutral-700 dark:hover:bg-neutral-300 disabled:opacity-50 transition-colors"
+                                        // 不用 disabled：按下就停用會把焦點丟到 body，抽屜關掉後焦點回不來（2026-12-06 巡檢）。
+                                        // 重複點擊由 showTrace 開頭的 tracePendingId 檢查擋掉
+                                        aria-busy={tracePendingId === log.request_id || undefined}
+                                        className="px-2 py-0.5 rounded-sm text-xs font-medium bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900 hover:bg-neutral-700 dark:hover:bg-neutral-300 aria-busy:opacity-50 transition-colors"
                                     >
                                         {tracePendingId === log.request_id ? '載入中…' : '整條軌跡'}
                                     </button>
@@ -128,7 +130,7 @@ export default function LogRow({ group, expanded: isExpanded, onToggle, onTrace,
                                     </span>
                                     {rows.map(row => (
                                         <div key={row.id} className="flex flex-wrap items-center gap-2 font-mono text-xs">
-                                            <span className="text-neutral-500 dark:text-neutral-500">#{row.id}</span>
+                                            <span className="text-neutral-500 dark:text-neutral-400">#{row.id}</span>
                                             <span className="text-neutral-500 dark:text-neutral-400">
                                                 {formatDateTimeSeconds(row.created_at)}
                                             </span>
@@ -137,8 +139,8 @@ export default function LogRow({ group, expanded: isExpanded, onToggle, onTrace,
                                                     <code className="break-all">{row.request_id}</code>
                                                     <button
                                                         onClick={() => onTrace(row.request_id!)}
-                                                        disabled={tracePendingId === row.request_id}
-                                                        className="px-1.5 py-0.5 rounded-sm font-medium bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-300 dark:hover:bg-neutral-600 disabled:opacity-50 transition-colors"
+                                                        aria-busy={tracePendingId === row.request_id || undefined}
+                                                        className="px-1.5 py-0.5 rounded-sm font-medium bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-300 dark:hover:bg-neutral-600 aria-busy:opacity-50 transition-colors"
                                                     >
                                                         {tracePendingId === row.request_id ? '載入中…' : '軌跡'}
                                                     </button>

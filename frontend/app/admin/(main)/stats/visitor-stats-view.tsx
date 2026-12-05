@@ -96,6 +96,7 @@ export default function VisitorStatsView({
                                 key={d}
                                 type="button"
                                 onClick={() => onPickDays(d)}
+                                aria-pressed={d === days}
                                 className={`px-4 py-1.5 text-sm font-medium transition-colors ${
                                     d === days
                                         ? "bg-primary-700 text-white"
