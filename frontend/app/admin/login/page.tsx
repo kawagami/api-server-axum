@@ -28,10 +28,23 @@ function upgradePromptDismissed(): boolean {
     }
 }
 
+// 後端挑戰效期（ARCHITECTURE：login/finish 失敗一律 401，挑戰 5 分鐘過期）
+const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+
+// stage：begin = 還沒碰到驗證器（例如被限流）；finish = 使用者已選好 passkey、後端驗證不過。
+// expired：finish 401 時挑戰是否已超過效期 —— 後端 401 不分原因，只能靠時間分辨「過期」與「真的驗不過」
+type PasskeyLoginError = Error & { status?: number; stage?: 'begin' | 'finish'; expired?: boolean };
+
 async function passkeyLoginOnce(useAutofill: boolean): Promise<void> {
     const beginRes = await fetch('/api/auth/passkey/login/begin', { method: 'POST' });
-    if (!beginRes.ok) throw new Error(`begin ${beginRes.status}`);
+    if (!beginRes.ok) {
+        const err: PasskeyLoginError = new Error(`begin ${beginRes.status}`);
+        err.status = beginRes.status;
+        err.stage = 'begin';
+        throw err;
+    }
     const { auth_id, options } = await beginRes.json();
+    const issuedAt = Date.now();
 
     const credential = await startAuthentication({
         optionsJSON: options.publicKey,
@@ -44,10 +57,19 @@ async function passkeyLoginOnce(useAutofill: boolean): Promise<void> {
         body: JSON.stringify({ auth_id, credential }),
     });
     if (!finishRes.ok) {
-        const err = new Error(`finish ${finishRes.status}`) as Error & { status: number };
+        const err: PasskeyLoginError = new Error(`finish ${finishRes.status}`);
         err.status = finishRes.status;
+        err.stage = 'finish';
+        err.expired = Date.now() - issuedAt >= CHALLENGE_TTL_MS;
         throw err;
     }
+}
+
+// 401 最常見的真實情境是「這把 passkey 已在後台刪掉、裝置上還留著」，叫人「再試一次」只會一直失敗
+function passkeyErrorMessage(status: number | undefined): string {
+    if (status === 401) return 'Passkey 驗證失敗。若這把 Passkey 已在後台刪除，請改用密碼登入';
+    if (status === 429) return '嘗試次數過多，請稍後再試';
+    return '登入失敗，請稍後再試或改用密碼';
 }
 
 export default function Login() {
@@ -74,7 +96,9 @@ export default function Login() {
     }, [router, redirectUrl]);
 
     // Conditional UI：掛載即備妥挑戰，使用者點帳號欄 autofill 選 passkey 即完成登入。
-    // 挑戰 5 分鐘過期（finish 401）→ 重新掛一輪讓下次選取有效
+    // 挑戰 5 分鐘過期（finish 401 且已超過效期）→ 重新掛一輪讓下次選取有效。
+    // 效期內的 401 是真的驗不過（多半是 passkey 已在後台刪除）：要顯示出來，
+    // 以前一律當過期靜默重試，使用者選了 passkey 卻什麼事都沒發生（2026-12-06 巡檢）
     useEffect(() => {
         let active = true;
         (async () => {
@@ -85,10 +109,16 @@ export default function Login() {
                     if (active) completeLogin();
                     return;
                 } catch (e) {
-                    const err = e as Error & { status?: number };
+                    const err = e as PasskeyLoginError;
                     // StrictMode double-effect / 之後啟動的 modal ceremony 都會 cancel 這輪，屬預期
                     if (err.name === 'AbortError' || err.name === 'NotAllowedError') return;
-                    if (err.status !== 401) return; // 非挑戰過期不重試
+                    if (err.status === 401 && err.expired) continue;
+                    // begin 失敗（例如限流）時使用者還沒做任何事，不跳錯誤；按鈕登入仍可用
+                    if (active && err.stage === 'finish') {
+                        setPasswordErrorVisible(false);
+                        setPasskeyError(passkeyErrorMessage(err.status));
+                    }
+                    return;
                 }
             }
         })();
@@ -103,13 +133,9 @@ export default function Login() {
             await passkeyLoginOnce(false);
             completeLogin();
         } catch (e) {
-            const err = e as Error & { status?: number };
+            const err = e as PasskeyLoginError;
             if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
-                setPasskeyError(
-                    err.status === 401 ? 'Passkey 驗證失敗，請再試一次'
-                        : err.status === 429 ? '嘗試次數過多，請稍後再試'
-                            : '登入失敗，請稍後再試或改用密碼',
-                );
+                setPasskeyError(passkeyErrorMessage(err.status));
             }
         } finally {
             setPasskeyPending(false);

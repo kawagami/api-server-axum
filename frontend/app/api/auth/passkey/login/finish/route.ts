@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!response.ok) {
-        // 401 = 挑戰過期/驗證失敗 —— 前端據此靜默重試一次
+        // 401 = 挑戰過期/驗證失敗（後端不分原因）—— 前端看挑戰已發出多久決定重試還是顯示錯誤
         const { error, status } = await loginFailure(response, 'Passkey 驗證失敗');
         return NextResponse.json({ error }, { status });
     }

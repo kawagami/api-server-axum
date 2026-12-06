@@ -13,6 +13,11 @@
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** 文章 id 一律是 UUID；後端對非 UUID 回 400（不是 404），呼叫前先擋掉 */
+export function isBlogId(id: string): boolean {
+    return UUID_RE.test(id);
+}
+
 export const BLOG_EXISTS_TTL_MS = 10 * 60_000;
 const MAX_ENTRIES = 1000;
 
@@ -38,7 +43,7 @@ export function createBlogExistenceChecker({ head, now = Date.now }: BlogExisten
 
     /** false = 確定不存在（該回 404）；true = 存在或不確定（照常 render） */
     return async function blogMayExist(id: string): Promise<boolean> {
-        if (!UUID_RE.test(id)) return false;
+        if (!isBlogId(id)) return false;
         const key = id.toLowerCase();
         const until = known.get(key);
         if (until !== undefined && until > now()) return true;
