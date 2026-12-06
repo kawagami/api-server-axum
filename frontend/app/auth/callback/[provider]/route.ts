@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { NextRequest } from 'next/server'
 import { clientIpHeaders } from '@/libs/client-ip'
 import { setMemberSessionCookies, type MemberTokens } from '@/libs/member-session'
+import { safeRedirectPath } from '@/libs/safe-redirect'
 
 // 同 /api/auth/[provider]：擋掉用 %2F 編碼把 provider 變成路徑片段的代理用法
 const PROVIDERS = ['google', 'github', 'line'] as const
@@ -51,5 +52,5 @@ export async function GET(
     const dest = cookieStore.get('post_login_redirect')?.value
     cookieStore.delete('post_login_redirect')
 
-    redirect(dest && dest.startsWith('/') && !dest.startsWith('//') ? dest : '/')
+    redirect(safeRedirectPath(dest, '/'))
 }

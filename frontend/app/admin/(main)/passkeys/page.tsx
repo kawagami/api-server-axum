@@ -12,7 +12,7 @@ import {
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd } from "@/components/admin/table";
 import PageHeader from "@/components/admin/page-header";
 import ErrorBanner from "@/components/admin/error-banner";
-import ConfirmDialog from "@/components/admin/confirm-dialog";
+import ConfirmDialog from "@/components/confirm-dialog";
 import { cn } from "@/libs/cn";
 import { ADMIN_INPUT } from "@/libs/input-styles";
 import { formatDateTime } from "@/libs/admin-datetime";

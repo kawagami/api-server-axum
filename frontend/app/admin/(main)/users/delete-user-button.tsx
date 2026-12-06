@@ -4,7 +4,7 @@ import { useState } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import ErrorBanner, { DELETE_FAILED } from "@/components/admin/error-banner";
-import ConfirmDialog from "@/components/admin/confirm-dialog";
+import ConfirmDialog from "@/components/confirm-dialog";
 import { deleteUser } from "./actions";
 
 interface Props {

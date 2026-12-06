@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Trash2, ExternalLink } from "lucide-react";
 import { getAllBlogComments, deleteBlogComment } from "@/api/blog-comments";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
-import ConfirmDialog from "@/components/admin/confirm-dialog";
+import ConfirmDialog from "@/components/confirm-dialog";
 import ErrorBanner, { LOAD_FAILED, DELETE_FAILED } from "@/components/admin/error-banner";
 import PageHeader from "@/components/admin/page-header";
 import AdminTableContainer from "@/components/admin/admin-table-container";

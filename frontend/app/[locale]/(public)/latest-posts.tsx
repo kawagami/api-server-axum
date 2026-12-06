@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
@@ -42,12 +43,32 @@ export default async function LatestPosts() {
                                 href={`/blogs/${blog.id}`}
                                 className="group flex w-full flex-col gap-2 rounded-xl bg-white dark:bg-neutral-800 p-5 shadow-md hover:shadow-lg transition-shadow duration-300"
                             >
-                                <h3 className="line-clamp-2 font-semibold text-neutral-800 dark:text-neutral-100 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
-                                    {title}
-                                </h3>
-                                <p className="line-clamp-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
-                                    {blog.excerpt}
-                                </p>
+                                <div className="flex items-start gap-3">
+                                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                                        <h3 className="line-clamp-2 font-semibold text-neutral-800 dark:text-neutral-100 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
+                                            {title}
+                                        </h3>
+                                        <p className="line-clamp-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
+                                            {blog.excerpt}
+                                        </p>
+                                    </div>
+                                    {blog.cover && (
+                                        // 同 /blogs 列表卡（BlogListCard）：標題旁的方形縮圖，不放卡片頂端大圖 ——
+                                        // 有的文章沒有封面，頂端大圖會讓同一列卡片標題高低不齊。裝飾用，alt 留空
+                                        <Image
+                                            src={blog.cover.url}
+                                            alt=""
+                                            width={blog.cover.width}
+                                            height={blog.cover.height}
+                                            sizes="72px"
+                                            placeholder={blog.cover.blur_data_url ? "blur" : "empty"}
+                                            blurDataURL={blog.cover.blur_data_url ?? undefined}
+                                            // objectFit 要寫在 style：模糊底圖看 style.objectFit 決定裁切
+                                            style={{ objectFit: "cover" }}
+                                            className="size-18 shrink-0 rounded-lg"
+                                        />
+                                    )}
+                                </div>
                                 <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
                                     {blog.created_at && (
                                         <ShowClientTime

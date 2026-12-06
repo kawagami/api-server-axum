@@ -9,6 +9,7 @@ import {
     type MemberTokens,
 } from './libs/member-session';
 import { blogIdFromPath, createBlogExistenceChecker } from './libs/blog-existence';
+import { safeRedirectPath } from './libs/safe-redirect';
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -22,6 +23,31 @@ const REFRESH_LEEWAY_SEC = 60;
 
 function jwtSecret(): Uint8Array {
     return new TextEncoder().encode(process.env.JWT_SECRET);
+}
+
+/** 登入頁導走前問後端確認 session 的逾時；逾時就照常顯示登入頁 */
+const ADMIN_SESSION_CHECK_TIMEOUT_MS = 1500;
+
+/**
+ * 管理員 session 是否真的還有效（給「已登入打開 /admin/login」導走用）。
+ * **不能只驗 JWT 簽章**：後端撤銷的 session（別處登出、改密碼、帳號被刪）JWT 仍有效，
+ * 導去 /admin 後 adminRequest 遇到 401 又導回 /admin/login → 兩頁無限互跳。
+ * 所以簽章過了還要打一次 /admin/auth/me；後端錯誤 / 逾時一律當無效（顯示登入頁，最差就是多登一次）。
+ * 只在打開登入頁時才打，不影響其他後台頁。
+ */
+async function hasLiveAdminSession(token: string): Promise<boolean> {
+    try {
+        const { payload } = await jwtVerify(token, jwtSecret());
+        if (payload.role !== 'admin') return false;
+        const res = await fetch(`${process.env.API_URL}/admin/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: 'no-store',
+            signal: AbortSignal.timeout(ADMIN_SESSION_CHECK_TIMEOUT_MS),
+        });
+        return res.ok;
+    } catch {
+        return false;
+    }
 }
 
 /** 簽章有效、是會員 token、且離過期超過 leeway */
@@ -134,7 +160,16 @@ export default async function proxy(req: NextRequest) {
 
     // Admin routes — auth check, skip intl
     if (path.startsWith('/admin')) {
-        if (!path.startsWith('/admin/login')) {
+        if (path.startsWith('/admin/login')) {
+            // 已登入還打開登入頁（書籤、上一頁）→ 直接送回去，不再顯示登入表單
+            const value = req.cookies.get('session')?.value;
+            if (value && await hasLiveAdminSession(value)) {
+                const target = safeRedirectPath(req.nextUrl.searchParams.get('redirect'), '/admin');
+                // ?redirect=/admin/login 會導回自己 → 無限轉址
+                const dest = target.startsWith('/admin/login') ? '/admin' : target;
+                return NextResponse.redirect(new URL(dest, req.url));
+            }
+        } else {
             const value = req.cookies.get('session')?.value;
             const loginUrl = new URL('/admin/login', req.url);
             loginUrl.searchParams.set('redirect', path + req.nextUrl.search);

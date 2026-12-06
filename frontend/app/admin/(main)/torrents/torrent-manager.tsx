@@ -15,7 +15,7 @@ import { formatBytes } from "@/libs/format-bytes";
 import { formatDateTime, formatElapsed } from "@/libs/admin-datetime";
 import ErrorBanner from "@/components/admin/error-banner";
 import AdminTableContainer from "@/components/admin/admin-table-container";
-import ConfirmDialog from "@/components/admin/confirm-dialog";
+import ConfirmDialog from "@/components/confirm-dialog";
 import type { Torrent, TorrentFile, TorrentStorage } from "@/types";
 
 interface Props {

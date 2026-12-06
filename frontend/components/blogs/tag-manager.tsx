@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2, Tags } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
-import ConfirmDialog from "@/components/admin/confirm-dialog";
+import ConfirmDialog from "@/components/confirm-dialog";
 import TagRenameModal from "@/components/blogs/tag-rename-modal";
 import { renameBlogTag, deleteBlogTag } from "@/api/blogs";
 import type { TagCount } from "@/types";

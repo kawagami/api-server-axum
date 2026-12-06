@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { BookMarked, CheckCircle2, Download, Loader2, Plus, RotateCcw, Share2, X } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
+import ConfirmDialog from "@/components/confirm-dialog";
 import { cn } from "@/libs/cn";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import EnemyWaves from "./enemy-waves";
@@ -48,6 +49,15 @@ export default function FgoPlanner() {
     // 用 state 而不是 ref：讀檔那一輪 commit 裡它還是 false，存檔 effect 才不會先把空白狀態寫回去
     // （ref 版本在 StrictMode 的 effect 重跑下，第二次讀檔會讀到剛被覆寫的空白存檔）
     const [restored, setRestored] = useState(false);
+    // 開分享連結時目前已有隊伍：等使用者在確認框決定要不要取代
+    const [pendingShare, setPendingShare] = useState<PlannerState | null>(null);
+    // 「全部重設」按兩次：第一次只上膛，3 秒沒再按自動取消（前台慣例，見 ARCHITECTURE）
+    const [resetArmed, setResetArmed] = useState(false);
+    useEffect(() => {
+        if (!resetArmed) return;
+        const id = setTimeout(() => setResetArmed(false), 3000);
+        return () => clearTimeout(id);
+    }, [resetArmed]);
 
     const { toast, showToast } = useToast();
     const [importOpen, setImportOpen] = useState(false);
@@ -71,8 +81,11 @@ export default function FgoPlanner() {
                 if (!shared) {
                     showToast("error", t("shareInvalid"));
                     if (current) setPlanner(current);
-                } else if (current && current.slots.some(Boolean) && !window.confirm(t("shareConfirm"))) {
+                } else if (current && current.slots.some(Boolean)) {
+                    // 先保留目前的設定，確認框按「取代」才換成分享內容（以前是 window.confirm：
+                    // 瀏覽器停用原生對話框時直接回 false，分享連結等於永遠打不開）
                     setPlanner(current);
+                    setPendingShare(shared);
                 } else {
                     setPlanner(shared);
                 }
@@ -197,8 +210,12 @@ export default function FgoPlanner() {
     };
 
     const reset = () => {
-        // 前台破壞性操作沿用原生 confirm（見 ARCHITECTURE「一次性提示」）
-        if (window.confirm(t("resetConfirm"))) setPlanner(emptyPlanner());
+        if (!resetArmed) {
+            setResetArmed(true);
+            return;
+        }
+        setResetArmed(false);
+        setPlanner(emptyPlanner());
     };
 
     if (data.failed) {
@@ -258,9 +275,18 @@ export default function FgoPlanner() {
                             <Share2 size={14} />
                             {t("share")}
                         </button>
-                        <button type="button" onClick={reset} className="flex items-center gap-1 py-2 text-xs text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400">
+                        <button
+                            type="button"
+                            onClick={reset}
+                            className={cn(
+                                "flex items-center gap-1 text-xs",
+                                resetArmed
+                                    ? "rounded bg-red-600 px-2 py-2 text-white hover:bg-red-700"
+                                    : "py-2 text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400",
+                            )}
+                        >
                             <RotateCcw size={14} />
-                            {t("reset")}
+                            {resetArmed ? t("resetArmed") : t("reset")}
                         </button>
                     </div>
                 </div>
@@ -405,6 +431,22 @@ export default function FgoPlanner() {
                 />
             )}
             <Toast toast={toast} />
+            {pendingShare && (
+                <ConfirmDialog
+                    title={t("shareTitle")}
+                    confirmLabel={t("shareReplace")}
+                    cancelLabel={t("shareKeep")}
+                    surface="public"
+                    tone="primary"
+                    onConfirm={() => {
+                        setPlanner(pendingShare);
+                        setPendingShare(null);
+                    }}
+                    onClose={() => setPendingShare(null)}
+                >
+                    {t("shareConfirm")}
+                </ConfirmDialog>
+            )}
             {picker && (
                 <PickerModal
                     title={picker.kind === "servant" ? t("pickServant") : t("pickCe")}

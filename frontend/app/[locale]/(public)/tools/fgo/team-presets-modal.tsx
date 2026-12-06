@@ -34,6 +34,25 @@ export default function TeamPresetsModal({
     const [faces, setFaces] = useState<Map<number, { face: string; name: string }>>(new Map());
     const [name, setName] = useState("");
     const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+    // 覆蓋／刪除／套用都「按兩次」：第一次只上膛，3 秒沒再按自動取消（前台慣例）。
+    // 以前用 window.confirm —— 瀏覽器停用原生對話框時直接回 false，按了完全沒反應；
+    // 而且這裡本身就是對話框，再疊一層確認框不好用（Esc 也會一起關掉兩層）
+    const [armed, setArmed] = useState<{ id: string; action: "overwrite" | "delete" | "apply" } | null>(null);
+    useEffect(() => {
+        if (!armed) return;
+        const id = setTimeout(() => setArmed(null), 3000);
+        return () => clearTimeout(id);
+    }, [armed]);
+    const isArmed = (team: TeamPreset, action: "overwrite" | "delete" | "apply") => armed?.id === team.id && armed.action === action;
+    /** 第一次按回 false（只上膛），第二次按回 true（真的執行） */
+    const fire = (team: TeamPreset, action: "overwrite" | "delete" | "apply") => {
+        if (isArmed(team, action)) {
+            setArmed(null);
+            return true;
+        }
+        setArmed({ id: team.id, action });
+        return false;
+    };
 
     useEffect(() => {
         let alive = true;
@@ -54,6 +73,7 @@ export default function TeamPresetsModal({
 
     const hasServant = planner.slots.some(Boolean);
     const full = teams.length >= MAX_TEAMS;
+    const needsApplyConfirm = hasServant && !teams.some((x) => sameTeam(planner, x));
     const mcName = useMemo(() => new Map(mysticCodes?.map((m) => [m.id, m.name])), [mysticCodes]);
 
     // 每次都重讀再寫：另一個分頁可能剛改過
@@ -75,7 +95,7 @@ export default function TeamPresetsModal({
     };
 
     const overwrite = (team: TeamPreset) => {
-        if (!hasServant || !window.confirm(t("teamOverwriteConfirm", { name: team.name }))) return;
+        if (!hasServant || !fire(team, "overwrite")) return;
         commit((list) => list.map((x) => (x.id === team.id ? teamFromPlanner(planner, x.name, x.id, Date.now()) : x)), t("teamSaved"));
     };
 
@@ -87,16 +107,19 @@ export default function TeamPresetsModal({
     };
 
     const remove = (team: TeamPreset) => {
-        if (!window.confirm(t("teamDeleteConfirm", { name: team.name }))) return;
+        if (!fire(team, "delete")) return;
         commit((list) => list.filter((x) => x.id !== team.id));
     };
 
     const apply = (team: TeamPreset) => {
-        // 目前隊伍沒存成任何一組才問，免得來回切換每次都跳確認
-        if (hasServant && !teams.some((x) => sameTeam(planner, x)) && !window.confirm(t("teamApplyConfirm"))) return;
+        // 目前隊伍沒存成任何一組才要按兩次，免得來回切換每次都要確認
+        if (needsApplyConfirm && !fire(team, "apply")) return;
         onApply(team);
     };
 
+    /** 上膛中的圖示鈕：展開成「圖示＋再按一次…」的實心鈕 */
+    const armedBtn = (tone: "primary" | "danger") =>
+        cn("flex items-center gap-1 rounded px-2 py-1 text-xs text-white", tone === "danger" ? "bg-red-600 hover:bg-red-700" : "bg-primary-700 hover:bg-primary-800");
     const iconBtn = "rounded p-1.5 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 hover:text-primary-700 disabled:opacity-40 dark:hover:bg-neutral-700 dark:hover:text-primary-400";
 
     return (
@@ -182,14 +205,29 @@ export default function TeamPresetsModal({
                                         <button type="button" aria-label={t("teamRename")} title={t("teamRename")} onClick={() => setEditing({ id: team.id, name: team.name })} className={iconBtn}>
                                             <Pencil size={14} />
                                         </button>
-                                        <button type="button" aria-label={t("teamOverwrite")} title={t("teamOverwrite")} disabled={!hasServant} onClick={() => overwrite(team)} className={iconBtn}>
+                                        <button
+                                            type="button"
+                                            aria-label={isArmed(team, "overwrite") ? t("teamOverwriteArmed") : t("teamOverwrite")}
+                                            title={isArmed(team, "overwrite") ? t("teamOverwriteArmed") : t("teamOverwrite")}
+                                            disabled={!hasServant}
+                                            onClick={() => overwrite(team)}
+                                            className={isArmed(team, "overwrite") ? armedBtn("primary") : iconBtn}
+                                        >
                                             <Save size={14} />
+                                            {isArmed(team, "overwrite") && t("teamOverwriteArmed")}
                                         </button>
                                         <button type="button" aria-label={t("share")} title={t("share")} onClick={() => onShare(team)} className={iconBtn}>
                                             <Link2 size={14} />
                                         </button>
-                                        <button type="button" aria-label={t("teamDelete")} title={t("teamDelete")} onClick={() => remove(team)} className={cn(iconBtn, "hover:text-red-600")}>
+                                        <button
+                                            type="button"
+                                            aria-label={isArmed(team, "delete") ? t("teamDeleteArmed") : t("teamDelete")}
+                                            title={isArmed(team, "delete") ? t("teamDeleteArmed") : t("teamDelete")}
+                                            onClick={() => remove(team)}
+                                            className={isArmed(team, "delete") ? armedBtn("danger") : cn(iconBtn, "hover:text-red-600")}
+                                        >
                                             <Trash2 size={14} />
+                                            {isArmed(team, "delete") && t("teamDeleteArmed")}
                                         </button>
                                     </>
                                 )}
@@ -210,11 +248,20 @@ export default function TeamPresetsModal({
                                 <button
                                     type="button"
                                     onClick={() => apply(team)}
-                                    className="ml-auto rounded border border-primary-600 px-3 py-1 text-sm text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-900/30"
+                                    className={cn(
+                                        "ml-auto rounded border px-3 py-1 text-sm",
+                                        isArmed(team, "apply")
+                                            ? "border-primary-700 bg-primary-700 text-white hover:bg-primary-800"
+                                            : "border-primary-600 text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-900/30",
+                                    )}
                                 >
-                                    {sameTeam(planner, team) ? t("teamCurrent") : t("teamApply")}
+                                    {isArmed(team, "apply") ? t("teamApplyArmed") : sameTeam(planner, team) ? t("teamCurrent") : t("teamApply")}
                                 </button>
                             </div>
+                            {/* 上膛時說明為什麼要按兩次（目前隊伍沒存過，套用就沒了）；role=status 讓螢幕閱讀器念出來 */}
+                            {isArmed(team, "apply") && (
+                                <p role="status" className="text-right text-xs text-amber-700 dark:text-amber-400">{t("teamApplyUnsaved")}</p>
+                            )}
                         </div>
                     ))
                 )}

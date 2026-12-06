@@ -5,7 +5,7 @@ import { Trash2, ChevronDown, ChevronRight, Plus, CheckCheck, X } from 'lucide-r
 import { createRole, deleteRole, setRolePermissions } from '@/app/admin/(main)/roles/actions';
 import PageHeader from '@/components/admin/page-header';
 import ErrorBanner, { DELETE_FAILED } from '@/components/admin/error-banner';
-import ConfirmDialog from '@/components/admin/confirm-dialog';
+import ConfirmDialog from '@/components/confirm-dialog';
 import PendingButton from '@/components/pending-button';
 import { cn } from '@/libs/cn';
 import { ADMIN_INPUT } from '@/libs/input-styles';

@@ -10,6 +10,7 @@ import {
     startRegistration,
 } from '@simplewebauthn/browser';
 import { startTokenRefresh } from '@/libs/token-refresh';
+import { safeRedirectPath } from '@/libs/safe-redirect';
 import PendingButton from '@/components/pending-button';
 import { beginPasskeyRegistration, finishPasskeyRegistration, getPasskeys } from '@/api/auth';
 
@@ -75,9 +76,8 @@ function passkeyErrorMessage(status: number | undefined): string {
 export default function Login() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    // open-redirect 防護：只收站內相對路徑（同 OAuth callback 的規則）
-    const rawRedirect = searchParams.get('redirect');
-    const redirectUrl = rawRedirect?.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/admin';
+    // open-redirect 防護：只收站內路徑（規則見 libs/safe-redirect.ts，proxy 與 OAuth callback 共用）
+    const redirectUrl = safeRedirectPath(searchParams.get('redirect'), '/admin');
 
     const [passkeyError, setPasskeyError] = useState<string | null>(null);
     const [passkeyPending, setPasskeyPending] = useState(false);

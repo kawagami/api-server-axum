@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
 import { clientIpHeaders } from '@/libs/client-ip'
+import { safeRedirectPath } from '@/libs/safe-redirect'
 
 // 後端 /oauth/{provider} 自己會驗 provider，但這支是用字串插值組 URL：
 // `/api/auth/..%2F..%2Fadmin%2Fsettings` 會被 Next 解碼成 provider="../../admin/settings"，
@@ -25,9 +26,9 @@ export async function GET(
     }
 
     // Stash the intended destination so the OAuth callback can return there.
-    // Guard against open redirects: only allow site-relative paths.
-    const redirectTo = req.nextUrl.searchParams.get('redirect')
-    if (redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) {
+    // Guard against open redirects: only allow site-relative paths（規則見 libs/safe-redirect.ts）
+    const redirectTo = safeRedirectPath(req.nextUrl.searchParams.get('redirect'), '')
+    if (redirectTo) {
         const cookieStore = await cookies()
         cookieStore.set('post_login_redirect', redirectTo, {
             httpOnly: true,

@@ -8,7 +8,7 @@ import { CreateButton } from "@/components/blogs/blog-action-buttons";
 import TagManager from "@/components/blogs/tag-manager";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
 import AdminTableContainer from "@/components/admin/admin-table-container";
-import ConfirmDialog from "@/components/admin/confirm-dialog";
+import ConfirmDialog from "@/components/confirm-dialog";
 import ErrorBanner, { LOAD_FAILED, DELETE_FAILED } from "@/components/admin/error-banner";
 import PageHeader from "@/components/admin/page-header";
 import usePagedList from "@/hooks/usePagedList";
