@@ -20,6 +20,14 @@ export interface RoomSummary { id: number; name: string; players: number; max: n
 export interface PlayerInfo { seat: number; name: string; }
 export interface RoomOptions { mordred?: boolean; oberon?: boolean; }
 
+/// 這組特殊角色最少要幾人才能開局（鏡射 backend avalon/roles.rs 的 good_evil + build_roles）。
+/// 壞人固定有刺客＋莫甘娜，莫德雷／奧伯倫各再佔一個壞人名額；壞人數 5–6 人 2、7–9 人 3、10 人 4。
+/// 不夠時後端回 too_many_special_evil，但 room_update.can_start 只看 5–10 人，所以前端自己擋開始鈕。
+export function minPlayersFor(options: RoomOptions | undefined): number {
+    const extra = (options?.mordred ? 1 : 0) + (options?.oberon ? 1 : 0);
+    return extra === 0 ? 5 : extra === 1 ? 7 : 10;
+}
+
 // 下行 data 形狀
 export interface RoomListData { rooms: RoomSummary[]; }
 export interface RoomCreatedData { room_id: number; }

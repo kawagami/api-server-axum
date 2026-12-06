@@ -11,12 +11,13 @@ import { RoleIntro, RolePeek } from './AvalonRoleCard';
 import { AvalonTable, type SeatMode } from './AvalonTable';
 import { EVIL_ROLES, GOOD_ROLES, type QuestResultData, type RoleAssignedData } from './avalon-types';
 import { useActionAlert } from '../_shared/useActionAlert';
+import { GameNotice } from '../_shared/GameNotice';
 import type { UseAvalonRoom } from './useAvalonRoom';
 
 export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
     const t = useTranslations('Avalon');
     const tl = useTranslations('GameLobby');
-    const { role, gamePhase, proposedTeam, voteResult, questResult, gameOver, chat, voted, cardPlayed, actions } = room;
+    const { role, gamePhase, proposedTeam, voteResult, questResult, gameOver, chat, notice, voted, cardPlayed, actions } = room;
 
     const phase = gamePhase?.phase;
     const mySeat = role?.your_seat ?? -1;
@@ -90,9 +91,11 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
             : t(`banner_${phase}`);
 
     return (
-        <div className="mx-auto flex h-[calc(100svh-120px)] w-full max-w-5xl flex-col gap-3 px-2 py-3 sm:px-3 md:flex-row">
+        // 桌機：整塊鎖一個視窗高、左欄自己捲、聊天固定在右。手機不鎖高度改整頁捲 ——
+        // 鎖高時左欄只剩約 470px（聊天另佔 224px），桌子就佔滿，投票鈕得在小框裡捲才看得到
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-2 py-3 sm:px-3 md:h-[calc(100svh-120px)] md:flex-row">
             {/* 左：對局 */}
-            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+            <div className="flex flex-1 flex-col gap-3 md:min-h-0 md:overflow-y-auto">
                 <div className="flex items-center justify-between">
                     <p className="text-sm text-neutral-600 dark:text-neutral-300">
                         {gamePhase && phase !== 'game_over' && <>{t('questN', { n: gamePhase.round + 1 })} · {t('leaderIs', { name: seatName(gamePhase.leader) })}</>}
@@ -119,7 +122,10 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
                     )}
                 </div>
 
-                <div className="flex flex-col gap-3 sm:flex-row">
+                {notice && <GameNotice>{t(notice)}</GameNotice>}
+
+                {/* 角色卡與行動區一律並排：手機上疊起來的話，桌子下方先是一整張卡，行動鈕被擠出畫面 */}
+                <div className="flex gap-3">
                     <RolePeek role={myRole} knownHint={knownHint} />
                     <div className="flex flex-1 flex-col gap-3">
                         <ActionPanel room={room} picked={picked} target={target} onPropose={() => actions.proposeTeam(picked)} seatName={seatName} />
@@ -136,7 +142,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
             </div>
 
             {/* 右：聊天 */}
-            <div className="flex h-56 flex-col md:h-auto md:w-72 lg:w-80">
+            <div className="flex h-72 flex-col md:h-auto md:w-72 lg:w-80">
                 <AvalonChat chat={chat} onSend={actions.sendChat} />
             </div>
 
@@ -171,6 +177,10 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
 
     return (
         <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-700">
+            {/* 否決軌只有桌上幾顆點，第 5 次否決就直接輸，要明講 */}
+            {gamePhase.rejects >= 4 && (phase === 'team_building' || phase === 'team_vote') && (
+                <p className="mb-2 text-sm font-semibold text-red-600 dark:text-red-400">{t('lastRejectWarning')}</p>
+            )}
             {phase === 'team_building' && (isLeader ? (
                 <div className="flex flex-col gap-2">
                     <p className="text-sm font-medium">{t('pickOnTable', { n: picked.length, size: gamePhase.quest_size })}</p>

@@ -27,7 +27,7 @@ function RoleFace({ role, knownHint, compact = false }: { role: AvalonRole; know
     const evil = EVIL_ROLES.has(role);
     const Icon = ROLE_ICON[role];
     return (
-        <div className={`flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl border-2 text-center text-white ${compact ? 'p-3' : 'p-5'} ${evil
+        <div className={`flex h-full w-full flex-col items-center justify-center rounded-xl border-2 text-center text-white ${compact ? 'gap-1 overflow-hidden p-2' : 'gap-2 p-5'} ${evil
             ? 'border-red-300/60 bg-linear-to-b from-red-700 to-red-950'
             : 'border-primary-300/60 bg-linear-to-b from-primary-600 to-primary-900'}`}>
             <Icon className={compact ? 'h-8 w-8' : 'h-16 w-16'} strokeWidth={1.5} />
@@ -84,7 +84,7 @@ export function RolePeek({ role, knownHint }: { role: AvalonRole; knownHint: str
             onBlur={hide}
             onContextMenu={e => e.preventDefault()}
             aria-label={t('holdToPeek')}
-            className="h-44 w-full touch-none select-none sm:w-36">
+            className="h-40 w-28 flex-none touch-none select-none sm:h-44 sm:w-36">
             {peek ? <RoleFace role={role} knownHint={knownHint} compact /> : <RoleBack label={t('holdToPeek')} compact />}
         </button>
     );

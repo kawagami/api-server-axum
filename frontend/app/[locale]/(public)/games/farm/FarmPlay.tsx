@@ -114,9 +114,10 @@ export function FarmPlay({ farm }: { farm: UseFarmRoom }) {
                             {gameOver.scores
                                 .map((score, seat) => ({ score, seat }))
                                 .sort((a, b) => b.score - a.score)
-                                .map((e, i) => (
+                                .map(e => (
                                     <li key={e.seat} className="flex justify-between rounded-sm px-2 py-1 odd:bg-neutral-100 dark:odd:bg-neutral-700">
-                                        <span>{i + 1}. {seatName(e.seat)}{e.seat === mySeat && `（${t('youTag')}）`}</span>
+                                        {/* 同分同名次（與語音念的 rank 同算法），不是列表序號 */}
+                                        <span>{gameOver.scores.filter(s => s > e.score).length + 1}. {seatName(e.seat)}{e.seat === mySeat && `（${t('youTag')}）`}</span>
                                         <span className="font-mono font-semibold">{e.score}</span>
                                     </li>
                                 ))}

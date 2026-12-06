@@ -21,7 +21,7 @@ export default function FarmGame() {
     }
 
     if (farm.uiPhase === 'room' && farm.room) {
-        return <FarmRoom room={farm.room} iAmHost={farm.iAmHost} onStart={farm.actions.startGame} onLeave={farm.actions.backToLobby} />;
+        return <FarmRoom room={farm.room} iAmHost={farm.iAmHost} notice={farm.notice} onStart={farm.actions.startGame} onLeave={farm.actions.backToLobby} />;
     }
 
     if (farm.uiPhase === 'playing' && farm.state) {

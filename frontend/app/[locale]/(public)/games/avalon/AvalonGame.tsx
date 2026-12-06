@@ -26,6 +26,7 @@ export default function AvalonGame() {
                 room={room.room}
                 iAmHost={room.iAmHost}
                 chat={room.chat}
+                notice={room.notice}
                 onStart={room.actions.startGame}
                 onLeave={room.actions.backToLobby}
                 onChat={room.actions.sendChat}

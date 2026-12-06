@@ -2,20 +2,24 @@
 
 import { useTranslations } from 'next-intl';
 import { Crown, Play, LogOut } from 'lucide-react';
+import { GameNotice } from '../_shared/GameNotice';
 import { AvalonChat } from './AvalonChat';
-import type { ChatEntry, RoomUpdateData } from './avalon-types';
+import { minPlayersFor, type ChatEntry, type RoomUpdateData } from './avalon-types';
 
 export function AvalonRoom({
-    room, iAmHost, chat, onStart, onLeave, onChat,
+    room, iAmHost, chat, notice, onStart, onLeave, onChat,
 }: {
     room: RoomUpdateData;
     iAmHost: boolean;
+    notice: string | null;
     chat: ChatEntry[];
     onStart: () => void;
     onLeave: () => void;
     onChat: (text: string) => void;
 }) {
     const t = useTranslations('Avalon');
+    const need = minPlayersFor(room.options);
+    const canStart = room.can_start && room.players.length >= need;
 
     return (
         <div className="mx-auto flex h-[calc(100svh-120px)] w-full max-w-lg flex-col gap-3 py-4">
@@ -25,6 +29,8 @@ export function AvalonRoom({
                     <LogOut className="h-4 w-4" />{t('leave')}
                 </button>
             </div>
+
+            {notice && <GameNotice>{t(notice)}</GameNotice>}
 
             <div className="flex gap-2 text-xs">
                 {room.options?.mordred && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-primary-700 dark:bg-primary-900 dark:text-primary-200">{t('optMordred')}</span>}
@@ -48,10 +54,10 @@ export function AvalonRoom({
             {iAmHost ? (
                 <button
                     onClick={onStart}
-                    disabled={!room.can_start}
+                    disabled={!canStart}
                     className="flex items-center justify-center gap-2 rounded-lg bg-primary-700 px-4 py-3 font-medium text-white transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                    <Play className="h-5 w-5" />{room.can_start ? t('startGame') : t('needMorePlayers')}
+                    <Play className="h-5 w-5" />{canStart ? t('startGame') : t('needMorePlayers', { n: need })}
                 </button>
             ) : (
                 <p className="text-center text-sm text-neutral-500 dark:text-neutral-400">{t('waitingHost')}</p>

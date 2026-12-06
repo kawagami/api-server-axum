@@ -2,13 +2,15 @@
 
 import { useTranslations } from 'next-intl';
 import { Crown, Play, LogOut } from 'lucide-react';
+import { GameNotice } from '../_shared/GameNotice';
 import type { RoomUpdateData } from './farm-types';
 
 export function FarmRoom({
-    room, iAmHost, onStart, onLeave,
+    room, iAmHost, notice, onStart, onLeave,
 }: {
     room: RoomUpdateData;
     iAmHost: boolean;
+    notice: string | null;
     onStart: () => void;
     onLeave: () => void;
 }) {
@@ -21,6 +23,8 @@ export function FarmRoom({
                     <LogOut className="h-4 w-4" />{t('leave')}
                 </button>
             </div>
+
+            {notice && <GameNotice>{t(notice)}</GameNotice>}
 
             <h2 className="text-sm font-semibold text-neutral-600 dark:text-neutral-300">{t('playersHeading', { n: room.players.length })}</h2>
             <ul className="grid grid-cols-2 gap-2">

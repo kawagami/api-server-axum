@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2, Plus, LogIn, Users } from 'lucide-react';
 import { HowToPlayButton } from '../_shared/HowToPlay';
+import { GameNotice } from '../_shared/GameNotice';
+import { loadNickname, saveNickname } from '../_shared/nickname';
 import type { RoomSummary } from './farm-types';
 
 export function FarmLobby({
@@ -16,7 +18,7 @@ export function FarmLobby({
     onJoin: (roomId: number, nickname: string) => void;
 }) {
     const t = useTranslations('Farm');
-    const [nickname, setNickname] = useState('');
+    const [nickname, setNickname] = useState(loadNickname);
     const [roomName, setRoomName] = useState('');
 
     if (connecting) {
@@ -34,11 +36,7 @@ export function FarmLobby({
             <h1 className="text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100">{t('lobbyTitle')}</h1>
             <HowToPlayButton title={t('title')} rules={t.raw('rules') as string[]} />
 
-            {notice && (
-                <p className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-center text-sm text-red-600 dark:border-red-800 dark:bg-red-950 dark:text-red-400">
-                    {t(notice)}
-                </p>
-            )}
+            {notice && <GameNotice>{t(notice)}</GameNotice>}
 
             <label className="flex flex-col gap-1 text-sm">
                 <span className="font-medium text-neutral-600 dark:text-neutral-300">{t('nickname')}</span>
@@ -56,7 +54,7 @@ export function FarmLobby({
                     aria-label={t('roomNamePlaceholder')}
                     className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
                 />
-                <button onClick={() => onCreate(roomName.trim(), nickname.trim())}
+                <button onClick={() => { saveNickname(nickname.trim()); onCreate(roomName.trim(), nickname.trim()); }}
                     className="flex flex-none items-center gap-2 rounded-lg bg-primary-700 px-4 py-2 font-medium text-white transition-colors hover:bg-primary-800">
                     <Plus className="h-5 w-5" />{t('createRoom')}
                 </button>
@@ -76,7 +74,7 @@ export function FarmLobby({
                                         <span className="truncate">{r.name}</span>
                                         <span className="flex flex-none items-center gap-1 text-xs text-neutral-400"><Users className="h-3.5 w-3.5" />{r.players}/{r.max}</span>
                                     </span>
-                                    <button onClick={() => onJoin(r.id, nickname.trim())} disabled={!joinable}
+                                    <button onClick={() => { saveNickname(nickname.trim()); onJoin(r.id, nickname.trim()); }} disabled={!joinable}
                                         className="flex flex-none items-center gap-1.5 rounded-md bg-primary-700 px-3 py-1.5 text-sm text-white transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-40">
                                         <LogIn className="h-4 w-4" />{joinable ? t('join') : t(`status_${r.status}`)}
                                     </button>

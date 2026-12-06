@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2, Plus, LogIn, Users } from 'lucide-react';
 import { HowToPlayButton } from '../_shared/HowToPlay';
-import type { RoomSummary, RoomOptions } from './avalon-types';
+import { GameNotice } from '../_shared/GameNotice';
+import { loadNickname, saveNickname } from '../_shared/nickname';
+import { minPlayersFor, type RoomSummary, type RoomOptions } from './avalon-types';
 
 export function AvalonLobby({
     connecting, rooms, notice, onCreate, onJoin,
@@ -16,7 +18,7 @@ export function AvalonLobby({
     onJoin: (roomId: number, nickname: string) => void;
 }) {
     const t = useTranslations('Avalon');
-    const [nickname, setNickname] = useState('');
+    const [nickname, setNickname] = useState(loadNickname);
     const [roomName, setRoomName] = useState('');
     const [mordred, setMordred] = useState(false);
     const [oberon, setOberon] = useState(false);
@@ -36,11 +38,7 @@ export function AvalonLobby({
             <h1 className="text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100">{t('lobbyTitle')}</h1>
             <HowToPlayButton title={t('title')} rules={t.raw('rules') as string[]} />
 
-            {notice && (
-                <p className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-center text-sm text-red-600 dark:border-red-800 dark:bg-red-950 dark:text-red-400">
-                    {t(notice)}
-                </p>
-            )}
+            {notice && <GameNotice>{t(notice)}</GameNotice>}
 
             <label className="flex flex-col gap-1 text-sm">
                 <span className="font-medium text-neutral-600 dark:text-neutral-300">{t('nickname')}</span>
@@ -70,9 +68,13 @@ export function AvalonLobby({
                         <input type="checkbox" className="mt-1 size-4" checked={oberon} onChange={e => setOberon(e.target.checked)} />
                         <span>{t('optOberon')}<span className="block text-xs text-neutral-500 dark:text-neutral-400">{t('optOberonHint')}</span></span>
                     </label>
+                    {/* 壞人名額依人數固定（5–6 人只有 2 個，已被刺客＋莫甘娜佔滿），選了開不了局要先講 */}
+                    {(mordred || oberon) && (
+                        <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{t('optNeedPlayers', { n: minPlayersFor({ mordred, oberon }) })}</p>
+                    )}
                 </fieldset>
                 <button
-                    onClick={() => onCreate(roomName.trim(), nickname.trim(), { mordred, oberon })}
+                    onClick={() => { saveNickname(nickname.trim()); onCreate(roomName.trim(), nickname.trim(), { mordred, oberon }); }}
                     className="flex items-center justify-center gap-2 rounded-lg bg-primary-700 px-4 py-2 font-medium text-white transition-colors hover:bg-primary-800"
                 >
                     <Plus className="h-5 w-5" />{t('createRoom')}
@@ -99,7 +101,7 @@ export function AvalonLobby({
                                         </span>
                                     </span>
                                     <button
-                                        onClick={() => onJoin(r.id, nickname.trim())}
+                                        onClick={() => { saveNickname(nickname.trim()); onJoin(r.id, nickname.trim()); }}
                                         disabled={!joinable}
                                         className="flex flex-none items-center gap-1.5 rounded-md bg-primary-700 px-3 py-1.5 text-sm text-white transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-40"
                                     >
