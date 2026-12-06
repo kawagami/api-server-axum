@@ -372,13 +372,14 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 單人掛機殖民地（玩法類 RimWorld：殖民者依優先度自己接活，名稱、文案全部原創）。**後端完全不參與**，沿用 `games` 功能開關。P1（2026-12-07）起放進 `site-nav.ts` 的 `GAMES`（大廳、header、sitemap 自動帶到）；遊戲大廳與首頁卡片因此從「對戰遊戲」改名「遊戲」。
 
-- **分層**：`engine/`（純 TS，不碰 React / DOM / 時鐘；`core.ts` 日誌／亂數／心情、`events.ts` 每日事件、`step.ts` 單一 tick；vitest 在 `engine/colony.test.ts`（核心規則）與 `events.test.ts`（特質與事件））→ `useColony.ts`（外部 store：讀寫存檔、每秒推進、多分頁同步，React 端用 `useSyncExternalStore`，server snapshot 固定 loading，不會 hydration mismatch）→ `ui/`。**所有數值只在 `engine/defs.ts`**
+- **分層**：`engine/`（純 TS，不碰 React / DOM / 時鐘；`core.ts` 日誌／亂數／心情、`events.ts` 每日事件、`step.ts` 單一 tick；vitest 在 `engine/colony.test.ts`（核心規則）、`events.test.ts`（特質與事件）、`economy.test.ts`（季節、研究、商隊））→ `useColony.ts`（外部 store：讀寫存檔、每秒推進、多分頁同步，React 端用 `useSyncExternalStore`，server snapshot 固定 loading，不會 hydration mismatch）→ `ui/`。**所有數值只在 `engine/defs.ts`**
 - **時間**：1 tick = 現實 5 秒 = 遊戲 10 分鐘，1 遊戲天 = 12 分鐘。`catchUp(state, lastTs, now)` 依現實時間算該跑幾個 tick（餘數留到下次），**線上每秒與開頁補算離線是同一支、底下就是連續呼叫 `step()`**，沒有第二套「粗估」公式。離線上限 12 小時（8640 tick，手機上約 50ms），超過的丟掉；系統時間倒退當作經過 0
 - **不變式**：① **殖民者不會死**（引擎沒有死亡狀態，飽食歸零只會虛弱、不能工作；P3 做襲擊時才會再討論）；② 引擎不輸出文字，日誌是代碼 + 參數（`LogEntry`），`ui/ColonyLog.tsx` 的 `useLogText` 翻譯；③ `engine/actions.ts` 的玩家操作一律回傳新 state（store 把 state 當不可變資料）；④ 同一份存檔跑同樣的 tick 數結果一定相同（PRNG mulberry32，狀態存在 `state.rng`）
 - **存檔**：localStorage `games:colony` = `{ version, rev, lastTs, state }`。`engine/save.ts` 的 `parseSave` 逐欄驗證，JSON 壞掉、版本不認得、缺欄位一律回 null → 畫面顯示「存檔無法讀取」，按兩次重新開始時原始內容先備份到 `games:colony:broken`。**格式改了要把 `SAVE_VERSION` 加一、在 `migrate` 補一段並加測試**。私密模式寫不進去照樣能玩，頂部顯示提示
 - **多分頁**：每次寫入 `rev + 1`；寫入前先讀 localStorage，別的分頁的 `rev` 比較大就先採用它再套用這次的變更，也聽 `storage` 事件。兩個分頁從同一個 `lastTs` 推進，結果相同，不會重複算
 - **「你不在的時候」**：開頁時離上次超過 5 分鐘、或分頁從背景回來時離開超過 5 分鐘才顯示。後者用 `visibilitychange` 進背景時存的快照比對 —— 背景分頁的 timer 被節流到每分鐘仍在跑，單看每次補算的 tick 數永遠到不了門檻。「被上限截掉」以「現實時間該跑的 tick − 實際跑的 tick > 24」判斷（容許節流的落差）
 - **特質與事件（P1）**：每人 1–2 個特質（`TRAIT_DEFS`：產出、心情、飢餓、經驗值倍率，互斥組合列在 `TRAIT_CONFLICTS`）。每天 08:00 有 40% 機率依權重抽一個事件：流浪者加入（上限 8 人，名字從開局時存下的 `state.namePool` 抽，用完改編號）、豐收／寒流（農田產能 ×1.5／×0.5 兩天，同時只會有一個）、生病（24–48 小時不能工作，照樣吃睡）。**事件也遵守「不會死」**，離線推算時一樣會發生
+- **季節、研究、銀幣（P2）**：一季 7 天、28 天一輪，由 `tick` 直接算（`seasonOf`），不存在 state。農田產能 = 田數 × 1.5 × 季節（春 1／夏 1.25／秋 1／冬 0.25，研究溫室後冬天 0.6）× 肥料 × 豐收寒流；冬天不抽豐收、夏天不抽寒流（`EVENT_SEASON_BLOCK`）。研究一次一項、每項各自存進度（切換不歸零），完成的效果用 `hasResearch` 查。銀幣是唯一**不佔倉庫**的資源（`UNCAPPED`，`capFor` 回 Infinity；畫面上限一律用 `capFor`、不要直接用 `capOf`），靠工作台工藝（2 木材 → 1 銀幣，預設目標 50）賺、跟商隊（每日事件，停 24 小時，以 10 個一份買賣）花。2026-12-07 模擬 56 天：2 塊田的被動殖民地人數長到 7–8 人時冬天會有人虛弱，4 田＋1 倉＋營火就完全不會 —— 冬天的壓力來自「田數／人數」，刻意不再調
 - **測試要關掉每日事件**：事件會在 08:00 改變殖民者人數與產能，跨過 08:00 的數值測試會被打亂。`colony.test.ts` 用 `vi.mock('./defs', …)` 把 `EVENT_CHANCE` 設成 0；`events.test.ts` 的 mock 用 getter 讀可切換的值（`vi.hoisted`），只有測每日抽籤的兩個案例打開。測試的 `colony()` 也把特質清空，否則產出數字會隨種子變動
 - **目標庫存預設「不限」**（`TARGET_UNLIMITED` = 99999，欄位顯示空白＋placeholder，清空也回到不限）：以前預設寫死 100，蓋了倉庫上限變 200 資源還是停在 100
 - **飲食與睡眠的兩條補丁規則**（2026-12-06 模擬 15 天時發現糧食充足還是有人餓昏）：① 肚子餓（< 35，或夜裡要睡時 < 45）又有東西吃就**先吃再睡**，累倒也一樣；② 睡著時飽食 < 10 又有東西吃會醒來吃一頓再睡（傍晚累倒會一路睡到隔天早上，13 小時不吃東西）。沒床睡地上的人每晚回復 72、白天消耗 80，約一天累倒一次 —— 這是刻意的，逼玩家蓋床

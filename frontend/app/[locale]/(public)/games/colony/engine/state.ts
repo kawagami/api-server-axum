@@ -3,8 +3,9 @@
 import {
     BUILDINGS, DEFAULT_PRIORITY, RESOURCES, SECOND_TRAIT_CHANCE, START_BUILDINGS, START_COLONISTS,
     START_FOOD, START_MINUTE, START_RESOURCES, START_REST, START_SKILL_MAX, BASE_CAP, STOREHOUSE_CAP,
-    MINUTES_PER_TICK, TARGET_UNLIMITED, TRAIT_CONFLICTS, TRAITS, WORKS,
-    type BuildingId, type EffectId, type Priority, type ResourceId, type ThoughtId, type TraitId, type WorkId,
+    MINUTES_PER_TICK, SEASON_DAYS, SEASONS, START_SILVER_TARGET, TARGET_UNLIMITED, TRAIT_CONFLICTS, TRAITS, UNCAPPED, WORKS,
+    type BuildingId, type EffectId, type Priority, type ResearchId, type ResourceId, type SeasonId, type ThoughtId,
+    type TraitId, type WorkId,
 } from './defs';
 import { nextRandom } from './rng';
 
@@ -81,6 +82,10 @@ export type LogEntry = { seq: number; tick: number } & (
     | { kind: 'effectEnd'; effect: EffectId }
     | { kind: 'sickStart'; name: string }
     | { kind: 'sickEnd'; name: string }
+    | { kind: 'seasonStart'; season: SeasonId }
+    | { kind: 'researchDone'; research: ResearchId }
+    | { kind: 'caravanArrive' }
+    | { kind: 'caravanLeave' }
 );
 export type LogKind = LogEntry['kind'];
 
@@ -95,6 +100,15 @@ export interface ColonyState {
     queue: BuildJob[];
     colonists: Colonist[];
     effects: Effect[];
+    research: {
+        done: ResearchId[];
+        /** 目前在研究的項目；null = 沒選（研究工作就沒事可做） */
+        current: ResearchId | null;
+        /** 各項目已累積的點數（切換研究不會歸零） */
+        progress: Partial<Record<ResearchId, number>>;
+    };
+    /** 商隊停留到這個 tick（不含）；null = 沒有商隊 */
+    caravan: { until: number } | null;
     /** 還沒用過的名字（流浪者加入時從這裡抽），開局時依當時語系決定 */
     namePool: string[];
     nextId: number;
@@ -155,11 +169,13 @@ export function newColony(seed: number, names: readonly string[]): ColonyState {
         tick: 0,
         rng,
         resources: { ...START_RESOURCES },
-        targets: fill(RESOURCES, () => TARGET_UNLIMITED),
+        targets: fill(RESOURCES, r => (r === 'silver' ? START_SILVER_TARGET : TARGET_UNLIMITED)),
         buildings: fill(BUILDINGS, b => START_BUILDINGS[b]),
         queue: [],
         colonists,
         effects: [],
+        research: { done: [], current: null, progress: {} },
+        caravan: null,
         namePool: pool,
         nextId: START_COLONISTS + 1,
         log: [],
@@ -169,13 +185,19 @@ export function newColony(seed: number, names: readonly string[]): ColonyState {
     return state;
 }
 
+/** 倉庫上限（所有佔倉庫的資源共用同一個數字） */
 export function capOf(state: ColonyState): number {
     return BASE_CAP + state.buildings.storehouse * STOREHOUSE_CAP;
 }
 
+/** 這項資源的上限；銀幣不佔倉庫，沒有上限 */
+export function capFor(state: ColonyState, res: ResourceId): number {
+    return UNCAPPED.includes(res) ? Infinity : capOf(state);
+}
+
 /** 這項資源做到多少就停：目標與上限取小的 */
 export function limitOf(state: ColonyState, res: ResourceId): number {
-    return Math.min(state.targets[res], capOf(state));
+    return Math.min(state.targets[res], capFor(state, res));
 }
 
 /** 一天中的分鐘數（0–1439） */
@@ -186,4 +208,14 @@ export function minuteOfDay(tick: number): number {
 /** 第幾天（從 1 開始） */
 export function dayOf(tick: number): number {
     return Math.floor((START_MINUTE + tick * MINUTES_PER_TICK) / (24 * 60)) + 1;
+}
+
+/** 這一天的季節（第 1 天是春天，每季 SEASON_DAYS 天） */
+export function seasonOf(tick: number): SeasonId {
+    return SEASONS[Math.floor((dayOf(tick) - 1) / SEASON_DAYS) % SEASONS.length];
+}
+
+/** 這一季的第幾天（從 1 開始） */
+export function dayOfSeason(tick: number): number {
+    return ((dayOf(tick) - 1) % SEASON_DAYS) + 1;
 }

@@ -10,12 +10,14 @@ import { useColony } from './useColony';
 import { AwaySummary } from './ui/AwaySummary';
 import { BuildPanel } from './ui/BuildPanel';
 import { ColonistList } from './ui/ColonistList';
+import { CaravanPanel } from './ui/CaravanPanel';
 import { ColonyLog } from './ui/ColonyLog';
+import { ResearchPanel } from './ui/ResearchPanel';
 import { ResourceBar } from './ui/ResourceBar';
 import { CARD, ConfirmTwiceButton, MUTED } from './ui/Shared';
 import { WorkMatrix } from './ui/WorkMatrix';
 
-const TABS = ['colonists', 'work', 'build', 'log'] as const;
+const TABS = ['colonists', 'work', 'build', 'research', 'log'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ColonyGame() {
@@ -60,6 +62,8 @@ export default function ColonyGame() {
                         </p>
                     )}
 
+                    <CaravanPanel state={state} actions={colony.actions} />
+
                     <div role="tablist" aria-label={t('title')} className="flex gap-1 overflow-x-auto">
                         {TABS.map(id => (
                             <button
@@ -86,6 +90,7 @@ export default function ColonyGame() {
                         {tab === 'colonists' && <ColonistList state={state} />}
                         {tab === 'work' && <WorkMatrix state={state} actions={colony.actions} />}
                         {tab === 'build' && <BuildPanel state={state} actions={colony.actions} />}
+                        {tab === 'research' && <ResearchPanel state={state} actions={colony.actions} />}
                         {tab === 'log' && <ColonyLog log={state.log} />}
                     </div>
 

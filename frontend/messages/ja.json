@@ -853,10 +853,18 @@
       "入植者は食事と睡眠が必要です。床で寝たり生の食材を食べたりすると気分が下がり、気分が悪すぎるとストライキします。",
       "満腹度がゼロになっても衰弱して働けなくなるだけで、死ぬことはありません。",
       "毎朝 8 時に出来事が起きることがあります：流れ者の加入（最大 8 人）、豊作、寒波、病気（働けなくなりますが死にません）。入植者はそれぞれ 1〜2 個の特性を持っています。",
+      "1 年は四季、各季節 7 日。冬は畑の収穫が 1/4 になるので、冬の前に食料を蓄えましょう。作業台で銀貨を作り、ときどき通りかかる商隊と売買できます。研究台では農業や医術などを研究できます。",
       "現実の 5 秒 = ゲーム内 10 分、1 日 = 12 分。ページを閉じて戻ると、最大 12 時間分をまとめて計算します。"
     ],
     "loading": "コロニーを読み込み中…",
     "dayTime": "{day} 日目 {time}",
+    "season": {
+      "spring": "春",
+      "summer": "夏",
+      "autumn": "秋",
+      "winter": "冬"
+    },
+    "seasonDay": "{season} {n}／{total}",
     "saveFailed": "ブラウザに保存できません（プライベートモードの可能性）。ページを閉じると進行状況は失われます。",
     "brokenTitle": "セーブデータを読み込めません",
     "brokenBody": "セーブデータが壊れているか、バージョンが合いません。最初からやり直すと新しいコロニーを作ります（元のデータはブラウザ内に別途バックアップされます）。",
@@ -866,13 +874,15 @@
       "colonists": "入植者",
       "work": "仕事",
       "build": "建設",
+      "research": "研究",
       "log": "記録"
     },
     "res": {
       "rawFood": "生の食材",
       "meal": "料理",
       "wood": "木材",
-      "stone": "石材"
+      "stone": "石材",
+      "silver": "銀貨"
     },
     "resAmount": "{res} {amount}／{cap}",
     "sep": "、",
@@ -882,7 +892,9 @@
       "build": "建設",
       "farm": "農作業",
       "wood": "伐採",
-      "stone": "採石"
+      "stone": "採石",
+      "craft": "工芸",
+      "research": "研究"
     },
     "activity": {
       "work": "{work}中",
@@ -980,6 +992,14 @@
       "storehouse": {
         "name": "倉庫",
         "desc": "各資源の上限 +100"
+      },
+      "workbench": {
+        "name": "作業台",
+        "desc": "工芸（木材 2 → 銀貨 1）が可能になる。最大 1 基"
+      },
+      "researchBench": {
+        "name": "研究台",
+        "desc": "研究が可能になる。最大 1 基"
       }
     },
     "owned": "所持 {n}",
@@ -995,12 +1015,54 @@
     "cancel": "取り消す",
     "cancelAria": "{building}を取り消す",
     "cancelRefundHint": "着工済みのものを取り消すと資材の半分が戻ります",
+    "researchHint": "研究には研究台と、「研究」の仕事を担当する人が必要です。研究は 1 つずつ。切り替えても進捗は失われません。",
+    "researchNoBench": "研究台がありません。「建設」タブで建ててください。",
+    "researchNobody": "研究を担当する人がいません（「仕事」タブで設定）。",
+    "researchDone": "完了",
+    "researchPoints": "{n}／{total} pt",
+    "researchRequires": "前提：{name}",
+    "researchStart": "研究する",
+    "researchStop": "研究をやめる",
+    "research": {
+      "fertilizer": {
+        "name": "肥料",
+        "desc": "畑の生産上限 +25%"
+      },
+      "stove": {
+        "name": "かまどの改良",
+        "desc": "料理が 50% 速くなる"
+      },
+      "woodcraft": {
+        "name": "伐採技術",
+        "desc": "伐採の生産 +25%"
+      },
+      "masonry": {
+        "name": "石工",
+        "desc": "採石の生産 +25%"
+      },
+      "medicine": {
+        "name": "医術",
+        "desc": "病気の期間が半分になる"
+      },
+      "greenhouse": {
+        "name": "温室",
+        "desc": "冬の畑の生産上限が 25% から 60% になる"
+      }
+    },
+    "caravanTitle": "商隊が来た",
+    "caravanLeaves": "{n} 時間後に出発",
+    "caravanHint": "{n} 個単位で取引します。",
+    "silverHave": "銀貨 {n}",
+    "tradeSell": "{n} 売る（+{price}）",
+    "tradeBuy": "{n} 買う（−{price}）",
+    "tradeSellAria": "{name}を {n} 個売って銀貨 {price} を得る",
+    "tradeBuyAria": "銀貨 {price} で{name}を {n} 個買う",
     "logEmpty": "まだ記録はありません。",
     "logFilterLabel": "記録の絞り込み",
     "logFilter": {
       "all": "すべて",
       "events": "出来事",
-      "build": "建設",
+      "build": "建設と研究",
       "colonists": "入植者"
     },
     "log": {
@@ -1017,7 +1079,16 @@
       "coldSnapStart": "寒波が来た。畑の生産が落ちる",
       "coldSnapEnd": "寒波が去った",
       "sickStart": "{name}が病気になった。療養が必要だ",
-      "sickEnd": "{name}の病気が治った"
+      "sickEnd": "{name}の病気が治った",
+      "season": {
+        "spring": "春が来た",
+        "summer": "夏が来た。畑の生産が上がる",
+        "autumn": "秋が来た。冬の備えをしよう",
+        "winter": "冬が来た。畑はほとんど収穫できない"
+      },
+      "researchDone": "研究完了：{research}",
+      "caravanArrive": "商隊がやって来た。1 日滞在する",
+      "caravanLeave": "商隊が去った"
     },
     "away": {
       "title": "留守のあいだに",

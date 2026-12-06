@@ -2,14 +2,15 @@
 // 離線推算時一樣會發生（都不會死人：生病只是不能工作，寒流只是農田減產）。
 
 import {
-    EFFECT_DAYS, EVENT_CHANCE, EVENT_HOUR, EVENT_WEIGHT, EVENTS, MAX_COLONISTS, SICK_HOURS_MAX, SICK_HOURS_MIN,
-    TICKS_PER_DAY, TICKS_PER_HOUR, WANDERER_FOOD, WANDERER_REST,
+    CARAVAN_HOURS, EFFECT_DAYS, EVENT_CHANCE, EVENT_HOUR, EVENT_SEASON_BLOCK, EVENT_WEIGHT, EVENTS, MAX_COLONISTS,
+    MEDICINE_SICK, SICK_HOURS_MAX, SICK_HOURS_MIN, TICKS_PER_DAY, TICKS_PER_HOUR, WANDERER_FOOD, WANDERER_REST,
     type EventId,
 } from './defs';
 import { addThought, pushLog, rand } from './core';
-import { makeColonist, minuteOfDay, takeName, type ColonyState } from './state';
+import { dayOfSeason, makeColonist, minuteOfDay, seasonOf, takeName, type ColonyState } from './state';
 
 function eligible(s: ColonyState, id: EventId): boolean {
+    if (EVENT_SEASON_BLOCK[id]?.includes(seasonOf(s.tick))) return false;
     switch (id) {
         case 'wanderer':
             return s.colonists.length < MAX_COLONISTS;
@@ -19,6 +20,8 @@ function eligible(s: ColonyState, id: EventId): boolean {
             return s.effects.length === 0;
         case 'sickness':
             return s.colonists.some(c => c.sickUntil === null);
+        case 'caravan':
+            return s.caravan === null;
     }
 }
 
@@ -44,10 +47,22 @@ export function triggerEvent(s: ColonyState, id: EventId): boolean {
             const healthy = s.colonists.filter(c => c.sickUntil === null);
             const c = healthy[Math.floor(r() * healthy.length)];
             const hours = SICK_HOURS_MIN + Math.floor(r() * (SICK_HOURS_MAX - SICK_HOURS_MIN + 1));
-            c.sickUntil = s.tick + hours * TICKS_PER_HOUR;
+            const factor = s.research.done.includes('medicine') ? MEDICINE_SICK : 1;
+            c.sickUntil = s.tick + Math.round(hours * factor) * TICKS_PER_HOUR;
             pushLog(s, { kind: 'sickStart', name: c.name });
             return true;
         }
+        case 'caravan':
+            s.caravan = { until: s.tick + CARAVAN_HOURS * TICKS_PER_HOUR };
+            pushLog(s, { kind: 'caravanArrive' });
+            return true;
+    }
+}
+
+/** 每 tick 呼叫：換季那天的 00:00 寫一筆日誌（第 1 天的春天由「殖民地成立」代替） */
+export function announceSeason(s: ColonyState): void {
+    if (s.tick > 0 && minuteOfDay(s.tick) === 0 && dayOfSeason(s.tick) === 1) {
+        pushLog(s, { kind: 'seasonStart', season: seasonOf(s.tick) });
     }
 }
 
@@ -74,6 +89,10 @@ export function expireTimed(s: ColonyState): void {
     if (ended.length > 0) {
         s.effects = s.effects.filter(e => e.until > s.tick);
         for (const e of ended) pushLog(s, { kind: 'effectEnd', effect: e.id });
+    }
+    if (s.caravan && s.caravan.until <= s.tick) {
+        s.caravan = null;
+        pushLog(s, { kind: 'caravanLeave' });
     }
     for (const c of s.colonists) {
         if (c.sickUntil !== null && c.sickUntil <= s.tick) {

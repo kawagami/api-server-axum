@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/libs/cn';
 import { PUBLIC_INPUT } from '@/libs/input-styles';
 import { PRIORITY_VALUES, RESOURCES, TARGET_UNLIMITED, WORKS, type Priority, type ResourceId, type WorkId } from '../engine/defs';
-import { capOf, type ColonyState } from '../engine/state';
+import { capFor, type ColonyState } from '../engine/state';
 import type { ColonyActions } from '../useColony';
 import { CARD, MUTED } from './Shared';
 
@@ -31,7 +31,7 @@ export function WorkMatrix({ state, actions }: { state: ColonyState; actions: Co
             <section className={cn(CARD, 'flex flex-col gap-3 p-4')}>
                 <p className={cn('text-sm', MUTED)}>{t('workHint')}</p>
                 <div className="overflow-x-auto">
-                    <table className="w-full min-w-md border-separate border-spacing-1 text-sm">
+                    <table className="w-full min-w-xl border-separate border-spacing-1 text-sm">
                         <thead>
                             <tr>
                                 <th scope="col" className={cn('text-left text-xs font-semibold', MUTED)}>{t('colonist')}</th>
@@ -71,13 +71,13 @@ export function WorkMatrix({ state, actions }: { state: ColonyState; actions: Co
                     <h2 id="colony-targets" className="font-semibold">{t('targets')}</h2>
                     <p className={cn('text-sm', MUTED)}>{t('targetsHint')}</p>
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
                     {RESOURCES.map(res => (
                         <TargetInput
                             key={res}
                             label={t(`res.${res}`)}
                             value={state.targets[res]}
-                            cap={capOf(state)}
+                            cap={capFor(state, res)}
                             placeholder={t('targetUnlimited')}
                             onCommit={v => actions.setTarget(res as ResourceId, v)}
                         />

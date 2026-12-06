@@ -853,10 +853,18 @@
       "殖民者要吃要睡：沒床睡地上、吃生食都會讓心情變差；心情太差會罷工。",
       "餓到飽食歸零只會虛弱、不能工作，不會死。",
       "每天早上 8 點可能發生事件：流浪者加入（最多 8 人）、豐收、寒流、生病（不能工作，但不會死）。每位殖民者有 1–2 個特質。",
+      "一年四季、每季 7 天，冬天農田只剩 1/4 收成，要在入冬前囤糧。工作台做銀幣、跟偶爾路過的商隊買賣；研究台可以研究農業、醫術等改良。",
       "現實 5 秒 = 遊戲 10 分鐘，1 遊戲天 = 12 分鐘。關掉頁面回來會補算，最多 12 小時。"
     ],
     "loading": "載入殖民地中…",
     "dayTime": "第 {day} 天 {time}",
+    "season": {
+      "spring": "春天",
+      "summer": "夏天",
+      "autumn": "秋天",
+      "winter": "冬天"
+    },
+    "seasonDay": "{season} {n}／{total}",
     "saveFailed": "瀏覽器無法存檔（可能是私密模式），關掉頁面進度會遺失。",
     "brokenTitle": "存檔無法讀取",
     "brokenBody": "存檔損壞或版本不相容。重新開始會建立新的殖民地（原本的內容會另外備份在瀏覽器裡）。",
@@ -866,13 +874,15 @@
       "colonists": "殖民者",
       "work": "工作",
       "build": "建造",
+      "research": "研究",
       "log": "日誌"
     },
     "res": {
       "rawFood": "生食",
       "meal": "餐點",
       "wood": "木材",
-      "stone": "石材"
+      "stone": "石材",
+      "silver": "銀幣"
     },
     "resAmount": "{res} {amount}／{cap}",
     "sep": "、",
@@ -882,7 +892,9 @@
       "build": "建造",
       "farm": "種田",
       "wood": "伐木",
-      "stone": "採石"
+      "stone": "採石",
+      "craft": "工藝",
+      "research": "研究"
     },
     "activity": {
       "work": "{work}中",
@@ -980,6 +992,14 @@
       "storehouse": {
         "name": "倉庫",
         "desc": "每種資源上限 +100"
+      },
+      "workbench": {
+        "name": "工作台",
+        "desc": "解鎖工藝（2 木材 → 1 銀幣），最多 1 座"
+      },
+      "researchBench": {
+        "name": "研究台",
+        "desc": "解鎖研究，最多 1 座"
       }
     },
     "owned": "已有 {n}",
@@ -995,12 +1015,54 @@
     "cancel": "取消",
     "cancelAria": "取消{building}",
     "cancelRefundHint": "已開工的取消會退回一半材料",
+    "researchHint": "研究需要研究台，並且要有人開啟「研究」工作。一次研究一個，切換項目不會讓進度歸零。",
+    "researchNoBench": "還沒有研究台：到「建造」分頁蓋一座。",
+    "researchNobody": "沒有人負責研究（到「工作」分頁開啟）。",
+    "researchDone": "已完成",
+    "researchPoints": "{n}／{total} 點",
+    "researchRequires": "需要先完成：{name}",
+    "researchStart": "開始研究",
+    "researchStop": "暫停研究",
+    "research": {
+      "fertilizer": {
+        "name": "肥料",
+        "desc": "農田產能 +25%"
+      },
+      "stove": {
+        "name": "改良爐灶",
+        "desc": "烹飪快 50%"
+      },
+      "woodcraft": {
+        "name": "伐木技巧",
+        "desc": "伐木產出 +25%"
+      },
+      "masonry": {
+        "name": "石工",
+        "desc": "採石產出 +25%"
+      },
+      "medicine": {
+        "name": "醫術",
+        "desc": "生病時間減半"
+      },
+      "greenhouse": {
+        "name": "溫室",
+        "desc": "冬天的農田產能從 25% 提高到 60%"
+      }
+    },
+    "caravanTitle": "商隊來了",
+    "caravanLeaves": "{n} 小時後離開",
+    "caravanHint": "以 {n} 個為一份交易。",
+    "silverHave": "持有 {n} 銀幣",
+    "tradeSell": "賣 {n}（+{price}）",
+    "tradeBuy": "買 {n}（−{price}）",
+    "tradeSellAria": "賣出 {n} 個{name}，得到 {price} 銀幣",
+    "tradeBuyAria": "花 {price} 銀幣買 {n} 個{name}",
     "logEmpty": "還沒有紀錄。",
     "logFilterLabel": "篩選日誌",
     "logFilter": {
       "all": "全部",
       "events": "事件",
-      "build": "建造",
+      "build": "建造與研究",
       "colonists": "殖民者"
     },
     "log": {
@@ -1017,7 +1079,16 @@
       "coldSnapStart": "寒流來襲，農田減產",
       "coldSnapEnd": "寒流過去了",
       "sickStart": "{name}生病了，需要休養",
-      "sickEnd": "{name}病好了"
+      "sickEnd": "{name}病好了",
+      "season": {
+        "spring": "春天來了",
+        "summer": "夏天來了，農田產能提高",
+        "autumn": "秋天來了，該準備過冬了",
+        "winter": "冬天來了，農田幾乎沒有收成"
+      },
+      "researchDone": "研究完成：{research}",
+      "caravanArrive": "商隊來了，停留一天",
+      "caravanLeave": "商隊離開了"
     },
     "away": {
       "title": "你不在的時候",

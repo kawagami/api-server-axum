@@ -1,7 +1,10 @@
 // 玩家操作。一律回傳新的 state（不改傳入的），畫面層可以把 state 當不可變資料用。
 
-import { BUILDING_DEFS, CANCEL_REFUND, TARGET_UNLIMITED, type BuildingId, type Priority, type ResourceId, type WorkId } from './defs';
-import type { ColonyState } from './state';
+import {
+    BUILDING_DEFS, CANCEL_REFUND, RESEARCH_DEFS, TARGET_UNLIMITED, TRADE_BUNDLE, TRADE_PRICE,
+    type BuildingId, type Priority, type ResearchId, type ResourceId, type TradeGood, type WorkId,
+} from './defs';
+import { capFor, type ColonyState } from './state';
 
 export function setPriority(state: ColonyState, colonistId: number, work: WorkId, priority: Priority): ColonyState {
     const s = structuredClone(state);
@@ -41,6 +44,44 @@ export function cancelJob(state: ColonyState, jobId: number): ColonyState {
         for (const [res, n] of Object.entries(BUILDING_DEFS[job.building].cost)) {
             s.resources[res as ResourceId] += Math.floor((n ?? 0) * CANCEL_REFUND);
         }
+    }
+    return s;
+}
+
+/** 這個研究現在能不能選：還沒完成、前置研究已完成 */
+export function canResearch(state: ColonyState, id: ResearchId): boolean {
+    const requires = RESEARCH_DEFS[id].requires;
+    return !state.research.done.includes(id) && (requires === undefined || state.research.done.includes(requires));
+}
+
+/** 選擇目前要研究的項目（null = 不研究） */
+export function setResearch(state: ColonyState, id: ResearchId | null): ColonyState {
+    if (id !== null && !canResearch(state, id)) return state;
+    const s = structuredClone(state);
+    s.research.current = id;
+    return s;
+}
+
+export type TradeSide = 'buy' | 'sell';
+
+/** 商隊在、而且付得起／放得下才能交易（一次一份 = TRADE_BUNDLE 個） */
+export function canTrade(state: ColonyState, good: TradeGood, side: TradeSide): boolean {
+    if (!state.caravan) return false;
+    const r = state.resources;
+    if (side === 'sell') return r[good] >= TRADE_BUNDLE;
+    return r.silver >= TRADE_PRICE[good].buy && capFor(state, good) - r[good] >= TRADE_BUNDLE;
+}
+
+export function trade(state: ColonyState, good: TradeGood, side: TradeSide): ColonyState {
+    if (!canTrade(state, good, side)) return state;
+    const s = structuredClone(state);
+    const price = TRADE_PRICE[good];
+    if (side === 'sell') {
+        s.resources[good] -= TRADE_BUNDLE;
+        s.resources.silver += price.sell;
+    } else {
+        s.resources.silver -= price.buy;
+        s.resources[good] += TRADE_BUNDLE;
     }
     return s;
 }

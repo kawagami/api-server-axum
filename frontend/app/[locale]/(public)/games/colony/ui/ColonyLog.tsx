@@ -21,6 +21,13 @@ export function useLogText() {
                 return t('log.levelUp', { name: e.name, work: t(`work.${e.work}`), level: e.level });
             case 'effectStart':
                 return t(`log.${e.effect}Start`);
+            case 'seasonStart':
+                return t(`log.season.${e.season}`);
+            case 'researchDone':
+                return t('log.researchDone', { research: t(`research.${e.research}.name`) });
+            case 'caravanArrive':
+            case 'caravanLeave':
+                return t(`log.${e.kind}`);
             case 'effectEnd':
                 return t(`log.${e.effect}End`);
             case 'breakStart':
@@ -44,6 +51,10 @@ const CATEGORY: Record<LogKind, Exclude<Filter, 'all'>> = {
     effectEnd: 'events',
     sickStart: 'events',
     sickEnd: 'events',
+    seasonStart: 'events',
+    caravanArrive: 'events',
+    caravanLeave: 'events',
+    researchDone: 'build',
     built: 'build',
     buildBlocked: 'build',
     levelUp: 'colonists',

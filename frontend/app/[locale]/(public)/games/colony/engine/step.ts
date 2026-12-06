@@ -3,16 +3,17 @@
 // 不變式：殖民者不會死。飽食歸零只會虛弱（不能工作），吃到東西就恢復；生病也只是不能工作。
 
 import {
-    BREAK_BELOW, BREAK_CHANCE, BREAK_HOURS, BUILDING_DEFS, COLLAPSE_BELOW, COLLAPSE_WAKE, EFFECT_FARM,
+    BREAK_BELOW, BREAK_CHANCE, BREAK_HOURS, BUILDING_DEFS, COLLAPSE_BELOW, COLLAPSE_WAKE, CRAFT_WOOD, EFFECT_FARM,
+    FERTILIZER_FARM, GREENHOUSE_WINTER_FARM, MASONRY_STONE, RESEARCH_DEFS, SEASON_FARM, STOVE_COOK, WOODCRAFT_WOOD,
     EAT_BEFORE_SLEEP, EAT_BELOW, FIELD_RATE, FOOD_DECAY, MAX_SKILL, MEAL_FOOD,
     MOOD_HIGH, MOOD_HIGH_MULT, MOOD_LOW, MOOD_LOW_MULT, RAW_FOOD, REST_BED, REST_DECAY,
     REST_FLOOR, SLEEP_FROM, SLEEP_UNTIL, TICKS_PER_HOUR, WAKE_TO_EAT, WORK_RATE, WORKS,
     skillMultiplier, xpToNext,
-    type BuildingId, type WorkId,
+    type BuildingId, type ResearchId, type WorkId,
 } from './defs';
 import { addThought, moodOf, pushLog, rand, traitFactor } from './core';
-import { expireTimed, rollDailyEvent } from './events';
-import { limitOf, minuteOfDay, type Activity, type Colonist, type ColonyState } from './state';
+import { announceSeason, expireTimed, rollDailyEvent } from './events';
+import { limitOf, minuteOfDay, seasonOf, type Activity, type Colonist, type ColonyState } from './state';
 
 export { moodOf, moodReasons, pushLog, type MoodReasonId } from './core';
 
@@ -30,9 +31,41 @@ export function canAfford(s: ColonyState, building: BuildingId): boolean {
     return Object.entries(cost).every(([res, n]) => s.resources[res as keyof typeof cost] >= (n ?? 0));
 }
 
-/** 目前的農田產能（每小時），含豐收／寒流倍率 */
+export const hasResearch = (s: ColonyState, id: ResearchId) => s.research.done.includes(id);
+
+/** 這一季的農田倍率（研究溫室後冬天沒那麼慘） */
+export function seasonFarm(s: ColonyState): number {
+    const season = seasonOf(s.tick);
+    return season === 'winter' && hasResearch(s, 'greenhouse') ? GREENHOUSE_WINTER_FARM : SEASON_FARM[season];
+}
+
+/** 目前的農田產能（每小時）：季節、肥料、豐收／寒流倍率 */
 export function farmCapacity(s: ColonyState): number {
-    return s.effects.reduce((acc, e) => acc * EFFECT_FARM[e.id], s.buildings.field * FIELD_RATE);
+    const base = s.buildings.field * FIELD_RATE * seasonFarm(s) * (hasResearch(s, 'fertilizer') ? FERTILIZER_FARM : 1);
+    return s.effects.reduce((acc, e) => acc * EFFECT_FARM[e.id], base);
+}
+
+/** 研究帶來的工作產出倍率 */
+function researchBonus(s: ColonyState, work: WorkId): number {
+    if (work === 'cook' && hasResearch(s, 'stove')) return STOVE_COOK;
+    if (work === 'wood' && hasResearch(s, 'woodcraft')) return WOODCRAFT_WOOD;
+    if (work === 'stone' && hasResearch(s, 'masonry')) return MASONRY_STONE;
+    return 1;
+}
+
+/** 研究工作：累積點數，夠了就完成（目前的項目清空，要玩家再選下一個） */
+function tryResearch(s: ColonyState, output: number): boolean {
+    const current = s.research.current;
+    if (s.buildings.researchBench < 1 || current === null) return false;
+    const progress = (s.research.progress[current] ?? 0) + output;
+    s.research.progress[current] = progress;
+    if (progress >= RESEARCH_DEFS[current].cost - EPS) {
+        s.research.done.push(current);
+        s.research.current = null;
+        delete s.research.progress[current];
+        pushLog(s, { kind: 'researchDone', research: current });
+    }
+    return true;
 }
 
 function tryBuild(s: ColonyState, output: number): boolean {
@@ -90,6 +123,16 @@ function tryWork(s: ColonyState, work: WorkId, output: number, ctx: TickCtx): bo
             r[work] += amount;
             return true;
         }
+        case 'craft': {
+            if (s.buildings.workbench < 1) return false;
+            const amount = Math.min(output, r.wood / CRAFT_WOOD, limitOf(s, 'silver') - r.silver);
+            if (amount <= EPS) return false;
+            r.wood -= amount * CRAFT_WOOD;
+            r.silver += amount;
+            return true;
+        }
+        case 'research':
+            return tryResearch(s, output);
         case 'build':
             return tryBuild(s, output);
     }
@@ -112,7 +155,7 @@ function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
     for (const p of PRIORITY_ORDER) {
         for (const work of WORKS) {
             if (c.priorities[work] !== p) continue;
-            const output = (WORK_RATE[work] / TICKS_PER_HOUR) * skillMultiplier(c.skills[work].level) * mult;
+            const output = (WORK_RATE[work] / TICKS_PER_HOUR) * skillMultiplier(c.skills[work].level) * mult * researchBonus(s, work);
             if (tryWork(s, work, output, ctx)) {
                 gainXp(s, c, work);
                 return { kind: 'work', work };
@@ -123,6 +166,7 @@ function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
 }
 
 export function step(s: ColonyState): void {
+    announceSeason(s);
     rollDailyEvent(s);
 
     const tick = s.tick;

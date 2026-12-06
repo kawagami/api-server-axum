@@ -17,18 +17,24 @@ export const AWAY_SUMMARY_MS = 5 * 60 * 1000;
 export const LOG_LIMIT = 200;
 
 // --- 資源 ---
-export const RESOURCES = ['rawFood', 'meal', 'wood', 'stone'] as const;
+export const RESOURCES = ['rawFood', 'meal', 'wood', 'stone', 'silver'] as const;
 export type ResourceId = (typeof RESOURCES)[number];
+/** 銀幣不佔倉庫，沒有上限 */
+export const UNCAPPED: readonly ResourceId[] = ['silver'];
 export const BASE_CAP = 100;
 /** 目標庫存的「不限」：等於做到上限為止（蓋了倉庫自動跟著變大） */
 export const TARGET_UNLIMITED = 99999;
-export const START_RESOURCES: Record<ResourceId, number> = { rawFood: 30, meal: 0, wood: 40, stone: 0 };
+export const START_RESOURCES: Record<ResourceId, number> = { rawFood: 30, meal: 0, wood: 40, stone: 0, silver: 0 };
+/** 銀幣的目標庫存預設 50（不限的話工藝會把木材全部吃掉） */
+export const START_SILVER_TARGET = 50;
 
 // --- 工作（陣列順序 = 優先度表的欄位順序，同優先度時左邊先做）---
-export const WORKS = ['cook', 'build', 'farm', 'wood', 'stone'] as const;
+export const WORKS = ['cook', 'build', 'farm', 'wood', 'stone', 'craft', 'research'] as const;
 export type WorkId = (typeof WORKS)[number];
-/** 每人每小時的基礎產出：cook = 份、build = 工時、其餘 = 資源數 */
-export const WORK_RATE: Record<WorkId, number> = { cook: 4, build: 10, farm: 2, wood: 3, stone: 2 };
+/** 每人每小時的基礎產出：cook = 份、build = 工時、craft = 銀幣、research = 研究點數、其餘 = 資源數 */
+export const WORK_RATE: Record<WorkId, number> = { cook: 4, build: 10, farm: 2, wood: 3, stone: 2, craft: 1, research: 3 };
+/** 工藝：每 1 銀幣消耗的木材 */
+export const CRAFT_WOOD = 2;
 /** 每塊農田每小時最多產出的生食（所有種田的人共用） */
 export const FIELD_RATE = 1.5;
 /** 0 = 不做，1 最優先 */
@@ -37,7 +43,7 @@ export type Priority = (typeof PRIORITY_VALUES)[number];
 export const DEFAULT_PRIORITY: Priority = 3;
 
 // --- 建築 ---
-export const BUILDINGS = ['bed', 'field', 'campfire', 'storehouse'] as const;
+export const BUILDINGS = ['bed', 'field', 'campfire', 'storehouse', 'workbench', 'researchBench'] as const;
 export type BuildingId = (typeof BUILDINGS)[number];
 export interface BuildingDef {
     cost: Partial<Record<ResourceId, number>>;
@@ -51,8 +57,10 @@ export const BUILDING_DEFS: Record<BuildingId, BuildingDef> = {
     field: { cost: { wood: 10 }, work: 15 },
     campfire: { cost: { wood: 25 }, work: 30, max: 1 },
     storehouse: { cost: { wood: 40, stone: 30 }, work: 80 },
+    workbench: { cost: { wood: 30 }, work: 40, max: 1 },
+    researchBench: { cost: { wood: 40, stone: 20 }, work: 60, max: 1 },
 };
-export const START_BUILDINGS: Record<BuildingId, number> = { bed: 0, field: 2, campfire: 0, storehouse: 0 };
+export const START_BUILDINGS: Record<BuildingId, number> = { bed: 0, field: 2, campfire: 0, storehouse: 0, workbench: 0, researchBench: 0 };
 /** 每座倉庫讓每種資源上限 +100 */
 export const STOREHOUSE_CAP = 100;
 /** 已開工的建築取消時退回的材料比例 */
@@ -146,9 +154,9 @@ export const SECOND_TRAIT_CHANCE = 0.5;
 export const MAX_COLONISTS = 8;
 export const EVENT_HOUR = 8;
 export const EVENT_CHANCE = 0.4;
-export const EVENTS = ['wanderer', 'harvest', 'coldSnap', 'sickness'] as const;
+export const EVENTS = ['wanderer', 'harvest', 'coldSnap', 'sickness', 'caravan'] as const;
 export type EventId = (typeof EVENTS)[number];
-export const EVENT_WEIGHT: Record<EventId, number> = { wanderer: 2, harvest: 3, coldSnap: 3, sickness: 1 };
+export const EVENT_WEIGHT: Record<EventId, number> = { wanderer: 2, harvest: 3, coldSnap: 3, sickness: 1, caravan: 2 };
 /** 持續型事件：期間農田產能倍率 */
 export const EFFECTS = ['harvest', 'coldSnap'] as const;
 export type EffectId = (typeof EFFECTS)[number];
@@ -160,3 +168,50 @@ export const SICK_HOURS_MAX = 48;
 /** 流浪者加入時的狀態 */
 export const WANDERER_FOOD = 50;
 export const WANDERER_REST = 70;
+
+// --- 季節（每季 SEASON_DAYS 天，第 1 天是春天）---
+export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
+export type SeasonId = (typeof SEASONS)[number];
+export const SEASON_DAYS = 7;
+/** 農田產能倍率 */
+export const SEASON_FARM: Record<SeasonId, number> = { spring: 1, summer: 1.25, autumn: 1, winter: 0.25 };
+/** 研究溫室後的冬季倍率 */
+export const GREENHOUSE_WINTER_FARM = 0.6;
+/** 這些季節不會發生的事件 */
+export const EVENT_SEASON_BLOCK: Partial<Record<EventId, readonly SeasonId[]>> = { harvest: ['winter'], coldSnap: ['summer'] };
+
+// --- 商隊（停留到隔天同一時間，以 10 個為一份交易）---
+export const CARAVAN_HOURS = 24;
+export const TRADE_BUNDLE = 10;
+export type TradeGood = Exclude<ResourceId, 'silver'>;
+export const TRADE_GOODS: readonly TradeGood[] = ['rawFood', 'meal', 'wood', 'stone'];
+/** 每份的價格（銀幣）：sell = 賣給商隊拿到的、buy = 跟商隊買要付的 */
+export const TRADE_PRICE: Record<TradeGood, { sell: number; buy: number }> = {
+    rawFood: { sell: 3, buy: 6 },
+    meal: { sell: 6, buy: 12 },
+    wood: { sell: 4, buy: 8 },
+    stone: { sell: 5, buy: 10 },
+};
+
+// --- 研究（一次研究一個，需要研究台）---
+export const RESEARCH = ['fertilizer', 'stove', 'woodcraft', 'masonry', 'medicine', 'greenhouse'] as const;
+export type ResearchId = (typeof RESEARCH)[number];
+export interface ResearchDef {
+    /** 需要的研究點數 */
+    cost: number;
+    requires?: ResearchId;
+}
+export const RESEARCH_DEFS: Record<ResearchId, ResearchDef> = {
+    fertilizer: { cost: 60 },
+    stove: { cost: 50 },
+    woodcraft: { cost: 50 },
+    masonry: { cost: 60 },
+    medicine: { cost: 80 },
+    greenhouse: { cost: 120, requires: 'fertilizer' },
+};
+/** 研究完成後的效果 */
+export const FERTILIZER_FARM = 1.25;
+export const STOVE_COOK = 1.5;
+export const WOODCRAFT_WOOD = 1.25;
+export const MASONRY_STONE = 1.25;
+export const MEDICINE_SICK = 0.5;

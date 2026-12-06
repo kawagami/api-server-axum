@@ -37,7 +37,9 @@ export function catchUp(state: ColonyState, lastTs: number, now: number): CatchU
 }
 
 /** 「你不在的時候」要列出的日誌種類 */
-const SUMMARY_KINDS = new Set<LogEntry['kind']>(['built', 'levelUp', 'breakStart', 'weak', 'wanderer', 'effectStart', 'sickStart']);
+const SUMMARY_KINDS = new Set<LogEntry['kind']>([
+    'built', 'levelUp', 'breakStart', 'weak', 'wanderer', 'effectStart', 'sickStart', 'seasonStart', 'researchDone', 'caravanArrive',
+]);
 /** 背景分頁的 timer 會被節流到每分鐘一次，容許這麼多 tick 的落差才判定為「被上限截掉」 */
 const CAP_TOLERANCE_TICKS = 24;
 

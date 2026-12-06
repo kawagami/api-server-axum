@@ -853,10 +853,18 @@
       "Colonists need food and sleep. Sleeping on the floor or eating raw food lowers mood, and very low mood leads to strikes.",
       "A colonist whose food hits zero becomes weak and can't work, but never dies.",
       "Events may happen every morning at 8:00: wanderers joining (up to 8 colonists), bumper harvests, cold snaps, and illness (can't work, but never dies). Each colonist has 1–2 traits.",
+      "A year has four 7-day seasons. Fields yield only a quarter in winter, so stock up on food beforehand. Make silver at a workbench and trade with passing caravans; research farming, medicine, and more at a research bench.",
       "5 real seconds = 10 game minutes; a game day is 12 minutes. Time away is caught up when you return, up to 12 hours."
     ],
     "loading": "Loading colony…",
     "dayTime": "Day {day} {time}",
+    "season": {
+      "spring": "Spring",
+      "summer": "Summer",
+      "autumn": "Autumn",
+      "winter": "Winter"
+    },
+    "seasonDay": "{season} {n}/{total}",
     "saveFailed": "Your browser can't save (private mode?). Progress will be lost when you close the page.",
     "brokenTitle": "Can't read your save",
     "brokenBody": "The save is corrupted or from an incompatible version. Starting over creates a new colony (the old data is backed up separately in your browser).",
@@ -866,13 +874,15 @@
       "colonists": "Colonists",
       "work": "Work",
       "build": "Build",
+      "research": "Research",
       "log": "Log"
     },
     "res": {
       "rawFood": "Raw food",
       "meal": "Meals",
       "wood": "Wood",
-      "stone": "Stone"
+      "stone": "Stone",
+      "silver": "Silver"
     },
     "resAmount": "{res} {amount} / {cap}",
     "sep": ", ",
@@ -882,7 +892,9 @@
       "build": "Build",
       "farm": "Farm",
       "wood": "Chop",
-      "stone": "Mine"
+      "stone": "Mine",
+      "craft": "Craft",
+      "research": "Research"
     },
     "activity": {
       "work": "Working: {work}",
@@ -980,6 +992,14 @@
       "storehouse": {
         "name": "Storehouse",
         "desc": "+100 cap for every resource"
+      },
+      "workbench": {
+        "name": "Workbench",
+        "desc": "Unlocks crafting (2 wood → 1 silver); max 1"
+      },
+      "researchBench": {
+        "name": "Research bench",
+        "desc": "Unlocks research; max 1"
       }
     },
     "owned": "Owned {n}",
@@ -995,12 +1015,54 @@
     "cancel": "Cancel",
     "cancelAria": "Cancel {building}",
     "cancelRefundHint": "Cancelling a started building refunds half the materials",
+    "researchHint": "Research needs a research bench and someone assigned to Research. One project at a time; switching keeps progress.",
+    "researchNoBench": "No research bench yet. Build one on the Build tab.",
+    "researchNobody": "Nobody is assigned to research (enable it on the Work tab).",
+    "researchDone": "Done",
+    "researchPoints": "{n} / {total} pts",
+    "researchRequires": "Requires: {name}",
+    "researchStart": "Research",
+    "researchStop": "Pause",
+    "research": {
+      "fertilizer": {
+        "name": "Fertilizer",
+        "desc": "Farming capacity +25%"
+      },
+      "stove": {
+        "name": "Better stove",
+        "desc": "Cooking 50% faster"
+      },
+      "woodcraft": {
+        "name": "Woodcraft",
+        "desc": "Chopping output +25%"
+      },
+      "masonry": {
+        "name": "Masonry",
+        "desc": "Mining output +25%"
+      },
+      "medicine": {
+        "name": "Medicine",
+        "desc": "Illness lasts half as long"
+      },
+      "greenhouse": {
+        "name": "Greenhouse",
+        "desc": "Winter farming capacity rises from 25% to 60%"
+      }
+    },
+    "caravanTitle": "A caravan is here",
+    "caravanLeaves": "Leaves in {n}h",
+    "caravanHint": "Trades are in bundles of {n}.",
+    "silverHave": "{n} silver",
+    "tradeSell": "Sell {n} (+{price})",
+    "tradeBuy": "Buy {n} (−{price})",
+    "tradeSellAria": "Sell {n} {name} for {price} silver",
+    "tradeBuyAria": "Buy {n} {name} for {price} silver",
     "logEmpty": "Nothing logged yet.",
     "logFilterLabel": "Filter log",
     "logFilter": {
       "all": "All",
       "events": "Events",
-      "build": "Build",
+      "build": "Build & research",
       "colonists": "Colonists"
     },
     "log": {
@@ -1017,7 +1079,16 @@
       "coldSnapStart": "A cold snap hits; fields yield less",
       "coldSnapEnd": "The cold snap has passed",
       "sickStart": "{name} fell ill and needs rest",
-      "sickEnd": "{name} has recovered"
+      "sickEnd": "{name} has recovered",
+      "season": {
+        "spring": "Spring has come",
+        "summer": "Summer has come; fields yield more",
+        "autumn": "Autumn has come; time to prepare for winter",
+        "winter": "Winter has come; fields barely yield anything"
+      },
+      "researchDone": "Research complete: {research}",
+      "caravanArrive": "A caravan arrived and will stay for a day",
+      "caravanLeave": "The caravan left"
     },
     "away": {
       "title": "While you were away",
