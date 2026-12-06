@@ -1,0 +1,69 @@
+// 存檔格式、版本遷移與讀檔驗證。只處理字串 ↔ 物件，讀寫 localStorage 在畫面層（colony-storage.ts）。
+// 格式改了：SAVE_VERSION 加一、在 migrate 補一段舊版 → 新版，並加測試。
+
+import { BUILDINGS, RESOURCES, THOUGHTS, WORKS, PRIORITY_VALUES } from './defs';
+import type { ColonyState } from './state';
+
+export const SAVE_VERSION = 1;
+
+export interface SaveFile {
+    version: typeof SAVE_VERSION;
+    /** 每次寫入 +1；多分頁時用來判斷誰的比較新 */
+    rev: number;
+    /** 模擬推進到的現實時間（ms） */
+    lastTs: number;
+    state: ColonyState;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const hasNums = (v: unknown, keys: readonly string[]) => isObj(v) && keys.every(k => isNum(v[k]));
+
+function isColonist(v: unknown): boolean {
+    if (!isObj(v)) return false;
+    const { skills, priorities, thoughts, activity, sleep, breakUntil } = v;
+    return isNum(v.id) && typeof v.name === 'string' && isNum(v.food) && isNum(v.rest)
+        && isObj(skills) && WORKS.every(w => hasNums(skills[w], ['level', 'xp']))
+        && isObj(priorities) && WORKS.every(w => (PRIORITY_VALUES as readonly unknown[]).includes(priorities[w]))
+        && Array.isArray(thoughts) && thoughts.every(t => isObj(t) && typeof t.id === 'string' && t.id in THOUGHTS && isNum(t.until))
+        && isObj(activity) && typeof activity.kind === 'string'
+        && (sleep === null || (isObj(sleep) && typeof sleep.bed === 'boolean' && typeof sleep.collapsed === 'boolean'))
+        && (breakUntil === null || isNum(breakUntil));
+}
+
+function isState(v: unknown): v is ColonyState {
+    if (!isObj(v)) return false;
+    return isNum(v.tick) && isNum(v.rng) && isNum(v.nextId) && isNum(v.logSeq)
+        && hasNums(v.resources, RESOURCES) && hasNums(v.targets, RESOURCES) && hasNums(v.buildings, BUILDINGS)
+        && Array.isArray(v.queue) && v.queue.every(j => isObj(j) && isNum(j.id) && (BUILDINGS as readonly unknown[]).includes(j.building) && isNum(j.progress) && typeof j.started === 'boolean')
+        && Array.isArray(v.colonists) && v.colonists.length > 0 && v.colonists.every(isColonist)
+        && Array.isArray(v.log);
+}
+
+/** 舊版存檔轉成目前版本；不認得的版本回傳 null */
+function migrate(raw: Record<string, unknown>): Record<string, unknown> | null {
+    switch (raw.version) {
+        case 1:
+            return raw;
+        default:
+            return null;
+    }
+}
+
+/** 讀不了（JSON 壞掉、版本不認得、欄位不對）一律回 null，由呼叫端決定怎麼提示 */
+export function parseSave(text: string): SaveFile | null {
+    let raw: unknown;
+    try {
+        raw = JSON.parse(text);
+    } catch {
+        return null;
+    }
+    if (!isObj(raw)) return null;
+    const save = migrate(raw);
+    if (!save || !isNum(save.rev) || !isNum(save.lastTs) || !isState(save.state)) return null;
+    return save as unknown as SaveFile;
+}
+
+export function serializeSave(save: SaveFile): string {
+    return JSON.stringify(save);
+}

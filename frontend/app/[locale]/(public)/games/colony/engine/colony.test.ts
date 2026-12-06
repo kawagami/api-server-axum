@@ -1,0 +1,311 @@
+import { describe, expect, it } from 'vitest';
+import { advance, catchUp, summarize } from './advance';
+import { cancelJob, canEnqueue, enqueueBuilding, setPriority, setTarget } from './actions';
+import { OFFLINE_CAP_TICKS, TICK_MS, TICKS_PER_DAY, TICKS_PER_HOUR, WORKS, type Priority, type WorkId } from './defs';
+import { parseSave, serializeSave, SAVE_VERSION, type SaveFile } from './save';
+import { newColony, type ColonyState } from './state';
+import { moodOf, step } from './step';
+
+const NAMES = ['甲', '乙', '丙', '丁'];
+
+/** 技能全部 5 級（產出倍率 ×1）、優先度全部指定，方便算數字 */
+function colony(priorities: Partial<Record<WorkId, Priority>> = {}): ColonyState {
+    const s = newColony(1, NAMES);
+    for (const c of s.colonists) {
+        for (const w of WORKS) {
+            c.skills[w] = { level: 5, xp: 0 };
+            c.priorities[w] = priorities[w] ?? 0;
+        }
+    }
+    return s;
+}
+
+const hours = (n: number) => n * TICKS_PER_HOUR;
+
+describe('newColony', () => {
+    it('從名字池抽 3 個不重複的名字，並寫下成立日誌', () => {
+        const s = newColony(7, NAMES);
+        const names = s.colonists.map(c => c.name);
+        expect(new Set(names).size).toBe(3);
+        expect(names.every(n => NAMES.includes(n))).toBe(true);
+        expect(s.log[0]).toMatchObject({ kind: 'founded', names });
+    });
+});
+
+describe('確定性', () => {
+    it('同種子、同 tick 數 → 狀態完全一樣', () => {
+        const a = advance(newColony(42, NAMES), TICKS_PER_DAY * 5);
+        const b = advance(newColony(42, NAMES), TICKS_PER_DAY * 5);
+        expect(a).toEqual(b);
+    });
+
+    it('advance(n) 等於連續呼叫 step n 次，且不改傳入的 state', () => {
+        const start = newColony(3, NAMES);
+        const snapshot = structuredClone(start);
+        const viaAdvance = advance(start, 500);
+        const manual = structuredClone(start);
+        for (let i = 0; i < 500; i++) step(manual);
+        expect(viaAdvance).toEqual(manual);
+        expect(start).toEqual(snapshot);
+    });
+});
+
+describe('catchUp', () => {
+    const s = newColony(1, NAMES);
+
+    it('餘數留到下次', () => {
+        const r = catchUp(s, 0, TICK_MS * 2 + 1234);
+        expect(r.ran).toBe(2);
+        expect(r.lastTs).toBe(TICK_MS * 2);
+        expect(r.capped).toBe(false);
+    });
+
+    it('超過離線上限只算 12 小時，多的丟掉', () => {
+        const now = 13 * 60 * 60 * 1000 + 777;
+        const r = catchUp(s, 0, now);
+        expect(r.ran).toBe(OFFLINE_CAP_TICKS);
+        expect(r.capped).toBe(true);
+        expect(r.lastTs).toBe(now - 777);
+        expect(r.state.tick).toBe(OFFLINE_CAP_TICKS);
+    });
+
+    it('系統時間倒退不倒扣', () => {
+        const r = catchUp(s, 10_000, 5_000);
+        expect(r.ran).toBe(0);
+        expect(r.lastTs).toBe(5_000);
+        expect(r.state).toBe(s);
+    });
+
+    it('不到一個 tick 什麼都不做', () => {
+        const r = catchUp(s, 0, TICK_MS - 1);
+        expect(r).toEqual({ state: s, lastTs: 0, ran: 0, capped: false });
+    });
+});
+
+describe('不會死', () => {
+    it('沒有食物、沒人種田，跑 60 天全員都還在，只是虛弱', () => {
+        const s = colony();
+        s.resources.rawFood = 0;
+        s.resources.meal = 0;
+        const after = advance(s, TICKS_PER_DAY * 60);
+        expect(after.colonists).toHaveLength(3);
+        for (const c of after.colonists) {
+            expect(c.food).toBe(0);
+            expect(['weak', 'sleep']).toContain(c.activity.kind);
+        }
+        expect(after.log.filter(e => e.kind === 'weak')).toHaveLength(3);
+    });
+
+    it('虛弱的人吃到東西就恢復工作', () => {
+        const s = colony({ wood: 1 });
+        s.resources.rawFood = 0;
+        s.resources.meal = 0;
+        const starving = advance(s, hours(30)); // 隔天 12:00，飽食早已歸零
+        expect(starving.colonists[0].activity.kind).toBe('weak');
+        starving.resources.meal = 10;
+        starving.resources.wood = 0; // 30 小時內早已砍到上限
+        const fed = advance(starving, 2);
+        expect(fed.colonists[0].food).toBeGreaterThan(0);
+        expect(fed.colonists[0].activity).toEqual({ kind: 'work', work: 'wood' });
+    });
+});
+
+describe('工作指派', () => {
+    it('同優先度依欄位順序（伐木在採石左邊）', () => {
+        const s = advance(colony({ wood: 1, stone: 1 }), 1);
+        expect(s.colonists.every(c => c.activity.kind === 'work' && c.activity.work === 'wood')).toBe(true);
+    });
+
+    it('數字小的優先', () => {
+        const s = advance(colony({ wood: 2, stone: 1 }), 1);
+        expect(s.colonists[0].activity).toEqual({ kind: 'work', work: 'stone' });
+    });
+
+    it('到目標庫存就換下一項', () => {
+        let s = colony({ wood: 1, stone: 2 });
+        s = setTarget(s, 'wood', 41);
+        s = advance(s, hours(1));
+        expect(s.resources.wood).toBeCloseTo(41);
+        expect(s.colonists[0].activity).toEqual({ kind: 'work', work: 'stone' });
+    });
+
+    it('農田產能用完，多的人換下一項', () => {
+        const s = colony({ farm: 1, wood: 2 });
+        s.buildings.field = 1;
+        const after = advance(s, hours(1));
+        // 1 塊農田每小時最多 1.5；每人每小時能種 2，第一個人就用完了
+        expect(after.resources.rawFood - s.resources.rawFood).toBeCloseTo(1.5);
+        const works = after.colonists.map(c => c.activity.kind === 'work' && c.activity.work);
+        expect(works).toEqual(['farm', 'wood', 'wood']);
+    });
+
+    it('沒有營火不能烹飪', () => {
+        const s = advance(colony({ cook: 1 }), 1);
+        expect(s.colonists[0].activity.kind).toBe('idle');
+        const withFire = colony({ cook: 1 });
+        withFire.buildings.campfire = 1;
+        expect(advance(withFire, 1).colonists[0].activity).toEqual({ kind: 'work', work: 'cook' });
+    });
+
+    it('工作累積經驗值會升級', () => {
+        const s = colony({ wood: 1 });
+        s.resources.wood = 0;
+        s.targets.wood = 0;
+        s.targets.stone = 100;
+        const c = s.colonists[0];
+        c.priorities.wood = 0;
+        c.priorities.stone = 1;
+        c.skills.stone = { level: 0, xp: 0 };
+        // 0 → 1 級要 8 小時
+        const after = advance(s, hours(8));
+        expect(after.colonists[0].skills.stone.level).toBe(1);
+        expect(after.log.some(e => e.kind === 'levelUp' && e.work === 'stone')).toBe(true);
+    });
+});
+
+describe('建造', () => {
+    it('材料不夠卡住（日誌只寫一次），補足後蓋好', () => {
+        let s = colony({ build: 1 });
+        s.resources.wood = 0;
+        s = enqueueBuilding(s, 'bed');
+        s = advance(s, hours(2));
+        expect(s.buildings.bed).toBe(0);
+        expect(s.log.filter(e => e.kind === 'buildBlocked')).toHaveLength(1);
+        s.resources.wood = 20;
+        s = advance(s, hours(1));
+        expect(s.buildings.bed).toBe(1);
+        expect(s.resources.wood).toBe(5);
+        expect(s.queue).toHaveLength(0);
+    });
+
+    it('取消已開工的退一半材料，未開工的不扣也不退', () => {
+        let s = colony({ build: 1 });
+        s = enqueueBuilding(s, 'storehouse');
+        s.resources.wood = 40;
+        s.resources.stone = 30;
+        s = advance(s, 1);
+        expect(s.queue[0].started).toBe(true);
+        s = cancelJob(s, s.queue[0].id);
+        expect(s.resources).toMatchObject({ wood: 20, stone: 15 });
+
+        let t = colony();
+        t = enqueueBuilding(t, 'bed');
+        const wood = t.resources.wood;
+        t = cancelJob(t, t.queue[0].id);
+        expect(t.resources.wood).toBe(wood);
+    });
+
+    it('營火最多一座（佇列裡的也算）', () => {
+        let s = colony();
+        expect(canEnqueue(s, 'campfire')).toBe(true);
+        s = enqueueBuilding(s, 'campfire');
+        expect(canEnqueue(s, 'campfire')).toBe(false);
+        expect(enqueueBuilding(s, 'campfire')).toBe(s);
+    });
+
+    it('倉庫提高上限（目標庫存預設不限，跟著上限走）', () => {
+        const s = colony({ wood: 1 });
+        s.buildings.storehouse = 1;
+        const after = advance(s, TICKS_PER_DAY * 3);
+        expect(after.resources.wood).toBeCloseTo(200);
+    });
+});
+
+describe('需求', () => {
+    it('22:00 去睡；沒床睡地上，醒來有「睡地上」', () => {
+        const s = colony();
+        const night = advance(s, hours(16) + 2); // 22:00 可能先吃一頓，22:10 一定睡了
+        expect(night.colonists.every(c => c.activity.kind === 'sleep')).toBe(true);
+        const morning = advance(night, hours(8));
+        expect(morning.colonists[0].sleep).toBeNull();
+        expect(morning.colonists[0].thoughts.map(t => t.id)).toContain('sleptFloor');
+    });
+
+    it('床不夠時只有部分人睡床', () => {
+        const s = colony();
+        s.buildings.bed = 2;
+        const night = advance(s, hours(16) + 2);
+        expect(night.colonists.map(c => c.sleep?.bed)).toEqual([true, true, false]);
+    });
+
+    it('睡前飽食不夠先吃一頓，有糧食就不會半夜餓到歸零', () => {
+        const evening = advance(colony({ farm: 1, wood: 2 }), hours(16)); // 下一個 tick 是 22:00
+        for (const c of evening.colonists) { c.food = 40; c.rest = 50; }
+        const late = advance(evening, 1);
+        expect(late.colonists.every(c => c.activity.kind === 'eat')).toBe(true);
+        const after = advance(late, TICKS_PER_DAY * 10);
+        expect(after.log.filter(e => e.kind === 'weak')).toHaveLength(0);
+    });
+
+    it('睡著時快餓昏了會起來吃一頓，吃完繼續睡', () => {
+        const night = advance(colony(), hours(18)); // 00:00
+        const c = night.colonists[0];
+        expect(c.sleep).not.toBeNull();
+        c.food = 9.5;
+        night.resources.rawFood = 10;
+        const woke = advance(night, 1);
+        expect(woke.colonists[0].activity.kind).toBe('eat');
+        // 生食一份 +30 還低於睡前門檻，會再吃一份才睡
+        expect(advance(woke, 2).colonists[0].activity.kind).toBe('sleep');
+    });
+
+    it('有餐點先吃餐點，沒有才吃生食（附帶心情扣分）', () => {
+        const s = colony();
+        for (const c of s.colonists) c.food = 30;
+        s.resources.meal = 1;
+        s.resources.rawFood = 10;
+        const after = advance(s, 1);
+        expect(after.resources.meal).toBe(0);
+        expect(after.resources.rawFood).toBe(8);
+        expect(after.colonists[0].thoughts).toHaveLength(0);
+        expect(after.colonists[1].thoughts.map(t => t.id)).toEqual(['ateRaw']);
+        expect(moodOf(after.colonists[1])).toBe(45);
+    });
+});
+
+describe('summarize', () => {
+    it('列出資源變化、蓋好的建築與事件', () => {
+        let before = colony({ build: 1 });
+        before = enqueueBuilding(before, 'bed');
+        const after = advance(before, hours(3));
+        const sum = summarize(before, after, hours(3) * TICK_MS);
+        expect(sum.ticks).toBe(hours(3));
+        expect(sum.built).toEqual({ bed: 1 });
+        expect(sum.resources.wood).toBe(-15);
+        expect(sum.events.map(e => e.kind)).toContain('built');
+        expect(sum.capped).toBe(false);
+    });
+
+    it('現實時間遠多於推進的 tick → 標示被上限截掉', () => {
+        const before = colony();
+        const after = advance(before, 10);
+        expect(summarize(before, after, 13 * 60 * 60 * 1000).capped).toBe(true);
+    });
+});
+
+describe('存檔', () => {
+    const save: SaveFile = { version: SAVE_VERSION, rev: 3, lastTs: 123, state: advance(newColony(5, NAMES), 300) };
+
+    it('存了讀得回來', () => {
+        expect(parseSave(serializeSave(save))).toEqual(save);
+    });
+
+    it('壞掉的 JSON、不認得的版本、缺欄位一律 null', () => {
+        expect(parseSave('{not json')).toBeNull();
+        expect(parseSave(JSON.stringify({ ...save, version: 999 }))).toBeNull();
+        const broken = structuredClone(save) as unknown as { state: { colonists: { skills: unknown }[] } };
+        broken.state.colonists[0].skills = {};
+        expect(parseSave(JSON.stringify(broken))).toBeNull();
+        expect(parseSave('null')).toBeNull();
+    });
+
+    it('操作後的狀態也能存讀', () => {
+        let s = setPriority(save.state, s0(save.state), 'farm', 1);
+        s = enqueueBuilding(s, 'campfire');
+        expect(parseSave(serializeSave({ ...save, state: s }))?.state).toEqual(s);
+    });
+});
+
+function s0(s: ColonyState) {
+    return s.colonists[0].id;
+}

@@ -841,6 +841,134 @@
     "voice_gameOver": "Game over. You scored {score} points, rank {rank}.",
     "closed_disconnected": "Connection lost — you left the room (games can't be resumed)"
   },
+  "Colony": {
+    "title": "Wasteland Frontier",
+    "description": "A single-player idle colony sim: assign work, build up your settlement, and it keeps growing while the page is closed.",
+    "subtitle": "Assign work and set the build order; colonists find things to do on their own. Progress continues while you're away (up to 12 hours).",
+    "rules": [
+      "Colonists pick jobs by the priorities on the Work tab: lower numbers come first, ties go left to right.",
+      "When a resource reaches its stock target, that job pauses and colonists move on to the next one.",
+      "Queue buildings on the Build tab. Materials are taken when construction starts; if there aren't enough, the queue waits.",
+      "Colonists need food and sleep. Sleeping on the floor or eating raw food lowers mood, and very low mood leads to strikes.",
+      "A colonist whose food hits zero becomes weak and can't work, but never dies.",
+      "5 real seconds = 10 game minutes; a game day is 12 minutes. Time away is caught up when you return, up to 12 hours."
+    ],
+    "loading": "Loading colony…",
+    "dayTime": "Day {day} {time}",
+    "saveFailed": "Your browser can't save (private mode?). Progress will be lost when you close the page.",
+    "brokenTitle": "Can't read your save",
+    "brokenBody": "The save is corrupted or from an incompatible version. Starting over creates a new colony (the old data is backed up separately in your browser).",
+    "reset": "Start over",
+    "resetConfirm": "Press again to start over (current progress will be erased)",
+    "tabs": {
+      "colonists": "Colonists",
+      "work": "Work",
+      "build": "Build",
+      "log": "Log"
+    },
+    "res": {
+      "rawFood": "Raw food",
+      "meal": "Meals",
+      "wood": "Wood",
+      "stone": "Stone"
+    },
+    "resAmount": "{res} {amount} / {cap}",
+    "sep": ", ",
+    "atTarget": "Target reached",
+    "work": {
+      "cook": "Cook",
+      "build": "Build",
+      "farm": "Farm",
+      "wood": "Chop",
+      "stone": "Mine"
+    },
+    "activity": {
+      "work": "Working: {work}",
+      "eat": "Eating",
+      "sleep": "Sleeping",
+      "idle": "Idle (nothing to do)",
+      "break": "On strike",
+      "weak": "Weak (too hungry to work)",
+      "sleepFloor": "Sleeping on the floor"
+    },
+    "needs": {
+      "food": "Food",
+      "rest": "Rest",
+      "mood": "Mood"
+    },
+    "skills": "Skills",
+    "level": "Lv {level}",
+    "thoughtsCount": "Thoughts ({n})",
+    "noThoughts": "Nothing in particular",
+    "thought": {
+      "ateRaw": "Ate raw food",
+      "sleptFloor": "Slept on the floor",
+      "catharsis": "Blew off steam",
+      "hungry": "Hungry",
+      "starving": "Too hungry to work"
+    },
+    "workHint": "Lower numbers come first (1 is highest); ties go left to right. Tap a cell to cycle: 1 → 2 → 3 → 4 → off.",
+    "priorityNone": "off",
+    "priorityAria": "{name} · {work}: {value}",
+    "colonist": "Colonist",
+    "targets": "Stock targets",
+    "targetsHint": "Work stops at this amount and colonists move on to the next job. Leave blank for no limit (up to the storage cap).",
+    "targetUnlimited": "No limit (up to cap)",
+    "building": {
+      "bed": {
+        "name": "Bed",
+        "desc": "One per colonist; restful sleep, no \"slept on the floor\""
+      },
+      "field": {
+        "name": "Field",
+        "desc": "Farming capacity +1.5 per hour"
+      },
+      "campfire": {
+        "name": "Campfire",
+        "desc": "Unlocks cooking (raw food → meals); max 1"
+      },
+      "storehouse": {
+        "name": "Storehouse",
+        "desc": "+100 cap for every resource"
+      }
+    },
+    "owned": "Owned {n}",
+    "costLine": "Cost: {cost} · Work {work}",
+    "enqueue": "Add to queue",
+    "maxReached": "Limit reached",
+    "queue": "Build queue",
+    "queueEmpty": "The queue is empty. Pick a building above to add it.",
+    "jobWaiting": "Waiting for materials",
+    "jobBuilding": "Under construction",
+    "jobQueued": "Queued",
+    "jobNoBuilder": "Nobody is assigned to building (enable it on the Work tab)",
+    "cancel": "Cancel",
+    "cancelAria": "Cancel {building}",
+    "cancelRefundHint": "Cancelling a started building refunds half the materials",
+    "logEmpty": "Nothing logged yet.",
+    "log": {
+      "founded": "{names} arrived in the wasteland and founded a colony",
+      "built": "{building} completed",
+      "buildBlocked": "Not enough materials for {building}; construction paused",
+      "levelUp": "{name}'s {work} reached level {level}",
+      "breakStart": "{name} is in a terrible mood and went on strike",
+      "breakEnd": "{name} blew off steam and went back to work",
+      "weak": "{name} is too hungry to work"
+    },
+    "away": {
+      "title": "While you were away",
+      "elapsed": "{real} passed ({days} game days)",
+      "hoursMinutes": "{h}h {m}m",
+      "minutes": "{m} min",
+      "capped": "You were away for more than 12 hours; only 12 hours were simulated.",
+      "resources": "Resource changes",
+      "built": "Buildings completed",
+      "events": "What happened",
+      "truncated": "The log keeps only the latest 200 entries; earlier events aren't shown.",
+      "nothing": "Nothing notable happened.",
+      "close": "Got it"
+    }
+  },
   "Home": {
     "metaTitle": "Kawa's Homes — Personal blog & tools platform",
     "metaDescription": "A personal blog combined with a suite of tools: portfolio tracking, vocabulary drills, and multiplayer games.",

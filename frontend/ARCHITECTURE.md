@@ -368,6 +368,22 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 ---
 
+## 荒原拓荒（`games/colony`，2026-12-06）
+
+單人掛機殖民地（玩法類 RimWorld：殖民者依優先度自己接活，名稱、文案全部原創）。**後端完全不參與**，沿用 `games` 功能開關。**P0 階段只開網址**：還沒加進 `site-nav.ts` 的 `GAMES`（所以大廳、header、sitemap 都沒有），`page.tsx` 的 metadata 帶 `robots: noindex`；P1 上線時兩者一起改。
+
+- **分層**：`engine/`（純 TS，不碰 React / DOM / 時鐘，vitest 在 `engine/colony.test.ts`）→ `useColony.ts`（外部 store：讀寫存檔、每秒推進、多分頁同步，React 端用 `useSyncExternalStore`，server snapshot 固定 loading，不會 hydration mismatch）→ `ui/`。**所有數值只在 `engine/defs.ts`**
+- **時間**：1 tick = 現實 5 秒 = 遊戲 10 分鐘，1 遊戲天 = 12 分鐘。`catchUp(state, lastTs, now)` 依現實時間算該跑幾個 tick（餘數留到下次），**線上每秒與開頁補算離線是同一支、底下就是連續呼叫 `step()`**，沒有第二套「粗估」公式。離線上限 12 小時（8640 tick，手機上約 50ms），超過的丟掉；系統時間倒退當作經過 0
+- **不變式**：① **殖民者不會死**（引擎沒有死亡狀態，飽食歸零只會虛弱、不能工作；P3 做襲擊時才會再討論）；② 引擎不輸出文字，日誌是代碼 + 參數（`LogEntry`），`ui/ColonyLog.tsx` 的 `useLogText` 翻譯；③ `engine/actions.ts` 的玩家操作一律回傳新 state（store 把 state 當不可變資料）；④ 同一份存檔跑同樣的 tick 數結果一定相同（PRNG mulberry32，狀態存在 `state.rng`）
+- **存檔**：localStorage `games:colony` = `{ version, rev, lastTs, state }`。`engine/save.ts` 的 `parseSave` 逐欄驗證，JSON 壞掉、版本不認得、缺欄位一律回 null → 畫面顯示「存檔無法讀取」，按兩次重新開始時原始內容先備份到 `games:colony:broken`。**格式改了要把 `SAVE_VERSION` 加一、在 `migrate` 補一段並加測試**。私密模式寫不進去照樣能玩，頂部顯示提示
+- **多分頁**：每次寫入 `rev + 1`；寫入前先讀 localStorage，別的分頁的 `rev` 比較大就先採用它再套用這次的變更，也聽 `storage` 事件。兩個分頁從同一個 `lastTs` 推進，結果相同，不會重複算
+- **「你不在的時候」**：開頁時離上次超過 5 分鐘、或分頁從背景回來時離開超過 5 分鐘才顯示。後者用 `visibilitychange` 進背景時存的快照比對 —— 背景分頁的 timer 被節流到每分鐘仍在跑，單看每次補算的 tick 數永遠到不了門檻。「被上限截掉」以「現實時間該跑的 tick − 實際跑的 tick > 24」判斷（容許節流的落差）
+- **目標庫存預設「不限」**（`TARGET_UNLIMITED` = 99999，欄位顯示空白＋placeholder，清空也回到不限）：以前預設寫死 100，蓋了倉庫上限變 200 資源還是停在 100
+- **飲食與睡眠的兩條補丁規則**（2026-12-06 模擬 15 天時發現糧食充足還是有人餓昏）：① 肚子餓（< 35，或夜裡要睡時 < 45）又有東西吃就**先吃再睡**，累倒也一樣；② 睡著時飽食 < 10 又有東西吃會醒來吃一頓再睡（傍晚累倒會一路睡到隔天早上，13 小時不吃東西）。沒床睡地上的人每晚回復 72、白天消耗 80，約一天累倒一次 —— 這是刻意的，逼玩家蓋床
+- ⚠️ **本機測離線推算時，不要在遊戲頁上直接改 localStorage 再重新整理**：重新整理前的 `pagehide` 會補算並寫回存檔（`rev` 沒變就直接蓋掉你的修改，`rev` 改大了就採用後當場補算掉），回來都看不到摘要。要先離開遊戲頁（例如到 `/about`）再改 `lastTs`，然後回到遊戲頁
+
+---
+
 ## 部署
 
 流程細節見 `README.md`「部署」一節（進版控，是唯一可信來源）。動手時要記住：
