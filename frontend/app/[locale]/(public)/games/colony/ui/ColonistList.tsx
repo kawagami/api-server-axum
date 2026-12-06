@@ -2,8 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import { cn } from '@/libs/cn';
-import { MAX_SKILL, WORKS, xpToNext, TICKS_PER_HOUR, MOOD_LOW } from '../engine/defs';
-import type { Colonist, ColonyState } from '../engine/state';
+import { MAX_SKILL, WORKS, xpToNext, TICKS_PER_HOUR, MOOD_LOW, TRAITS, type TraitId } from '../engine/defs';
+import type { Colonist, ColonyState, Effect } from '../engine/state';
 import { moodOf, moodReasons } from '../engine/step';
 import { CARD, Meter, MUTED } from './Shared';
 
@@ -12,22 +12,24 @@ export function ColonistList({ state }: { state: ColonyState }) {
         <ul className="grid gap-3 sm:grid-cols-2">
             {state.colonists.map(c => (
                 <li key={c.id}>
-                    <ColonistCard colonist={c} />
+                    <ColonistCard colonist={c} effects={state.effects} />
                 </li>
             ))}
         </ul>
     );
 }
 
-function ColonistCard({ colonist: c }: { colonist: Colonist }) {
+const isTrait = (id: string): id is TraitId => (TRAITS as readonly string[]).includes(id);
+
+function ColonistCard({ colonist: c, effects }: { colonist: Colonist; effects: readonly Effect[] }) {
     const t = useTranslations('Colony');
-    const mood = moodOf(c);
-    const reasons = moodReasons(c);
+    const mood = moodOf(c, effects);
+    const reasons = moodReasons(c, effects);
     const a = c.activity;
     const activity = a.kind === 'work'
         ? t('activity.work', { work: t(`work.${a.work}`) })
         : a.kind === 'sleep' && c.sleep && !c.sleep.bed ? t('activity.sleepFloor') : t(`activity.${a.kind}`);
-    const alert = a.kind === 'break' || a.kind === 'weak';
+    const alert = a.kind === 'break' || a.kind === 'weak' || a.kind === 'sick';
 
     return (
         <article className={cn(CARD, 'flex flex-col gap-3 p-4')}>
@@ -35,6 +37,19 @@ function ColonistCard({ colonist: c }: { colonist: Colonist }) {
                 <h3 className="font-semibold">{c.name}</h3>
                 <span className={cn('text-sm', alert ? 'font-medium text-red-600 dark:text-red-400' : MUTED)}>{activity}</span>
             </header>
+
+            <ul className="-mt-1 flex flex-wrap gap-1.5" aria-label={t('traits')}>
+                {c.traits.map(tr => (
+                    <li
+                        key={tr}
+                        title={t(`trait.${tr}.desc`)}
+                        className="rounded-full bg-primary-50 px-2 py-0.5 text-xs text-primary-700 dark:bg-primary-950 dark:text-primary-300"
+                    >
+                        {t(`trait.${tr}.name`)}
+                        <span className="sr-only">{t('traitSr', { desc: t(`trait.${tr}.desc`) })}</span>
+                    </li>
+                ))}
+            </ul>
 
             <div className="flex flex-col gap-1.5">
                 <Meter label={t('needs.food')} value={c.food} tone={c.food < 20 ? 'warn' : 'primary'} />
@@ -68,7 +83,7 @@ function ColonistCard({ colonist: c }: { colonist: Colonist }) {
                     <ul className="mt-1 flex flex-col gap-0.5">
                         {reasons.map(r => (
                             <li key={r.id} className="flex justify-between gap-2">
-                                <span>{t(`thought.${r.id}`)}</span>
+                                <span>{isTrait(r.id) ? t('traitThought', { trait: t(`trait.${r.id}.name`) }) : t(`thought.${r.id}`)}</span>
                                 <span className={cn('tabular-nums', r.mood < 0 ? 'text-red-600 dark:text-red-400' : 'text-primary-700 dark:text-primary-400')}>
                                     {r.mood > 0 ? `+${r.mood}` : r.mood}
                                 </span>

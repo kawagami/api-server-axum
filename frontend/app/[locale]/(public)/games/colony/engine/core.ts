@@ -1,0 +1,58 @@
+// step / events 共用的小工具：日誌、亂數、想法、心情。
+
+import {
+    COLD_MOOD, HARVEST_MOOD, HUNGRY_BELOW, HUNGRY_MOOD, LOG_LIMIT, MOOD_BASE, SICK_MOOD, STARVING_MOOD,
+    THOUGHTS, TICKS_PER_HOUR, TRAIT_DEFS,
+    type ThoughtId, type TraitId,
+} from './defs';
+import { nextRandom } from './rng';
+import type { Colonist, ColonyState, Effect, LogEntry } from './state';
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+export type LogInput = DistributiveOmit<LogEntry, 'seq' | 'tick'>;
+
+export function pushLog(s: ColonyState, entry: LogInput): void {
+    s.log.push({ ...entry, seq: ++s.logSeq, tick: s.tick } as LogEntry);
+    if (s.log.length > LOG_LIMIT) s.log.splice(0, s.log.length - LOG_LIMIT);
+}
+
+export function rand(s: ColonyState): number {
+    const [next, value] = nextRandom(s.rng);
+    s.rng = next;
+    return value;
+}
+
+export function addThought(c: Colonist, id: ThoughtId, tick: number): void {
+    const until = tick + THOUGHTS[id].hours * TICKS_PER_HOUR;
+    const existing = c.thoughts.find(t => t.id === id);
+    if (existing) existing.until = until;
+    else c.thoughts.push({ id, until });
+}
+
+export type MoodReasonId = ThoughtId | TraitId | 'hungry' | 'starving' | 'sick' | 'cold' | 'harvest';
+
+/** 心情的組成（UI 顯示想法明細也用這支） */
+export function moodReasons(c: Colonist, effects: readonly Effect[]): { id: MoodReasonId; mood: number }[] {
+    const out: { id: MoodReasonId; mood: number }[] = [];
+    for (const t of c.traits) {
+        const mood = TRAIT_DEFS[t].mood;
+        if (mood) out.push({ id: t, mood });
+    }
+    for (const t of c.thoughts) out.push({ id: t.id, mood: THOUGHTS[t.id].mood });
+    if (c.food < HUNGRY_BELOW) out.push({ id: 'hungry', mood: HUNGRY_MOOD });
+    if (c.food <= 0) out.push({ id: 'starving', mood: STARVING_MOOD });
+    if (c.sickUntil !== null) out.push({ id: 'sick', mood: SICK_MOOD });
+    if (effects.some(e => e.id === 'coldSnap')) out.push({ id: 'cold', mood: COLD_MOOD });
+    if (effects.some(e => e.id === 'harvest')) out.push({ id: 'harvest', mood: HARVEST_MOOD });
+    return out;
+}
+
+export function moodOf(c: Colonist, effects: readonly Effect[]): number {
+    const sum = moodReasons(c, effects).reduce((acc, r) => acc + r.mood, MOOD_BASE);
+    return Math.max(0, Math.min(100, sum));
+}
+
+/** 特質倍率相乘（沒有的欄位當 1） */
+export function traitFactor(c: Colonist, key: 'output' | 'hunger' | 'xp'): number {
+    return c.traits.reduce((acc, t) => acc * (TRAIT_DEFS[t][key] ?? 1), 1);
+}

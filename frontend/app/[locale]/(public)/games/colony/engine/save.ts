@@ -1,7 +1,7 @@
 // 存檔格式、版本遷移與讀檔驗證。只處理字串 ↔ 物件，讀寫 localStorage 在畫面層（colony-storage.ts）。
 // 格式改了：SAVE_VERSION 加一、在 migrate 補一段舊版 → 新版，並加測試。
 
-import { BUILDINGS, RESOURCES, THOUGHTS, WORKS, PRIORITY_VALUES } from './defs';
+import { BUILDINGS, EFFECTS, RESOURCES, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
 import type { ColonyState } from './state';
 
 export const SAVE_VERSION = 1;
@@ -18,17 +18,20 @@ export interface SaveFile {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const hasNums = (v: unknown, keys: readonly string[]) => isObj(v) && keys.every(k => isNum(v[k]));
+const isNumOrNull = (v: unknown) => v === null || isNum(v);
+const oneOf = (list: readonly string[], v: unknown) => typeof v === 'string' && list.includes(v);
 
 function isColonist(v: unknown): boolean {
     if (!isObj(v)) return false;
-    const { skills, priorities, thoughts, activity, sleep, breakUntil } = v;
+    const { traits, skills, priorities, thoughts, activity, sleep } = v;
     return isNum(v.id) && typeof v.name === 'string' && isNum(v.food) && isNum(v.rest)
+        && Array.isArray(traits) && traits.every(t => oneOf(TRAITS, t))
         && isObj(skills) && WORKS.every(w => hasNums(skills[w], ['level', 'xp']))
         && isObj(priorities) && WORKS.every(w => (PRIORITY_VALUES as readonly unknown[]).includes(priorities[w]))
         && Array.isArray(thoughts) && thoughts.every(t => isObj(t) && typeof t.id === 'string' && t.id in THOUGHTS && isNum(t.until))
         && isObj(activity) && typeof activity.kind === 'string'
         && (sleep === null || (isObj(sleep) && typeof sleep.bed === 'boolean' && typeof sleep.collapsed === 'boolean'))
-        && (breakUntil === null || isNum(breakUntil));
+        && isNumOrNull(v.breakUntil) && isNumOrNull(v.sickUntil);
 }
 
 function isState(v: unknown): v is ColonyState {
@@ -37,6 +40,8 @@ function isState(v: unknown): v is ColonyState {
         && hasNums(v.resources, RESOURCES) && hasNums(v.targets, RESOURCES) && hasNums(v.buildings, BUILDINGS)
         && Array.isArray(v.queue) && v.queue.every(j => isObj(j) && isNum(j.id) && (BUILDINGS as readonly unknown[]).includes(j.building) && isNum(j.progress) && typeof j.started === 'boolean')
         && Array.isArray(v.colonists) && v.colonists.length > 0 && v.colonists.every(isColonist)
+        && Array.isArray(v.effects) && v.effects.every(e => isObj(e) && oneOf(EFFECTS, e.id) && isNum(e.until))
+        && Array.isArray(v.namePool) && v.namePool.every(n => typeof n === 'string')
         && Array.isArray(v.log);
 }
 

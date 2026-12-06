@@ -11,6 +11,7 @@ import {
     EyeOff,
     Castle,
     Wheat,
+    Tent,
     LayoutDashboard,
     User,
     Bell,
@@ -49,6 +50,7 @@ export const GAMES: readonly SiteNavItem[] = [
     { key: "banqi", href: "/games/banqi", labelKey: "gameBanqi", icon: EyeOff, feature: "games" },
     { key: "avalon", href: "/games/avalon", labelKey: "gameAvalon", icon: Castle, feature: "games" },
     { key: "farm", href: "/games/farm", labelKey: "gameFarm", icon: Wheat, feature: "games" },
+    { key: "colony", href: "/games/colony", labelKey: "gameColony", icon: Tent, feature: "games" },
 ] as const;
 
 export const MEMBER_LINKS: readonly SiteNavItem[] = [

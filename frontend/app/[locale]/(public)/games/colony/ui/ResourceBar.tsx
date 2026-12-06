@@ -1,9 +1,9 @@
 "use client";
 
 import { useTranslations } from 'next-intl';
-import { Beef, Hammer, Mountain, Soup, Target, TreePine } from 'lucide-react';
+import { Beef, Hammer, Mountain, Snowflake, Soup, Sprout, Target, TreePine } from 'lucide-react';
 import { cn } from '@/libs/cn';
-import { RESOURCES, type ResourceId } from '../engine/defs';
+import { RESOURCES, TICKS_PER_DAY, TICKS_PER_HOUR, type ResourceId } from '../engine/defs';
 import { capOf, dayOf, limitOf, type ColonyState } from '../engine/state';
 import { amount, CARD, clockOf, MUTED } from './Shared';
 
@@ -44,6 +44,33 @@ export function ResourceBar({ state }: { state: ColonyState }) {
                     );
                 })}
             </ul>
+            {state.effects.length > 0 && (
+                <ul className="flex flex-wrap gap-1.5">
+                    {state.effects.map(e => {
+                        const left = e.until - state.tick;
+                        const time = left >= TICKS_PER_DAY
+                            ? t('effectDays', { n: (left / TICKS_PER_DAY).toFixed(1) })
+                            : t('effectHours', { n: Math.ceil(left / TICKS_PER_HOUR) });
+                        const Icon = e.id === 'harvest' ? Sprout : Snowflake;
+                        return (
+                            <li
+                                key={e.id}
+                                title={t(`effect.${e.id}.desc`)}
+                                className={cn(
+                                    'flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium',
+                                    e.id === 'harvest'
+                                        ? 'bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300'
+                                        : 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+                                )}
+                            >
+                                <Icon className="h-3.5 w-3.5" aria-hidden />
+                                {t('effectChip', { effect: t(`effect.${e.id}.name`), time })}
+                                <span className="sr-only">{t('traitSr', { desc: t(`effect.${e.id}.desc`) })}</span>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
         </div>
     );
 }

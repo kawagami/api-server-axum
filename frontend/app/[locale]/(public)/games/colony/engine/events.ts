@@ -1,0 +1,84 @@
+// 隨機事件：每天 EVENT_HOUR 點抽一次（EVENT_CHANCE 機率發生），從符合條件的事件依權重抽一個。
+// 離線推算時一樣會發生（都不會死人：生病只是不能工作，寒流只是農田減產）。
+
+import {
+    EFFECT_DAYS, EVENT_CHANCE, EVENT_HOUR, EVENT_WEIGHT, EVENTS, MAX_COLONISTS, SICK_HOURS_MAX, SICK_HOURS_MIN,
+    TICKS_PER_DAY, TICKS_PER_HOUR, WANDERER_FOOD, WANDERER_REST,
+    type EventId,
+} from './defs';
+import { addThought, pushLog, rand } from './core';
+import { makeColonist, minuteOfDay, takeName, type ColonyState } from './state';
+
+function eligible(s: ColonyState, id: EventId): boolean {
+    switch (id) {
+        case 'wanderer':
+            return s.colonists.length < MAX_COLONISTS;
+        case 'harvest':
+        case 'coldSnap':
+            // 同時只會有一個農田效果
+            return s.effects.length === 0;
+        case 'sickness':
+            return s.colonists.some(c => c.sickUntil === null);
+    }
+}
+
+/** 直接觸發一個事件（測試與每日抽籤共用）；條件不符就什麼都不做並回傳 false */
+export function triggerEvent(s: ColonyState, id: EventId): boolean {
+    if (!eligible(s, id)) return false;
+    const r = () => rand(s);
+    switch (id) {
+        case 'wanderer': {
+            const cid = s.nextId++;
+            const c = makeColonist(cid, takeName(s.namePool, r, cid), r, WANDERER_FOOD, WANDERER_REST);
+            for (const other of s.colonists) addThought(other, 'newcomer', s.tick);
+            s.colonists.push(c);
+            pushLog(s, { kind: 'wanderer', name: c.name });
+            return true;
+        }
+        case 'harvest':
+        case 'coldSnap':
+            s.effects.push({ id, until: s.tick + EFFECT_DAYS * TICKS_PER_DAY });
+            pushLog(s, { kind: 'effectStart', effect: id });
+            return true;
+        case 'sickness': {
+            const healthy = s.colonists.filter(c => c.sickUntil === null);
+            const c = healthy[Math.floor(r() * healthy.length)];
+            const hours = SICK_HOURS_MIN + Math.floor(r() * (SICK_HOURS_MAX - SICK_HOURS_MIN + 1));
+            c.sickUntil = s.tick + hours * TICKS_PER_HOUR;
+            pushLog(s, { kind: 'sickStart', name: c.name });
+            return true;
+        }
+    }
+}
+
+/** 每 tick 呼叫：到了 EVENT_HOUR 整點才抽 */
+export function rollDailyEvent(s: ColonyState): void {
+    if (minuteOfDay(s.tick) !== EVENT_HOUR * 60) return;
+    if (rand(s) >= EVENT_CHANCE) return;
+    const options = EVENTS.filter(id => eligible(s, id));
+    const total = options.reduce((acc, id) => acc + EVENT_WEIGHT[id], 0);
+    if (total === 0) return;
+    let pick = rand(s) * total;
+    for (const id of options) {
+        pick -= EVENT_WEIGHT[id];
+        if (pick < 0) {
+            triggerEvent(s, id);
+            return;
+        }
+    }
+}
+
+/** 到期的持續效果與生病（在 tick 推進之後呼叫） */
+export function expireTimed(s: ColonyState): void {
+    const ended = s.effects.filter(e => e.until <= s.tick);
+    if (ended.length > 0) {
+        s.effects = s.effects.filter(e => e.until > s.tick);
+        for (const e of ended) pushLog(s, { kind: 'effectEnd', effect: e.id });
+    }
+    for (const c of s.colonists) {
+        if (c.sickUntil !== null && c.sickUntil <= s.tick) {
+            c.sickUntil = null;
+            pushLog(s, { kind: 'sickEnd', name: c.name });
+        }
+    }
+}

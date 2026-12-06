@@ -25,7 +25,7 @@ export interface HomeFeature {
 export const HOME_FEATURES: readonly HomeFeature[] = [
     { key: "blog", href: "/blogs", icon: FileText, label: "文章", feature: "blog" },
     { key: "vocab", href: "/vocab", icon: GraduationCap, label: "單字闖關", feature: "vocab" },
-    { key: "games", href: "/games", icon: Gamepad2, label: "對戰遊戲", feature: "games" },
+    { key: "games", href: "/games", icon: Gamepad2, label: "遊戲", feature: "games" },
     { key: "portfolio", href: "/portfolio", icon: TrendingUp, label: "投資組合", feature: "portfolio" },
     { key: "tools", href: "/tools", icon: Wrench, label: "實用工具", feature: "tools" },
     { key: "about", href: "/about", icon: Info, label: "關於本站" },

@@ -53,6 +53,7 @@
     "gameBanqi": "線上暗棋",
     "gameAvalon": "線上阿瓦隆",
     "gameFarm": "農場經營",
+    "gameColony": "荒原拓荒",
     "blog": "文章",
     "colorModeLight": "淺色模式（點擊切深色）",
     "colorModeDark": "深色模式（點擊改跟隨網站預設）",
@@ -851,6 +852,7 @@
       "在「建造」分頁把建築排進佇列；輪到時一次扣材料，材料不夠會卡住等待。",
       "殖民者要吃要睡：沒床睡地上、吃生食都會讓心情變差；心情太差會罷工。",
       "餓到飽食歸零只會虛弱、不能工作，不會死。",
+      "每天早上 8 點可能發生事件：流浪者加入（最多 8 人）、豐收、寒流、生病（不能工作，但不會死）。每位殖民者有 1–2 個特質。",
       "現實 5 秒 = 遊戲 10 分鐘，1 遊戲天 = 12 分鐘。關掉頁面回來會補算，最多 12 小時。"
     ],
     "loading": "載入殖民地中…",
@@ -889,7 +891,8 @@
       "idle": "閒晃（沒事可做）",
       "break": "罷工中",
       "weak": "虛弱（餓到沒力氣）",
-      "sleepFloor": "睡地上"
+      "sleepFloor": "睡地上",
+      "sick": "生病休養中"
     },
     "needs": {
       "food": "飽食",
@@ -897,6 +900,35 @@
       "mood": "心情"
     },
     "skills": "技能",
+    "traits": "特質",
+    "traitSr": "：{desc}",
+    "traitThought": "特質：{trait}",
+    "trait": {
+      "diligent": {
+        "name": "勤奮",
+        "desc": "產出 +15%"
+      },
+      "lazy": {
+        "name": "懶散",
+        "desc": "產出 −15%，心情 +5"
+      },
+      "optimist": {
+        "name": "樂天",
+        "desc": "心情 +10"
+      },
+      "pessimist": {
+        "name": "悲觀",
+        "desc": "心情 −10"
+      },
+      "glutton": {
+        "name": "大胃王",
+        "desc": "飽食下降快 50%"
+      },
+      "fastLearner": {
+        "name": "好學",
+        "desc": "經驗值 +50%"
+      }
+    },
     "level": "Lv {level}",
     "thoughtsCount": "想法（{n}）",
     "noThoughts": "沒什麼特別的",
@@ -905,8 +937,26 @@
       "sleptFloor": "睡地上",
       "catharsis": "發洩完了",
       "hungry": "肚子餓",
-      "starving": "餓到沒力氣"
+      "starving": "餓到沒力氣",
+      "ateMeal": "吃了熱騰騰的餐點",
+      "newcomer": "新夥伴加入",
+      "sick": "生病",
+      "cold": "好冷",
+      "harvest": "豐收的喜悅"
     },
+    "effect": {
+      "harvest": {
+        "name": "豐收",
+        "desc": "農田產能 ×1.5"
+      },
+      "coldSnap": {
+        "name": "寒流",
+        "desc": "農田產能 ×0.5，大家心情 −5"
+      }
+    },
+    "effectChip": "{effect}（剩 {time}）",
+    "effectDays": "{n} 天",
+    "effectHours": "{n} 小時",
     "workHint": "數字越小越優先（1 最優先），同優先度由左到右。點格子切換：1 → 2 → 3 → 4 → 不做。",
     "priorityNone": "不做",
     "priorityAria": "{name}・{work}：{value}",
@@ -946,6 +996,13 @@
     "cancelAria": "取消{building}",
     "cancelRefundHint": "已開工的取消會退回一半材料",
     "logEmpty": "還沒有紀錄。",
+    "logFilterLabel": "篩選日誌",
+    "logFilter": {
+      "all": "全部",
+      "events": "事件",
+      "build": "建造",
+      "colonists": "殖民者"
+    },
     "log": {
       "founded": "{names}來到這片荒原，殖民地成立了",
       "built": "{building}蓋好了",
@@ -953,7 +1010,14 @@
       "levelUp": "{name}的{work}升到 {level} 級",
       "breakStart": "{name}心情太差，罷工了",
       "breakEnd": "{name}發洩完了，回去工作",
-      "weak": "{name}餓到沒力氣，沒辦法工作"
+      "weak": "{name}餓到沒力氣，沒辦法工作",
+      "wanderer": "流浪者{name}加入了殖民地",
+      "harvestStart": "豐收季來了，農田產能提高",
+      "harvestEnd": "豐收季結束了",
+      "coldSnapStart": "寒流來襲，農田減產",
+      "coldSnapEnd": "寒流過去了",
+      "sickStart": "{name}生病了，需要休養",
+      "sickEnd": "{name}病好了"
     },
     "away": {
       "title": "你不在的時候",
@@ -985,8 +1049,8 @@
         "desc": "英文單字連續答題，賺經驗值升級。"
       },
       "games": {
-        "title": "對戰遊戲",
-        "desc": "象棋、五子棋、圍棋、阿瓦隆等即時多人對戰。"
+        "title": "遊戲",
+        "desc": "象棋、五子棋、圍棋、阿瓦隆等即時多人對戰，還有單人掛機經營。"
       },
       "portfolio": {
         "title": "投資組合",
@@ -1021,10 +1085,10 @@
     }
   },
   "GamesHub": {
-    "metaTitle": "對戰遊戲",
-    "metaDescription": "象棋、西洋棋、五子棋、圍棋、暗棋、阿瓦隆、農場經營等即時多人線上對戰遊戲。",
-    "title": "對戰遊戲",
-    "intro": "即時多人線上對戰，開房邀朋友或大廳配對。",
+    "metaTitle": "遊戲",
+    "metaDescription": "象棋、西洋棋、五子棋、圍棋、暗棋、阿瓦隆、農場經營等即時多人線上對戰，以及單人掛機殖民地「荒原拓荒」。",
+    "title": "遊戲",
+    "intro": "即時多人線上對戰，開房邀朋友或大廳配對；也有一個人就能玩的掛機經營。",
     "items": {
       "chess": "經典中國象棋即時對弈，含計時與觀戰。",
       "westernChess": "國際象棋線上對戰。",
@@ -1032,7 +1096,8 @@
       "go": "黑白圍地吃子，經典圍棋對弈。",
       "banqi": "翻棋鬥智、比大小的象棋變體。",
       "avalon": "5–10 人社交推理，正邪陣營的心理戰。",
-      "farm": "2–4 人工人放置農場經營。"
+      "farm": "2–4 人工人放置農場經營。",
+      "colony": "單人掛機殖民地經營，關掉頁面也會繼續發展。"
     }
   },
   "Vocab": {

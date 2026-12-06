@@ -103,11 +103,60 @@ export const BREAK_HOURS = 8;
 /** 有到期時間的想法（記在殖民者身上） */
 export const THOUGHTS = {
     ateRaw: { mood: -5, hours: 6 },
+    ateMeal: { mood: 4, hours: 6 },
     sleptFloor: { mood: -6, hours: 12 },
     catharsis: { mood: 15, hours: 24 },
+    newcomer: { mood: 5, hours: 24 },
 } as const;
 export type ThoughtId = keyof typeof THOUGHTS;
 
 /** 依目前狀態即時算的想法（不存檔） */
 export const HUNGRY_MOOD = -10;
 export const STARVING_MOOD = -20;
+export const SICK_MOOD = -8;
+export const COLD_MOOD = -5;
+export const HARVEST_MOOD = 5;
+
+// --- 特質（每人 1–2 個，互斥的不會同時出現）---
+export const TRAITS = ['diligent', 'lazy', 'optimist', 'pessimist', 'glutton', 'fastLearner'] as const;
+export type TraitId = (typeof TRAITS)[number];
+export interface TraitDef {
+    /** 產出倍率 */
+    output?: number;
+    /** 心情常駐加減 */
+    mood?: number;
+    /** 飽食下降倍率 */
+    hunger?: number;
+    /** 經驗值倍率 */
+    xp?: number;
+}
+export const TRAIT_DEFS: Record<TraitId, TraitDef> = {
+    diligent: { output: 1.15 },
+    lazy: { output: 0.85, mood: 5 },
+    optimist: { mood: 10 },
+    pessimist: { mood: -10 },
+    glutton: { hunger: 1.5 },
+    fastLearner: { xp: 1.5 },
+};
+export const TRAIT_CONFLICTS: readonly (readonly [TraitId, TraitId])[] = [['diligent', 'lazy'], ['optimist', 'pessimist']];
+/** 擁有第二個特質的機率 */
+export const SECOND_TRAIT_CHANCE = 0.5;
+
+// --- 隨機事件（每天 EVENT_HOUR 點抽一次）---
+export const MAX_COLONISTS = 8;
+export const EVENT_HOUR = 8;
+export const EVENT_CHANCE = 0.4;
+export const EVENTS = ['wanderer', 'harvest', 'coldSnap', 'sickness'] as const;
+export type EventId = (typeof EVENTS)[number];
+export const EVENT_WEIGHT: Record<EventId, number> = { wanderer: 2, harvest: 3, coldSnap: 3, sickness: 1 };
+/** 持續型事件：期間農田產能倍率 */
+export const EFFECTS = ['harvest', 'coldSnap'] as const;
+export type EffectId = (typeof EFFECTS)[number];
+export const EFFECT_DAYS = 2;
+export const EFFECT_FARM: Record<EffectId, number> = { harvest: 1.5, coldSnap: 0.5 };
+/** 生病 24–48 小時：照樣吃睡、不能工作 */
+export const SICK_HOURS_MIN = 24;
+export const SICK_HOURS_MAX = 48;
+/** 流浪者加入時的狀態 */
+export const WANDERER_FOOD = 50;
+export const WANDERER_REST = 70;

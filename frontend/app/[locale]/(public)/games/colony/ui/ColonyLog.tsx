@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { cn } from '@/libs/cn';
-import { dayOf, type LogEntry } from '../engine/state';
+import { dayOf, type LogEntry, type LogKind } from '../engine/state';
 import { CARD, clockOf, MUTED } from './Shared';
 
 /** 日誌一筆轉成目前語系的文字（「你不在的時候」也用這支） */
@@ -18,28 +19,83 @@ export function useLogText() {
                 return t(`log.${e.kind}`, { building: t(`building.${e.building}.name`) });
             case 'levelUp':
                 return t('log.levelUp', { name: e.name, work: t(`work.${e.work}`), level: e.level });
+            case 'effectStart':
+                return t(`log.${e.effect}Start`);
+            case 'effectEnd':
+                return t(`log.${e.effect}End`);
             case 'breakStart':
             case 'breakEnd':
             case 'weak':
+            case 'wanderer':
+            case 'sickStart':
+            case 'sickEnd':
                 return t(`log.${e.kind}`, { name: e.name });
         }
     };
 }
 
+const FILTERS = ['all', 'events', 'build', 'colonists'] as const;
+type Filter = (typeof FILTERS)[number];
+
+const CATEGORY: Record<LogKind, Exclude<Filter, 'all'>> = {
+    founded: 'events',
+    wanderer: 'events',
+    effectStart: 'events',
+    effectEnd: 'events',
+    sickStart: 'events',
+    sickEnd: 'events',
+    built: 'build',
+    buildBlocked: 'build',
+    levelUp: 'colonists',
+    breakStart: 'colonists',
+    breakEnd: 'colonists',
+    weak: 'colonists',
+};
+
+/** 壞消息標紅 */
+function isBad(e: LogEntry): boolean {
+    return e.kind === 'breakStart' || e.kind === 'weak' || e.kind === 'sickStart' || (e.kind === 'effectStart' && e.effect === 'coldSnap');
+}
+
 export function ColonyLog({ log }: { log: LogEntry[] }) {
     const t = useTranslations('Colony');
     const text = useLogText();
-
-    if (log.length === 0) return <p className={cn('py-8 text-center', MUTED)}>{t('logEmpty')}</p>;
+    const [filter, setFilter] = useState<Filter>('all');
+    const shown = [...log].reverse().filter(e => filter === 'all' || CATEGORY[e.kind] === filter);
 
     return (
-        <ol className={cn(CARD, 'flex flex-col divide-y divide-neutral-100 dark:divide-neutral-700')}>
-            {[...log].reverse().map(e => (
-                <li key={e.seq} className="flex gap-3 px-4 py-2 text-sm">
-                    <span className={cn('shrink-0 tabular-nums', MUTED)}>{t('dayTime', { day: dayOf(e.tick), time: clockOf(e.tick) })}</span>
-                    <span className={cn(e.kind === 'breakStart' || e.kind === 'weak' ? 'text-red-600 dark:text-red-400' : '')}>{text(e)}</span>
-                </li>
-            ))}
-        </ol>
+        <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('logFilterLabel')}>
+                {FILTERS.map(f => (
+                    <button
+                        key={f}
+                        type="button"
+                        aria-pressed={filter === f}
+                        onClick={() => setFilter(f)}
+                        className={cn(
+                            'rounded-full border px-3 py-1 text-xs transition-colors',
+                            filter === f
+                                ? 'border-primary-700 bg-primary-700 text-white'
+                                : 'border-neutral-300 text-neutral-600 hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-700',
+                        )}
+                    >
+                        {t(`logFilter.${f}`)}
+                    </button>
+                ))}
+            </div>
+
+            {shown.length === 0 ? (
+                <p className={cn('py-8 text-center', MUTED)}>{t('logEmpty')}</p>
+            ) : (
+                <ol className={cn(CARD, 'flex flex-col divide-y divide-neutral-100 dark:divide-neutral-700')}>
+                    {shown.map(e => (
+                        <li key={e.seq} className="flex gap-3 px-4 py-2 text-sm">
+                            <span className={cn('shrink-0 tabular-nums', MUTED)}>{t('dayTime', { day: dayOf(e.tick), time: clockOf(e.tick) })}</span>
+                            <span className={cn(isBad(e) && 'text-red-600 dark:text-red-400')}>{text(e)}</span>
+                        </li>
+                    ))}
+                </ol>
+            )}
+        </div>
     );
 }

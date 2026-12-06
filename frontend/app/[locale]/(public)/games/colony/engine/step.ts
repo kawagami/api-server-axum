@@ -1,56 +1,23 @@
 // 單一 tick 的模擬。線上與離線推算共用這一支，沒有第二套公式。
 // 會直接改傳入的 state（advance 先 clone 再呼叫），不碰 React / DOM / 時鐘。
-// 不變式：殖民者不會死。飽食歸零只會虛弱（不能工作），吃到東西就恢復。
+// 不變式：殖民者不會死。飽食歸零只會虛弱（不能工作），吃到東西就恢復；生病也只是不能工作。
 
 import {
-    BREAK_BELOW, BREAK_CHANCE, BREAK_HOURS, BUILDING_DEFS, COLLAPSE_BELOW, COLLAPSE_WAKE,
-    EAT_BEFORE_SLEEP, EAT_BELOW, FIELD_RATE, FOOD_DECAY, HUNGRY_BELOW, HUNGRY_MOOD, LOG_LIMIT, MAX_SKILL, MEAL_FOOD,
-    MOOD_BASE, MOOD_HIGH, MOOD_HIGH_MULT, MOOD_LOW, MOOD_LOW_MULT, RAW_FOOD, REST_BED, REST_DECAY,
-    REST_FLOOR, SLEEP_FROM, SLEEP_UNTIL, STARVING_MOOD, THOUGHTS, TICKS_PER_HOUR, WAKE_TO_EAT, WORK_RATE, WORKS,
+    BREAK_BELOW, BREAK_CHANCE, BREAK_HOURS, BUILDING_DEFS, COLLAPSE_BELOW, COLLAPSE_WAKE, EFFECT_FARM,
+    EAT_BEFORE_SLEEP, EAT_BELOW, FIELD_RATE, FOOD_DECAY, MAX_SKILL, MEAL_FOOD,
+    MOOD_HIGH, MOOD_HIGH_MULT, MOOD_LOW, MOOD_LOW_MULT, RAW_FOOD, REST_BED, REST_DECAY,
+    REST_FLOOR, SLEEP_FROM, SLEEP_UNTIL, TICKS_PER_HOUR, WAKE_TO_EAT, WORK_RATE, WORKS,
     skillMultiplier, xpToNext,
-    type BuildingId, type ThoughtId, type WorkId,
+    type BuildingId, type WorkId,
 } from './defs';
-import { nextRandom } from './rng';
-import { limitOf, minuteOfDay, type Activity, type Colonist, type ColonyState, type LogEntry } from './state';
+import { addThought, moodOf, pushLog, rand, traitFactor } from './core';
+import { expireTimed, rollDailyEvent } from './events';
+import { limitOf, minuteOfDay, type Activity, type Colonist, type ColonyState } from './state';
+
+export { moodOf, moodReasons, pushLog, type MoodReasonId } from './core';
 
 const EPS = 1e-9;
 const PRIORITY_ORDER = [1, 2, 3, 4] as const;
-
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
-type LogInput = DistributiveOmit<LogEntry, 'seq' | 'tick'>;
-
-export function pushLog(s: ColonyState, entry: LogInput): void {
-    s.log.push({ ...entry, seq: ++s.logSeq, tick: s.tick } as LogEntry);
-    if (s.log.length > LOG_LIMIT) s.log.splice(0, s.log.length - LOG_LIMIT);
-}
-
-function rand(s: ColonyState): number {
-    const [next, value] = nextRandom(s.rng);
-    s.rng = next;
-    return value;
-}
-
-function addThought(c: Colonist, id: ThoughtId, tick: number): void {
-    const until = tick + THOUGHTS[id].hours * TICKS_PER_HOUR;
-    const existing = c.thoughts.find(t => t.id === id);
-    if (existing) existing.until = until;
-    else c.thoughts.push({ id, until });
-}
-
-export type MoodReasonId = ThoughtId | 'hungry' | 'starving';
-
-/** 心情的組成（UI 顯示想法明細也用這支） */
-export function moodReasons(c: Colonist): { id: MoodReasonId; mood: number }[] {
-    const out: { id: MoodReasonId; mood: number }[] = c.thoughts.map(t => ({ id: t.id, mood: THOUGHTS[t.id].mood }));
-    if (c.food < HUNGRY_BELOW) out.push({ id: 'hungry', mood: HUNGRY_MOOD });
-    if (c.food <= 0) out.push({ id: 'starving', mood: STARVING_MOOD });
-    return out;
-}
-
-export function moodOf(c: Colonist): number {
-    const sum = moodReasons(c).reduce((acc, r) => acc + r.mood, MOOD_BASE);
-    return Math.max(0, Math.min(100, sum));
-}
 
 function moodMultiplier(mood: number): number {
     if (mood < MOOD_LOW) return MOOD_LOW_MULT;
@@ -61,6 +28,11 @@ function moodMultiplier(mood: number): number {
 export function canAfford(s: ColonyState, building: BuildingId): boolean {
     const cost = BUILDING_DEFS[building].cost;
     return Object.entries(cost).every(([res, n]) => s.resources[res as keyof typeof cost] >= (n ?? 0));
+}
+
+/** 目前的農田產能（每小時），含豐收／寒流倍率 */
+export function farmCapacity(s: ColonyState): number {
+    return s.effects.reduce((acc, e) => acc * EFFECT_FARM[e.id], s.buildings.field * FIELD_RATE);
 }
 
 function tryBuild(s: ColonyState, output: number): boolean {
@@ -126,9 +98,9 @@ function tryWork(s: ColonyState, work: WorkId, output: number, ctx: TickCtx): bo
 function gainXp(s: ColonyState, c: Colonist, work: WorkId): void {
     const skill = c.skills[work];
     if (skill.level >= MAX_SKILL) return;
-    skill.xp += 1;
-    // xp 以「工作的 tick 數」計（整數，避免 1/6 累加的浮點誤差）
-    if (skill.xp >= xpToNext(skill.level) * TICKS_PER_HOUR) {
+    // xp 以「工作的 tick 數」計；好學一次加 1.5
+    skill.xp += traitFactor(c, 'xp');
+    if (skill.xp >= xpToNext(skill.level) * TICKS_PER_HOUR - EPS) {
         skill.xp = 0;
         skill.level += 1;
         pushLog(s, { kind: 'levelUp', name: c.name, work, level: skill.level });
@@ -136,7 +108,7 @@ function gainXp(s: ColonyState, c: Colonist, work: WorkId): void {
 }
 
 function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
-    const mult = moodMultiplier(moodOf(c));
+    const mult = moodMultiplier(moodOf(c, s.effects)) * traitFactor(c, 'output');
     for (const p of PRIORITY_ORDER) {
         for (const work of WORKS) {
             if (c.priorities[work] !== p) continue;
@@ -151,17 +123,19 @@ function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
 }
 
 export function step(s: ColonyState): void {
+    rollDailyEvent(s);
+
     const tick = s.tick;
     const minute = minuteOfDay(tick);
     const night = minute >= SLEEP_FROM || minute < SLEEP_UNTIL;
     const hourStart = tick % TICKS_PER_HOUR === 0;
-    const ctx: TickCtx = { farmLeft: (s.buildings.field * FIELD_RATE) / TICKS_PER_HOUR };
+    const ctx: TickCtx = { farmLeft: farmCapacity(s) / TICKS_PER_HOUR };
     let bedsFree = s.buildings.bed - s.colonists.filter(c => c.sleep?.bed).length;
 
     for (const c of s.colonists) {
         // 需求
         const prevFood = c.food;
-        c.food = Math.max(0, c.food - FOOD_DECAY / TICKS_PER_HOUR);
+        c.food = Math.max(0, c.food - (FOOD_DECAY * traitFactor(c, 'hunger')) / TICKS_PER_HOUR);
         if (prevFood > 0 && c.food <= 0) pushLog(s, { kind: 'weak', name: c.name });
         if (c.sleep) c.rest = Math.min(100, c.rest + (c.sleep.bed ? REST_BED : REST_FLOOR) / TICKS_PER_HOUR);
         else c.rest = Math.max(0, c.rest - REST_DECAY / TICKS_PER_HOUR);
@@ -194,16 +168,17 @@ export function step(s: ColonyState): void {
             addThought(c, 'catharsis', tick);
             pushLog(s, { kind: 'breakEnd', name: c.name });
         }
-        if (c.breakUntil === null && hourStart && moodOf(c) < BREAK_BELOW && rand(s) < BREAK_CHANCE) {
+        if (c.breakUntil === null && hourStart && moodOf(c, s.effects) < BREAK_BELOW && rand(s) < BREAK_CHANCE) {
             c.breakUntil = tick + BREAK_HOURS * TICKS_PER_HOUR;
             pushLog(s, { kind: 'breakStart', name: c.name });
         }
 
-        // 吃（罷工也照樣吃）
+        // 吃（罷工、生病也照樣吃）
         if (eatFirst) {
             if (s.resources.meal >= 1) {
                 s.resources.meal -= 1;
                 c.food = Math.min(100, c.food + MEAL_FOOD);
+                addThought(c, 'ateMeal', tick);
                 c.activity = { kind: 'eat' };
                 continue;
             }
@@ -220,6 +195,10 @@ export function step(s: ColonyState): void {
             c.activity = { kind: 'weak' };
             continue;
         }
+        if (c.sickUntil !== null) {
+            c.activity = { kind: 'sick' };
+            continue;
+        }
         if (c.breakUntil !== null) {
             c.activity = { kind: 'break' };
             continue;
@@ -231,4 +210,5 @@ export function step(s: ColonyState): void {
     for (const c of s.colonists) {
         if (c.thoughts.length > 0) c.thoughts = c.thoughts.filter(t => t.until > s.tick);
     }
+    expireTimed(s);
 }

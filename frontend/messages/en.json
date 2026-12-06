@@ -53,6 +53,7 @@
     "gameBanqi": "Online Banqi",
     "gameAvalon": "Online Avalon",
     "gameFarm": "Farm Manager",
+    "gameColony": "Wasteland Frontier",
     "blog": "Blog",
     "colorModeLight": "Light mode (click for dark)",
     "colorModeDark": "Dark mode (click to follow site default)",
@@ -851,6 +852,7 @@
       "Queue buildings on the Build tab. Materials are taken when construction starts; if there aren't enough, the queue waits.",
       "Colonists need food and sleep. Sleeping on the floor or eating raw food lowers mood, and very low mood leads to strikes.",
       "A colonist whose food hits zero becomes weak and can't work, but never dies.",
+      "Events may happen every morning at 8:00: wanderers joining (up to 8 colonists), bumper harvests, cold snaps, and illness (can't work, but never dies). Each colonist has 1–2 traits.",
       "5 real seconds = 10 game minutes; a game day is 12 minutes. Time away is caught up when you return, up to 12 hours."
     ],
     "loading": "Loading colony…",
@@ -889,7 +891,8 @@
       "idle": "Idle (nothing to do)",
       "break": "On strike",
       "weak": "Weak (too hungry to work)",
-      "sleepFloor": "Sleeping on the floor"
+      "sleepFloor": "Sleeping on the floor",
+      "sick": "Sick, resting"
     },
     "needs": {
       "food": "Food",
@@ -897,6 +900,35 @@
       "mood": "Mood"
     },
     "skills": "Skills",
+    "traits": "Traits",
+    "traitSr": ": {desc}",
+    "traitThought": "Trait: {trait}",
+    "trait": {
+      "diligent": {
+        "name": "Diligent",
+        "desc": "+15% output"
+      },
+      "lazy": {
+        "name": "Lazy",
+        "desc": "−15% output, +5 mood"
+      },
+      "optimist": {
+        "name": "Optimist",
+        "desc": "+10 mood"
+      },
+      "pessimist": {
+        "name": "Pessimist",
+        "desc": "−10 mood"
+      },
+      "glutton": {
+        "name": "Glutton",
+        "desc": "Gets hungry 50% faster"
+      },
+      "fastLearner": {
+        "name": "Quick learner",
+        "desc": "+50% XP"
+      }
+    },
     "level": "Lv {level}",
     "thoughtsCount": "Thoughts ({n})",
     "noThoughts": "Nothing in particular",
@@ -905,8 +937,26 @@
       "sleptFloor": "Slept on the floor",
       "catharsis": "Blew off steam",
       "hungry": "Hungry",
-      "starving": "Too hungry to work"
+      "starving": "Too hungry to work",
+      "ateMeal": "Had a hot meal",
+      "newcomer": "New companion",
+      "sick": "Sick",
+      "cold": "Cold",
+      "harvest": "Bountiful harvest"
     },
+    "effect": {
+      "harvest": {
+        "name": "Bumper harvest",
+        "desc": "Farming capacity ×1.5"
+      },
+      "coldSnap": {
+        "name": "Cold snap",
+        "desc": "Farming capacity ×0.5; everyone −5 mood"
+      }
+    },
+    "effectChip": "{effect} ({time} left)",
+    "effectDays": "{n} days",
+    "effectHours": "{n}h",
     "workHint": "Lower numbers come first (1 is highest); ties go left to right. Tap a cell to cycle: 1 → 2 → 3 → 4 → off.",
     "priorityNone": "off",
     "priorityAria": "{name} · {work}: {value}",
@@ -946,6 +996,13 @@
     "cancelAria": "Cancel {building}",
     "cancelRefundHint": "Cancelling a started building refunds half the materials",
     "logEmpty": "Nothing logged yet.",
+    "logFilterLabel": "Filter log",
+    "logFilter": {
+      "all": "All",
+      "events": "Events",
+      "build": "Build",
+      "colonists": "Colonists"
+    },
     "log": {
       "founded": "{names} arrived in the wasteland and founded a colony",
       "built": "{building} completed",
@@ -953,7 +1010,14 @@
       "levelUp": "{name}'s {work} reached level {level}",
       "breakStart": "{name} is in a terrible mood and went on strike",
       "breakEnd": "{name} blew off steam and went back to work",
-      "weak": "{name} is too hungry to work"
+      "weak": "{name} is too hungry to work",
+      "wanderer": "A wanderer named {name} joined the colony",
+      "harvestStart": "A bumper harvest season begins; fields yield more",
+      "harvestEnd": "The bumper harvest season is over",
+      "coldSnapStart": "A cold snap hits; fields yield less",
+      "coldSnapEnd": "The cold snap has passed",
+      "sickStart": "{name} fell ill and needs rest",
+      "sickEnd": "{name} has recovered"
     },
     "away": {
       "title": "While you were away",
@@ -986,7 +1050,7 @@
       },
       "games": {
         "title": "Games",
-        "desc": "Real-time multiplayer chess, gomoku, go, Avalon and more."
+        "desc": "Real-time multiplayer chess, gomoku, go, Avalon and more, plus a single-player idle sim."
       },
       "portfolio": {
         "title": "Portfolio",
@@ -1022,9 +1086,9 @@
   },
   "GamesHub": {
     "metaTitle": "Games",
-    "metaDescription": "Real-time multiplayer online games: Xiangqi, Chess, Gomoku, Go, Banqi, Avalon, farm management, and more.",
+    "metaDescription": "Real-time multiplayer online games: Xiangqi, Chess, Gomoku, Go, Banqi, Avalon, farm management, and more — plus Wasteland Frontier, a single-player idle colony sim.",
     "title": "Games",
-    "intro": "Real-time multiplayer battles — create a room for friends or match in the lobby.",
+    "intro": "Real-time multiplayer battles — create a room for friends or match in the lobby. There is also a single-player idle sim.",
     "items": {
       "chess": "Classic Chinese chess (Xiangqi) with real-time play, clocks, and spectating.",
       "westernChess": "Play chess online against others.",
@@ -1032,7 +1096,8 @@
       "go": "The classic game of Go — surround territory and capture stones.",
       "banqi": "Half-board Xiangqi variant with hidden, flip-to-reveal pieces.",
       "avalon": "Social deduction for 5–10 players — good versus evil mind games.",
-      "farm": "Worker-placement farm management for 2–4 players."
+      "farm": "Worker-placement farm management for 2–4 players.",
+      "colony": "A single-player idle colony sim that keeps growing while the page is closed."
     }
   },
   "Vocab": {

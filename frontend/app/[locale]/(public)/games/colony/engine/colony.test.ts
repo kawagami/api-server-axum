@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { advance, catchUp, summarize } from './advance';
 import { cancelJob, canEnqueue, enqueueBuilding, setPriority, setTarget } from './actions';
 import { OFFLINE_CAP_TICKS, TICK_MS, TICKS_PER_DAY, TICKS_PER_HOUR, WORKS, type Priority, type WorkId } from './defs';
@@ -6,12 +6,16 @@ import { parseSave, serializeSave, SAVE_VERSION, type SaveFile } from './save';
 import { newColony, type ColonyState } from './state';
 import { moodOf, step } from './step';
 
+// 這個檔測核心規則：關掉每日隨機事件（事件在 events.test.ts 另外測）
+vi.mock('./defs', async importOriginal => ({ ...(await importOriginal<typeof import('./defs')>()), EVENT_CHANCE: 0 }));
+
 const NAMES = ['甲', '乙', '丙', '丁'];
 
-/** 技能全部 5 級（產出倍率 ×1）、優先度全部指定，方便算數字 */
+/** 技能全部 5 級（產出倍率 ×1）、沒有特質、優先度全部指定，方便算數字 */
 function colony(priorities: Partial<Record<WorkId, Priority>> = {}): ColonyState {
     const s = newColony(1, NAMES);
     for (const c of s.colonists) {
+        c.traits = [];
         for (const w of WORKS) {
             c.skills[w] = { level: 5, xp: 0 };
             c.priorities[w] = priorities[w] ?? 0;
@@ -249,7 +253,7 @@ describe('需求', () => {
         expect(advance(woke, 2).colonists[0].activity.kind).toBe('sleep');
     });
 
-    it('有餐點先吃餐點，沒有才吃生食（附帶心情扣分）', () => {
+    it('有餐點先吃餐點（心情加分），沒有才吃生食（心情扣分）', () => {
         const s = colony();
         for (const c of s.colonists) c.food = 30;
         s.resources.meal = 1;
@@ -257,9 +261,9 @@ describe('需求', () => {
         const after = advance(s, 1);
         expect(after.resources.meal).toBe(0);
         expect(after.resources.rawFood).toBe(8);
-        expect(after.colonists[0].thoughts).toHaveLength(0);
+        expect(after.colonists[0].thoughts.map(t => t.id)).toEqual(['ateMeal']);
         expect(after.colonists[1].thoughts.map(t => t.id)).toEqual(['ateRaw']);
-        expect(moodOf(after.colonists[1])).toBe(45);
+        expect(moodOf(after.colonists[1], after.effects)).toBe(45);
     });
 });
 
