@@ -3,8 +3,8 @@
 import {
     BUILDINGS, DEFAULT_PRIORITY, RESOURCES, SECOND_TRAIT_CHANCE, START_BUILDINGS, START_COLONISTS,
     START_FOOD, START_MINUTE, START_RESOURCES, START_REST, START_SKILL_MAX, BASE_CAP, STOREHOUSE_CAP,
-    MINUTES_PER_TICK, SEASON_DAYS, SEASONS, START_SILVER_TARGET, TARGET_UNLIMITED, TRAIT_CONFLICTS, TRAITS, UNCAPPED, WORKS,
-    type BuildingId, type EffectId, type Priority, type ResearchId, type ResourceId, type SeasonId, type ThoughtId,
+    MINUTES_PER_TICK, SEASON_DAYS, SEASONS, SKILLS, START_SILVER_TARGET, TARGET_UNLIMITED, TRAIT_CONFLICTS, TRAITS, UNCAPPED, WORKS,
+    type BuildingId, type EffectId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type SeasonId, type SkillId, type ThoughtId,
     type TraitId, type WorkId,
 } from './defs';
 import { nextRandom } from './rng';
@@ -28,13 +28,14 @@ export type Activity =
     | { kind: 'idle' }
     | { kind: 'break' }
     | { kind: 'weak' }
-    | { kind: 'sick' };
+    | { kind: 'sick' }
+    | { kind: 'injured' };
 
 export interface Colonist {
     id: number;
     name: string;
     traits: TraitId[];
-    skills: Record<WorkId, Skill>;
+    skills: Record<SkillId, Skill>;
     priorities: Record<WorkId, Priority>;
     /** 0–100 */
     food: number;
@@ -48,6 +49,8 @@ export interface Colonist {
     breakUntil: number | null;
     /** 生病到這個 tick（不含）為止；null = 健康 */
     sickUntil: number | null;
+    /** 受傷到這個 tick（不含）為止；null = 沒受傷 */
+    injuredUntil: number | null;
 }
 
 export interface BuildJob {
@@ -73,7 +76,7 @@ export type LogEntry = { seq: number; tick: number } & (
     | { kind: 'founded'; names: string[] }
     | { kind: 'built'; building: BuildingId }
     | { kind: 'buildBlocked'; building: BuildingId }
-    | { kind: 'levelUp'; name: string; work: WorkId; level: number }
+    | { kind: 'levelUp'; name: string; skill: SkillId; level: number }
     | { kind: 'breakStart'; name: string }
     | { kind: 'breakEnd'; name: string }
     | { kind: 'weak'; name: string }
@@ -86,6 +89,12 @@ export type LogEntry = { seq: number; tick: number } & (
     | { kind: 'researchDone'; research: ResearchId }
     | { kind: 'caravanArrive' }
     | { kind: 'caravanLeave' }
+    | { kind: 'raidWarning'; strength: number }
+    | { kind: 'raidWon'; silver: number; injured: string[] }
+    | { kind: 'raidLost'; stolen: number; injured: string[] }
+    | { kind: 'raidHid'; stolen: number }
+    | { kind: 'raidPaid'; silver: number }
+    | { kind: 'injuredEnd'; name: string }
 );
 export type LogKind = LogEntry['kind'];
 
@@ -109,6 +118,10 @@ export interface ColonyState {
     };
     /** 商隊停留到這個 tick（不含）；null = 沒有商隊 */
     caravan: { until: number } | null;
+    /** 已預警、還沒抵達的襲擊；choice 是玩家選的應對（預設迎戰，離線時照這個結算） */
+    raid: { at: number; strength: number; choice: RaidChoice } | null;
+    /** 上次襲擊預警的 tick（算冷卻）；null = 還沒來過 */
+    lastRaid: number | null;
     /** 還沒用過的名字（流浪者加入時從這裡抽），開局時依當時語系決定 */
     namePool: string[];
     nextId: number;
@@ -137,7 +150,7 @@ export function makeColonist(id: number, name: string, rand: () => number, food:
         id,
         name,
         traits: rollTraits(rand),
-        skills: fill(WORKS, () => ({ level: Math.floor(rand() * (START_SKILL_MAX + 1)), xp: 0 })),
+        skills: fill(SKILLS, () => ({ level: Math.floor(rand() * (START_SKILL_MAX + 1)), xp: 0 })),
         priorities: fill(WORKS, () => DEFAULT_PRIORITY),
         food,
         rest,
@@ -146,6 +159,7 @@ export function makeColonist(id: number, name: string, rand: () => number, food:
         sleep: null,
         breakUntil: null,
         sickUntil: null,
+        injuredUntil: null,
     };
 }
 
@@ -176,6 +190,8 @@ export function newColony(seed: number, names: readonly string[]): ColonyState {
         effects: [],
         research: { done: [], current: null, progress: {} },
         caravan: null,
+        raid: null,
+        lastRaid: null,
         namePool: pool,
         nextId: START_COLONISTS + 1,
         log: [],

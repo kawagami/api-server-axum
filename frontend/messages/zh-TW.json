@@ -854,6 +854,7 @@
       "餓到飽食歸零只會虛弱、不能工作，不會死。",
       "每天早上 8 點可能發生事件：流浪者加入（最多 8 人）、豐收、寒流、生病（不能工作，但不會死）。每位殖民者有 1–2 個特質。",
       "一年四季、每季 7 天，冬天農田只剩 1/4 收成，要在入冬前囤糧。工作台做銀幣、跟偶爾路過的商隊買賣；研究台可以研究農業、醫術等改良。",
+      "過了第 10 天會有襲擊者，來之前 6 小時會預警，可以選迎戰、躲起來或付錢打發（不在線上時照目前的選擇，預設迎戰）。殖民者不會死，打輸只會被搶資源、有人受傷。木柵和武器研究能提高防禦力。",
       "現實 5 秒 = 遊戲 10 分鐘，1 遊戲天 = 12 分鐘。關掉頁面回來會補算，最多 12 小時。"
     ],
     "loading": "載入殖民地中…",
@@ -904,7 +905,8 @@
       "break": "罷工中",
       "weak": "虛弱（餓到沒力氣）",
       "sleepFloor": "睡地上",
-      "sick": "生病休養中"
+      "sick": "生病休養中",
+      "injured": "受傷休養中"
     },
     "needs": {
       "food": "飽食",
@@ -912,6 +914,7 @@
       "mood": "心情"
     },
     "skills": "技能",
+    "skillCombat": "戰鬥",
     "traits": "特質",
     "traitSr": "：{desc}",
     "traitThought": "特質：{trait}",
@@ -954,7 +957,10 @@
       "newcomer": "新夥伴加入",
       "sick": "生病",
       "cold": "好冷",
-      "harvest": "豐收的喜悅"
+      "harvest": "豐收的喜悅",
+      "raided": "被襲擊了",
+      "victory": "擊退了襲擊者",
+      "injured": "受傷"
     },
     "effect": {
       "harvest": {
@@ -1000,6 +1006,10 @@
       "researchBench": {
         "name": "研究台",
         "desc": "解鎖研究，最多 1 座"
+      },
+      "palisade": {
+        "name": "木柵",
+        "desc": "防禦力 +1，最多 4 座"
       }
     },
     "owned": "已有 {n}",
@@ -1047,6 +1057,10 @@
       "greenhouse": {
         "name": "溫室",
         "desc": "冬天的農田產能從 25% 提高到 60%"
+      },
+      "weapons": {
+        "name": "武器",
+        "desc": "殖民者迎戰時的防禦力 ×1.5"
       }
     },
     "caravanTitle": "商隊來了",
@@ -1057,6 +1071,20 @@
     "tradeBuy": "買 {n}（−{price}）",
     "tradeSellAria": "賣出 {n} 個{name}，得到 {price} 銀幣",
     "tradeBuyAria": "花 {price} 銀幣買 {n} 個{name}",
+    "raidTitle": "襲擊者正在逼近",
+    "raidArrives": "{n} 小時後抵達",
+    "raidStats": "襲擊強度 {strength}，我方防禦力 {defense}，迎戰勝率約 {pct}%。",
+    "raidChoiceLabel": "怎麼應對",
+    "raidChoice": {
+      "fight": "迎戰",
+      "hide": "躲起來",
+      "pay": "付 {n} 銀幣打發"
+    },
+    "raidFightDesc": "勝率約 {pct}%。打贏拿到約 {silver} 銀幣；打輸被搶 {stolen}%。迎戰的人可能受傷。",
+    "raidHideDesc": "被搶走 {stolen}% 的物資，但沒有人會受傷。",
+    "raidPayDesc": "襲擊者拿了錢就走，什麼都不會少。",
+    "raidPayShort": "銀幣不夠（需要 {n}）。",
+    "raidOfflineHint": "不在線上時照目前的選擇結算。殖民者不會死。",
     "logEmpty": "還沒有紀錄。",
     "logFilterLabel": "篩選日誌",
     "logFilter": {
@@ -1088,7 +1116,15 @@
       },
       "researchDone": "研究完成：{research}",
       "caravanArrive": "商隊來了，停留一天",
-      "caravanLeave": "商隊離開了"
+      "caravanLeave": "商隊離開了",
+      "raidWarning": "偵察到襲擊者（強度 {strength}），6 小時後抵達",
+      "raidWon": "擊退了襲擊者，搶回 {silver} 銀幣",
+      "raidWonInjured": "擊退了襲擊者，搶回 {silver} 銀幣；{names} 受傷了",
+      "raidLost": "沒能擋下襲擊者，被搶走了 {stolen}% 的物資",
+      "raidLostInjured": "沒能擋下襲擊者，被搶走了 {stolen}% 的物資；{names} 受傷了",
+      "raidHid": "大家躲了起來，襲擊者搶走了 {stolen}% 的物資",
+      "raidPaid": "付了 {silver} 銀幣，襲擊者離開了",
+      "injuredEnd": "{name} 的傷好了"
     },
     "away": {
       "title": "你不在的時候",

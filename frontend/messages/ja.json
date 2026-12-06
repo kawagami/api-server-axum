@@ -854,6 +854,7 @@
       "満腹度がゼロになっても衰弱して働けなくなるだけで、死ぬことはありません。",
       "毎朝 8 時に出来事が起きることがあります：流れ者の加入（最大 8 人）、豊作、寒波、病気（働けなくなりますが死にません）。入植者はそれぞれ 1〜2 個の特性を持っています。",
       "1 年は四季、各季節 7 日。冬は畑の収穫が 1/4 になるので、冬の前に食料を蓄えましょう。作業台で銀貨を作り、ときどき通りかかる商隊と売買できます。研究台では農業や医術などを研究できます。",
+      "11 日目以降は襲撃者が来ます。6 時間前に予告があり、迎え撃つ・隠れる・銀貨で追い払うから選べます（不在時は今の選択どおり、初期設定は迎え撃つ）。入植者は死なず、負けても物資を奪われたりけがをしたりするだけです。木の柵と武器の研究で防御力が上がります。",
       "現実の 5 秒 = ゲーム内 10 分、1 日 = 12 分。ページを閉じて戻ると、最大 12 時間分をまとめて計算します。"
     ],
     "loading": "コロニーを読み込み中…",
@@ -904,7 +905,8 @@
       "break": "ストライキ中",
       "weak": "衰弱（空腹で動けない）",
       "sleepFloor": "床で睡眠中",
-      "sick": "療養中"
+      "sick": "療養中",
+      "injured": "けがで療養中"
     },
     "needs": {
       "food": "満腹度",
@@ -912,6 +914,7 @@
       "mood": "気分"
     },
     "skills": "スキル",
+    "skillCombat": "戦闘",
     "traits": "特性",
     "traitSr": "：{desc}",
     "traitThought": "特性：{trait}",
@@ -954,7 +957,10 @@
       "newcomer": "新しい仲間が来た",
       "sick": "病気",
       "cold": "寒い",
-      "harvest": "豊作の喜び"
+      "harvest": "豊作の喜び",
+      "raided": "襲撃された",
+      "victory": "襲撃者を撃退した",
+      "injured": "けが"
     },
     "effect": {
       "harvest": {
@@ -1000,6 +1006,10 @@
       "researchBench": {
         "name": "研究台",
         "desc": "研究が可能になる。最大 1 基"
+      },
+      "palisade": {
+        "name": "木の柵",
+        "desc": "防御力 +1。最大 4 基"
       }
     },
     "owned": "所持 {n}",
@@ -1047,6 +1057,10 @@
       "greenhouse": {
         "name": "温室",
         "desc": "冬の畑の生産上限が 25% から 60% になる"
+      },
+      "weapons": {
+        "name": "武器",
+        "desc": "入植者が迎え撃つときの防御力 ×1.5"
       }
     },
     "caravanTitle": "商隊が来た",
@@ -1057,6 +1071,20 @@
     "tradeBuy": "{n} 買う（−{price}）",
     "tradeSellAria": "{name}を {n} 個売って銀貨 {price} を得る",
     "tradeBuyAria": "銀貨 {price} で{name}を {n} 個買う",
+    "raidTitle": "襲撃者が迫っている",
+    "raidArrives": "{n} 時間後に到着",
+    "raidStats": "襲撃の強さ {strength}、こちらの防御力 {defense}。迎え撃った場合の勝率は約 {pct}%。",
+    "raidChoiceLabel": "対応",
+    "raidChoice": {
+      "fight": "迎え撃つ",
+      "hide": "隠れる",
+      "pay": "銀貨 {n} で追い払う"
+    },
+    "raidFightDesc": "勝率は約 {pct}%。勝てば銀貨約 {silver}、負ければ物資の {stolen}% を奪われる。戦った人がけがをすることがある。",
+    "raidHideDesc": "物資の {stolen}% を奪われるが、誰もけがをしない。",
+    "raidPayDesc": "お金を受け取ると去っていく。ほかには何も失わない。",
+    "raidPayShort": "銀貨が足りない（{n} 必要）。",
+    "raidOfflineHint": "不在のときは今の選択どおりに処理されます。入植者は死にません。",
     "logEmpty": "まだ記録はありません。",
     "logFilterLabel": "記録の絞り込み",
     "logFilter": {
@@ -1088,7 +1116,15 @@
       },
       "researchDone": "研究完了：{research}",
       "caravanArrive": "商隊がやって来た。1 日滞在する",
-      "caravanLeave": "商隊が去った"
+      "caravanLeave": "商隊が去った",
+      "raidWarning": "襲撃者を発見（強さ {strength}）。6 時間後に到着する",
+      "raidWon": "襲撃者を撃退し、銀貨 {silver} を手に入れた",
+      "raidWonInjured": "襲撃者を撃退し、銀貨 {silver} を手に入れた。{names}がけがをした",
+      "raidLost": "襲撃者を防げず、物資の {stolen}% を奪われた",
+      "raidLostInjured": "襲撃者を防げず、物資の {stolen}% を奪われた。{names}がけがをした",
+      "raidHid": "みんなで隠れた。襲撃者は物資の {stolen}% を奪っていった",
+      "raidPaid": "銀貨 {silver} を払い、襲撃者は去っていった",
+      "injuredEnd": "{name}のけがが治った"
     },
     "away": {
       "title": "留守のあいだに",

@@ -854,6 +854,7 @@
       "A colonist whose food hits zero becomes weak and can't work, but never dies.",
       "Events may happen every morning at 8:00: wanderers joining (up to 8 colonists), bumper harvests, cold snaps, and illness (can't work, but never dies). Each colonist has 1–2 traits.",
       "A year has four 7-day seasons. Fields yield only a quarter in winter, so stock up on food beforehand. Make silver at a workbench and trade with passing caravans; research farming, medicine, and more at a research bench.",
+      "After day 10, raiders show up. You get a 6-hour warning and can fight, hide, or pay them off (while you're away, your current choice applies; the default is to fight). Colonists never die: losing only costs supplies and injuries. Palisades and weapons research raise your defense.",
       "5 real seconds = 10 game minutes; a game day is 12 minutes. Time away is caught up when you return, up to 12 hours."
     ],
     "loading": "Loading colony…",
@@ -904,7 +905,8 @@
       "break": "On strike",
       "weak": "Weak (too hungry to work)",
       "sleepFloor": "Sleeping on the floor",
-      "sick": "Sick, resting"
+      "sick": "Sick, resting",
+      "injured": "Recovering from injury"
     },
     "needs": {
       "food": "Food",
@@ -912,6 +914,7 @@
       "mood": "Mood"
     },
     "skills": "Skills",
+    "skillCombat": "Combat",
     "traits": "Traits",
     "traitSr": ": {desc}",
     "traitThought": "Trait: {trait}",
@@ -954,7 +957,10 @@
       "newcomer": "New companion",
       "sick": "Sick",
       "cold": "Cold",
-      "harvest": "Bountiful harvest"
+      "harvest": "Bountiful harvest",
+      "raided": "Got raided",
+      "victory": "Drove off raiders",
+      "injured": "Injured"
     },
     "effect": {
       "harvest": {
@@ -1000,6 +1006,10 @@
       "researchBench": {
         "name": "Research bench",
         "desc": "Unlocks research; max 1"
+      },
+      "palisade": {
+        "name": "Palisade",
+        "desc": "Defense +1; max 4"
       }
     },
     "owned": "Owned {n}",
@@ -1047,6 +1057,10 @@
       "greenhouse": {
         "name": "Greenhouse",
         "desc": "Winter farming capacity rises from 25% to 60%"
+      },
+      "weapons": {
+        "name": "Weapons",
+        "desc": "Colonists' defense ×1.5 when fighting"
       }
     },
     "caravanTitle": "A caravan is here",
@@ -1057,6 +1071,20 @@
     "tradeBuy": "Buy {n} (−{price})",
     "tradeSellAria": "Sell {n} {name} for {price} silver",
     "tradeBuyAria": "Buy {n} {name} for {price} silver",
+    "raidTitle": "Raiders are approaching",
+    "raidArrives": "Arriving in {n}h",
+    "raidStats": "Raid strength {strength}, our defense {defense}. Chance to win if we fight: about {pct}%.",
+    "raidChoiceLabel": "Response",
+    "raidChoice": {
+      "fight": "Fight",
+      "hide": "Hide",
+      "pay": "Pay {n} silver"
+    },
+    "raidFightDesc": "About {pct}% to win. Win: about {silver} silver. Lose: {stolen}% of supplies taken. Fighters may get hurt.",
+    "raidHideDesc": "{stolen}% of supplies taken, but nobody gets hurt.",
+    "raidPayDesc": "They take the money and leave. Nothing else is lost.",
+    "raidPayShort": "Not enough silver (need {n}).",
+    "raidOfflineHint": "While you're away, your current choice applies. Colonists never die.",
     "logEmpty": "Nothing logged yet.",
     "logFilterLabel": "Filter log",
     "logFilter": {
@@ -1088,7 +1116,15 @@
       },
       "researchDone": "Research complete: {research}",
       "caravanArrive": "A caravan arrived and will stay for a day",
-      "caravanLeave": "The caravan left"
+      "caravanLeave": "The caravan left",
+      "raidWarning": "Raiders spotted (strength {strength}); arriving in 6 hours",
+      "raidWon": "Drove off the raiders and took {silver} silver",
+      "raidWonInjured": "Drove off the raiders and took {silver} silver; {names} got hurt",
+      "raidLost": "Couldn't hold off the raiders; they took {stolen}% of the supplies",
+      "raidLostInjured": "Couldn't hold off the raiders; they took {stolen}% of the supplies, and {names} got hurt",
+      "raidHid": "Everyone hid; the raiders took {stolen}% of the supplies",
+      "raidPaid": "Paid {silver} silver and the raiders left",
+      "injuredEnd": "{name} has recovered from their injury"
     },
     "away": {
       "title": "While you were away",

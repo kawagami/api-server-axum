@@ -6,8 +6,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocale } from 'next-intl';
 import { catchUp, summarize, type AwaySummary } from './engine/advance';
-import { cancelJob, enqueueBuilding, setPriority, setResearch, setTarget, trade, type TradeSide } from './engine/actions';
-import { AWAY_SUMMARY_MS, type BuildingId, type Priority, type ResearchId, type ResourceId, type TradeGood, type WorkId } from './engine/defs';
+import { cancelJob, enqueueBuilding, setPriority, setRaidChoice, setResearch, setTarget, trade, type TradeSide } from './engine/actions';
+import { AWAY_SUMMARY_MS, type BuildingId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type TradeGood, type WorkId } from './engine/defs';
 import { SAVE_VERSION, type SaveFile } from './engine/save';
 import { newColony, type ColonyState } from './engine/state';
 import { discardBrokenSave, isSaveKey, readSave, writeSave } from './colony-storage';
@@ -148,6 +148,7 @@ class ColonyStore {
         cancel: (jobId: number) => this.applyState(s => cancelJob(s, jobId)),
         setResearch: (id: ResearchId | null) => this.applyState(s => setResearch(s, id)),
         trade: (good: TradeGood, side: TradeSide) => this.applyState(s => trade(s, good, side)),
+        setRaidChoice: (choice: RaidChoice) => this.applyState(s => setRaidChoice(s, choice)),
         dismissSummary: () => this.set({ summary: null }),
         /** 重新開始（讀不了的存檔先備份） */
         reset: () => {

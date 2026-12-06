@@ -1,9 +1,9 @@
-// step / events 共用的小工具：日誌、亂數、想法、心情。
+// step / events / raid 共用的小工具：日誌、亂數、想法、心情、經驗值。
 
 import {
-    COLD_MOOD, HARVEST_MOOD, HUNGRY_BELOW, HUNGRY_MOOD, LOG_LIMIT, MOOD_BASE, SICK_MOOD, STARVING_MOOD,
-    THOUGHTS, TICKS_PER_HOUR, TRAIT_DEFS,
-    type ThoughtId, type TraitId,
+    COLD_MOOD, HARVEST_MOOD, HUNGRY_BELOW, HUNGRY_MOOD, INJURED_MOOD, LOG_LIMIT, MAX_SKILL, MOOD_BASE, SICK_MOOD, STARVING_MOOD,
+    THOUGHTS, TICKS_PER_HOUR, TRAIT_DEFS, xpToNext,
+    type SkillId, type ThoughtId, type TraitId,
 } from './defs';
 import { nextRandom } from './rng';
 import type { Colonist, ColonyState, Effect, LogEntry } from './state';
@@ -29,7 +29,7 @@ export function addThought(c: Colonist, id: ThoughtId, tick: number): void {
     else c.thoughts.push({ id, until });
 }
 
-export type MoodReasonId = ThoughtId | TraitId | 'hungry' | 'starving' | 'sick' | 'cold' | 'harvest';
+export type MoodReasonId = ThoughtId | TraitId | 'hungry' | 'starving' | 'sick' | 'injured' | 'cold' | 'harvest';
 
 /** 心情的組成（UI 顯示想法明細也用這支） */
 export function moodReasons(c: Colonist, effects: readonly Effect[]): { id: MoodReasonId; mood: number }[] {
@@ -42,6 +42,7 @@ export function moodReasons(c: Colonist, effects: readonly Effect[]): { id: Mood
     if (c.food < HUNGRY_BELOW) out.push({ id: 'hungry', mood: HUNGRY_MOOD });
     if (c.food <= 0) out.push({ id: 'starving', mood: STARVING_MOOD });
     if (c.sickUntil !== null) out.push({ id: 'sick', mood: SICK_MOOD });
+    if (c.injuredUntil !== null) out.push({ id: 'injured', mood: INJURED_MOOD });
     if (effects.some(e => e.id === 'coldSnap')) out.push({ id: 'cold', mood: COLD_MOOD });
     if (effects.some(e => e.id === 'harvest')) out.push({ id: 'harvest', mood: HARVEST_MOOD });
     return out;
@@ -55,4 +56,18 @@ export function moodOf(c: Colonist, effects: readonly Effect[]): number {
 /** 特質倍率相乘（沒有的欄位當 1） */
 export function traitFactor(c: Colonist, key: 'output' | 'hunger' | 'xp'): number {
     return c.traits.reduce((acc, t) => acc * (TRAIT_DEFS[t][key] ?? 1), 1);
+}
+
+const EPS = 1e-9;
+
+/** 加經驗值（單位是「工作的 tick 數」，好學 ×1.5），夠了就升級並寫日誌 */
+export function gainXp(s: ColonyState, c: Colonist, skillId: SkillId, ticks = 1): void {
+    const skill = c.skills[skillId];
+    skill.xp += ticks * traitFactor(c, 'xp');
+    while (skill.level < MAX_SKILL && skill.xp >= xpToNext(skill.level) * TICKS_PER_HOUR - EPS) {
+        skill.xp = Math.max(0, skill.xp - xpToNext(skill.level) * TICKS_PER_HOUR);
+        skill.level += 1;
+        pushLog(s, { kind: 'levelUp', name: c.name, skill: skillId, level: skill.level });
+    }
+    if (skill.level >= MAX_SKILL) skill.xp = 0;
 }

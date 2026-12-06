@@ -18,7 +18,7 @@ export function useLogText() {
             case 'buildBlocked':
                 return t(`log.${e.kind}`, { building: t(`building.${e.building}.name`) });
             case 'levelUp':
-                return t('log.levelUp', { name: e.name, work: t(`work.${e.work}`), level: e.level });
+                return t('log.levelUp', { name: e.name, work: e.skill === 'combat' ? t('skillCombat') : t(`work.${e.skill}`), level: e.level });
             case 'effectStart':
                 return t(`log.${e.effect}Start`);
             case 'seasonStart':
@@ -28,6 +28,20 @@ export function useLogText() {
             case 'caravanArrive':
             case 'caravanLeave':
                 return t(`log.${e.kind}`);
+            case 'raidWarning':
+                return t('log.raidWarning', { strength: e.strength });
+            case 'raidWon':
+                return e.injured.length > 0
+                    ? t('log.raidWonInjured', { silver: e.silver, names: list.format(e.injured) })
+                    : t('log.raidWon', { silver: e.silver });
+            case 'raidLost':
+                return e.injured.length > 0
+                    ? t('log.raidLostInjured', { stolen: e.stolen, names: list.format(e.injured) })
+                    : t('log.raidLost', { stolen: e.stolen });
+            case 'raidHid':
+                return t('log.raidHid', { stolen: e.stolen });
+            case 'raidPaid':
+                return t('log.raidPaid', { silver: e.silver });
             case 'effectEnd':
                 return t(`log.${e.effect}End`);
             case 'breakStart':
@@ -36,6 +50,7 @@ export function useLogText() {
             case 'wanderer':
             case 'sickStart':
             case 'sickEnd':
+            case 'injuredEnd':
                 return t(`log.${e.kind}`, { name: e.name });
         }
     };
@@ -54,6 +69,11 @@ const CATEGORY: Record<LogKind, Exclude<Filter, 'all'>> = {
     seasonStart: 'events',
     caravanArrive: 'events',
     caravanLeave: 'events',
+    raidWarning: 'events',
+    raidWon: 'events',
+    raidLost: 'events',
+    raidHid: 'events',
+    raidPaid: 'events',
     researchDone: 'build',
     built: 'build',
     buildBlocked: 'build',
@@ -61,11 +81,24 @@ const CATEGORY: Record<LogKind, Exclude<Filter, 'all'>> = {
     breakStart: 'colonists',
     breakEnd: 'colonists',
     weak: 'colonists',
+    injuredEnd: 'colonists',
 };
 
 /** 壞消息標紅 */
 function isBad(e: LogEntry): boolean {
-    return e.kind === 'breakStart' || e.kind === 'weak' || e.kind === 'sickStart' || (e.kind === 'effectStart' && e.effect === 'coldSnap');
+    switch (e.kind) {
+        case 'breakStart':
+        case 'weak':
+        case 'sickStart':
+        case 'raidWarning':
+        case 'raidLost':
+        case 'raidHid':
+            return true;
+        case 'effectStart':
+            return e.effect === 'coldSnap';
+        default:
+            return false;
+    }
 }
 
 export function ColonyLog({ log }: { log: LogEntry[] }) {

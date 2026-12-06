@@ -1,5 +1,5 @@
 // 隨機事件：每天 EVENT_HOUR 點抽一次（EVENT_CHANCE 機率發生），從符合條件的事件依權重抽一個。
-// 離線推算時一樣會發生（都不會死人：生病只是不能工作，寒流只是農田減產）。
+// 離線推算時一樣會發生（都不會死人：生病只是不能工作，寒流只是農田減產，襲擊見 raid.ts）。
 
 import {
     CARAVAN_HOURS, EFFECT_DAYS, EVENT_CHANCE, EVENT_HOUR, EVENT_SEASON_BLOCK, EVENT_WEIGHT, EVENTS, MAX_COLONISTS,
@@ -7,6 +7,7 @@ import {
     type EventId,
 } from './defs';
 import { addThought, pushLog, rand } from './core';
+import { raidEligible, startRaid } from './raid';
 import { dayOfSeason, makeColonist, minuteOfDay, seasonOf, takeName, type ColonyState } from './state';
 
 function eligible(s: ColonyState, id: EventId): boolean {
@@ -22,6 +23,8 @@ function eligible(s: ColonyState, id: EventId): boolean {
             return s.colonists.some(c => c.sickUntil === null);
         case 'caravan':
             return s.caravan === null;
+        case 'raid':
+            return raidEligible(s);
     }
 }
 
@@ -56,6 +59,9 @@ export function triggerEvent(s: ColonyState, id: EventId): boolean {
             s.caravan = { until: s.tick + CARAVAN_HOURS * TICKS_PER_HOUR };
             pushLog(s, { kind: 'caravanArrive' });
             return true;
+        case 'raid':
+            startRaid(s);
+            return true;
     }
 }
 
@@ -83,7 +89,7 @@ export function rollDailyEvent(s: ColonyState): void {
     }
 }
 
-/** 到期的持續效果與生病（在 tick 推進之後呼叫） */
+/** 到期的持續效果、商隊、生病、受傷（在 tick 推進之後呼叫） */
 export function expireTimed(s: ColonyState): void {
     const ended = s.effects.filter(e => e.until <= s.tick);
     if (ended.length > 0) {
@@ -98,6 +104,10 @@ export function expireTimed(s: ColonyState): void {
         if (c.sickUntil !== null && c.sickUntil <= s.tick) {
             c.sickUntil = null;
             pushLog(s, { kind: 'sickEnd', name: c.name });
+        }
+        if (c.injuredUntil !== null && c.injuredUntil <= s.tick) {
+            c.injuredUntil = null;
+            pushLog(s, { kind: 'injuredEnd', name: c.name });
         }
     }
 }

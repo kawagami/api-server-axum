@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { cn } from '@/libs/cn';
-import { MAX_SKILL, WORKS, xpToNext, TICKS_PER_HOUR, MOOD_LOW, TRAITS, type TraitId } from '../engine/defs';
+import { MAX_SKILL, SKILLS, xpToNext, TICKS_PER_HOUR, MOOD_LOW, TRAITS, type TraitId } from '../engine/defs';
 import type { Colonist, ColonyState, Effect } from '../engine/state';
 import { moodOf, moodReasons } from '../engine/step';
 import { CARD, Meter, MUTED } from './Shared';
@@ -29,7 +29,7 @@ function ColonistCard({ colonist: c, effects }: { colonist: Colonist; effects: r
     const activity = a.kind === 'work'
         ? t('activity.work', { work: t(`work.${a.work}`) })
         : a.kind === 'sleep' && c.sleep && !c.sleep.bed ? t('activity.sleepFloor') : t(`activity.${a.kind}`);
-    const alert = a.kind === 'break' || a.kind === 'weak' || a.kind === 'sick';
+    const alert = a.kind === 'break' || a.kind === 'weak' || a.kind === 'sick' || a.kind === 'injured';
 
     return (
         <article className={cn(CARD, 'flex flex-col gap-3 p-4')}>
@@ -60,12 +60,12 @@ function ColonistCard({ colonist: c, effects }: { colonist: Colonist; effects: r
             <div>
                 <h4 className={cn('mb-1 text-xs font-semibold', MUTED)}>{t('skills')}</h4>
                 <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm">
-                    {WORKS.map(w => {
+                    {SKILLS.map(w => {
                         const s = c.skills[w];
                         const pct = s.level >= MAX_SKILL ? 100 : (s.xp / (xpToNext(s.level) * TICKS_PER_HOUR)) * 100;
                         return (
                             <li key={w} className="flex items-center justify-between gap-2" title={`${Math.floor(pct)}%`}>
-                                <span>{t(`work.${w}`)}</span>
+                                <span>{w === 'combat' ? t('skillCombat') : t(`work.${w}`)}</span>
                                 <span className="tabular-nums">{t('level', { level: s.level })}</span>
                             </li>
                         );

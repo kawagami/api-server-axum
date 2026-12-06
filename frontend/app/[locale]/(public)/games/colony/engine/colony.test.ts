@@ -163,7 +163,7 @@ describe('工作指派', () => {
         // 0 → 1 級要 8 小時
         const after = advance(s, hours(8));
         expect(after.colonists[0].skills.stone.level).toBe(1);
-        expect(after.log.some(e => e.kind === 'levelUp' && e.work === 'stone')).toBe(true);
+        expect(after.log.some(e => e.kind === 'levelUp' && e.skill === 'stone')).toBe(true);
     });
 });
 

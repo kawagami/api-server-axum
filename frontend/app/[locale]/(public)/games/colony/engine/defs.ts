@@ -31,6 +31,9 @@ export const START_SILVER_TARGET = 50;
 // --- 工作（陣列順序 = 優先度表的欄位順序，同優先度時左邊先做）---
 export const WORKS = ['cook', 'build', 'farm', 'wood', 'stone', 'craft', 'research'] as const;
 export type WorkId = (typeof WORKS)[number];
+/** 技能 = 每種工作各一個，加上只在襲擊時用到的戰鬥 */
+export const SKILLS = [...WORKS, 'combat'] as const;
+export type SkillId = (typeof SKILLS)[number];
 /** 每人每小時的基礎產出：cook = 份、build = 工時、craft = 銀幣、research = 研究點數、其餘 = 資源數 */
 export const WORK_RATE: Record<WorkId, number> = { cook: 4, build: 10, farm: 2, wood: 3, stone: 2, craft: 1, research: 3 };
 /** 工藝：每 1 銀幣消耗的木材 */
@@ -43,7 +46,7 @@ export type Priority = (typeof PRIORITY_VALUES)[number];
 export const DEFAULT_PRIORITY: Priority = 3;
 
 // --- 建築 ---
-export const BUILDINGS = ['bed', 'field', 'campfire', 'storehouse', 'workbench', 'researchBench'] as const;
+export const BUILDINGS = ['bed', 'field', 'campfire', 'storehouse', 'workbench', 'researchBench', 'palisade'] as const;
 export type BuildingId = (typeof BUILDINGS)[number];
 export interface BuildingDef {
     cost: Partial<Record<ResourceId, number>>;
@@ -59,8 +62,9 @@ export const BUILDING_DEFS: Record<BuildingId, BuildingDef> = {
     storehouse: { cost: { wood: 40, stone: 30 }, work: 80 },
     workbench: { cost: { wood: 30 }, work: 40, max: 1 },
     researchBench: { cost: { wood: 40, stone: 20 }, work: 60, max: 1 },
+    palisade: { cost: { wood: 30, stone: 10 }, work: 40, max: 4 },
 };
-export const START_BUILDINGS: Record<BuildingId, number> = { bed: 0, field: 2, campfire: 0, storehouse: 0, workbench: 0, researchBench: 0 };
+export const START_BUILDINGS: Record<BuildingId, number> = { bed: 0, field: 2, campfire: 0, storehouse: 0, workbench: 0, researchBench: 0, palisade: 0 };
 /** 每座倉庫讓每種資源上限 +100 */
 export const STOREHOUSE_CAP = 100;
 /** 已開工的建築取消時退回的材料比例 */
@@ -115,6 +119,8 @@ export const THOUGHTS = {
     sleptFloor: { mood: -6, hours: 12 },
     catharsis: { mood: 15, hours: 24 },
     newcomer: { mood: 5, hours: 24 },
+    raided: { mood: -8, hours: 48 },
+    victory: { mood: 6, hours: 24 },
 } as const;
 export type ThoughtId = keyof typeof THOUGHTS;
 
@@ -122,6 +128,7 @@ export type ThoughtId = keyof typeof THOUGHTS;
 export const HUNGRY_MOOD = -10;
 export const STARVING_MOOD = -20;
 export const SICK_MOOD = -8;
+export const INJURED_MOOD = -6;
 export const COLD_MOOD = -5;
 export const HARVEST_MOOD = 5;
 
@@ -154,9 +161,9 @@ export const SECOND_TRAIT_CHANCE = 0.5;
 export const MAX_COLONISTS = 8;
 export const EVENT_HOUR = 8;
 export const EVENT_CHANCE = 0.4;
-export const EVENTS = ['wanderer', 'harvest', 'coldSnap', 'sickness', 'caravan'] as const;
+export const EVENTS = ['wanderer', 'harvest', 'coldSnap', 'sickness', 'caravan', 'raid'] as const;
 export type EventId = (typeof EVENTS)[number];
-export const EVENT_WEIGHT: Record<EventId, number> = { wanderer: 2, harvest: 3, coldSnap: 3, sickness: 1, caravan: 2 };
+export const EVENT_WEIGHT: Record<EventId, number> = { wanderer: 2, harvest: 3, coldSnap: 3, sickness: 1, caravan: 2, raid: 3 };
 /** 持續型事件：期間農田產能倍率 */
 export const EFFECTS = ['harvest', 'coldSnap'] as const;
 export type EffectId = (typeof EFFECTS)[number];
@@ -194,7 +201,7 @@ export const TRADE_PRICE: Record<TradeGood, { sell: number; buy: number }> = {
 };
 
 // --- 研究（一次研究一個，需要研究台）---
-export const RESEARCH = ['fertilizer', 'stove', 'woodcraft', 'masonry', 'medicine', 'greenhouse'] as const;
+export const RESEARCH = ['fertilizer', 'stove', 'woodcraft', 'masonry', 'medicine', 'greenhouse', 'weapons'] as const;
 export type ResearchId = (typeof RESEARCH)[number];
 export interface ResearchDef {
     /** 需要的研究點數 */
@@ -208,10 +215,45 @@ export const RESEARCH_DEFS: Record<ResearchId, ResearchDef> = {
     masonry: { cost: 60 },
     medicine: { cost: 80 },
     greenhouse: { cost: 120, requires: 'fertilizer' },
+    weapons: { cost: 80 },
 };
 /** 研究完成後的效果 */
 export const FERTILIZER_FARM = 1.25;
 export const STOVE_COOK = 1.5;
 export const WOODCRAFT_WOOD = 1.25;
 export const MASONRY_STONE = 1.25;
+/** 醫術：生病與受傷的時間都減半 */
 export const MEDICINE_SICK = 0.5;
+/** 武器：殖民者的防禦力倍率 */
+export const WEAPONS_DEFENSE = 1.5;
+
+// --- 襲擊（每日事件之一；殖民者一樣不會死，代價是被搶、受傷、心情差）---
+/** 前 10 天是保護期，不會有襲擊 */
+export const RAID_GRACE_DAYS = 10;
+/** 兩次襲擊至少隔幾天（從預警那天算） */
+export const RAID_COOLDOWN_DAYS = 5;
+/** 預警到襲擊抵達的時間：08:00 預警、14:00 抵達 */
+export const RAID_WARNING_HOURS = 6;
+/** 襲擊強度 = BASE + GROWTH × 保護期後的天數，上下浮動 SPREAD，最多 MAX */
+export const RAID_BASE = 1.5;
+export const RAID_GROWTH = 0.06;
+export const RAID_SPREAD = 0.2;
+export const RAID_MAX = 10;
+export const RAID_CHOICES = ['fight', 'hide', 'pay'] as const;
+export type RaidChoice = (typeof RAID_CHOICES)[number];
+/** 每座木柵的防禦力（要至少有一個人能迎戰才算） */
+export const PALISADE_DEFENSE = 1;
+/** 打贏的戰利品、付錢打發的價格：每 1 強度幾個銀幣 */
+export const RAID_LOOT = 5;
+export const RAID_TRIBUTE = 8;
+/** 被搶走的比例（每種資源都算，銀幣也是）：打輸 30%、躲起來 50% */
+export const RAID_STEAL_LOST = 0.3;
+export const RAID_STEAL_HIDE = 0.5;
+/** 每個迎戰的人受傷的機率：打輸 50%；打贏 20% × 強度／防禦（最多 50%） */
+export const RAID_INJURY_LOST = 0.5;
+export const RAID_INJURY_WON = 0.2;
+/** 受傷 24–72 小時：照樣吃睡、不能工作 */
+export const INJURY_HOURS_MIN = 24;
+export const INJURY_HOURS_MAX = 72;
+/** 每次迎戰得到的戰鬥經驗（相當於工作幾小時） */
+export const RAID_XP_HOURS = 4;

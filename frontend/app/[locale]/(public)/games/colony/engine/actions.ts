@@ -2,8 +2,9 @@
 
 import {
     BUILDING_DEFS, CANCEL_REFUND, RESEARCH_DEFS, TARGET_UNLIMITED, TRADE_BUNDLE, TRADE_PRICE,
-    type BuildingId, type Priority, type ResearchId, type ResourceId, type TradeGood, type WorkId,
+    type BuildingId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type TradeGood, type WorkId,
 } from './defs';
+import { tributeOf } from './raid';
 import { capFor, type ColonyState } from './state';
 
 export function setPriority(state: ColonyState, colonistId: number, work: WorkId, priority: Priority): ColonyState {
@@ -83,5 +84,19 @@ export function trade(state: ColonyState, good: TradeGood, side: TradeSide): Col
         s.resources.silver -= price.buy;
         s.resources[good] += TRADE_BUNDLE;
     }
+    return s;
+}
+
+/** 付得起打發的銀幣才能選「付錢」 */
+export function canPayRaid(state: ColonyState): boolean {
+    return state.raid !== null && state.resources.silver >= tributeOf(state.raid.strength);
+}
+
+/** 選擇襲擊的應對（預警期間才有效） */
+export function setRaidChoice(state: ColonyState, choice: RaidChoice): ColonyState {
+    if (!state.raid || state.raid.choice === choice) return state;
+    if (choice === 'pay' && !canPayRaid(state)) return state;
+    const s = structuredClone(state);
+    s.raid!.choice = choice;
     return s;
 }

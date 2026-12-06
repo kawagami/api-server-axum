@@ -1,7 +1,7 @@
 // 存檔格式、版本遷移與讀檔驗證。只處理字串 ↔ 物件，讀寫 localStorage 在畫面層（colony-storage.ts）。
 // 格式改了：SAVE_VERSION 加一、在 migrate 補一段舊版 → 新版，並加測試。
 
-import { BUILDINGS, EFFECTS, RESEARCH, RESOURCES, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
+import { BUILDINGS, EFFECTS, RAID_CHOICES, RESEARCH, RESOURCES, SKILLS, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
 import type { ColonyState } from './state';
 
 export const SAVE_VERSION = 1;
@@ -26,12 +26,12 @@ function isColonist(v: unknown): boolean {
     const { traits, skills, priorities, thoughts, activity, sleep } = v;
     return isNum(v.id) && typeof v.name === 'string' && isNum(v.food) && isNum(v.rest)
         && Array.isArray(traits) && traits.every(t => oneOf(TRAITS, t))
-        && isObj(skills) && WORKS.every(w => hasNums(skills[w], ['level', 'xp']))
+        && isObj(skills) && SKILLS.every(w => hasNums(skills[w], ['level', 'xp']))
         && isObj(priorities) && WORKS.every(w => (PRIORITY_VALUES as readonly unknown[]).includes(priorities[w]))
         && Array.isArray(thoughts) && thoughts.every(t => isObj(t) && typeof t.id === 'string' && t.id in THOUGHTS && isNum(t.until))
         && isObj(activity) && typeof activity.kind === 'string'
         && (sleep === null || (isObj(sleep) && typeof sleep.bed === 'boolean' && typeof sleep.collapsed === 'boolean'))
-        && isNumOrNull(v.breakUntil) && isNumOrNull(v.sickUntil);
+        && isNumOrNull(v.breakUntil) && isNumOrNull(v.sickUntil) && isNumOrNull(v.injuredUntil);
 }
 
 function isResearch(v: unknown): boolean {
@@ -52,6 +52,8 @@ function isState(v: unknown): v is ColonyState {
         && Array.isArray(v.namePool) && v.namePool.every(n => typeof n === 'string')
         && isResearch(v.research)
         && (v.caravan === null || (isObj(v.caravan) && isNum(v.caravan.until)))
+        && (v.raid === null || (isObj(v.raid) && isNum(v.raid.at) && isNum(v.raid.strength) && oneOf(RAID_CHOICES, v.raid.choice)))
+        && isNumOrNull(v.lastRaid)
         && Array.isArray(v.log);
 }
 

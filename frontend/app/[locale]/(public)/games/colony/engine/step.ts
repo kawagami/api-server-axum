@@ -1,18 +1,19 @@
 // 單一 tick 的模擬。線上與離線推算共用這一支，沒有第二套公式。
 // 會直接改傳入的 state（advance 先 clone 再呼叫），不碰 React / DOM / 時鐘。
-// 不變式：殖民者不會死。飽食歸零只會虛弱（不能工作），吃到東西就恢復；生病也只是不能工作。
+// 不變式：殖民者不會死。飽食歸零只會虛弱（不能工作），吃到東西就恢復；生病、受傷也只是不能工作。
 
 import {
     BREAK_BELOW, BREAK_CHANCE, BREAK_HOURS, BUILDING_DEFS, COLLAPSE_BELOW, COLLAPSE_WAKE, CRAFT_WOOD, EFFECT_FARM,
     FERTILIZER_FARM, GREENHOUSE_WINTER_FARM, MASONRY_STONE, RESEARCH_DEFS, SEASON_FARM, STOVE_COOK, WOODCRAFT_WOOD,
-    EAT_BEFORE_SLEEP, EAT_BELOW, FIELD_RATE, FOOD_DECAY, MAX_SKILL, MEAL_FOOD,
+    EAT_BEFORE_SLEEP, EAT_BELOW, FIELD_RATE, FOOD_DECAY, MEAL_FOOD,
     MOOD_HIGH, MOOD_HIGH_MULT, MOOD_LOW, MOOD_LOW_MULT, RAW_FOOD, REST_BED, REST_DECAY,
     REST_FLOOR, SLEEP_FROM, SLEEP_UNTIL, TICKS_PER_HOUR, WAKE_TO_EAT, WORK_RATE, WORKS,
-    skillMultiplier, xpToNext,
+    skillMultiplier,
     type BuildingId, type ResearchId, type WorkId,
 } from './defs';
-import { addThought, moodOf, pushLog, rand, traitFactor } from './core';
+import { addThought, gainXp, moodOf, pushLog, rand, traitFactor } from './core';
 import { announceSeason, expireTimed, rollDailyEvent } from './events';
+import { resolveRaid } from './raid';
 import { limitOf, minuteOfDay, seasonOf, type Activity, type Colonist, type ColonyState } from './state';
 
 export { moodOf, moodReasons, pushLog, type MoodReasonId } from './core';
@@ -138,18 +139,6 @@ function tryWork(s: ColonyState, work: WorkId, output: number, ctx: TickCtx): bo
     }
 }
 
-function gainXp(s: ColonyState, c: Colonist, work: WorkId): void {
-    const skill = c.skills[work];
-    if (skill.level >= MAX_SKILL) return;
-    // xp 以「工作的 tick 數」計；好學一次加 1.5
-    skill.xp += traitFactor(c, 'xp');
-    if (skill.xp >= xpToNext(skill.level) * TICKS_PER_HOUR - EPS) {
-        skill.xp = 0;
-        skill.level += 1;
-        pushLog(s, { kind: 'levelUp', name: c.name, work, level: skill.level });
-    }
-}
-
 function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
     const mult = moodMultiplier(moodOf(c, s.effects)) * traitFactor(c, 'output');
     for (const p of PRIORITY_ORDER) {
@@ -168,6 +157,7 @@ function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
 export function step(s: ColonyState): void {
     announceSeason(s);
     rollDailyEvent(s);
+    resolveRaid(s);
 
     const tick = s.tick;
     const minute = minuteOfDay(tick);
@@ -241,6 +231,10 @@ export function step(s: ColonyState): void {
         }
         if (c.sickUntil !== null) {
             c.activity = { kind: 'sick' };
+            continue;
+        }
+        if (c.injuredUntil !== null) {
+            c.activity = { kind: 'injured' };
             continue;
         }
         if (c.breakUntil !== null) {

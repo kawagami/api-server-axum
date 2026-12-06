@@ -11,6 +11,7 @@ import { AwaySummary } from './ui/AwaySummary';
 import { BuildPanel } from './ui/BuildPanel';
 import { ColonistList } from './ui/ColonistList';
 import { CaravanPanel } from './ui/CaravanPanel';
+import { RaidPanel } from './ui/RaidPanel';
 import { ColonyLog } from './ui/ColonyLog';
 import { ResearchPanel } from './ui/ResearchPanel';
 import { ResourceBar } from './ui/ResourceBar';
@@ -62,6 +63,7 @@ export default function ColonyGame() {
                         </p>
                     )}
 
+                    <RaidPanel state={state} actions={colony.actions} />
                     <CaravanPanel state={state} actions={colony.actions} />
 
                     <div role="tablist" aria-label={t('title')} className="flex gap-1 overflow-x-auto">
