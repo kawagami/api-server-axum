@@ -46,17 +46,19 @@ export default function CommentSection({ blogId, isMember }: { blogId: string; i
         setSubmitting(true);
         setErrorKey(null);
         try {
-            const created = await postBlogComment(blogId, {
+            const res = await postBlogComment(blogId, {
                 content: trimmed,
                 name: isMember ? undefined : name.trim() || undefined,
             });
-            appendItems([created]);
-            setContent("");
-        } catch (err) {
-            const msg = err instanceof Error ? err.message : "";
-            if (msg.includes("429")) setErrorKey("rateLimit");
-            else if (msg.includes("422")) setErrorKey("invalid");
-            else setErrorKey("failed");
+            if (res.ok) {
+                appendItems([res.data]);
+                setContent("");
+            } else {
+                setErrorKey(res.status === 429 ? "rateLimit" : res.status === 422 ? "invalid" : "failed");
+            }
+        } catch {
+            // Server Action 本身沒送到（網路中斷等）
+            setErrorKey("failed");
         } finally {
             setSubmitting(false);
         }

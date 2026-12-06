@@ -118,14 +118,19 @@ export default function usePagedList<T>(
     }, []);
 
     /**
-     * 就地插入剛新增的資料（例如剛送出的留言）：total 跟著加，「已拉筆數」不動 ——
-     * 那筆還沒從分頁拉過，還有下一頁時它會出現在 server 的下一頁裡（配合 `keyOf` 去重），
-     * `hasMore` 才算得對。只用 `setItems` 插入的話 total 不會動，標題的總數會少算。
+     * 就地插入剛新增的資料（例如剛送出的留言，排在清單最後）：total 跟著加。
+     * 「已拉筆數」看插入前是否已經拉完：
+     * - **還有下一頁**：那筆會出現在 server 的最後一頁裡，已拉筆數不動，之後 loadMore 拉到時靠 `keyOf` 去重
+     * - **已經拉完**：那筆落在已拉過的頁裡，不會再從分頁出現，已拉筆數要一起加 ——
+     *   2026-12-06 以前一律不加，留言全部顯示完的文章發一則新留言，就多出一顆按了也收不掉的「載入更多」
+     * 只用 `setItems` 插入的話 total 不會動，標題的總數會少算。
      */
     const appendItems = useCallback((newItems: T[]) => {
+        const allLoaded = loaded >= total;
         setItems(prev => [...prev, ...newItems]);
         setTotal(prev => prev + newItems.length);
-    }, []);
+        if (allLoaded) setLoaded(prev => prev + newItems.length);
+    }, [loaded, total]);
 
     // 「已從 server 拉了幾筆」對比總筆數。刻意不看 items.length ——
     // 呼叫端會用 setItems 就地增刪（刪一列、插一則新留言、輪詢補新紀錄），

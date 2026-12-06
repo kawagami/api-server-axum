@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { fetchApi } from "@/libs/fetchApi";
 import { clientIpHeaders } from "@/libs/client-ip";
 import adminRequest from "@/libs/adminRequest";
+import { runAction, type ActionResult } from "@/libs/api-error";
 import type { BlogComment, NewBlogComment, BlogCommentListResponse, AdminBlogCommentListResponse } from "@/types";
 
 // 公開端:單篇 blog 留言列表(舊到新,不需登入)
@@ -19,10 +20,12 @@ export async function getBlogComments(
     );
 }
 
-// 公開端:提交留言。有 access_token cookie 就帶上(後端 optional-auth 綁 member_id),否則為訪客
-export async function postBlogComment(blogId: string, input: NewBlogComment): Promise<BlogComment> {
+// 公開端:提交留言。有 access_token cookie 就帶上(後端 optional-auth 綁 member_id),否則為訪客。
+// client 直接呼叫 → 走 runAction 回傳 ActionResult:丟錯的話 production 會抹掉 status,
+// 以前 client 比對 `msg.includes("429")` 在 production 永遠不成立,限流/格式錯誤都只顯示「送出失敗」
+export async function postBlogComment(blogId: string, input: NewBlogComment): Promise<ActionResult<BlogComment>> {
     const token = (await cookies()).get("access_token")?.value;
-    return fetchApi<BlogComment>(`${process.env.API_URL}/blogs/${blogId}/comments`, {
+    return runAction(async () => fetchApi<BlogComment>(`${process.env.API_URL}/blogs/${blogId}/comments`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -31,7 +34,7 @@ export async function postBlogComment(blogId: string, input: NewBlogComment): Pr
         },
         body: JSON.stringify(input),
         cache: "no-store",
-    });
+    }));
 }
 
 // 後台:全站留言分頁列表(需 comment:read)

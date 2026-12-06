@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { Link, usePathname } from '@/i18n/navigation';
 import ThemeButton from "@/components/theme-button";
 import KawaLogo from "@/components/kawa-logo";
@@ -39,11 +39,53 @@ function DesktopDropdown({ isOpen, align = 'left', children }: { isOpen: boolean
     );
 }
 
+/**
+ * 桌面下拉：滑鼠移入開、移出關；點按鈕切換（鍵盤 Enter / 觸控）。
+ * 以前用 onMouseEnter + onClick toggle：滑鼠移到按鈕上先打開，緊接著那一下 click 又切回關閉，
+ * 用滑鼠「點」選單鈕反而關掉；平板（md 以上走桌面導航）點一下會先模擬 mouseenter 再 click，
+ * 選單永遠打不開 —— 會員選單整顆就是按鈕，登入後的平板使用者連登出都找不到。
+ * 所以只認 pointerType === 'mouse' 的移入移出，且移入剛打開時的第一下 click 保持開啟（再點才關）。
+ * 行動選單裡的「工具／遊戲」展開共用同一個 open 狀態，那邊直接用 setOpen 切換。
+ */
+function useHoverMenu() {
+    const [open, setOpen] = useState(false);
+    const hoverOpened = useRef(false);
+    const hoverProps = {
+        onPointerEnter: (e: React.PointerEvent) => {
+            if (e.pointerType !== 'mouse') return;
+            hoverOpened.current = true;
+            setOpen(true);
+        },
+        onPointerLeave: (e: React.PointerEvent) => {
+            if (e.pointerType !== 'mouse') return;
+            hoverOpened.current = false;
+            setOpen(false);
+        },
+    };
+    const toggle = () => {
+        if (hoverOpened.current) {
+            hoverOpened.current = false;
+            setOpen(true);
+        } else {
+            setOpen(o => !o);
+        }
+    };
+    return { open, setOpen, hoverProps, toggle };
+}
+
 export default function Header({ member, colorMode, defaultIsDark, enabledFeatures }: HeaderProps) {
     const [isOpen, setIsOpen] = useState(false);
-    const [isResourcesOpen, setIsResourcesOpen] = useState(false);
-    const [isGamesOpen, setIsGamesOpen] = useState(false);
-    const [isMemberOpen, setIsMemberOpen] = useState(false);
+    const resourcesMenu = useHoverMenu();
+    const gamesMenu = useHoverMenu();
+    const memberMenu = useHoverMenu();
+    const { open: isResourcesOpen, setOpen: setIsResourcesOpen } = resourcesMenu;
+    const { open: isGamesOpen, setOpen: setIsGamesOpen } = gamesMenu;
+    const { open: isMemberOpen, setOpen: setIsMemberOpen } = memberMenu;
+    // 點按鈕切換時先收掉另外兩個：觸控沒有「移出」，不收的話會兩個下拉疊在一起
+    const toggleOnly = (menu: ReturnType<typeof useHoverMenu>) => () => {
+        for (const m of [resourcesMenu, gamesMenu, memberMenu]) if (m !== menu) m.setOpen(false);
+        menu.toggle();
+    };
     const t = useTranslations('Header');
     // ThemeButton 前後台共用、拿不到 intl context，文案由這裡餵進去
     const themeLabels = {
@@ -82,14 +124,18 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
         setIsMemberOpen(false);
     };
 
+    // 監聽器裡叫的關閉函式每次 render 都是新的（setter 來自 useHoverMenu），走 effect event 免得重掛監聽
+    const onEscape = useEffectEvent(() => closeAll());
+    const onOutside = useEffectEvent(() => closeDesktopDropdowns());
+
     // Escape 關閉所有選單；點桌面 nav 外部關閉下拉（行動選單有自己的 backdrop）
     useEffect(() => {
         if (!isOpen && !isResourcesOpen && !isGamesOpen && !isMemberOpen) return;
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeAll(); };
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onEscape(); };
         const onPointerDown = (e: PointerEvent) => {
             if (isOpen) return; // 行動選單開啟時交給 backdrop 處理
             if (navRef.current && !navRef.current.contains(e.target as Node)) {
-                closeDesktopDropdowns();
+                onOutside();
             }
         };
         window.addEventListener('keydown', onKey);
@@ -147,8 +193,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                     {showVocab && <Link href="/vocab" aria-label={t('vocab')} className={`${navLinkClass} ${isVocabActive ? activeNavClass : ''}`}>{t('vocab')}</Link>}
                     {tools.length > 0 && <div
                         className="relative"
-                        onMouseEnter={() => setIsResourcesOpen(true)}
-                        onMouseLeave={() => setIsResourcesOpen(false)}
+                        {...resourcesMenu.hoverProps}
                     >
                         <span className={`${navTriggerClass} ${isToolsActive ? activeNavClass : ''}`}>
                             <Link href="/tools" aria-label={t('tools')} className="rounded-sm" onClick={closeDesktopDropdowns}>
@@ -157,7 +202,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                             <button
                                 aria-label={t('openToolsMenu')}
                                 aria-expanded={isResourcesOpen}
-                                onClick={() => setIsResourcesOpen(o => !o)}
+                                onClick={toggleOnly(resourcesMenu)}
                                 className="rounded-sm"
                             >
                                 <ChevronDown size={14} className={`transition-transform duration-200 motion-reduce:transition-none ${isResourcesOpen ? 'rotate-180' : ''}`} />
@@ -173,8 +218,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                     </div>}
                     {games.length > 0 && <div
                         className="relative"
-                        onMouseEnter={() => setIsGamesOpen(true)}
-                        onMouseLeave={() => setIsGamesOpen(false)}
+                        {...gamesMenu.hoverProps}
                     >
                         <span className={`${navTriggerClass} ${isGamesActive ? activeNavClass : ''}`}>
                             <Link href="/games" aria-label={t('games')} className="rounded-sm" onClick={closeDesktopDropdowns}>
@@ -183,7 +227,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                             <button
                                 aria-label={t('openGamesMenu')}
                                 aria-expanded={isGamesOpen}
-                                onClick={() => setIsGamesOpen(o => !o)}
+                                onClick={toggleOnly(gamesMenu)}
                                 className="rounded-sm"
                             >
                                 <ChevronDown size={14} className={`transition-transform duration-200 motion-reduce:transition-none ${isGamesOpen ? 'rotate-180' : ''}`} />
@@ -203,14 +247,13 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                     {member ? (
                         <div
                             className="relative"
-                            onMouseEnter={() => setIsMemberOpen(true)}
-                            onMouseLeave={() => setIsMemberOpen(false)}
+                            {...memberMenu.hoverProps}
                         >
                             <button
                                 className="flex items-center gap-1 px-4 rounded-sm hover:text-primary-700 dark:hover:text-primary-300"
                                 aria-label={t('openMemberMenu')}
                                 aria-expanded={isMemberOpen}
-                                onClick={() => setIsMemberOpen(o => !o)}
+                                onClick={toggleOnly(memberMenu)}
                             >
                                 <User size={16} />
                                 <ChevronDown size={14} className={`transition-transform duration-200 motion-reduce:transition-none ${isMemberOpen ? 'rotate-180' : ''}`} />

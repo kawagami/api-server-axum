@@ -173,10 +173,11 @@ pub(super) async fn finalize(
     let previous_best =
         vocab_repo::best_run(state.get_pool(), mid, run.language.as_str(), run.mode.as_str())
             .await?;
-    let new_best = previous_best.as_ref().is_none_or(|b| {
-        run.correct > b.correct_count
-            || (run.correct == b.correct_count && run.max_combo > b.max_combo)
-    });
+    let new_best = is_new_best(
+        previous_best.as_ref().map(|b| (b.correct_count, b.max_combo)),
+        run.correct,
+        run.max_combo,
+    );
 
     let mut tx = state.get_pool().begin().await?;
     vocab_repo::insert_run_in_tx(&mut tx, run_id, mid, run).await?;
@@ -245,4 +246,35 @@ pub async fn finish(
     let run = load_run(state, run_id, caller).await?;
     let result = finalize(state, run_id, &run).await?;
     Ok(finished_response(&run, result, false, None, None, None, 0))
+}
+
+/// 這局是否刷新個人紀錄（先比答對數、同分再比最高連對）。
+/// 第一局（沒有前紀錄）要至少答對 1 題才算 —— 以前一律算，0 題答對也跳「新的個人紀錄！」還放慶祝特效。
+fn is_new_best(previous: Option<(i32, i32)>, correct: i32, max_combo: i32) -> bool {
+    match previous {
+        None => correct > 0,
+        Some((best_correct, best_combo)) => {
+            correct > best_correct || (correct == best_correct && max_combo > best_combo)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_new_best;
+
+    #[test]
+    fn first_run_needs_at_least_one_correct() {
+        assert!(!is_new_best(None, 0, 0));
+        assert!(is_new_best(None, 1, 1));
+    }
+
+    #[test]
+    fn compares_correct_then_combo() {
+        assert!(is_new_best(Some((5, 3)), 6, 1));
+        assert!(is_new_best(Some((5, 3)), 5, 4));
+        assert!(!is_new_best(Some((5, 3)), 5, 3));
+        assert!(!is_new_best(Some((5, 3)), 4, 9));
+        assert!(!is_new_best(Some((0, 0)), 0, 0));
+    }
 }

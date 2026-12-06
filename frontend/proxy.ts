@@ -64,6 +64,21 @@ async function isFreshMemberToken(token: string | undefined): Promise<boolean> {
 }
 
 /**
+ * 有效的會員 access_token（給「已登入打開 /login」導走用）。條件與後端 `authorize_member` 一致：
+ * 簽章 + 未過期 + role=member + 數字 sub，**後端不查 DB** —— 所以這裡判定有效的，後端也不會回 401，
+ * 不會發生後台那種「導走 → 401 → 導回登入頁」的無限互跳（後台 session 可被撤銷，見 hasLiveAdminSession）
+ */
+async function isMemberToken(token: string | undefined): Promise<boolean> {
+    if (!token) return false;
+    try {
+        const { payload } = await jwtVerify(token, jwtSecret());
+        return payload.role === 'member' && typeof payload.sub === 'string' && /^\d+$/.test(payload.sub);
+    } catch {
+        return false;
+    }
+}
+
+/**
  * access_token 沒了（cookie 與 JWT 同為 1 小時）或快過期、且手上有 refresh_token 時，
  * 向後端 `POST /oauth/refresh` 換一組新的。拿不到就回 null，這次請求照「未登入」處理。
  *
@@ -195,6 +210,20 @@ export default async function proxy(req: NextRequest) {
     if (tokens) {
         req.cookies.set(MEMBER_ACCESS_COOKIE, tokens.access_token);
         req.cookies.set(MEMBER_REFRESH_COOKIE, tokens.refresh_token);
+    }
+
+    // 已登入還打開會員登入頁（書籤、上一頁、別頁的登入連結）→ 直接送去目的地，不再顯示 Google 登入鈕。
+    // 放在續期之後：快過期的人這次已換到新 token，一樣算已登入
+    const loginLocale = routing.locales.find(l => path === `/${l}/login`);
+    if (loginLocale && await isMemberToken(req.cookies.get(MEMBER_ACCESS_COOKIE)?.value)) {
+        const fallback = `/${loginLocale}/dashboard`;
+        const target = safeRedirectPath(req.nextUrl.searchParams.get('redirect'), fallback);
+        // ?redirect= 指回登入頁本身會無限轉址
+        const targetPath = target.split(/[?#]/)[0];
+        const dest = targetPath === '/login' || routing.locales.some(l => targetPath === `/${l}/login`) ? fallback : target;
+        const res = NextResponse.redirect(new URL(dest, req.url));
+        if (tokens) setMemberSessionCookies(res.cookies, tokens);
+        return res;
     }
 
     // Member-only routes — check access_token
