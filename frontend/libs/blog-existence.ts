@@ -65,3 +65,48 @@ export function createBlogExistenceChecker({ head, now = Date.now }: BlogExisten
         return true;
     };
 }
+
+// ===== 作者頁 =====
+// `/{locale}/blogs/author/{name}` 的作者一篇文章都沒有（打錯名字、改名、帳號刪了）時回真 404 ——
+// 以前是 200 + 空列表，搜尋引擎照樣收錄一堆空頁。判斷方式：`GET /blogs?author=&per_page=1` 的 total。
+// 成本與容錯規則同文章：有文章的作者記 TTL、後端錯誤 / 逾時一律放行
+
+/** `/{locale}/blogs/author/{name}` 才回（解碼後的）作者名，其餘回 null */
+export function authorFromPath(path: string, locales: readonly string[]): string | null {
+    const m = /^\/([^/]+)\/blogs\/author\/([^/]+)\/?$/.exec(path);
+    if (!m || !locales.includes(m[1])) return null;
+    try {
+        return decodeURIComponent(m[2]);
+    } catch {
+        return m[2];
+    }
+}
+
+export interface AuthorCheckerDeps {
+    /** 回該作者的文章總數；拋例外 = 網路錯誤 / 逾時 / 非 2xx */
+    count: (author: string) => Promise<number>;
+    now?: () => number;
+}
+
+export function createAuthorChecker({ count, now = Date.now }: AuthorCheckerDeps) {
+    const known = new Map<string, number>();
+
+    /** false = 確定沒有文章（該回 404）；true = 有文章或不確定 */
+    return async function authorMayExist(author: string): Promise<boolean> {
+        const until = known.get(author);
+        if (until !== undefined && until > now()) return true;
+        let total: number;
+        try {
+            total = await count(author);
+        } catch {
+            return true;
+        }
+        if (total > 0) {
+            if (known.size >= MAX_ENTRIES) known.clear();
+            known.set(author, now() + BLOG_EXISTS_TTL_MS);
+            return true;
+        }
+        known.delete(author);
+        return false;
+    };
+}

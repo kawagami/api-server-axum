@@ -4,6 +4,7 @@ import { getBlogs } from "@/api/blogs";
 import { getPublicSettings } from "@/api/settings";
 import { getChangelogRepo } from "@/api/github";
 import { resolveEnabledFeatures, isFeatureEnabled } from "@/libs/enabled-features";
+import { isPathEnabled } from "@/libs/feature-routes";
 import { TOOLS, GAMES } from "@/libs/site-nav";
 
 /** = 後端 MAX_PER_PAGE */
@@ -13,15 +14,18 @@ const SITEMAP_MAX_BLOG_PAGES = 50;
 
 const BASE = "https://kawa.homes";
 
-// 需登入的會員頁（portfolio / dashboard / profile）不進 sitemap
-const CORE_PATHS: { path: string; feature?: string; priority: number }[] = [
+// 需登入的會員頁（portfolio / dashboard / profile）不進 sitemap。
+// 功能開關由 libs/feature-routes.ts 依路徑判斷（與 proxy 回 404 的規則同一份）——
+// 以前各自標 feature，/tools、/games 漏標，功能關掉時 sitemap 仍列出會 404 的頁
+const CORE_PATHS: { path: string; priority: number }[] = [
     { path: "", priority: 1 },
-    { path: "/blogs", feature: "blog", priority: 0.9 },
+    { path: "/blogs", priority: 0.9 },
     { path: "/about", priority: 0.6 },
     { path: "/tools", priority: 0.7 },
     { path: "/games", priority: 0.7 },
-    { path: "/vocab", feature: "vocab", priority: 0.6 },
-    { path: "/contact", feature: "message", priority: 0.4 },
+    { path: "/vocab", priority: 0.6 },
+    { path: "/vocab-ja", priority: 0.6 },
+    { path: "/contact", priority: 0.4 },
 ];
 
 /** 一個路徑 × 三語系，彼此互為 alternates（hreflang 也一併給搜尋引擎） */
@@ -48,9 +52,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     const staticPaths = [
         ...CORE_PATHS,
-        ...TOOLS.map((t) => ({ path: t.href, feature: t.feature, priority: 0.5 })),
-        ...GAMES.map((g) => ({ path: g.href, feature: g.feature, priority: 0.5 })),
-    ].filter(({ feature }) => isFeatureEnabled(enabled, feature));
+        ...TOOLS.map((t) => ({ path: t.href, priority: 0.5 })),
+        ...GAMES.map((g) => ({ path: g.href, priority: 0.5 })),
+    ].filter(({ path }) => isPathEnabled(path || "/", enabled));
 
     const entries = staticPaths.flatMap(({ path, priority }) => entry(path, priority));
 

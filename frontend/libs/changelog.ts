@@ -9,6 +9,17 @@
 // 不用語意色（紅/綠/橘在本站有既定意義，見 CLAUDE.md「語意色保留」），
 // type 一律 primary chip，靠 icon 區分。
 
+const DEFAULT_REPO = "kawagami/api-server-axum";
+
+/**
+ * 更新紀錄要讀的 GitHub repo。`GITHUB_REPO` 沒設時 fallback 本 repo；設成空字串 = 這個 instance
+ * 沒有 /changelog（商家 instance 用同一份 image，不該顯示 kawa 的 commit 紀錄）。
+ * 不放在 api/github.ts：那支是 "use server"，proxy 要在 render 前判斷這頁存不存在（回真 404）也得用
+ */
+export function changelogRepo(): string | null {
+    return (process.env.GITHUB_REPO ?? DEFAULT_REPO).trim() || null;
+}
+
 export const CHANGELOG_TYPES = ["feat", "fix", "perf", "refactor", "security"] as const;
 
 export type ChangelogType = (typeof CHANGELOG_TYPES)[number];

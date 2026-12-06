@@ -1,6 +1,6 @@
 "use server";
 
-import { parseCommitSubject, type ChangelogEntry } from "@/libs/changelog";
+import { changelogRepo, parseCommitSubject, type ChangelogEntry } from "@/libs/changelog";
 
 /**
  * /changelog 的資料來源：GitHub commits API（public repo，匿名 60 req/hr per IP）。
@@ -9,18 +9,15 @@ import { parseCommitSubject, type ChangelogEntry } from "@/libs/changelog";
  * 就夠，不必為它在 backend 開 endpoint + Redis 快取。若哪天 instance 數變多、
  * repo 轉私有（要 token）或想在後台人工編修更新內容，再搬到後端。
  *
- * `GITHUB_REPO` 沒設時 fallback 本 repo；設成空字串 = 關閉這頁（商家 instance 用同一份
- * image，不該顯示 kawa 的 commit 紀錄）。
+ * repo 的判斷（`GITHUB_REPO`、空字串 = 關閉這頁）在 `libs/changelog.ts` 的 `changelogRepo`，proxy 也要用。
  */
-const DEFAULT_REPO = "kawagami/api-server-axum";
 
 /** 抓 100 筆再濾（chore/docs/deps 佔比高），顯示上限 40 筆 */
 const FETCH_PER_PAGE = 100;
 const MAX_ENTRIES = 40;
 
 export async function getChangelogRepo(): Promise<string | null> {
-    const value = process.env.GITHUB_REPO ?? DEFAULT_REPO;
-    return value.trim() || null;
+    return changelogRepo();
 }
 
 export async function getChangelog(): Promise<ChangelogEntry[]> {

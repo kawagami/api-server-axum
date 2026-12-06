@@ -8,8 +8,11 @@ import {
     setMemberSessionCookies,
     type MemberTokens,
 } from './libs/member-session';
-import { blogIdFromPath, createBlogExistenceChecker } from './libs/blog-existence';
+import { authorFromPath, blogIdFromPath, createAuthorChecker, createBlogExistenceChecker } from './libs/blog-existence';
 import { safeRedirectPath } from './libs/safe-redirect';
+import { isPathEnabled, requiredFeatures } from './libs/feature-routes';
+import { resolveEnabledFeatures } from './libs/enabled-features';
+import { changelogRepo } from './libs/changelog';
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -134,6 +137,62 @@ const blogMayExist = createBlogExistenceChecker({
     },
 });
 
+/** 作者頁：作者一篇文章都沒有就回真的 404（理由見 libs/blog-existence.ts 的作者頁一節） */
+const authorMayExist = createAuthorChecker({
+    count: async (author) => {
+        const qs = new URLSearchParams({ author, page: '1', per_page: '1' });
+        const res = await fetch(`${process.env.API_URL}/blogs?${qs}`, {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(1_500),
+        });
+        if (!res.ok) throw new Error(`blogs ${res.status}`);
+        const { total } = (await res.json()) as { total?: unknown };
+        if (typeof total !== 'number') throw new Error('blogs: no total');
+        return total;
+    },
+});
+
+/** 功能開關快取：每個請求都打 /settings/public 太浪費。後台改開關後最多 FEATURES_TTL_MS 才生效（頁面本身的 fetch cache 是 60 秒） */
+const FEATURES_TTL_MS = 30_000;
+/** 後端掛掉時也記一下（fail-open 結果），免得每個請求都卡 1.5 秒逾時 */
+const FEATURES_FAIL_TTL_MS = 10_000;
+let featuresCache: { at: number; ttl: number; enabled: Promise<string[] | null> } | null = null;
+
+/** instance 開著的功能（null = 全開）。取不到一律當全開：這層只是讓狀態碼正確，不能因為後端抖一下就把整站變 404 */
+function enabledFeatures(): Promise<string[] | null> {
+    const now = Date.now();
+    if (featuresCache && now - featuresCache.at < featuresCache.ttl) return featuresCache.enabled;
+    // 存 Promise：快取過期那一刻同時進來的請求共用同一次查詢
+    const entry = {
+        at: now,
+        ttl: FEATURES_TTL_MS,
+        enabled: fetch(`${process.env.API_URL}/settings/public`, {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(1_500),
+        })
+            .then(async res => {
+                if (!res.ok) throw new Error(`settings ${res.status}`);
+                return resolveEnabledFeatures(((await res.json()) as { enabled_features?: unknown }).enabled_features);
+            })
+            .catch(() => {
+                entry.ttl = FEATURES_FAIL_TTL_MS;
+                return null;
+            }),
+    };
+    featuresCache = entry;
+    return entry.enabled;
+}
+
+/**
+ * 這個前台路徑在本 instance 是否存在（功能開關、`/changelog` 的 GITHUB_REPO）。
+ * `rest` 是去掉語系前綴的路徑
+ */
+async function pageExists(rest: string): Promise<boolean> {
+    if (rest === '/changelog' && !changelogRepo()) return false;
+    if (!requiredFeatures(rest)) return true; // 不受開關控制的頁不必查設定
+    return isPathEnabled(rest, await enabledFeatures());
+}
+
 /**
  * 沒有任何路由對應的路徑：走 `app/not-found.tsx`，是**真的** HTTP 404。
  * 不能指向 `(public)` 底下的頁面再 notFound()：那邊被 `(public)/loading.tsx` 包著，
@@ -168,6 +227,18 @@ function forwardRequestCookies(res: NextResponse, req: NextRequest): void {
     keys.add('cookie');
     res.headers.set(`${REQUEST_HEADER_PREFIX}cookie`, req.headers.get('cookie') ?? '');
     res.headers.set(OVERRIDE_HEADERS, [...keys].join(','));
+}
+
+/** rewrite 到沒有任何路由的路徑 → `app/not-found.tsx`，真的 HTTP 404（網址列不變） */
+function rewriteToMissing(req: NextRequest, locale: string, tokens: MemberTokens | null): NextResponse {
+    const url = req.nextUrl.clone();
+    url.pathname = `/${locale}/${MISSING_PATH}`;
+    // 這條沒經過 intl middleware，要自己帶語系，否則 app/not-found.tsx 會落回預設語系（英日文頁出中文）
+    const headers = new Headers(req.headers);
+    headers.set('X-NEXT-INTL-LOCALE', locale);
+    const missing = NextResponse.rewrite(url, { request: { headers } });
+    if (tokens) setMemberSessionCookies(missing.cookies, tokens);
+    return missing;
 }
 
 export default async function proxy(req: NextRequest) {
@@ -212,6 +283,8 @@ export default async function proxy(req: NextRequest) {
         req.cookies.set(MEMBER_REFRESH_COOKIE, tokens.refresh_token);
     }
 
+    const pathLocale = routing.locales.find(l => path === `/${l}` || path.startsWith(`/${l}/`));
+
     // 已登入還打開會員登入頁（書籤、上一頁、別頁的登入連結）→ 直接送去目的地，不再顯示 Google 登入鈕。
     // 放在續期之後：快過期的人這次已換到新 token，一樣算已登入
     const loginLocale = routing.locales.find(l => path === `/${l}/login`);
@@ -224,6 +297,13 @@ export default async function proxy(req: NextRequest) {
         const res = NextResponse.redirect(new URL(dest, req.url));
         if (tokens) setMemberSessionCookies(res.cookies, tokens);
         return res;
+    }
+
+    // 本 instance 關掉的功能（與 GITHUB_REPO 沒設的 /changelog）：回真的 404。
+    // 要在會員頁檢查之前 —— 否則關掉的會員功能（投資組合、飲食紀錄）會先把訪客導去登入頁
+    if (pathLocale) {
+        const rest = path.slice(pathLocale.length + 1) || '/';
+        if (!(await pageExists(rest))) return rewriteToMissing(req, pathLocale, tokens);
     }
 
     // Member-only routes — check access_token
@@ -247,15 +327,11 @@ export default async function proxy(req: NextRequest) {
     // router prefetch 不查：列表頁一次 prefetch 十篇，全部打後端不划算，真的點進去時才查
     const blogId = req.headers.has('next-router-prefetch') ? null : blogIdFromPath(path, routing.locales);
     if (blogId !== null && !(await blogMayExist(blogId))) {
-        const locale = path.split('/')[1];
-        const url = req.nextUrl.clone();
-        url.pathname = `/${locale}/${MISSING_PATH}`;
-        // 這條沒經過 intl middleware，要自己帶語系，否則 app/not-found.tsx 會落回預設語系（英日文頁出中文）
-        const headers = new Headers(req.headers);
-        headers.set('X-NEXT-INTL-LOCALE', locale);
-        const missing = NextResponse.rewrite(url, { request: { headers } });
-        if (tokens) setMemberSessionCookies(missing.cookies, tokens);
-        return missing;
+        return rewriteToMissing(req, path.split('/')[1], tokens);
+    }
+    const author = req.headers.has('next-router-prefetch') ? null : authorFromPath(path, routing.locales);
+    if (author !== null && !(await authorMayExist(author))) {
+        return rewriteToMissing(req, path.split('/')[1], tokens);
     }
 
     // Apply intl routing for all public routes
