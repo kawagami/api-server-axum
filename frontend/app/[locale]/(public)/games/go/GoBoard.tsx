@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { sound } from '../_shared/sound';
 import { useBoardCursor } from '../_shared/useBoardCursor';
+import { GridCoordLabels, gridCoord } from '../_shared/GridCoords';
 import { isTouchPointer } from '../_shared/pointer';
 import { BOARD_INK, PieceShadow, StoneDefs, WoodDefs, WoodSurface } from '../_shared/BoardWood';
 import { useRemovedPieces } from '../_shared/useRemovedPieces';
@@ -10,7 +11,7 @@ import type { HintsData } from '../_shared/wire';
 import { SIZE, STARS, key, type Cell, type GBoard, type GColor } from './go-logic';
 
 const CELL = 28;
-const MARGIN = 22;
+const MARGIN = 34; // 含座標刻度（GridCoordLabels）的寬度
 const W = (SIZE - 1) * CELL + 2 * MARGIN;
 const H = W;
 const R = 12.5; // 棋子半徑
@@ -55,11 +56,12 @@ export function GoBoard({
         cols: SIZE,
         rows: SIZE,
         enabled: interactive,
+        initial: [(SIZE - 1) / 2, (SIZE - 1) / 2], // 天元
         onActivate: (c, r) => play(c, r, false),
         ariaLabel: (c, r) => {
             const stone = board.get(key(c, r));
-            if (stone) return `${c + 1},${r + 1} ${stone === 'black' ? '●' : '○'}`;
-            return `${c + 1},${r + 1}${isForbidden(c, r) ? ' ×' : ''}`;
+            if (stone) return `${gridCoord(c, r)} ${stone === 'black' ? '●' : '○'}`;
+            return `${gridCoord(c, r)}${isForbidden(c, r) ? ' ×' : ''}`;
         },
     });
 
@@ -92,6 +94,8 @@ export function GoBoard({
             <WoodSurface id={id} w={W} h={H} />
 
             <g stroke={BOARD_INK} strokeOpacity={0.75} strokeWidth={1} fill="none">{lines}</g>
+
+            <GridCoordLabels size={SIZE} margin={MARGIN} xy={xy} fontSize={10} />
 
             {STARS.map(([c, r], i) => {
                 const [x, y] = xy(c, r);

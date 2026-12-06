@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { GameFrame } from '../_shared/GameFrame';
 import { useGameRoom } from '../_shared/useGameRoom';
@@ -8,7 +8,7 @@ import { sound } from '../_shared/sound';
 import { BLACK_DOT } from '../_shared/dots';
 import { ChessBoard } from './ChessBoard';
 import {
-    applyMove, initialBoard, key,
+    applyMove, initialBoard, key, xiangqiNotation,
     type Board as BoardModel, type Side, type Square,
 } from './chess-logic';
 
@@ -23,27 +23,33 @@ export default function ChessGame() {
     const [lastMove, setLastMove] = useState<MoveMade | null>(null);
     const [checkSide, setCheckSide] = useState<Side | null>(null);
 
-    // board 鏡像供 WS callback（非 render）判斷吃子
+    // board 鏡像供 WS callback（非 render）判斷吃子、寫記法。收到走步時**同步**更新 ——
+    // 用 effect 跟著 render 更新的話，兩手連續到達（render 前）時第二手會拿到舊局面
     const boardRef = useRef(board);
-    useEffect(() => { boardRef.current = board; }, [board]);
+    const resetBoard = () => {
+        boardRef.current = initialBoard();
+        setBoard(boardRef.current);
+    };
 
     const room = useGameRoom('chess', SIDES, {
         onMatchFound: () => {
-            setBoard(initialBoard());
+            resetBoard();
             setLastMove(null);
             setCheckSide(null);
         },
         onMoveMade: (data) => {
             const { from, to } = data as MoveMade;
             if (boardRef.current.has(key(to[0], to[1]))) sound.capture(); else sound.move();
-            setBoard(prev => applyMove(prev, from, to));
+            boardRef.current = applyMove(boardRef.current, from, to);
+            setBoard(boardRef.current);
             setLastMove({ from, to });
             setCheckSide(null);
         },
         onCheck: (data) => setCheckSide((data as { side: Side }).side),
+        // 在 onMoveMade 之前呼叫，boardRef 還是走子前的局面
         formatMove: (data) => {
             const { from, to } = data as MoveMade;
-            return `${from[0] + 1},${from[1] + 1}→${to[0] + 1},${to[1] + 1}`;
+            return xiangqiNotation(boardRef.current, from, to) ?? `${from[0] + 1},${from[1] + 1}→${to[0] + 1},${to[1] + 1}`;
         },
     });
 

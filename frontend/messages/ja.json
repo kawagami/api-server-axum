@@ -482,7 +482,8 @@
     "reason_draw_quiet": "60手駒取りなしで引き分け",
     "reason_timeout": "時間切れ",
     "reason_resign": "投了",
-    "reason_disconnect": "相手の切断"
+    "reason_disconnect": "相手の切断",
+    "flipNote": "{piece}をめくる"
   },
   "WesternChess": {
     "title": "オンラインチェス",
@@ -571,6 +572,7 @@
     "known_percival": "マーリンとモルガナ（区別不可）：{names}",
     "known_evil": "悪の仲間：{names}",
     "known_none": "誰の正体も見えません",
+    "knownExcept": "（{role}は含まれません）",
     "knownNoneInline": "なし",
     "rejects": "否決 {n}/5",
     "lastRejectWarning": "4 回連続で否決：次も否決されると悪陣営の勝利",

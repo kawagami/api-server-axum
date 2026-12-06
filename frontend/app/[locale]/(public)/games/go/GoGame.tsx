@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Hand } from 'lucide-react';
 import { GameFrame } from '../_shared/GameFrame';
+import { gridCoord } from '../_shared/GridCoords';
 import { useGameRoom } from '../_shared/useGameRoom';
 import { sound } from '../_shared/sound';
 import { BLACK_DOT, WHITE_DOT } from '../_shared/dots';
@@ -34,7 +35,7 @@ export default function GoGame() {
         },
         formatMove: (data) => {
             const d = data as GoMoveMade;
-            return d.pass || !d.at ? '—' : `${d.at[0] + 1},${d.at[1] + 1}`;
+            return d.pass || !d.at ? t('pass') : gridCoord(d.at[0], d.at[1]);
         },
     });
 

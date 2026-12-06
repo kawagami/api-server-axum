@@ -3,12 +3,13 @@
 import { useId, useState } from 'react';
 import { sound } from '../_shared/sound';
 import { useBoardCursor } from '../_shared/useBoardCursor';
+import { GridCoordLabels, gridCoord } from '../_shared/GridCoords';
 import { isTouchPointer } from '../_shared/pointer';
 import { BOARD_INK, PieceShadow, StoneDefs, WoodDefs, WoodSurface } from '../_shared/BoardWood';
 import { key, SIZE, type Cell, type GBoard } from './gomoku-logic';
 
 const CELL = 36;
-const MARGIN = 24;
+const MARGIN = 38; // 含座標刻度（GridCoordLabels）的寬度
 const W = (SIZE - 1) * CELL + 2 * MARGIN;
 const H = W;
 const R = 15; // 棋子半徑
@@ -49,10 +50,11 @@ export function GomokuBoard({
         cols: SIZE,
         rows: SIZE,
         enabled: interactive,
+        initial: [(SIZE - 1) / 2, (SIZE - 1) / 2], // 天元
         onActivate: (c, r) => play(c, r, false),
         ariaLabel: (c, r) => {
             const stone = board.get(key(c, r));
-            return `${c + 1},${r + 1}${stone ? (stone === 'black' ? ' ●' : ' ○') : ''}`;
+            return `${gridCoord(c, r)}${stone ? (stone === 'black' ? ' ●' : ' ○') : ''}`;
         },
     });
 
@@ -81,6 +83,8 @@ export function GomokuBoard({
             <WoodSurface id={id} w={W} h={H} />
 
             <g stroke={BOARD_INK} strokeOpacity={0.75} strokeWidth={1.2} fill="none">{lines}</g>
+
+            <GridCoordLabels size={SIZE} margin={MARGIN} xy={xy} fontSize={12} />
 
             {/* 星位 */}
             {STARS.map(([c, r], i) => {

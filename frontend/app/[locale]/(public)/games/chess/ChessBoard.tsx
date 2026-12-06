@@ -114,6 +114,7 @@ export function ChessBoard({
         rows: 10,
         enabled: interactive,
         flipped: myColor !== 'red',
+        initial: myColor === 'red' ? [4, 0] : [4, 9], // 自己的帥／將
         onActivate: activate,
         ariaLabel: (c, r) => {
             const p = board.get(key(c, r));

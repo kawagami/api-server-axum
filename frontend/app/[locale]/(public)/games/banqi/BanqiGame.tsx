@@ -7,7 +7,7 @@ import { useGameRoom } from '../_shared/useGameRoom';
 import { sound } from '../_shared/sound';
 import { BanqiBoard } from './BanqiBoard';
 import {
-    applyFlip, applyMove, initialBoard,
+    applyFlip, applyMove, banqiMoveNote, initialBoard, kindChar,
     type BBoard, type BColor, type BKind, type Cell,
 } from './banqi-logic';
 
@@ -24,6 +24,12 @@ export default function BanqiGame() {
     const [lastCells, setLastCells] = useState<Cell[]>([]);
     const [myBanqiColor, setMyBanqiColor] = useState<BColor | null>(null);
 
+    // 盤面鏡像給 formatMove 查「走的是哪顆子」：收到走步時同步更新（formatMove 在 onMoveMade 之前呼叫，看到的是走子前的局面）
+    const boardRef = useRef(board);
+    const commitBoard = (next: BBoard) => {
+        boardRef.current = next;
+        setBoard(next);
+    };
     const seatRef = useRef<string>('first'); // 我方座位（match_found）
     const colorRef = useRef<BColor | null>(null); // 我方紅黑（首翻定）
 
@@ -32,14 +38,14 @@ export default function BanqiGame() {
             seatRef.current = color;
             colorRef.current = null;
             setMyBanqiColor(null);
-            setBoard(initialBoard());
+            commitBoard(initialBoard());
             setLastCells([]);
         },
         onMoveMade: (data) => {
             const d = data as (FlipMade | MoveMade) & { turn: string };
             if (d.action === 'flip') {
                 sound.move();
-                setBoard(prev => applyFlip(prev, d.at, d.piece.color, d.piece.kind));
+                commitBoard(applyFlip(boardRef.current, d.at, d.piece.color, d.piece.kind));
                 setLastCells([d.at]);
                 if (colorRef.current === null) {
                     // 走子方 = 結果 turn 的對方；我若是走子方則執翻出色，否則執對色
@@ -50,15 +56,15 @@ export default function BanqiGame() {
                 }
             } else {
                 if (d.captured) sound.capture(); else sound.move();
-                setBoard(prev => applyMove(prev, d.from, d.to));
+                commitBoard(applyMove(boardRef.current, d.from, d.to));
                 setLastCells([d.from, d.to]);
             }
         },
         formatMove: (data) => {
             const d = data as FlipMade | MoveMade;
             return d.action === 'flip'
-                ? `↑${d.at[0] + 1},${d.at[1] + 1}`
-                : `${d.from[0] + 1},${d.from[1] + 1}→${d.to[0] + 1},${d.to[1] + 1}`;
+                ? t('flipNote', { piece: kindChar(d.piece.color, d.piece.kind) })
+                : banqiMoveNote(boardRef.current, d.from, d.to, d.captured) ?? `${d.from[0] + 1},${d.from[1] + 1}→${d.to[0] + 1},${d.to[1] + 1}`;
         },
     });
 

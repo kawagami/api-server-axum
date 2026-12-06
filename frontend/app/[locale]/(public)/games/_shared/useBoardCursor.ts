@@ -19,13 +19,17 @@ export interface BoardCursorOptions {
     flipped?: boolean;
     onActivate: (col: number, row: number) => void;
     ariaLabel: (col: number, row: number) => string;
+    /// 第一次 Tab 進盤面時游標在哪（預設 [0,0]）。象棋／西洋棋放自己的帥／王、五子棋／圍棋放天元 ——
+    /// 以前一律 [0,0]：黑方的 [0,0] 在對手那一角，五子棋要按十幾下方向鍵才到中間
+    initial?: [number, number];
 }
 
 const k = (c: number, r: number) => `${c},${r}`;
 
 export function useBoardCursor({
-    cols, rows, enabled, flipped = false, onActivate, ariaLabel,
+    cols, rows, enabled, flipped = false, onActivate, ariaLabel, initial,
 }: BoardCursorOptions) {
+    const [ic, ir] = initial ?? [0, 0];
     const [cursor, setCursor] = useState<[number, number] | null>(null);
     const nodes = useRef(new Map<string, SVGElement>());
 
@@ -35,7 +39,7 @@ export function useBoardCursor({
     }, []);
 
     const cellProps = useCallback((c: number, r: number) => {
-        const isCursor = cursor ? cursor[0] === c && cursor[1] === r : c === 0 && r === 0;
+        const isCursor = cursor ? cursor[0] === c && cursor[1] === r : c === ic && r === ir;
         return {
             ref: (el: SVGElement | null) => {
                 if (el) nodes.current.set(k(c, r), el);
@@ -67,7 +71,7 @@ export function useBoardCursor({
                 focusCell(nc, nr);
             },
         };
-    }, [cursor, enabled, flipped, cols, rows, onActivate, ariaLabel, focusCell]);
+    }, [cursor, enabled, flipped, cols, rows, onActivate, ariaLabel, focusCell, ic, ir]);
 
     return { cursor, cellProps };
 }

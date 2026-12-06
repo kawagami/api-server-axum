@@ -482,7 +482,8 @@
     "reason_draw_quiet": "六十手無吃子和棋",
     "reason_timeout": "超時",
     "reason_resign": "認輸",
-    "reason_disconnect": "對手斷線"
+    "reason_disconnect": "對手斷線",
+    "flipNote": "翻{piece}"
   },
   "WesternChess": {
     "title": "線上西洋棋",
@@ -571,6 +572,7 @@
     "known_percival": "梅林與莫甘娜（無法分辨）：{names}",
     "known_evil": "你的壞人同伴：{names}",
     "known_none": "你看不到任何人的身分",
+    "knownExcept": "（{role}不在名單內）",
     "knownNoneInline": "無",
     "rejects": "否決 {n}/5",
     "lastRejectWarning": "已連續否決 4 次：這次再被否決，壞人直接獲勝",

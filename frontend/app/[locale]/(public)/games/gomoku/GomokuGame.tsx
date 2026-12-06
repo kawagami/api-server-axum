@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { GameFrame } from '../_shared/GameFrame';
+import { gridCoord } from '../_shared/GridCoords';
 import { useGameRoom } from '../_shared/useGameRoom';
 import { sound } from '../_shared/sound';
 import { BLACK_DOT, WHITE_DOT } from '../_shared/dots';
@@ -29,7 +30,7 @@ export default function GomokuGame() {
         },
         formatMove: (data) => {
             const { at } = data as GMoveMade;
-            return `${at[0] + 1},${at[1] + 1}`;
+            return gridCoord(at[0], at[1]);
         },
     });
 

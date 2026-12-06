@@ -62,9 +62,13 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
     if (!role || !myRole) return null;
 
     const knownNames = role.known.map(seatName).join('、');
-    const knownHint = myRole === 'merlin' ? t('known_merlin', { names: knownNames })
+    // 開了莫德雷／奧伯倫時，名單少一個人是規則不是 bug，要講：梅林看不到莫德雷、壞人彼此看不到奧伯倫
+    const options = room.room?.options;
+    const except = (r: 'mordred' | 'oberon') => t('knownExcept', { role: t(`role_${r}`) });
+    const knownHint = myRole === 'merlin' ? t('known_merlin', { names: knownNames }) + (options?.mordred ? except('mordred') : '')
         : myRole === 'percival' ? t('known_percival', { names: knownNames })
-            : EVIL_ROLES.has(myRole) && myRole !== 'oberon' ? t('known_evil', { names: knownNames || t('knownNoneInline') })
+            : EVIL_ROLES.has(myRole) && myRole !== 'oberon'
+                ? t('known_evil', { names: knownNames || t('knownNoneInline') }) + (options?.oberon ? except('oberon') : '')
                 : t('known_none');
 
     const mode: SeatMode = phase === 'team_building' && isLeader ? 'team'

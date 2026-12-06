@@ -482,7 +482,8 @@
     "reason_draw_quiet": "60-move no-capture draw",
     "reason_timeout": "Time out",
     "reason_resign": "Resignation",
-    "reason_disconnect": "Opponent disconnected"
+    "reason_disconnect": "Opponent disconnected",
+    "flipNote": "flip {piece}"
   },
   "WesternChess": {
     "title": "Online Chess",
@@ -571,6 +572,7 @@
     "known_percival": "Merlin & Morgana (indistinguishable): {names}",
     "known_evil": "Your fellow Evil: {names}",
     "known_none": "You see no one's identity",
+    "knownExcept": " ({role} is not shown)",
     "knownNoneInline": "none",
     "rejects": "Rejects {n}/5",
     "lastRejectWarning": "4 teams rejected in a row: one more rejection and evil wins",

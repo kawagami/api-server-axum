@@ -8,7 +8,7 @@ import { BOARD_INK, WoodDefs, WoodSurface } from '../_shared/BoardWood';
 import { useRemovedPieces } from '../_shared/useRemovedPieces';
 import type { HintsData } from '../_shared/wire';
 import { WcPieceIcon, WcPieceShape } from './WcPiece';
-import { SIZE, glyph, key, type Cell, type WBoard, type WColor, type WKind, type Piece } from './wc-logic';
+import { SIZE, key, pieceName, type Cell, type WBoard, type WColor, type WKind, type Piece } from './wc-logic';
 
 const CELL = 64;
 const MARGIN = 24; // 木框寬，座標字畫在框上
@@ -129,10 +129,11 @@ export function WesternChessBoard({
         rows: SIZE,
         enabled: interactive && !promo,
         flipped: myColor === 'black',
+        initial: myColor === 'black' ? [4, 7] : [4, 0], // 自己的王（e8 / e1）
         onActivate: activate,
         ariaLabel: (c, r) => {
             const p = board.get(key(c, r));
-            return `${FILES[c]}${r + 1}${p ? ` ${glyph(p.kind)}` : ''}`;
+            return `${FILES[c]}${r + 1}${p ? ` ${pieceName(p.color, p.kind)}` : ''}`;
         },
     });
 
@@ -288,7 +289,7 @@ export function WesternChessBoard({
                     <div className="flex gap-2 rounded-lg bg-white p-3 shadow-lg dark:bg-neutral-800">
                         {PROMO_CHOICES.map(k => (
                             <button key={k} onClick={() => pickPromo(k)}
-                                aria-label={glyph(k)}
+                                aria-label={pieceName(myColor, k)}
                                 className="flex h-14 w-14 items-center justify-center rounded-md border border-neutral-300 transition-colors hover:bg-primary-50 dark:border-neutral-600 dark:hover:bg-primary-950">
                                 <WcPieceIcon kind={k} color={myColor} className="h-12 w-12" />
                             </button>
