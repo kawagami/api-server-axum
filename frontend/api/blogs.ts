@@ -61,9 +61,10 @@ export async function getBlogTags(): Promise<string[]> {
     return fetchApi(`${process.env.API_URL}/blogs/tags`, { next: { tags: ['blogs'] } });
 }
 
-// 公開列表側欄用：每個 tag 附文章數
-export async function getBlogTagCounts(): Promise<TagCount[]> {
-    return fetchApi(`${process.env.API_URL}/blogs/tags/counts`, { next: { tags: ['blogs'] } });
+// 公開列表側欄用：每個 tag 附文章數。author＝作者頁，只算該作者的文章
+export async function getBlogTagCounts(author?: string | null): Promise<TagCount[]> {
+    const query = author ? `?author=${encodeURIComponent(author)}` : '';
+    return fetchApi(`${process.env.API_URL}/blogs/tags/counts${query}`, { next: { tags: ['blogs'] } });
 }
 
 export async function putBlog(id: string, blog: BlogInput): Promise<void> {

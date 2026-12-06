@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Loader2, MessageSquare, UserRound } from "lucide-react";
 import ShowClientTime from "@/components/blogs/show-client-time";
+import MemberAvatar from "@/components/member-avatar";
 import { PublicPendingButton } from "@/components/pending-button";
 import usePagedList from "@/hooks/usePagedList";
 import { getBlogComments, postBlogComment } from "@/api/blog-comments";
@@ -16,8 +17,10 @@ type ErrorKey = "empty" | "rateLimit" | "invalid" | "failed";
 
 export default function CommentSection({ blogId, isMember }: { blogId: string; isMember: boolean }) {
     const t = useTranslations("BlogComments");
-    const { items: comments, hasMore, isPending, failed, load, loadMore, setItems } =
-        usePagedList<BlogComment>();
+    // keyOf：還沒載完時送出的新留言會先插在已載入的最後面，之後「載入更多」拿到同一則時以 server 那筆為準
+    // （以前會重複出現一次，順序也錯）
+    const { items: comments, total, hasMore, isPending, failed, load, loadMore, appendItems } =
+        usePagedList<BlogComment>(undefined, { keyOf: (c) => c.id });
     const [content, setContent] = useState("");
     const [name, setName] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -47,7 +50,7 @@ export default function CommentSection({ blogId, isMember }: { blogId: string; i
                 content: trimmed,
                 name: isMember ? undefined : name.trim() || undefined,
             });
-            setItems(prev => [...prev, created]);
+            appendItems([created]);
             setContent("");
         } catch (err) {
             const msg = err instanceof Error ? err.message : "";
@@ -64,9 +67,10 @@ export default function CommentSection({ blogId, isMember }: { blogId: string; i
             <h2 className="flex items-center gap-2 text-lg font-semibold text-neutral-800 dark:text-neutral-100 mb-6">
                 <MessageSquare className="w-5 h-5" />
                 {t("title")}
-                {loaded && comments.length > 0 && (
+                {/* 總數不是已載入筆數：超過一頁（50 則）時以前只顯示 50 */}
+                {loaded && total > 0 && (
                     <span className="text-sm font-normal text-neutral-500 dark:text-neutral-400">
-                        ({comments.length})
+                        ({total})
                     </span>
                 )}
             </h2>
@@ -85,19 +89,15 @@ export default function CommentSection({ blogId, isMember }: { blogId: string; i
                     {comments.map(c => (
                         <li key={c.id} className="flex gap-3">
                             <div className="shrink-0">
-                                {c.is_member && c.avatar_url ? (
-                                    // OAuth 頭像為外部 URL,無法經 next/image 最佳化
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img
-                                        src={c.avatar_url}
-                                        alt=""
-                                        className="w-9 h-9 rounded-full object-cover"
-                                    />
-                                ) : (
-                                    <div className="w-9 h-9 rounded-full bg-neutral-200 dark:bg-neutral-700 flex items-center justify-center text-neutral-500 dark:text-neutral-400">
-                                        <UserRound className="w-5 h-5" />
-                                    </div>
-                                )}
+                                <MemberAvatar
+                                    src={c.is_member ? c.avatar_url : null}
+                                    className="w-9 h-9 rounded-full object-cover"
+                                    fallback={
+                                        <div className="w-9 h-9 rounded-full bg-neutral-200 dark:bg-neutral-700 flex items-center justify-center text-neutral-500 dark:text-neutral-400">
+                                            <UserRound className="w-5 h-5" />
+                                        </div>
+                                    }
+                                />
                             </div>
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
@@ -143,6 +143,7 @@ export default function CommentSection({ blogId, isMember }: { blogId: string; i
                         onChange={e => setName(e.target.value)}
                         maxLength={100}
                         placeholder={t("namePlaceholder")}
+                        aria-label={t("namePlaceholder")}
                         className="w-full sm:max-w-xs rounded-md border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-3 py-2 text-sm text-neutral-800 dark:text-neutral-100 placeholder-neutral-400 transition-colors"
                     />
                 )}
@@ -155,10 +156,11 @@ export default function CommentSection({ blogId, isMember }: { blogId: string; i
                     maxLength={CONTENT_MAX}
                     rows={3}
                     placeholder={t("contentPlaceholder")}
+                    aria-label={t("contentPlaceholder")}
                     className="w-full rounded-md border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-3 py-2 text-sm text-neutral-800 dark:text-neutral-100 placeholder-neutral-400 transition-colors resize-y"
                 />
                 {errorKey && (
-                    <p className="text-sm text-red-600 dark:text-red-400">{t(`error.${errorKey}`)}</p>
+                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t(`error.${errorKey}`)}</p>
                 )}
                 <div className="flex justify-end">
                     <PublicPendingButton

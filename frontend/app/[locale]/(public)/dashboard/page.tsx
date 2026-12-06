@@ -7,6 +7,7 @@ import PageTitle from "@/components/page-title";
 import { MEMBER_LINKS, filterNavByFeatures } from "@/libs/site-nav";
 import { getPublicSettings } from "@/api/settings";
 import { resolveEnabledFeatures } from "@/libs/enabled-features";
+import MemberAvatar from "@/components/member-avatar";
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getTranslations("Dashboard");
@@ -26,18 +27,16 @@ export default async function DashboardPage() {
     return (
         <PageShell className="flex flex-col gap-8">
             <div className="flex items-center gap-4">
-                {member.avatar_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                        src={member.avatar_url}
-                        alt={member.name}
-                        className="w-14 h-14 rounded-full object-cover"
-                    />
-                ) : (
-                    <div className="w-14 h-14 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-xl font-bold text-primary-700 dark:text-primary-300">
-                        {member.name.charAt(0).toUpperCase()}
-                    </div>
-                )}
+                <MemberAvatar
+                    src={member.avatar_url}
+                    alt={member.name}
+                    className="w-14 h-14 rounded-full object-cover"
+                    fallback={
+                        <div className="w-14 h-14 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-xl font-bold text-primary-700 dark:text-primary-300">
+                            {member.name.charAt(0).toUpperCase()}
+                        </div>
+                    }
+                />
                 <div>
                     <p className="text-sm text-neutral-500 dark:text-neutral-400">{t("welcomeBack")}</p>
                     <PageTitle title={member.name} />

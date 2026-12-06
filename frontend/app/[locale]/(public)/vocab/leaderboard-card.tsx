@@ -2,7 +2,7 @@
 
 import type { VocabLeaderboard, VocabLeaderboardPeriod, VocabLeaderboardRow } from "@/types";
 import { Loader2, Trophy } from "lucide-react";
-import { useState } from "react";
+import MemberAvatar from "@/components/member-avatar";
 import type { T } from "./ui";
 
 const PERIODS: VocabLeaderboardPeriod[] = ["weekly", "monthly", "all"];
@@ -10,22 +10,18 @@ const PERIOD_KEYS: Record<VocabLeaderboardPeriod, "lbWeekly" | "lbMonthly" | "lb
     weekly: "lbWeekly", monthly: "lbMonthly", all: "lbAll",
 };
 
-/** OAuth 頭像是外部 URL,壞圖要退回首字母而不是留一個破圖示 */
+/** OAuth 頭像是外部 URL,壞圖要退回首字母而不是留一個破圖示（共用 MemberAvatar） */
 function Avatar({ row }: { row: VocabLeaderboardRow }) {
-    const [broken, setBroken] = useState(false);
-    if (row.avatar_url && !broken) {
-        return (
-            // 外部 URL 無法經 next/image 最佳化
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={row.avatar_url} alt="" loading="lazy" referrerPolicy="no-referrer"
-                onError={() => setBroken(true)}
-                className="w-7 h-7 shrink-0 rounded-full object-cover" />
-        );
-    }
     return (
-        <span className="w-7 h-7 shrink-0 rounded-full bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 flex items-center justify-center text-xs font-semibold">
-            {row.name.charAt(0)}
-        </span>
+        <MemberAvatar
+            src={row.avatar_url}
+            className="w-7 h-7 shrink-0 rounded-full object-cover"
+            fallback={
+                <span className="w-7 h-7 shrink-0 rounded-full bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 flex items-center justify-center text-xs font-semibold">
+                    {row.name.charAt(0)}
+                </span>
+            }
+        />
     );
 }
 

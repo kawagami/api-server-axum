@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { GraduationCap, LayoutDashboard } from "lucide-react";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
+import MemberAvatar from "@/components/member-avatar";
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getTranslations("Profile");
@@ -47,18 +48,16 @@ export default async function ProfilePage() {
 
             <div className="bg-white dark:bg-neutral-800 rounded-xl p-6 shadow-sm flex flex-col gap-5">
                 <div className="flex items-center gap-4">
-                    {member.avatar_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                            src={member.avatar_url}
-                            alt={member.name}
-                            className="w-20 h-20 rounded-full object-cover"
-                        />
-                    ) : (
-                        <div className="w-20 h-20 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-2xl font-bold text-primary-700 dark:text-primary-300">
-                            {member.name.charAt(0).toUpperCase()}
-                        </div>
-                    )}
+                    <MemberAvatar
+                        src={member.avatar_url}
+                        alt={member.name}
+                        className="w-20 h-20 rounded-full object-cover"
+                        fallback={
+                            <div className="w-20 h-20 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center text-2xl font-bold text-primary-700 dark:text-primary-300">
+                                {member.name.charAt(0).toUpperCase()}
+                            </div>
+                        }
+                    />
                     <div className="flex flex-col gap-1">
                         <span className="text-xl font-semibold">{member.name}</span>
                         {member.email && (

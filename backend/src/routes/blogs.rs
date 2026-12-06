@@ -15,7 +15,7 @@ use crate::{
     services::blog_comments as comments_service,
     services::blogs as blogs_service,
     structs::blog_comments::{BlogComment, NewComment},
-    structs::blogs::BlogFilter,
+    structs::blogs::{BlogFilter, TagCountFilter},
     structs::members::AuthenticatedMember,
     structs::pagination::{PageQuery, Paginated},
     state::AppState
@@ -70,9 +70,10 @@ async fn tags(
 }
 
 async fn tag_counts(
+    Query(filter): Query<TagCountFilter>,
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, AppError> {
-    let tags = blogs_service::get_tag_counts(state.get_pool()).await?;
+    let tags = blogs_service::get_tag_counts(state.get_pool(), filter.author).await?;
     Ok((super::public_cache(), Json(tags)))
 }
 

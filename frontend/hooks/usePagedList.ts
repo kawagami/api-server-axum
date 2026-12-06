@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, useTransition } from "react";
+import { useState, useRef, useCallback, useEffect, useTransition } from "react";
 import type { PaginatedResponse } from "@/types";
 
 type Fetcher<T> = (page: number) => Promise<PaginatedResponse<T>>;
@@ -30,7 +30,17 @@ function isNavigationError(e: unknown): boolean {
  * 連按「搜尋」「重設」或改篩選條件時舊查詢可能後回，沒有這道閘就會蓋掉新結果
  * （fetcher 是 Server Action，無法 abort，只能在回應端裁決）。
  */
-export default function usePagedList<T>(initial?: { items: T[]; total: number; fetcher: Fetcher<T> }) {
+export default function usePagedList<T>(
+    initial?: { items: T[]; total: number; fetcher: Fetcher<T> },
+    /** keyOf：給了才在 loadMore 時去重（server 回來的那筆取代本地先插入的同一筆，順序以 server 為準）。
+     *  搭配 `appendItems` 用：還有下一頁時就地插入的新資料，之後會出現在 server 的下一頁裡 */
+    options?: { keyOf?: (item: T) => string | number },
+) {
+    // 呼叫端多半傳 inline 函式：存 ref、每次 render 後更新，loadMore 才能維持穩定的 useCallback([])
+    const keyOfRef = useRef(options?.keyOf);
+    useEffect(() => {
+        keyOfRef.current = options?.keyOf;
+    });
     const [items, setItems] = useState<T[]>(initial ? initial.items : []);
     const [total, setTotal] = useState(initial ? initial.total : 0);
     const [loaded, setLoaded] = useState(initial ? initial.items.length : 0);
@@ -73,7 +83,13 @@ export default function usePagedList<T>(initial?: { items: T[]; total: number; f
             try {
                 const page = await fetcher(nextPage);
                 if (reqIdRef.current !== reqId) return;
-                setItems(prev => [...prev, ...page.data]);
+                const keyOf = keyOfRef.current;
+                if (keyOf) {
+                    const incoming = new Set(page.data.map(keyOf));
+                    setItems(prev => [...prev.filter(item => !incoming.has(keyOf(item))), ...page.data]);
+                } else {
+                    setItems(prev => [...prev, ...page.data]);
+                }
                 setLoaded(prev => prev + page.data.length);
                 // total 每頁都更新：清單期間有新增/刪除時，按鈕會跟著現況收掉
                 setTotal(page.total);
@@ -101,10 +117,20 @@ export default function usePagedList<T>(initial?: { items: T[]; total: number; f
         setLoaded(prev => Math.max(0, prev - count));
     }, []);
 
+    /**
+     * 就地插入剛新增的資料（例如剛送出的留言）：total 跟著加，「已拉筆數」不動 ——
+     * 那筆還沒從分頁拉過，還有下一頁時它會出現在 server 的下一頁裡（配合 `keyOf` 去重），
+     * `hasMore` 才算得對。只用 `setItems` 插入的話 total 不會動，標題的總數會少算。
+     */
+    const appendItems = useCallback((newItems: T[]) => {
+        setItems(prev => [...prev, ...newItems]);
+        setTotal(prev => prev + newItems.length);
+    }, []);
+
     // 「已從 server 拉了幾筆」對比總筆數。刻意不看 items.length ——
     // 呼叫端會用 setItems 就地增刪（刪一列、插一則新留言、輪詢補新紀錄），
     // 那些不代表分頁進度，混進來會讓按鈕早消失或多出來
     const hasMore = loaded < total;
 
-    return { items, setItems, removeItems, total, hasMore, isPending, failed, load, loadMore };
+    return { items, setItems, appendItems, removeItems, total, hasMore, isPending, failed, load, loadMore };
 }

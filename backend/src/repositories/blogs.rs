@@ -162,15 +162,23 @@ pub async fn get_all_tags(pool: &Pool<Postgres>) -> Result<Vec<String>, AppError
 }
 
 /// 每個 tag 的文章數（公開列表側欄用）；依 tag 字母排序
-pub async fn get_tag_counts(pool: &Pool<Postgres>) -> Result<Vec<TagCount>, AppError> {
+/// author=Some(name) → 只算該 admin（users.name）的文章（作者頁側欄用，條件同 `PUBLIC_FILTER` 的 $2）
+pub async fn get_tag_counts(
+    pool: &Pool<Postgres>,
+    author: Option<&str>,
+) -> Result<Vec<TagCount>, AppError> {
     sqlx::query_as(
         r#"
             SELECT tag, COUNT(*) AS count
-            FROM blogs, unnest(tags) AS tag
+            FROM blogs b
+            LEFT JOIN users u ON u.id = b.author_id
+            CROSS JOIN LATERAL unnest(b.tags) AS tag
+            WHERE ($1::text IS NULL OR u.name = $1)
             GROUP BY tag
             ORDER BY tag
             "#,
     )
+    .bind(author)
     .fetch_all(pool)
     .await
     .map_err(AppError::from)

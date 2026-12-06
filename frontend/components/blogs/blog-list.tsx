@@ -21,12 +21,22 @@ interface Props {
 
 const PER_PAGE = 10;
 
-export default async function BlogList({ selectedTag = null, page = 1, q = null, sort = null, author = null }: Props) {
-    const [{ data: blogs, total }, tags, t] = await Promise.all([
+export default async function BlogList({ selectedTag = null, page: rawPage = 1, q = null, sort = null, author = null }: Props) {
+    // ?page=abc / 0 / 小數 → 1。後端對非整數 page 回 400，以前整頁掉進錯誤頁（2026-12-06 巡檢）
+    const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+    const filtered = !!selectedTag || !!q;
+    const [{ data: blogs, total }, tags, scopeTotal, t] = await Promise.all([
         getBlogs({ page, per_page: PER_PAGE, tag: selectedTag, author, q, sort }),
-        getBlogTagCounts(),
+        getBlogTagCounts(author),
+        // 側欄「全部」＝這個範圍（全站或作者頁）的文章總數。以前拿各標籤篇數加總：
+        // 一篇兩個標籤算兩次、沒標籤的不算（2026-12-06 線上 27 vs 實際 28）。
+        // 沒選標籤／關鍵字時本頁的 total 就是答案，不必多打一次
+        filtered
+            ? getBlogs({ page: 1, per_page: 1, author }).then((r) => r.total).catch(() => null)
+            : Promise.resolve(null),
         getTranslations('BlogList'),
     ]);
+    const allCount = filtered ? scopeTotal : total;
 
     const totalPages = Math.ceil(total / PER_PAGE);
     // 單一作者的站每張卡都寫「作者: kawa」只是雜訊；這頁出現兩位以上作者才顯示（作者頁本身不顯示）
@@ -79,7 +89,7 @@ export default async function BlogList({ selectedTag = null, page = 1, q = null,
                 {/* body 捲動 + header sticky 之後，標籤欄才能真的黏住（top = header 50px + 呼吸 16px） */}
                 <aside className="hidden sm:block w-44 shrink-0 self-start sticky top-[66px] max-h-[calc(100svh-82px)] overflow-y-auto">
                     <Suspense>
-                        <TagFilterBar tags={tags} selectedTag={selectedTag} />
+                        <TagFilterBar tags={tags} selectedTag={selectedTag} totalCount={allCount} />
                     </Suspense>
                 </aside>
             </div>

@@ -251,8 +251,11 @@ pub async fn get_tags(pool: &Pool<Postgres>) -> Result<Vec<String>, AppError> {
     blogs_repo::get_all_tags(pool).await
 }
 
-pub async fn get_tag_counts(pool: &Pool<Postgres>) -> Result<Vec<TagCount>, AppError> {
-    blogs_repo::get_tag_counts(pool).await
+pub async fn get_tag_counts(
+    pool: &Pool<Postgres>,
+    author: Option<String>,
+) -> Result<Vec<TagCount>, AppError> {
+    blogs_repo::get_tag_counts(pool, author.as_deref()).await
 }
 
 /// 全站改名/合併 tag。owner=None → super_admin 動全部；Some(id) → 只動自己的文章。

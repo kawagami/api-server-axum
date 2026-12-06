@@ -27,6 +27,13 @@ pub struct BlogFilter {
     pub sort: Option<String>,
 }
 
+/// `GET /blogs/tags/counts` 的過濾條件：作者頁側欄只算該作者的標籤
+/// （以前一律全站，作者只有 1 篇時側欄仍寫全站篇數）。
+#[derive(Debug, Deserialize)]
+pub struct TagCountFilter {
+    pub author: Option<String>,
+}
+
 /// 後台列表的過濾條件（分頁走共用 `PageQuery`）。
 ///
 /// 刻意不重用公開的 `BlogFilter`：後台**沒有 `author`** —— 擁有者由 session 決定
