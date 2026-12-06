@@ -199,7 +199,9 @@ svg [tabindex]:focus-visible {
 /* 錨點捲動要避開 sticky header（TOC、留言區連結都靠這個） */
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 66px;
+  /* = 66px（header 12.5 + 呼吸 4）。和 header 的 min-h-12.5、側欄的 top-16.5 一樣走 --spacing（rem），
+     使用者調大瀏覽器字級時三者一起縮放、不會錯開 */
+  scroll-padding-top: calc(var(--spacing) * 16.5);
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

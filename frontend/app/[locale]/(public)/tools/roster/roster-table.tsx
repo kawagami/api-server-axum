@@ -73,7 +73,7 @@ export default function RosterTable({ entries, startDate, onToggle }: Props) {
                             <th
                                 key={col.key}
                                 scope="col"
-                                className={`p-2 border-b dark:border-neutral-700 font-semibold text-center min-w-[76px] ${col.weekend ? "text-primary-700 dark:text-primary-400" : ""}`}
+                                className={`p-2 border-b dark:border-neutral-700 font-semibold text-center min-w-19 ${col.weekend ? "text-primary-700 dark:text-primary-400" : ""}`}
                             >
                                 <div className="text-xs font-mono">{col.label}</div>
                                 {col.weekday && <div className="text-[10px] text-neutral-500 dark:text-neutral-400">{col.weekday}</div>}

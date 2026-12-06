@@ -97,7 +97,7 @@ export default function MessagesClient({ canDelete }: { canDelete: boolean }) {
                 <AdminTableContainer stickyHead fill>
                     {/* table-fixed：auto layout 下一則垃圾訊息就會把內容欄撐成整個視窗高，
                         時間／來自欄反而被壓到最窄。固定配寬讓內容吃剩下的寬度，行數由 line-clamp 控。 */}
-                    <AdminTable className="text-sm table-fixed min-w-[56rem]">
+                    <AdminTable className="text-sm table-fixed min-w-4xl">
                         <thead>
                             <AdminHeadRow>
                                 {canDelete && <AdminTh className="col-check"><SelectAllCheckbox selection={selection} /></AdminTh>}

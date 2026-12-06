@@ -221,7 +221,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-4 flex-1 min-h-0">
-                    <div className="relative h-full min-h-[300px]">
+                    <div className="relative h-full min-h-75">
                         <textarea
                             ref={textareaRef}
                             value={markdown}
@@ -233,7 +233,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                             placeholder="輸入 Markdown 內容…"
                         />
                     </div>
-                    <div ref={previewRef} className="p-4 h-full min-h-[300px] overflow-auto border border-neutral-300 bg-white dark:bg-neutral-800 dark:text-white rounded-sm prose max-w-none dark:prose-invert prose-code:before:content-none prose-code:after:content-none">
+                    <div ref={previewRef} className="p-4 h-full min-h-75 overflow-auto border border-neutral-300 bg-white dark:bg-neutral-800 dark:text-white rounded-sm prose max-w-none dark:prose-invert prose-code:before:content-none prose-code:after:content-none">
                         <ReactMarkdown
                             remarkPlugins={[remarkGfm]}
                             rehypePlugins={[rehypeHighlight, [rehypeBlogTidy, { title: previewTitle(markdown) }]]}

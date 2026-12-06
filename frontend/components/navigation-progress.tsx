@@ -104,7 +104,7 @@ function Bar() {
     return (
         <div
             aria-hidden
-            className={`pointer-events-none fixed inset-x-0 top-0 z-[70] h-0.5 transition-opacity duration-300 ${visible ? "opacity-100" : "opacity-0"}`}
+            className={`pointer-events-none fixed inset-x-0 top-0 z-70 h-0.5 transition-opacity duration-300 ${visible ? "opacity-100" : "opacity-0"}`}
         >
             <div
                 className="h-full origin-left bg-primary-500 dark:bg-primary-400 transition-transform duration-300 ease-out motion-reduce:transition-none"

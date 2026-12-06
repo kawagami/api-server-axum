@@ -109,7 +109,7 @@ export default function StockHistoryTable({ entry, period, onClose }: Props) {
                 ) : rows.length === 0 ? (
                     <p className="text-center py-8 text-neutral-500 dark:text-neutral-400">{t('noHistory')}</p>
                 ) : (
-                    <table className="w-full min-w-[480px] text-sm">
+                    <table className="w-full min-w-120 text-sm">
                         <thead className="sticky top-0 bg-white dark:bg-neutral-800 border-b dark:border-neutral-700">
                             <tr>
                                 <th className="text-left px-4 py-2 font-medium text-neutral-500 dark:text-neutral-400">{t('date')}</th>

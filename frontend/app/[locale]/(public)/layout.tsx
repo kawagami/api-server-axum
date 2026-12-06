@@ -47,7 +47,7 @@ export default async function PublicLayout({ children }: { children: React.React
             <Header member={member} colorMode={colorMode} defaultIsDark={defaultIsDark} enabledFeatures={enabledFeatures} />
             {/* 不加 overflow-hidden：那會讓子層 sticky 失效，且頁面被迫各自開內捲區。
                 上下 padding 一律由 PageShell 給，這裡只負責撐滿視窗高度。 */}
-            <main id="main-content" className="min-h-[calc(100svh-50px-50px)] flex flex-col items-center justify-start">
+            <main id="main-content" className="min-h-[calc(100svh-(--spacing(25)))] flex flex-col items-center justify-start">
                 <PageTransition>{children}</PageTransition>
             </main>
             <Footer enabledFeatures={enabledFeatures} />

@@ -16,7 +16,7 @@ export default function Loading() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {Array.from({ length: 6 }).map((_, i) => (
                     <div key={i} className="bg-white dark:bg-neutral-900 p-4 rounded-sm shadow-md flex flex-col items-center gap-3">
-                        <div className={`w-[150px] h-[150px] rounded-lg ${PULSE}`} />
+                        <div className={`w-37.5 h-37.5 rounded-lg ${PULSE}`} />
                         <div className={`h-4 w-20 ${PULSE}`} />
                         <div className={`h-8 w-20 ${PULSE}`} />
                     </div>

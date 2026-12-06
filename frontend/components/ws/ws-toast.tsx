@@ -28,7 +28,7 @@ interface AdminMessageData {
 
 function ToastShell({ bg, children, onDismiss }: { bg: string; children: React.ReactNode; onDismiss: () => void }) {
     return (
-        <div className={`flex items-start gap-3 px-4 py-3 rounded-lg shadow-lg text-white min-w-[260px] max-w-sm ${bg}`}>
+        <div className={`flex items-start gap-3 px-4 py-3 rounded-lg shadow-lg text-white min-w-65 max-w-sm ${bg}`}>
             <div className="flex-1 text-sm">{children}</div>
             <button onClick={onDismiss} className="mt-0.5 hover:opacity-75">
                 <X size={16} />

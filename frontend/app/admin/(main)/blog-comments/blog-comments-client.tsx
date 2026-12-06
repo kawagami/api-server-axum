@@ -100,7 +100,7 @@ export default function BlogCommentsClient({ canDelete }: { canDelete: boolean }
                                         <AdminTd className="max-w-md whitespace-pre-wrap wrap-break-word text-neutral-800 dark:text-neutral-200">
                                             {c.content}
                                         </AdminTd>
-                                        <AdminTd className="max-w-[14rem] text-xs">
+                                        <AdminTd className="max-w-56 text-xs">
                                             {/* 以前只有「查看」兩字，要點開才知道是哪篇；圖示 inline-block 跟在最後一行後面（標題會折行，不用 inline-flex） */}
                                             <Link
                                                 href={`/zh-TW/blogs/${c.blog_id}`}

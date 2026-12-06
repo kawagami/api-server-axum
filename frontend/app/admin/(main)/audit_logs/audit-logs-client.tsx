@@ -213,7 +213,7 @@ export default function AuditLogsClient() {
                         {/* table-fixed：auto layout 下路徑欄被 break 掉的字元拉到 1 字寬，
                             而 Query 的長字串不可斷、反過來把寬度全吃走，連狀態欄都被推出右邊。
                             固定配寬讓路徑吃剩餘空間，Query 截斷後靠 title 看全文。 */}
-                        <AdminTable className="text-sm table-fixed min-w-[48rem]">
+                        <AdminTable className="text-sm table-fixed min-w-3xl">
                             <thead>
                                 <AdminHeadRow>
                                     <AdminTh className="col-datetime">時間</AdminTh>

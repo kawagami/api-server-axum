@@ -63,7 +63,7 @@ export default function VisitorTrendChart({ history }: { history: VisitorDayCoun
             <svg
                 ref={svgRef}
                 viewBox={`0 0 ${W} ${H}`}
-                className="w-full min-w-[480px] h-auto select-none cursor-crosshair"
+                className="w-full min-w-120 h-auto select-none cursor-crosshair"
                 role="img"
                 aria-label="每日不重複到訪趨勢"
                 onPointerDown={pick}

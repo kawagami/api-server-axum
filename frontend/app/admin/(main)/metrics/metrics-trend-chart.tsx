@@ -147,7 +147,7 @@ export default function MetricsTrendChart({
             <svg
                 ref={svgRef}
                 viewBox={`0 0 ${W} ${H}`}
-                className="w-full min-w-[480px] h-auto select-none cursor-crosshair"
+                className="w-full min-w-120 h-auto select-none cursor-crosshair"
                 // 橫向手勢留給選區拖曳，直向仍可捲頁
                 style={onRangeChange ? { touchAction: 'pan-y' } : undefined}
                 role="img"

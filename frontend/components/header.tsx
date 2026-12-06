@@ -30,7 +30,7 @@ const mobileItemClass = "px-4 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg
 function DesktopDropdown({ isOpen, align = 'left', children }: { isOpen: boolean; align?: 'left' | 'right'; children: React.ReactNode }) {
     return (
         <div
-            className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} mt-1 bg-white dark:bg-neutral-800 shadow-lg rounded-md overflow-hidden z-10 min-w-[120px]
+            className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} mt-1 bg-white dark:bg-neutral-800 shadow-lg rounded-md overflow-hidden z-10 min-w-30
                 origin-top transition-all duration-150 ease-out motion-reduce:transition-none
                 ${isOpen ? "opacity-100 translate-y-0 visible" : "opacity-0 -translate-y-1 invisible"}`}
         >
@@ -180,7 +180,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
     return (
         <>
             {/* sticky：全站捲動一律由 body 負責，導航必須一直在（頁面不要自己開內捲區） */}
-            <header className="sticky top-0 z-50 min-h-[50px] flex items-center justify-between px-4 bg-primary-50/85 dark:bg-primary-950/85 backdrop-blur-xs">
+            <header className="sticky top-0 z-50 min-h-12.5 flex items-center justify-between px-4 bg-primary-50/85 dark:bg-primary-950/85 backdrop-blur-xs">
                 <div className="flex items-center shrink-0">
                     <Link href="/" className="block px-2" aria-label={t('backToHome')} onClick={closeAll}>
                         <KawaLogo width={100} height={40} />
@@ -297,7 +297,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                     <nav
                         id="mobile-nav"
                         ref={mobileNavRef}
-                        className="md:hidden fixed top-[50px] left-0 right-0 z-40 max-h-[calc(100svh-50px)] overflow-y-auto bg-white dark:bg-neutral-900 shadow-lg border-t border-neutral-200 dark:border-neutral-700 flex flex-col p-4 gap-1"
+                        className="md:hidden fixed top-12.5 left-0 right-0 z-40 max-h-[calc(100svh-(--spacing(12.5)))] overflow-y-auto bg-white dark:bg-neutral-900 shadow-lg border-t border-neutral-200 dark:border-neutral-700 flex flex-col p-4 gap-1"
                     >
                         {showBlog && <Link href="/blogs" className={`${mobileItemClass} ${isBlogActive ? activeNavClass : ''}`} onClick={closeAll}>{t('blog')}</Link>}
                         {showVocab && <Link href="/vocab" className={`${mobileItemClass} ${isVocabActive ? activeNavClass : ''}`} onClick={closeAll}>{t('vocab')}</Link>}

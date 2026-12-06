@@ -38,7 +38,7 @@ export default async function BlogArticle({ markdown, images, comments, createdA
         <PageShell width="wide">
             <div className="flex gap-8">
                 {/* scroll-mt 要留出 sticky header 的高度，否則點 TOC 後標題被導航蓋住 */}
-                <article className="prose prose-stone dark:prose-invert prose-code:before:content-none prose-code:after:content-none max-w-prose min-w-0 flex-1 [&_:is(h1,h2,h3,h4,h5,h6)]:scroll-mt-[66px]">
+                <article className="prose prose-stone dark:prose-invert prose-code:before:content-none prose-code:after:content-none max-w-prose min-w-0 flex-1 [&_:is(h1,h2,h3,h4,h5,h6)]:scroll-mt-16.5">
                     {(created || (tags && tags.length > 0)) && (
                         <div className="not-prose mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-neutral-500 dark:text-neutral-400">
                             {created && <time dateTime={createdAt}>{created}</time>}
@@ -70,7 +70,7 @@ export default async function BlogArticle({ markdown, images, comments, createdA
                 </article>
 
                 {headings.length > 0 && (
-                    <aside className="hidden lg:block w-56 shrink-0 self-start sticky top-[66px] max-h-[calc(100svh-82px)] overflow-y-auto">
+                    <aside className="hidden lg:block w-56 shrink-0 self-start sticky top-16.5 max-h-[calc(100svh-(--spacing(20.5)))] overflow-y-auto">
                         <nav className="text-sm">
                             <p className="font-semibold text-neutral-500 dark:text-neutral-400 mb-2">{t('toc')}</p>
                             <ul className="space-y-1.5 border-l border-neutral-200 dark:border-neutral-700">

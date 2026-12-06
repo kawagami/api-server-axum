@@ -67,7 +67,7 @@ export default function SpendChart({ bars, ariaLabel, formatValue, reference, hi
             <div className="overflow-x-auto">
                 <svg
                     viewBox={`0 0 ${W} ${H}`}
-                    className="w-full min-w-[480px] h-auto select-none"
+                    className="w-full min-w-120 h-auto select-none"
                     role="img"
                     aria-label={ariaLabel}
                     // 觸控放開時也會觸發 pointerleave，只有滑鼠離開才清掉選取

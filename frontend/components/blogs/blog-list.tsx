@@ -87,7 +87,7 @@ export default async function BlogList({ selectedTag = null, page: rawPage = 1, 
                     </Suspense>
                 </div>
                 {/* body 捲動 + header sticky 之後，標籤欄才能真的黏住（top = header 50px + 呼吸 16px） */}
-                <aside className="hidden sm:block w-44 shrink-0 self-start sticky top-[66px] max-h-[calc(100svh-82px)] overflow-y-auto">
+                <aside className="hidden sm:block w-44 shrink-0 self-start sticky top-16.5 max-h-[calc(100svh-(--spacing(20.5)))] overflow-y-auto">
                     <Suspense>
                         <TagFilterBar tags={tags} selectedTag={selectedTag} totalCount={allCount} />
                     </Suspense>
