@@ -581,7 +581,7 @@ game_over     : 揭露全角色
 | `room_update` | `{ room_id, name, host_seat, players:[{seat,name}], can_start, your_seat }` | 房內（逐人） | `your_seat`=收訊者自己的 seat |
 | `room_closed` | `{ reason }` | 房內其餘 | `host_left` / `aborted` |
 | **`state`** | 完整盤面（見下） | 全房 | 開局時 + **每次動作後**廣播 |
-| `game_over` | `{ scores:[int,...] }` | 全房 | 第 14 輪結算（index=seat），隨後房解散 |
+| `game_over` | `{ scores:[int,...], breakdown:[[{item,count,points},...],...] }` | 全房 | 第 14 輪結算（index=seat），隨後房解散。`breakdown` 見下方「計分」 |
 | `error` | `{ reason }` | 觸發者 | |
 
 #### `state` 盤面
@@ -627,7 +627,8 @@ game_over     : 揭露全角色
 // 取森林累積的木
 { "game":"farm", "type":"action", "data":{ "action":"forest" } }
 // 結算
-{ "game":"farm", "type":"game_over", "data":{ "scores":[12, 8, 15] } }
+{ "game":"farm", "type":"game_over", "data":{ "scores":[12, 8, 15],
+  "breakdown":[ [ {"item":"fields","count":3,"points":2}, /* …共 12 項 */ {"item":"empty","count":4,"points":-4} ], /* 每家一組 */ ] } }
 ```
 
 ### reason 列舉
@@ -637,6 +638,8 @@ game_over     : 揭露全角色
 
 ### 計分（server 算，前端顯示用）
 田/牧場/穀/菜/羊/豬/牛各有分級（0 個多為 −1，越多越高至 +4）；圈養畜舍 +1/座；土屋房間 +1、石屋 +2/間；家庭成員 +3/人；乞討 −3/個；農場空格 −1/格。`game_over.scores` 已是各人總分。
+
+`game_over.breakdown[seat]` 是該家的計分明細（2026-12-06 起），**固定 12 項、固定順序**：`fields` `pastures` `grain` `veg` `sheep` `boar` `cattle` `stables` `rooms` `family` `begging` `empty`。每項 `{ item, count, points }`：`count` 是計分依據的數量（`grain` / `veg` 含田上未收成的、`stables` 只算牧場裡的畜舍、`rooms` 是房間數），`points` 是該項得分，各項 `points` 加總 = `scores[seat]`。前端照順序列表、`item` 當 i18n key（`Farm.score_{item}`），**改名或增減項目要同步前端**。
 
 ### 斷線
 - 大廳：移除訂閱。

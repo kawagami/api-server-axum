@@ -144,3 +144,20 @@ fn occupied_workers_and_last_action_tracked() {
     assert_eq!(workers_left(&gs), &[2, 2]);
     assert_eq!(last_action(&gs), Some(LastAction { seat: 1, action: Action::River, amount: 1 }));
 }
+
+#[test]
+fn breakdown_sums_to_score_and_explains_begging() {
+    let mut f = Farm::new();
+    f.begging = 4;
+    f.sheep = 5;
+    let items = score_breakdown(&f);
+    let total: i32 = items.iter().map(|i| i.points).sum();
+    assert_eq!(total, score(&f));
+    let begging = items.iter().find(|i| i.item == "begging").unwrap();
+    assert_eq!((begging.count, begging.points), (4, -12));
+    let sheep = items.iter().find(|i| i.item == "sheep").unwrap();
+    assert_eq!((sheep.count, sheep.points), (5, 2));
+    // 前端照固定順序列，key 不能改名或重排（改了要同步 protocol/games-wire.md 與前端 i18n）
+    let keys: Vec<_> = items.iter().map(|i| i.item).collect();
+    assert_eq!(keys, ["fields", "pastures", "grain", "veg", "sheep", "boar", "cattle", "stables", "rooms", "family", "begging", "empty"]);
+}

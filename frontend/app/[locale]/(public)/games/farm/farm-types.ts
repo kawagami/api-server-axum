@@ -38,7 +38,10 @@ export interface FarmState {
 
 export interface LastAction { seat: number; action: string; amount: number; }
 
-export interface GameOverData { scores: number[]; }
+/** 計分明細的一項（後端 engine.rs 的 score_breakdown，固定順序）。count = 計分依據的數量，points = 得分 */
+export interface ScoreItem { item: string; count: number; points: number; }
+/** breakdown[seat] = 該家的明細；舊後端沒有這欄 → 只顯示總分 */
+export interface GameOverData { scores: number[]; breakdown?: ScoreItem[][]; }
 
 // 收穫輪（第 4/7/9/11/13/14 輪末），round 從 1 起算
 export const HARVEST_ROUNDS = new Set([4, 7, 9, 11, 13, 14]);

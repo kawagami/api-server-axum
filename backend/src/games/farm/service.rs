@@ -65,10 +65,15 @@ async fn action(hub: &FarmHub, state: &AppState, who: SocketAddr, data: Option<&
         let room = h.rooms.get(&room_id).unwrap();
         broadcast_state(room, &mut outbox);
         if over {
-            // game_over 帶最終分數，並解散房
+            // game_over 帶最終分數與各家計分明細，並解散房
             if let RoomState::Playing(gs) = &room.state {
                 let scores = engine::final_scores(gs);
-                room::broadcast_to_room(room, msg("game_over", json!({ "scores": scores })), &mut outbox);
+                let breakdown = engine::final_breakdowns(gs);
+                room::broadcast_to_room(
+                    room,
+                    msg("game_over", json!({ "scores": scores, "breakdown": breakdown })),
+                    &mut outbox,
+                );
             }
             room::dissolve_room(&mut h, room_id, &mut outbox);
         }

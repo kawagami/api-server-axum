@@ -692,8 +692,17 @@ fn bucket(n: u32, t1: u32, t2: u32, t3: u32, t4: u32) -> i32 {
     }
 }
 
-/// 單一農場最終分數。
-pub fn score(f: &Farm) -> i32 {
+/// 計分明細的一項：`count` 是計分依據的數量（田數、穀總數…），`points` 是這項的得分。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct ScoreItem {
+    pub item: &'static str,
+    pub count: u32,
+    pub points: i32,
+}
+
+/// 單一農場的計分明細（固定順序，前端照順序列）。總分 = 各項 points 加總，見 [`score`]。
+/// 以前結算只送總分，玩家看不出 -67 是怎麼來的（多半是乞討）。
+pub fn score_breakdown(f: &Farm) -> Vec<ScoreItem> {
     let grain_total = f.grain
         + f.fields.iter().filter_map(|x| match x.crop {
             Some((Crop::Grain, c)) => Some(c as u32),
@@ -704,59 +713,72 @@ pub fn score(f: &Farm) -> i32 {
             Some((Crop::Vegetable, c)) => Some(c as u32),
             _ => None,
         }).sum::<u32>();
+    let fields = f.fields.len() as u32;
+    let pastures = f.pastures.len() as u32;
+    let stables = f.pastures.iter().filter(|p| p.stable).count() as u32;
+    let item = |item, count, points| ScoreItem { item, count, points };
 
-    let mut s = 0i32;
-    // 田數：0-1→-1,2→1,3→2,4→3,5+→4
-    s += match f.fields.len() {
-        0 | 1 => -1,
-        2 => 1,
-        3 => 2,
-        4 => 3,
-        _ => 4,
-    };
-    // 牧場數：0→-1,1→1,2→2,3→3,4+→4
-    s += match f.pastures.len() {
-        0 => -1,
-        1 => 1,
-        2 => 2,
-        3 => 3,
-        _ => 4,
-    };
-    // 穀：0→-1,1-3→1,4-5→2,6-7→3,8+→4
-    s += bucket(grain_total, 4, 6, 8, 8);
-    // 菜：0→-1,1→1,2→2,3→3,4+→4
-    s += match veg_total {
-        0 => -1,
-        1 => 1,
-        2 => 2,
-        3 => 3,
-        _ => 4,
-    };
-    // 羊：1-3→1,4-5→2,6-7→3,8+→4
-    s += bucket(f.sheep, 4, 6, 8, 8);
-    // 豬：1-2→1,3-4→2,5-6→3,7+→4
-    s += bucket(f.boar, 3, 5, 7, 7);
-    // 牛：1→1,2-3→2,4-5→3,6+→4
-    s += bucket(f.cattle, 2, 4, 6, 6);
-    // 有圈畜舍：每個 +1
-    s += f.pastures.iter().filter(|p| p.stable).count() as i32;
-    // 房間材質：土 +1、石 +2（木 0）
-    s += match f.house {
-        House::Wood => 0,
-        House::Clay => f.rooms as i32,
-        House::Stone => f.rooms as i32 * 2,
-    };
-    // 家庭成員 +3
-    s += f.family as i32 * 3;
-    // 乞討 -3
-    s -= f.begging as i32 * 3;
-    // 空格 -1
-    s -= f.free_tiles() as i32;
-    s
+    vec![
+        // 田數：0-1→-1,2→1,3→2,4→3,5+→4
+        item("fields", fields, match fields {
+            0 | 1 => -1,
+            2 => 1,
+            3 => 2,
+            4 => 3,
+            _ => 4,
+        }),
+        // 牧場數：0→-1,1→1,2→2,3→3,4+→4
+        item("pastures", pastures, match pastures {
+            0 => -1,
+            1 => 1,
+            2 => 2,
+            3 => 3,
+            _ => 4,
+        }),
+        // 穀（含田上未收成的）：0→-1,1-3→1,4-5→2,6-7→3,8+→4
+        item("grain", grain_total, bucket(grain_total, 4, 6, 8, 8)),
+        // 菜（含田上未收成的）：0→-1,1→1,2→2,3→3,4+→4
+        item("veg", veg_total, match veg_total {
+            0 => -1,
+            1 => 1,
+            2 => 2,
+            3 => 3,
+            _ => 4,
+        }),
+        // 羊：1-3→1,4-5→2,6-7→3,8+→4
+        item("sheep", f.sheep, bucket(f.sheep, 4, 6, 8, 8)),
+        // 豬：1-2→1,3-4→2,5-6→3,7+→4
+        item("boar", f.boar, bucket(f.boar, 3, 5, 7, 7)),
+        // 牛：1→1,2-3→2,4-5→3,6+→4
+        item("cattle", f.cattle, bucket(f.cattle, 2, 4, 6, 6)),
+        // 有圈畜舍：每個 +1
+        item("stables", stables, stables as i32),
+        // 房間材質：土 +1、石 +2（木 0）
+        item("rooms", f.rooms as u32, match f.house {
+            House::Wood => 0,
+            House::Clay => f.rooms as i32,
+            House::Stone => f.rooms as i32 * 2,
+        }),
+        // 家庭成員 +3
+        item("family", f.family as u32, f.family as i32 * 3),
+        // 乞討 -3
+        item("begging", f.begging, -(f.begging as i32) * 3),
+        // 空格 -1
+        item("empty", f.free_tiles() as u32, -(f.free_tiles() as i32)),
+    ]
+}
+
+/// 單一農場最終分數（= 明細加總）。
+pub fn score(f: &Farm) -> i32 {
+    score_breakdown(f).iter().map(|i| i.points).sum()
 }
 
 pub fn final_scores(gs: &GameState) -> Vec<i32> {
     gs.players.iter().map(score).collect()
+}
+
+pub fn final_breakdowns(gs: &GameState) -> Vec<Vec<ScoreItem>> {
+    gs.players.iter().map(score_breakdown).collect()
 }
 
 #[cfg(test)]
