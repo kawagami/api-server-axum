@@ -7,7 +7,7 @@ import {
     FERTILIZER_FARM, GREENHOUSE_WINTER_FARM, MASONRY_STONE, RESEARCH_DEFS, SEASON_FARM, STOVE_COOK, WOODCRAFT_WOOD,
     EAT_BEFORE_SLEEP, EAT_BELOW, FIELD_RATE, FOOD_COMFORT_DAYS, FOOD_COMFORT_DAYS_AUTUMN, FOOD_DECAY, MEAL_FOOD,
     MOOD_HIGH, MOOD_HIGH_MULT, MOOD_LOW, MOOD_LOW_MULT, RAW_FOOD, REST_BED, REST_DECAY,
-    REST_FLOOR, SLEEP_FROM, SLEEP_UNTIL, TICKS_PER_DAY, TRAIN_XP, TICKS_PER_HOUR, WAKE_TO_EAT, WEAK_FARM_MULT, WORK_RATE, WORKS,
+    MAX_SKILL, REST_FLOOR, SLEEP_FROM, SLEEP_UNTIL, TICKS_PER_DAY, TRAIN_XP, TICKS_PER_HOUR, WAKE_TO_EAT, WEAK_FARM_MULT, WORK_RATE, WORKS,
     skillMultiplier,
     type BuildingId, type ResearchId, type SeasonId, type WorkId,
 } from './defs';
@@ -224,7 +224,9 @@ function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
             }
         }
     }
-    // 沒事做就練武：資源都到上限、佇列空了，閒著的時間還是會變強（襲擊、遠征用得到）
+    // 沒事做就練武：資源都到上限、佇列空了，閒著的時間還是會變強（襲擊、遠征用得到）；
+    // 戰鬥練滿了就老實顯示閒晃，不然畫面上「練武」看起來還在變強
+    if (c.skills.combat.level >= MAX_SKILL) return { kind: 'idle' };
     gainXp(s, c, 'combat', TRAIN_XP);
     return { kind: 'train' };
 }

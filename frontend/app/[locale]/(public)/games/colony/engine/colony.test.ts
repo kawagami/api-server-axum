@@ -230,6 +230,12 @@ describe('工作指派', () => {
             .toBeGreaterThan(s.colonists[0].skills.combat.xp + s.colonists[0].skills.combat.level * 1000);
     });
 
+    it('戰鬥練滿了就不練武，顯示閒晃', () => {
+        const s = colony();
+        s.colonists[0].skills.combat = { level: 10, xp: 0 };
+        expect(works(advance(s, 1))).toEqual(['idle', 'train', 'train']);
+    });
+
     it('沒有營火不能烹飪', () => {
         const s = advance(colony({ cook: 1 }), 1);
         expect(s.colonists[0].activity.kind).toBe('train');
