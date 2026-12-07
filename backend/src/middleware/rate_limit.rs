@@ -8,7 +8,7 @@ use axum::{
     middleware::Next,
     response::Response,
 };
-use std::net::SocketAddr;
+use std::{net::SocketAddr, sync::LazyLock};
 
 const TOOLS_MAX_REQUESTS: i64 = 20;
 // 登入爆破防護：每次失敗都燒一次 bcrypt（~百毫秒 CPU），限流門檻收緊
@@ -21,6 +21,16 @@ const MESSAGES_MAX_REQUESTS: i64 = 5;
 // blog 留言:同為公開寫入,獨立 bucket 不與訪客留言互搶(討論串可能連續發幾則)
 const COMMENTS_MAX_REQUESTS: i64 = 10;
 const WINDOW_SECS: i64 = 60;
+
+/// 原子：INCR + 首次設 TTL 一次完成，避免 incr 成功 expire 失敗導致 key 無 TTL 永久封鎖。
+/// static：`Script::new` 會算一次 SHA1，每請求重建是白算（invoke 走 EVALSHA，未載入才退回 EVAL）。
+static INCR_WITH_TTL: LazyLock<redis::Script> = LazyLock::new(|| {
+    redis::Script::new(
+        "local c = redis.call('INCR', KEYS[1]) \
+         if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end \
+         return c",
+    )
+});
 
 pub async fn tools_rate_limit(
     State(state): State<AppState>,
@@ -84,16 +94,11 @@ async fn rate_limit(
     let key = format!("rate_limit:{}:{}", scope, ip);
     let mut conn = state.get_redis_conn().await?;
 
-    // 原子：INCR + 首次設 TTL 一次完成，避免 incr 成功 expire 失敗導致 key 無 TTL 永久封鎖
-    let count: i64 = redis::Script::new(
-        "local c = redis.call('INCR', KEYS[1]) \
-         if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end \
-         return c",
-    )
-    .key(&key)
-    .arg(WINDOW_SECS)
-    .invoke_async(&mut *conn)
-    .await?;
+    let count: i64 = INCR_WITH_TTL
+        .key(&key)
+        .arg(WINDOW_SECS)
+        .invoke_async(&mut *conn)
+        .await?;
 
     if count > max_requests {
         // 限流被觸發是安全訊號，不是普通 4xx：`auth` 桶（5 req/60s）打爆＝有人在試密碼，

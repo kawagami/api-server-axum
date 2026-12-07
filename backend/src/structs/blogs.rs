@@ -158,6 +158,22 @@ pub struct DbBlog {
     pub author_name: Option<String>,
 }
 
+/// 公開列表的一列（DB 形狀）。摘要與封面是存檔時算好的欄位，**不含 markdown** ——
+/// 列表一頁 10 篇的全文沒有任何用途，只是白白從 PG 搬過來。
+#[derive(FromRow)]
+pub struct PublicBlogRow {
+    pub id: Uuid,
+    pub tocs: Vec<String>,
+    pub tags: Vec<String>,
+    /// None = 尚未回填（啟動時的 `backfill_summaries` 還沒跑到這篇），對外當空字串
+    pub excerpt: Option<String>,
+    /// 內文第一張圖的 URL；None = 沒有圖
+    pub cover_url: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub author_name: Option<String>,
+}
+
 /// `GET /blogs/{id}` 的回應：文章本體（攤平）+ 內文站內圖片的版位與模糊預覽。
 /// `images` 的 key 是 markdown 裡的圖片 URL；外部圖不在其中，前端要能退回預設。
 #[derive(Serialize)]

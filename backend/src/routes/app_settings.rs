@@ -65,8 +65,10 @@ async fn update(
     Json(payload): Json<UpdateSetting>,
 ) -> Result<Json<AppSetting>, AppError> {
     require_update_permission(&auth_user, &key)?;
-    let settings = state.get_settings();
-    Ok(Json(settings_service::update(state.get_pool(), &settings, &key, &payload.value).await?))
+    Ok(Json(
+        settings_service::update(state.get_pool(), state.settings_store(), &key, &payload.value)
+            .await?,
+    ))
 }
 
 /// 批次更新多個 key（同 transaction、全過才寫）。
@@ -80,8 +82,8 @@ async fn update_many(
     for key in payload.values.keys() {
         require_update_permission(&auth_user, key)?;
     }
-    let settings = state.get_settings();
     Ok(Json(
-        settings_service::update_many(state.get_pool(), &settings, &payload.values).await?,
+        settings_service::update_many(state.get_pool(), state.settings_store(), &payload.values)
+            .await?,
     ))
 }

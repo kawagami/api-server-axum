@@ -3,7 +3,6 @@ use crate::{
     state::{AppState, DisplayTrackedConnection},
 };
 use axum::extract::ws::Message;
-use futures::sink::SinkExt;
 use std::{net::SocketAddr, time::SystemTime};
 
 /// 連線時間對外一律用固定寬度的 ISO-8601 毫秒 UTC 字串
@@ -14,7 +13,7 @@ pub(super) fn to_iso(t: SystemTime) -> String {
 /// 目前所有 WS 連線（新連線在前）。呼叫端須先確認有 `ws:read` 權限。
 pub async fn list_connections(state: &AppState) -> Vec<DisplayTrackedConnection> {
     let mut result: Vec<DisplayTrackedConnection> = {
-        let connections = state.get_connections().lock().await;
+        let connections = state.get_connections().lock().unwrap();
         connections
             .iter()
             .map(|(addr, info)| DisplayTrackedConnection {
@@ -54,10 +53,7 @@ pub async fn send_admin_message(
         RequestError::InvalidContent(format!("無效的連線位址格式：{}", addr))
     })?;
 
-    let connections = state.get_connections().lock().await;
-    let tracked_conn = connections
-        .get(&socket_addr)
-        .ok_or(RequestError::NotFound)?;
+    let outbox = state.outbox_of(socket_addr).ok_or(RequestError::NotFound)?;
 
     // 事件名一律走 WsEvent enum，不要在這裡手寫字串 ——
     // 手寫的那份不會出現在 enum 裡，前端對照表也就跟著漏掉（admin_message 原本就是這樣走丟的）
@@ -66,15 +62,11 @@ pub async fn send_admin_message(
         serde_json::json!({ "content": message, "from": from }),
     );
 
-    let mut sender_guard = tracked_conn.sender.lock().await;
-    sender_guard
-        .send(Message::Text(payload.into()))
-        .await
-        .map_err(|e| {
-            tracing::error!("Failed to send message to {}: {}", socket_addr, e);
-            // 這裡不立即清理連接，讓 handle_socket 中的任務處理
-            SystemError::Internal(format!("訊息送出失敗：{e}"))
-        })?;
+    // 成功 = 已進該連線的送出佇列（實際寫出由它的 writer task 負責）。
+    // 送不進去 = 佇列已滿（對端不讀，已觸發收線）或連線正在收尾；清理交給 handle_socket。
+    if !outbox.push(vec![Message::Text(payload.into())]) {
+        return Err(SystemError::Internal(format!("訊息送出失敗：{socket_addr} 的送出佇列已滿或連線已關閉")).into());
+    }
 
     Ok(())
 }

@@ -1,6 +1,5 @@
 use crate::{
     errors::{AppError, AuthError},
-    repositories::redis,
     services::auth as auth_service,
     state::AppState,
     structs::{
@@ -23,11 +22,11 @@ pub async fn authorize_and_load(
     next: Next,
 ) -> Result<Response<Body>, AppError> {
     let token = extract_token(&req)?;
-    let id = verify_admin_token(&state, token).await?;
+    let id = decode_admin_id(&state, token)?;
 
-    // 顯示名 / super_admin / 權限一次取齊（快取命中 = 零 DB）；
-    // None = 帳號已刪但 token/session 未過期 → 視為未授權
-    let identity = auth_service::load_identity(state.get_pool(), state.get_redis_pool(), id)
+    // session 檢查 + 顯示名 / super_admin / 權限一趟 Redis 取齊（快取命中 = 零 DB）；
+    // session 已撤銷 → Unauthorized；None = 帳號已刪但 token/session 未過期 → 視為未授權
+    let identity = auth_service::authenticate_admin(state.get_pool(), state.get_redis_pool(), id)
         .await?
         .ok_or(AppError::AuthError(AuthError::Unauthorized))?;
 
@@ -104,9 +103,9 @@ pub(crate) fn extract_token(req: &Request) -> Result<String, AppError> {
     }
 }
 
-/// 驗證 admin JWT（簽章、role、Redis login session），回傳 user id。
-/// middleware 與 WS 升級握手共用，JWT 驗證邏輯只此一份。
-pub(crate) async fn verify_admin_token(state: &AppState, token: String) -> Result<i64, AppError> {
+/// 驗證 admin JWT 的簽章與 role，回傳 user id。純 CPU、不碰 Redis ——
+/// session 是否已撤銷由 `services::auth::authenticate_admin` 跟身分快取一起查（同一個 round-trip）。
+pub(crate) fn decode_admin_id(state: &AppState, token: String) -> Result<i64, AppError> {
     let token_data = decode_jwt(token, &state.get_config().jwt_secret)?;
 
     // 同 authorize_member：角色不符回 401，403 只代表權限不足
@@ -114,18 +113,11 @@ pub(crate) async fn verify_admin_token(state: &AppState, token: String) -> Resul
         return Err(AppError::AuthError(AuthError::Unauthorized));
     }
 
-    let id: i64 = token_data
+    token_data
         .claims
         .sub
         .parse()
-        .map_err(|_| AppError::AuthError(AuthError::InvalidToken))?;
-
-    // 簽章有效不代表 session 還在：登出 / 改密碼會撤掉 `user:login:{id}`，
-    // 撤銷後未過期的 token 必須立刻失效。
-    if !redis::user_login_exists(state.get_redis_pool(), id).await? {
-        return Err(AppError::AuthError(AuthError::Unauthorized));
-    }
-    Ok(id)
+        .map_err(|_| AppError::AuthError(AuthError::InvalidToken))
 }
 
 pub(crate) fn decode_jwt(jwt: String, secret: &str) -> Result<TokenData<Claims>, AppError> {

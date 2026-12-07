@@ -1,6 +1,6 @@
 use crate::{
     errors::AppError,
-    structs::blogs::{AdminBlogListItem, AdminBlogSort, DbBlog, TagCount},
+    structs::blogs::{AdminBlogListItem, AdminBlogSort, DbBlog, PublicBlogRow, TagCount},
 };
 use sqlx::{PgConnection, Pool, Postgres};
 
@@ -26,12 +26,13 @@ pub async fn get_blogs_with_pagination(
     author: Option<&str>,
     q: Option<&str>,
     ascending: bool,
-) -> Result<Vec<DbBlog>, AppError> {
+) -> Result<Vec<PublicBlogRow>, AppError> {
     // 排序方向白名單化後直接內插（不可 bind ORDER BY）；其餘條件仍走 bind 防注入
     let order = if ascending { "ASC" } else { "DESC" };
     let sql = format!(
         r#"
-            SELECT b.id, b.markdown, b.tocs, b.tags, b.created_at, b.updated_at, u.name AS author_name
+            SELECT b.id, b.tocs, b.tags, b.excerpt, b.cover_url, b.created_at, b.updated_at,
+                   u.name AS author_name
             FROM blogs b
             LEFT JOIN users u ON u.id = b.author_id
             WHERE {PUBLIC_FILTER}
@@ -235,34 +236,67 @@ pub async fn delete_blog_in_tx(conn: &mut PgConnection, id: uuid::Uuid) -> Resul
     Ok(())
 }
 
+/// 寫入一篇文章。`summary` = (excerpt, cover_url)，由 service 從 markdown 算好一併寫入 ——
+/// 它們是 markdown 的衍生值，必須跟 markdown 同一條 SQL 寫，否則列表會顯示舊摘要。
 pub async fn upsert_blog_in_tx(
     conn: &mut PgConnection,
     id: uuid::Uuid,
     markdown: String,
     tocs: Vec<String>,
     tags: Vec<String>,
+    summary: (String, Option<String>),
     author_id: i64,
 ) -> Result<(), AppError> {
     // author_id 只在 INSERT 生效；ON CONFLICT 的 UPDATE 不動它 → 保留原始擁有者
     let query = r#"
-            INSERT INTO blogs (id, markdown, tocs, tags, author_id, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+            INSERT INTO blogs (id, markdown, tocs, tags, excerpt, cover_url, author_id, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
             ON CONFLICT (id)
             DO UPDATE SET
                 markdown = EXCLUDED.markdown,
                 tocs = EXCLUDED.tocs,
                 tags = EXCLUDED.tags,
+                excerpt = EXCLUDED.excerpt,
+                cover_url = EXCLUDED.cover_url,
                 updated_at = NOW();
         "#;
 
+    let (excerpt, cover_url) = summary;
     sqlx::query(query)
         .bind(id)
         .bind(markdown)
         .bind(tocs)
         .bind(tags)
+        .bind(excerpt)
+        .bind(cover_url)
         .bind(author_id)
         .execute(&mut *conn)
         .await?;
 
+    Ok(())
+}
+
+/// 尚未算過摘要的文章（`excerpt IS NULL`）：(id, markdown, tocs)。給啟動時的回填用。
+pub async fn list_missing_summary(
+    pool: &Pool<Postgres>,
+) -> Result<Vec<(uuid::Uuid, String, Vec<String>)>, AppError> {
+    Ok(sqlx::query_as("SELECT id, markdown, tocs FROM blogs WHERE excerpt IS NULL")
+        .fetch_all(pool)
+        .await?)
+}
+
+/// 回填一篇的摘要。`excerpt IS NULL` 條件讓它不會蓋掉回填期間剛存檔寫進去的新值。
+pub async fn set_summary_if_missing(
+    pool: &Pool<Postgres>,
+    id: uuid::Uuid,
+    excerpt: &str,
+    cover_url: Option<&str>,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE blogs SET excerpt = $2, cover_url = $3 WHERE id = $1 AND excerpt IS NULL")
+        .bind(id)
+        .bind(excerpt)
+        .bind(cover_url)
+        .execute(pool)
+        .await?;
     Ok(())
 }

@@ -33,7 +33,7 @@ const LEVEL_INFO: u8 = 2;
 ///
 /// **刻意是 process 全域的 static**：tracing subscriber 本來就是 process 全域，而
 /// `DbLogLayer` 在 `AppState` 存在之前就得初始化（tracing 必須先於 DB pool）。
-/// 為了它把一個 `Arc<AtomicU8>` 穿過 `AppStateInner::new` / `Settings::new` /
+/// 為了它把一個 `Arc<AtomicU8>` 穿過 `AppStateInner::new` / `SettingsStore` /
 /// `routes::app` 四層建構子，換不到任何東西。
 ///
 /// 預設 WARN = 設定載入前（啟動那幾百毫秒）與 DB 沒有該列時的行為，與加這個旋鈕

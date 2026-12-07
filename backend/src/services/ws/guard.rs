@@ -20,7 +20,7 @@ pub const MAX_CONNECTIONS_PER_IP: usize = 12;
 
 /// 目前該 IP 已有幾條連線。`connections` 只有幾十筆，線性掃比另外維護一份索引省事。
 pub async fn ip_connection_count(state: &AppState, ip: &str) -> usize {
-    let conns = state.get_connections().lock().await;
+    let conns = state.get_connections().lock().unwrap();
     conns.values().filter(|c| c.real_ip == ip).count()
 }
 

@@ -1,17 +1,16 @@
-use axum::extract::ws::{Message, WebSocket};
+use axum::extract::ws::Message;
 use bb8::Pool as RedisPool;
 use bb8_redis::RedisConnectionManager;
-use futures::{stream::SplitSink, SinkExt};
 use reqwest::Client;
 use serde::Serialize;
 use sqlx::{postgres::PgPoolOptions, Pool, Postgres};
 use std::{
     collections::HashMap,
     net::SocketAddr,
-    sync::{Arc, RwLock},
+    sync::{Arc, Mutex, RwLock},
     time::Duration,
 };
-use tokio::sync::{mpsc, Mutex};
+use tokio::sync::{mpsc, Notify};
 
 use crate::games::registry::GameRegistry;
 use crate::repositories::audit_logs::AuditEntry;
@@ -31,16 +30,12 @@ struct AppStateInner {
     connections: ConnectionMap,
     storage: Storage,
     config: AppConfig,
-    settings: Arc<RwLock<HashMap<String, String>>>,
-    /// enabled_features 設定的 parse 結果（reload 時更新）；None = 全開
-    enabled_features: Arc<RwLock<Option<HashSet<Feature>>>>,
+    /// runtime 設定（app_settings 表 + 由它衍生的 enabled_features / webauthn），見 [`SettingsStore`]
+    settings: SettingsStore,
     torrents: TorrentManager,
     games: GameRegistry,
     /// 稽核紀錄的批次寫入佇列（消費端 = `services::audit_logs::audit_writer`）
     audit_tx: mpsc::Sender<AuditEntry>,
-    /// 由 app_settings 的 webauthn_rp_id / webauthn_rp_origin 建構（reload 時重建）；
-    /// None = 設定缺漏或無效，passkey 端點回錯、密碼登入不受影響
-    webauthn: Arc<RwLock<Option<webauthn_rs::Webauthn>>>,
     /// 上一次讀到的 /proc/stat 累計值，`CollectSystemMetrics` 用來算整個採樣間隔的 CPU 平均。
     /// None = 行程剛起來還沒有基準（第一輪不落地）。
     cpu_times: Arc<RwLock<Option<CpuTimes>>>,
@@ -62,7 +57,10 @@ impl AppStateInner {
         let redis_url = crate::repositories::redis::redis_url_from_env();
         let manager = RedisConnectionManager::new(redis_url)
             .expect("Failed to create Redis connection manager");
+        // connection_timeout 對齊 PG 的 acquire_timeout(3s)。bb8 預設是 30 秒：Redis 卡住時
+        // 每個 `/admin/*`、登入、限流端點都會掛滿 30 秒才回錯，期間佔著 worker。
         let redis_pool = bb8::Pool::builder()
+            .connection_timeout(Duration::from_secs(3))
             .build(manager)
             .await
             .expect("Failed to build Redis connection pool");
@@ -81,24 +79,68 @@ impl AppStateInner {
             connections: Arc::new(Mutex::new(HashMap::new())),
             storage: Storage::from_env(),
             config: AppConfig::from_env(),
-            settings: Arc::new(RwLock::new(HashMap::new())),
-            enabled_features: Arc::new(RwLock::new(None)),
+            settings: SettingsStore::default(),
             torrents: TorrentManager::new().await,
             games: GameRegistry::new(),
             audit_tx,
-            webauthn: Arc::new(RwLock::new(None)),
             cpu_times: Arc::new(RwLock::new(None)),
         };
         (inner, audit_rx)
     }
 }
 
+/// WS 連線表。**std Mutex，鎖不得跨 `.await`**（clippy `await_holding_lock` 守著）：
+/// 送出只是把訊息丟進該連線的 [`WsOutbox`]（同步 `try_send`），所以持鎖期間沒有任何 IO，
+/// `send_to` / `broadcast` 也因此可以是同步函式、不必 spawn。
 pub type ConnectionMap = Arc<Mutex<HashMap<SocketAddr, TrackedConnection>>>;
-pub type WsSender = Arc<Mutex<SplitSink<WebSocket, Message>>>;
+
+/// 每條 WS 連線的送出佇列容量（單位是「批」，見 [`WsOutbox::push`]）。
+///
+/// 正常客戶端的佇列幾乎恆為空（writer task 一收到就寫）；會塞滿的只有「TCP 還活著但不讀」
+/// 的連線 —— 那種連線留著只會讓訊息無限堆積，所以滿了就收線，不擋送出端。
+pub const WS_OUTBOX_CAPACITY: usize = 128;
+
+/// 單條 WS 連線的送出端。訊息丟進 bounded channel，由該連線**唯一**的 writer task
+/// （`services::ws::socket::write_loop`）依序寫出 —— 沒有 sink 鎖、沒有每則訊息一個 spawn。
+///
+/// 前身是 `Arc<Mutex<SplitSink>>` + 每次送出 spawn 一個 task 去搶鎖：對端不讀時 `send().await`
+/// 卡住、鎖永不釋放，排隊的 task 無上限累積，連 ping task 都卡在同一把鎖上、
+/// Pong 逾時判斷永遠跑不到 —— 連線與它佔的遊戲桌位永遠清不掉。
+#[derive(Clone)]
+pub struct WsOutbox {
+    tx: mpsc::Sender<Vec<Message>>,
+    /// 佇列滿時通知 writer task 收線（`Notify` 會保留一個 permit，writer 還沒在等也不會漏）
+    kill: Arc<Notify>,
+}
+
+impl WsOutbox {
+    /// 回傳送出端與 writer task 要持有的接收端 / 收線訊號。
+    pub fn new() -> (Self, mpsc::Receiver<Vec<Message>>, Arc<Notify>) {
+        let (tx, rx) = mpsc::channel(WS_OUTBOX_CAPACITY);
+        let kill = Arc::new(Notify::new());
+        (WsOutbox { tx, kill: kill.clone() }, rx, kill)
+    }
+
+    /// 丟一批訊息進佇列。**一批 = channel 的一格**，writer 整批寫完才取下一批，
+    /// 所以批內順序保證、別的送出也插不進批次中間（遊戲協定依賴這點，見 [`AppState::send_many`]）。
+    ///
+    /// 回傳 false = 沒送進去：佇列已滿（已觸發收線）或連線已在收尾。呼叫端通常不必處理 ——
+    /// 清理一律由 `handle_socket` 走完。
+    pub fn push(&self, batch: Vec<Message>) -> bool {
+        match self.tx.try_send(batch) {
+            Ok(()) => true,
+            Err(mpsc::error::TrySendError::Full(_)) => {
+                self.kill.notify_one();
+                false
+            }
+            Err(mpsc::error::TrySendError::Closed(_)) => false,
+        }
+    }
+}
 
 pub struct TrackedConnection {
     pub connected_at: std::time::SystemTime,
-    pub sender: WsSender,
+    pub sender: WsOutbox,
     pub user_name: Option<String>,
     pub real_ip: String,
     pub user_agent: String,
@@ -115,15 +157,6 @@ pub struct DisplayTrackedConnection {
     pub user_name: Option<String>,
     pub real_ip: String,
     pub user_agent: String,
-}
-
-#[derive(Clone)]
-pub struct Settings {
-    map: Arc<RwLock<HashMap<String, String>>>,
-    /// None = 全開；reload 時由 enabled_features 設定值 parse 而來，檢查是 sync set lookup
-    enabled_features: Arc<RwLock<Option<HashSet<Feature>>>>,
-    /// reload 時由 webauthn_rp_id / webauthn_rp_origin 建構；None = 未設定/無效
-    webauthn: Arc<RwLock<Option<webauthn_rs::Webauthn>>>,
 }
 
 /// 從 settings map 建 Webauthn instance；缺值/無效回 None（只記 log，不擋其他設定重載）
@@ -149,21 +182,34 @@ fn build_webauthn(map: &HashMap<String, String>) -> Option<webauthn_rs::Webauthn
     }
 }
 
-impl Settings {
-    pub fn new(
-        map: Arc<RwLock<HashMap<String, String>>>,
-        enabled_features: Arc<RwLock<Option<HashSet<Feature>>>>,
-        webauthn: Arc<RwLock<Option<webauthn_rs::Webauthn>>>,
-    ) -> Self {
-        Self { map, enabled_features, webauthn }
-    }
+/// 某一刻的 runtime 設定快照：app_settings 原始值 + reload 時一併算好的衍生值。
+struct SettingsSnapshot {
+    map: HashMap<String, String>,
+    /// None = 全開；由 enabled_features 設定值 parse 而來，檢查是 sync set lookup
+    enabled_features: Option<HashSet<Feature>>,
+    /// 由 webauthn_rp_id / webauthn_rp_origin 建構；None = 未設定/無效
+    /// （passkey 端點回錯、密碼登入不受影響）
+    webauthn: Option<webauthn_rs::Webauthn>,
+}
 
+/// runtime 設定的**唯讀快照**（`AppState::get_settings()` 取得）。
+///
+/// 三樣東西（原始 map / enabled_features / webauthn）住在同一個 `Arc` 裡、reload 時整份換掉，
+/// 所以讀到的永遠是同一版本 —— 前身是三把各自 `write()` 的 `RwLock`，設定更新的瞬間
+/// 可能讀到「新 map + 舊 webauthn」這種混合狀態。
+///
+/// 快照不會跟著 reload 變：一個請求 / 一輪 job 從頭到尾看到同一份設定，這正是要的語意。
+/// **不要把它存進長駐結構**，要最新值就每次重新 `get_settings()`。
+#[derive(Clone)]
+pub struct Settings(Arc<SettingsSnapshot>);
+
+impl Settings {
     pub fn get(&self, key: &str) -> Option<String> {
-        self.map.read().unwrap().get(key).cloned()
+        self.0.map.get(key).cloned()
     }
 
     pub fn feature_enabled(&self, feature: Feature) -> bool {
-        match self.enabled_features.read().unwrap().as_ref() {
+        match self.0.enabled_features.as_ref() {
             None => true,
             Some(set) => set.contains(&feature),
         }
@@ -171,7 +217,27 @@ impl Settings {
 
     /// Webauthn instance（Clone 出去用）；None = 設定缺漏或無效
     pub fn webauthn(&self) -> Option<webauthn_rs::Webauthn> {
-        self.webauthn.read().unwrap().clone()
+        self.0.webauthn.clone()
+    }
+}
+
+/// [`Settings`] 快照的存放處。讀 = 讀鎖內 clone 一個 `Arc`；reload = 在鎖外建好新快照、
+/// 進寫鎖只做一次指標替換。鎖從不跨 `.await`。
+pub struct SettingsStore(RwLock<Arc<SettingsSnapshot>>);
+
+impl Default for SettingsStore {
+    fn default() -> Self {
+        SettingsStore(RwLock::new(Arc::new(SettingsSnapshot {
+            map: HashMap::new(),
+            enabled_features: None,
+            webauthn: None,
+        })))
+    }
+}
+
+impl SettingsStore {
+    pub fn current(&self) -> Settings {
+        Settings(self.0.read().unwrap().clone())
     }
 
     pub async fn reload(&self, pool: &Pool<Postgres>) {
@@ -179,7 +245,7 @@ impl Settings {
             Ok(rows) => {
                 let map: HashMap<String, String> =
                     rows.into_iter().map(|s| (s.key, s.value)).collect();
-                let enabled = map
+                let enabled_features = map
                     .get("enabled_features")
                     .and_then(|v| Feature::parse_setting(v));
                 let webauthn = build_webauthn(&map);
@@ -188,9 +254,8 @@ impl Settings {
                 if let Some(level) = map.get("log_db_level") {
                     crate::logging::set_db_level(level);
                 }
-                *self.map.write().unwrap() = map;
-                *self.enabled_features.write().unwrap() = enabled;
-                *self.webauthn.write().unwrap() = webauthn;
+                let snapshot = Arc::new(SettingsSnapshot { map, enabled_features, webauthn });
+                *self.0.write().unwrap() = snapshot;
             }
             Err(e) => {
                 tracing::error!("Failed to reload app_settings: {:?}", e);
@@ -277,58 +342,54 @@ impl AppState {
         self.send_many(addr, vec![msg]);
     }
 
-    /// 依序送多則訊息給同一連線 —— **抵達順序保證與 `msgs` 的順序一致**。
+    /// 依序送多則訊息給同一連線 —— **抵達順序保證與 `msgs` 的順序一致**，且整批之間
+    /// 不會被別的送出插隊。
     ///
-    /// 為什麼需要這個而不是連呼 `send_to`：每次 spawn 出去的 task 各自去搶該連線的
-    /// sender lock，取得順序不保證等於 spawn 順序。遊戲協定依賴順序（阿瓦隆的私有
-    /// `role_assigned` 必須早於公開的階段訊息 —— 前端的 `your_seat` 只從前者取；
-    /// 2 人局的 `move_made` 必須早於 `game_over`），倒序抵達會讓客戶端在還不知道
-    /// 自己是誰的狀態下處理階段更新。
+    /// 遊戲協定依賴順序（阿瓦隆的私有 `role_assigned` 必須早於公開的階段訊息 —— 前端的
+    /// `your_seat` 只從前者取；2 人局的 `move_made` 必須早於 `game_over`），倒序抵達會讓
+    /// 客戶端在還不知道自己是誰的狀態下處理階段更新。
     ///
-    /// 做法：整批只 spawn 一個 task，sender lock **一次取得、送完才放**，
-    /// 順帶擋掉別的 send 插進批次中間。
+    /// 做法：整批是 [`WsOutbox`] channel 裡的**一格**，由該連線唯一的 writer task 整批寫出。
+    /// 送出本身是同步 `try_send`，所以同一個呼叫端連續兩次 `send_to` 也保證先後順序
+    /// （前身每次 spawn 一個 task 去搶 sink 鎖，跨呼叫的順序不保證，才需要把訊息攢成一批）。
     pub fn send_many(&self, addr: SocketAddr, msgs: Vec<String>) {
         if msgs.is_empty() {
             return;
         }
-        let connections = self.0.connections.clone();
-        tokio::spawn(async move {
-            let sender = {
-                let conns = connections.lock().await;
-                conns.get(&addr).map(|c| c.sender.clone())
-            };
-            let Some(sender) = sender else { return };
-            let mut guard = sender.lock().await;
-            for msg in msgs {
-                if let Err(e) = guard.send(Message::Text(msg.into())).await {
-                    // 同 ws.rs 的收訊錯誤：對端關頁/睡眠時送出失敗是常態，清理照常走
-                    tracing::debug!("send_to {} failed: {}", addr, e);
-                    // 連線已壞，同批後續訊息沒有意義；清理交給 handle_socket
-                    break;
-                }
-            }
-        });
+        let Some(outbox) = self.outbox_of(addr) else { return };
+        if !outbox.push(msgs.into_iter().map(|m| Message::Text(m.into())).collect()) {
+            tracing::debug!("send_to {addr} 未送出：佇列已滿或連線收尾中");
+        }
+    }
+
+    /// 取某連線的送出端（clone 出來後立刻放鎖）
+    pub fn outbox_of(&self, addr: SocketAddr) -> Option<WsOutbox> {
+        let conns = self.0.connections.lock().unwrap();
+        conns.get(&addr).map(|c| c.sender.clone())
     }
 
     /// 送出一整批 outbox（遊戲框架的統一出口）。
     ///
-    /// 同一收件人的多則訊息會併成一次有序送出（見 [`AppState::send_many`]），
-    /// 不同收件人之間平行 —— 慢速客戶端不會拖住其他人。
+    /// 同一收件人的多則訊息會併成一批有序送出（見 [`AppState::send_many`]），
+    /// 不同收件人各有自己的佇列與 writer —— 慢速客戶端不會拖住其他人。
     pub fn send_outbox(&self, outbox: Vec<(SocketAddr, String)>) {
         for (addr, msgs) in group_by_addr(outbox) {
             self.send_many(addr, msgs);
         }
     }
+
+    /// 當前 runtime 設定的快照（見 [`Settings`]）
     pub fn get_settings(&self) -> Settings {
-        Settings::new(
-            self.0.settings.clone(),
-            self.0.enabled_features.clone(),
-            self.0.webauthn.clone(),
-        )
+        self.0.settings.current()
+    }
+
+    /// 設定的存放處：只有要 reload 的地方（設定更新 API、啟動）需要它，其餘一律 `get_settings()`
+    pub fn settings_store(&self) -> &SettingsStore {
+        &self.0.settings
     }
 
     pub async fn reload_settings(&self) {
-        self.get_settings().reload(self.get_pool()).await;
+        self.0.settings.reload(self.get_pool()).await;
     }
 
     pub fn broadcast(&self, event: WsEvent, data: serde_json::Value) {
@@ -340,29 +401,21 @@ impl AppState {
         self.broadcast_filtered(crate::structs::ws::envelope(event.as_str(), data), true);
     }
 
-    /// 廣播 — 先複製 sender 清單釋放 map lock，
-    /// 再 per-connection spawn，慢速客戶端不會卡住其他連線
+    /// 廣播 — 先複製送出端清單釋放 map 鎖，再逐一丟進各連線的佇列。
+    /// 每條連線各有 writer task，慢速客戶端不會卡住其他連線；`Message` 內是 `Bytes`，clone 不複製內容。
     fn broadcast_filtered(&self, msg: String, admins_only: bool) {
-        let connections = self.0.connections.clone();
-        tokio::spawn(async move {
-            let senders: Vec<(SocketAddr, WsSender)> = {
-                let conns = connections.lock().await;
-                conns
-                    .iter()
-                    .filter(|(_, c)| !admins_only || c.user_name.is_some())
-                    .map(|(addr, c)| (*addr, c.sender.clone()))
-                    .collect()
-            };
-            for (addr, sender) in senders {
-                let msg = msg.clone();
-                tokio::spawn(async move {
-                    let mut guard = sender.lock().await;
-                    if let Err(e) = guard.send(Message::Text(msg.into())).await {
-                        tracing::debug!("broadcast to {} failed: {}", addr, e);
-                    }
-                });
-            }
-        });
+        let outboxes: Vec<WsOutbox> = {
+            let conns = self.0.connections.lock().unwrap();
+            conns
+                .values()
+                .filter(|c| !admins_only || c.user_name.is_some())
+                .map(|c| c.sender.clone())
+                .collect()
+        };
+        let msg = Message::Text(msg.into());
+        for outbox in outboxes {
+            outbox.push(vec![msg.clone()]);
+        }
     }
 }
 

@@ -141,6 +141,10 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
 
     state.reload_settings().await;
 
+    // 公開列表的摘要 / 封面欄位回填（只處理 excerpt IS NULL 的列，平常是空查詢）
+    let backfill_pool = state.get_pool().clone();
+    tokio::spawn(async move { crate::services::blogs::backfill_summaries(&backfill_pool).await });
+
     crate::services::oauth::OAuthProvider::warn_if_partially_configured(
         state.get_config(),
         &state.get_settings(),

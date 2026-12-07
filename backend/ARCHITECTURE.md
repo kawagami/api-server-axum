@@ -88,19 +88,17 @@ migrations/            # sqlx migration — 伺服器啟動時自動執行
 
 `AppStateInner` 欄位：
 - `pg_pool` — PgPool（最多 20 連線）
-- `redis_pool` — bb8 Redis 連線池
+- `redis_pool` — bb8 Redis 連線池（`connection_timeout` 3 秒，對齊 PG 的 `acquire_timeout`；bb8 預設 30 秒，Redis 卡住時每個 `/admin/*`、登入、限流端點會掛滿 30 秒才回錯 —— 2026-12-07 前正式池就是這樣，只有測試池設了 3 秒）
 - `http_client` — reqwest Client（timeout 30 秒）
-- `connections` — `Arc<Mutex<HashMap<SocketAddr, TrackedConnection>>>` 追蹤 WS 連線；`broadcast()` 直接迭代此 map 推送（無 broadcast channel）
+- `connections` — `Arc<std::sync::Mutex<HashMap<SocketAddr, TrackedConnection>>>` 追蹤 WS 連線；每條連線的送出端是 `WsOutbox`（bounded channel → 該連線唯一的 writer task），`broadcast()` 迭代此 map 逐一丟進佇列（無 broadcast channel）。**std Mutex、鎖不得跨 `.await`**（clippy `await_holding_lock` 守著），見「WebSocket 推送」
 - `audit_tx` — `mpsc::Sender<AuditEntry>` 稽核批次寫入佇列（消費端 `services::audit_logs::audit_writer`，`AppState::new()` 一併回傳 receiver）
 - `storage` — `Storage` enum（目前只有 Local）
 - `config` — `AppConfig`（env 設定，啟動時讀一次；只含 `jwt_secret` + OAuth `client_secret`）
-- `settings` — `Arc<RwLock<HashMap<String, String>>>` runtime 設定，從 `app_settings` table 載入，可熱更新；透過 `Settings` wrapper 型別共享
+- `settings` — `SettingsStore`（`RwLock<Arc<SettingsSnapshot>>`）runtime 設定，從 `app_settings` table 載入，可熱更新。快照內含原始 map + reload 時算好的 `enabled_features`（`Option<HashSet<Feature>>`，None = 全開，見「instance 功能開關」）與 `webauthn`（`Option<Webauthn>`，由 `webauthn_rp_id` / `webauthn_rp_origin` 重建，缺漏/無效 = None）。`get_settings()` 回 `Settings` = 一份**唯讀快照**（clone 一個 `Arc`）；reload 在鎖外建好新快照、寫鎖內只換指標，三樣東西永遠同一版本（2026-12-07 前是三把各自 `write()` 的 `RwLock`，更新瞬間可能讀到混合狀態）
 - `torrents` — `TorrentManager`（librqbit Session + 進行中任務 handle map），見「Torrent 下載」
-- `enabled_features` — `Arc<RwLock<Option<HashSet<Feature>>>>` instance 功能開關（None = 全開），`Settings::reload` 時由 `enabled_features` 設定 parse 出來，見「instance 功能開關」
 - `games` — `GameRegistry`（每遊戲一個 hub，重啟＝全對局丟失），見「對戰遊戲框架」
-- `webauthn` — `Arc<RwLock<Option<webauthn_rs::Webauthn>>>`，由 `webauthn_rp_id` / `webauthn_rp_origin` 兩個設定重建，缺漏/無效 = None
 - `cpu_times` — `Arc<RwLock<Option<CpuTimes>>>` CPU 採樣基準（唯一呼叫端 `CollectSystemMetrics`），見「CPU 採樣」
-（共 13 個欄位）
+（共 11 個欄位）
 
 ## 優雅關閉
 
@@ -163,8 +161,8 @@ sleep 2; kill -TERM <pid>   # 預期約 5.7 秒退出，log 有 WARN 與 "server
 | `torrent_metadata_timeout_seconds` | `torrent` | magnet metadata 解析的**讓位檢查間隔**秒數（預設 180，clamp 30–3600）：到點只在有任務排隊時才放棄本輪 | 即時（下次啟動嘗試） |
 | `log_db_level` | `observability` | `logs` 表落地門檻（`ERROR` / `WARN` / `INFO`，預設 WARN；PATCH 驗值、非法回 422）。**只能在 `RUST_LOG` 這個天花板底下調**，見「應用日誌」 | 即時 |
 
-讀取：`state.get_settings().get("key")`（sync，`std::sync::RwLock`）  
-更新：`PATCH /admin/settings/{key}` body `{ value }`，service 層更新 DB 後自動呼叫 `settings.reload(pool)`
+讀取：`state.get_settings().get("key")`（sync；`get_settings()` 是快照，一個請求 / 一輪 job 從頭到尾看到同一版設定。**不要把 `Settings` 存進長駐結構**，要最新值就重新 `get_settings()`）  
+更新：`PATCH /admin/settings/{key}` body `{ value }`，service 層（吃 `state.settings_store()`）更新 DB 後自動 `store.reload(pool)`
 
 **批次更新**：`PATCH /admin/settings` body `{ values: { key: value, … } }`，全部驗證通過（含跨欄位）才在同一 transaction 寫入、最後 reload 一次。存在的理由是**互相約束的設定組**：逐 key PATCH 的中間狀態必然違反不變式，沒有這支就只能把檢查搬到前端（那等於沒有檢查）。目前唯一的跨欄位規則是 `validate_webauthn_pair`（rp_id 必須是 rp_origin hostname 本身或其上層網域；任一邊為空＝尚未設定完成，不檢查）。權限逐 key 判斷，帶到保留 key 就需要 `platform:update`。
 
@@ -181,7 +179,7 @@ sleep 2; kill -TERM <pid>   # 預期約 5.7 秒退出，log 有 WARN 與 "server
 - **key 權威 = `structs/features.rs` 的 `Feature` enum**（12 個：blog / tools / roster / games / stocks / portfolio / vocab / torrents / gov_tenders / message / food_log / file_transfer）。核心永不受控：admin 基礎、members/oauth、ws 基礎連線、logs/metrics、uploads。
 - 設定值：`all` = 全開（本站預設，未來新功能自動開）；JSON 字串陣列 = 白名單（商家 instance，新功能預設關）。PATCH 嚴格驗證（未知 key / 重複 / `portfolio` 未帶 `stocks` 皆 422）。
 - **平台保留 key**（`services/app_settings.rs` 的 `RESERVED_KEYS`，目前 **4 個**：`enabled_features`、`webauthn_rp_id`、`webauthn_rp_origin`、`new_user_default_roles`——最後一個決定「新建管理員預設掛哪些角色」，那是平台層的權限決策，不該只要 `setting:update` 就能改，否則等於另開一條指派角色的門）：GET `/admin/settings` 無 `platform:read` 者直接濾掉、PATCH 需 `platform:update`（一般 key 仍走 `setting:update`）。商家管理員拿 `setting:*` 管日常設定，碰不到保留 key；前端專頁 `/admin/platform`。新增保留 key = `RESERVED_KEYS` 加一項。
-- 檢查是 sync set lookup：`Settings::reload()` 時 parse 成 `Option<HashSet<Feature>>`（None = 全開），`state.get_settings().feature_enabled(Feature::X)`。熱更新即時生效、不重啟。
+- 檢查是 sync set lookup：`SettingsStore::reload()` 時 parse 成 `Option<HashSet<Feature>>`（None = 全開），`state.get_settings().feature_enabled(Feature::X)`。熱更新即時生效、不重啟。
 - **三個攔截點**：
   1. routes — `routes.rs` 的 `with_feature(state, Feature::X, router)`（與 `with_auth` 對稱），未啟用回 **404**（包在 auth 外層，連 401 都不回、不暴露功能存在）
   2. jobs — `AppJob::feature()`（core 回 None），`scheduler.rs` 每次觸發時檢查
@@ -304,17 +302,44 @@ state.broadcast(WsEvent::StockCompleted, serde_json::json!({ "stock_no": "2330" 
 
 事件型別定義於 `src/structs/ws.rs`（`WsEvent` enum）。新增事件：加 variant + `as_str` match arm，**並同步前端 `types/ws.ts` 的 `WsEventType`**（兩邊一一對應）。**事件名不要在 route 裡手寫字串**——`admin_message` 原本就是那樣繞過 enum，於是前端對照表也跟著漏掉它與 4 個 torrent 事件（2026-08-07 收齊）。
 
+### 送出路徑：每條連線一個佇列 + 一個 writer task（2026-12-07）
+
+每條連線的送出端是 `state.rs::WsOutbox`：bounded `mpsc`（容量 `WS_OUTBOX_CAPACITY` = 128 **批**）+ 收線用的 `Notify`。
+寫出由 `services/ws/socket.rs::write_loop` 獨占（它是唯一持有 `SplitSink` 的人），`send_to` / `send_many` /
+`broadcast` 都只是同步 `try_send`，**不 spawn、不碰 sink、不必 await**。
+
+| 情況 | 處理 | 結束原因（摘要的 `reason`） |
+|------|------|------|
+| 佇列滿（對端不讀、寫出跟不上） | `push` 回 false 並 `notify` writer，writer 立刻收線（**寫出途中也聽得到**，不必等逾時） | `backpressure`（WARN） |
+| 單批寫出超過 `SEND_TIMEOUT`（10 秒） | writer 收線 | `send_timeout`（WARN） |
+| 寫出錯誤（關頁、TCP reset） | writer 收線 | `send_error`（debug，常態） |
+
+writer 結束 = `handle_socket` 的 `select!` 收到 → abort 其餘 task → `cleanup_connection`（含遊戲桌位）。
+
+**前身的問題**（2026-12-07 前）：sender 是 `Arc<tokio::Mutex<SplitSink>>`，每次送出 spawn 一個 task 去搶鎖。
+對端 TCP 活著但不讀時 `send().await` 卡住、鎖永不釋放 → 排隊的 task 無上限累積（每個抓著一份訊息）；
+ping task 也卡在同一把鎖上、迴圈跑不到下一輪，**Pong 逾時判斷永遠不執行** → 連線與桌位永遠清不掉。
+`/ws` 是匿名公開端點，一個 IP 能開 12 條，這是實際可用的記憶體耗盡面。
+
+**本機實測**（2026-12-07，原生 socket 客戶端、`SO_RCVBUF` 4K、握手後完全不讀，admin 對它狂送）：
+4 則 1MB + 200 則小訊息 → 第 130 則佇列滿、**0.6 秒**收線（`backpressure`），之後的送出回 404；
+8 則 1MB → **10.3 秒**收線（`send_timeout`）。兩種情況下同時在線的正常客戶端收訊不受影響；Ping 照常 30 秒一發。
+
 ### 送出順序：同一連線的多則訊息必須走 `send_many` / `send_outbox`
 
 `state.rs` 的送出 API 有三個，差別**只在順序保證**：
 
 | API | 用途 | 順序 |
 |-----|------|------|
-| `send_to(addr, msg)` | 單則點對點 | 不適用 |
-| `send_many(addr, msgs)` | 同一連線多則 | **保證按 `msgs` 順序抵達** |
-| `send_outbox(outbox)` | 一整批（遊戲框架的 `flush` 走這個） | 同收件人保證順序，不同收件人平行 |
+| `send_to(addr, msg)` | 單則點對點 | 同一呼叫端連續呼叫也保證先後（同步 `try_send`，channel FIFO） |
+| `send_many(addr, msgs)` | 同一連線多則 | **保證按 `msgs` 順序抵達，且整批不被別的送出插隊** |
+| `send_outbox(outbox)` | 一整批（遊戲框架的 `flush` 走這個） | 同收件人保證順序，不同收件人各自的佇列 |
 
-⚠️ **不要為了「簡單」把一批訊息拆成逐則 `send_to`**（2026-08-06 修掉的就是這個）：每次 spawn 出去的 task 各自搶該連線的 sender lock，取得順序不保證等於 spawn 順序。壞掉的是依賴順序的協定 —— 阿瓦隆開局同一批裡有私有 `role_assigned` 與公開階段訊息，而**前端的 `your_seat` 只從前者取**，倒序抵達就會在還不知道自己是誰的狀態下處理階段更新；2 人局的 `move_made` 與 `game_over` 同理。`send_many` 的做法是整批只 spawn 一個 task、sender lock 一次取得送完才放（順帶擋掉別人插進批次中間），spawn 數也從 O(訊息) 降成 O(連線)。
+**一批 = channel 的一格**，writer 整批寫完（`feed` 全部再 `flush` 一次）才取下一批，所以批內順序與「不被插隊」都由結構保證。
+依賴順序的協定：阿瓦隆開局同一批裡有私有 `role_assigned` 與公開階段訊息，而**前端的 `your_seat` 只從前者取**，
+倒序抵達就會在還不知道自己是誰的狀態下處理階段更新；2 人局的 `move_made` 與 `game_over` 同理。
+（2026-08-06 前每則 spawn 一個 task 各自搶 sink 鎖，跨呼叫順序不保證，才有了 `send_many`；
+2026-12-07 改成佇列後跨呼叫順序也保證了，但「多則要原子送出」仍走 `send_many`。）
 
 分組邏輯抽成純函式 `state.rs::group_by_addr`（附 3 個順序測試）—— 那是這件事唯一可單測的部分。
 
@@ -322,7 +347,7 @@ state.broadcast(WsEvent::StockCompleted, serde_json::json!({ "stock_no": "2330" 
 
 後端每 `PING_INTERVAL_SECONDS`(30) 發一次 Ping，`recv` 迴圈記下最後收到 Pong 的時間；連續 `PONG_TIMEOUT_SECONDS`(75) 沒有 Pong 就結束 ping task → `select!` 收到 → abort recv → `cleanup_connection`（含各遊戲斷線處理）。實測：完成握手後完全不回應的 client 在 **90 秒**被判死並清掉（第三次 tick）。
 
-**連線結束留一行 INFO 摘要**（2026-09-07，`handle_socket` 尾端）：`reason` / `duration_secs` / `messages`（只算 Text/Binary，控制帧不計），識別欄位在 span 上。`reason` 的值：`client_close`（收到 Close 帧）/ `stream_end`（TCP 直接斷、連 Close 都沒送）/ `recv_error` / `flood` / `pong_timeout` / `ping_failed` / `recv_task_error`｜`ping_task_error`（task panic 或被 abort）。
+**連線結束留一行 INFO 摘要**（2026-09-07，`handle_socket` 尾端）：`reason` / `duration_secs` / `messages`（只算 Text/Binary，控制帧不計），識別欄位在 span 上。`reason` 的值：`client_close`（收到 Close 帧）/ `stream_end`（TCP 直接斷、連 Close 都沒送）/ `recv_error` / `flood` / `pong_timeout` / `backpressure` / `send_timeout` / `send_error`（寫出端，見「送出路徑」）/ `recv_task_error`｜`ping_task_error`｜`write_task_error`（task panic）。（`ping_failed` 已隨 2026-12-07 送出路徑改寫移除：Ping 走同一個佇列，送不進去由 writer 結束來觸發清理。）
 
 - **為什麼是 INFO 不是 debug**：生產的 `RUST_LOG` 天花板是 `info`，WS 這邊原本清一色 `debug!`，於是在生產**根本不存在**（EnvFilter 就擋掉，stdout 與 `logs` 表兩邊都沒有）——「一群人同時掉線」事後完全無跡可循。量級是每條連線一行；要落 `logs` 表仍需把 `log_db_level` 調到 INFO，但 stdout 一定有。
 - **逐則收訊/送出失敗維持 debug 不變**（理由見上面的分級判準，那是關分頁的常態）。摘要不是取代它們，是補上「這條連線整體怎麼收場」。
@@ -490,11 +515,15 @@ Permission string 格式為 `"resource:action"`（如 `"role:read"`）。
 
 - 快取內容 = `structs::auth::CachedIdentity`，key `user:identity:{id}`（前身 `user:permissions:{id}`），
   TTL `IDENTITY_TTL_SECS` 1 小時。
-- **唯一載入點是 `services::auth::load_identity`**：命中＝零 DB；miss 才查 DB，兩支查詢
+- **Redis→DB fallback 只有一份**（`services/auth.rs` 私有的 `identity_or_load`）：命中＝零 DB；miss 才查 DB，兩支查詢
   （identity + permissions）以 `try_join!` 併發，回寫失敗只記 WARN 不擋請求。
-  回 `None` = 帳號已刪（token/session 未過期）→ 視為未授權。
-- 呼叫端兩個：middleware 與 `services::torrents::resolve_download_file`（簽名連結即時重查
-  發行者權限）。**收斂前兩邊各有一份逐字相同的 Redis→DB fallback。**
+  回 `None` = 帳號已刪（token/session 未過期）→ 視為未授權。入口兩個：
+  - `authenticate_admin`（middleware，每個 `/admin/*` 請求）：session 存在性與身分快取以
+    `repositories/redis.rs::get_login_and_identity` **一條連線、一個 pipeline round-trip** 取齊，session 不在 → 401。
+    2026-12-07 前是 `verify_admin_token`（EXISTS）→ `load_identity`（GET）各借一次連線各一趟。
+    JWT 本身由 `middleware/auth.rs::decode_admin_id` 驗（純 CPU）。
+  - `load_identity`：`services::torrents::resolve_download_file`（簽名連結即時重查發行者權限）與登入預熱。
+  **收斂前 middleware 與 torrents 各有一份逐字相同的 Redis→DB fallback。**
 - 登入（`complete_admin_login`）先 `invalidate` 再 `load_identity` 預熱：登入是「重新確認
   這個人是誰」的時點，不該沿用上一輪快取；載入順帶寫回，登入後第一個請求就不查 DB。
 - ⚠️ **`name` 能被快取的前提是 `users.name` 不可變**（全 repo 只有 password 有 `UPDATE users`）。
@@ -589,7 +618,9 @@ pub async fn run(state: AppState) {
 
 **模糊預覽（blur-up，2026-09-30）**：`images` 表有 `width` / `height` / `blur_data_url`（migration `20260930000000_images_placeholder`，皆可 NULL）:
 - `process_image` 在 decode 後順手產生（`make_placeholder`）：原圖寬高 + 長邊 16px 的 WebP（q50）轉 `data:image/webp;base64,...`，實測 2000×1333 的照片 ≈ 160 bytes。GIF 取第一幀。小圖編碼失敗不擋上傳（`blur_data_url` = NULL）
-- `GET /blogs` 列表項（`PublicBlogListItem`）帶 `cover: { url, width, height, blur_data_url } | null`（2026-12-01 起，給前台卡片縮圖）：每篇取內文**第一張圖**（`first_image_url`，與 `extract_image_urls` 共用 `md_image_re()`），整頁一次 `get_placeholders_by_urls` 批次查，**查得到才給**。只給站內上傳圖是刻意的：前端用 next/image，網域白名單只有站內媒體網域，外部圖給了會被擋成 400
+- `GET /blogs` 列表項（`PublicBlogListItem`）帶 `cover: { url, width, height, blur_data_url } | null`（2026-12-01 起，給前台卡片縮圖）：每篇取內文**第一張圖**（`first_image_url`，與 `extract_image_urls` 共用 `md_image_re()`），整頁一次 `get_placeholders_by_urls` 批次查，**查得到才給**。
+  **摘要（`excerpt`）與封面 URL（`cover_url`）是 `blogs` 表的欄位，存檔時算好**（2026-12-07，migration `20261207000000`）：`services/blogs.rs::list_summary` 是唯一算法，`upsert_blog_inner` 與啟動回填共用。列表查詢因此不撈 markdown（`PublicBlogRow`），也不再每次請求對每篇跑 7 輪 regex；版位 / 模糊預覽仍在讀取時查 images 表（圖片狀態會變）。
+  `excerpt IS NULL` = 尚未算過，**啟動時 `backfill_summaries` 補算**（`routes.rs` spawn，平常是空查詢；回填前列表摘要為空字串）。⚠️ **改了摘要演算法、或用 SQL 直接改寫 `blogs.markdown`（像 `media_domain_backfill` 那樣換網域）時，要另寫一支 migration 把 `excerpt` 設回 NULL**，否則列表顯示舊值 —— 存檔路徑之外沒有任何東西會重算它。只給站內上傳圖是刻意的：前端用 next/image，網域白名單只有站內媒體網域，外部圖給了會被擋成 400
 - `GET /blogs/{id}` 回 `BlogDetail` = `DbBlog` 攤平 + `images: { markdown 圖片 URL → { width, height, blur_data_url } }`（`extract_image_urls` 抓 URL，`url = ANY` 比對，只收 `width IS NOT NULL` 的列；外部圖不在其中）。前端 `components/blogs/markdown-image.tsx` 據此給 next/image 真實寬高 + `placeholder="blur"`
 - **舊圖回填**：一次性。`services/images.rs::backfill_placeholders`（啟動時 spawn，`Storage::read` 讀回原檔 decode）於 2026-09-30 部署跑完，production log 無任何失敗 WARN，隨即移除（程式在 commit `1c54ee8`）。之後 `images` 只有上傳一個入口、一定寫入寬高，不會再有 `width IS NULL` 的列；**唯一例外是還原 2026-09-30 前的 DB 備份**，屆時從該 commit 撈回來跑一次。欄位仍保留 nullable：小圖編碼失敗時 `blur_data_url` 為 NULL
 
@@ -683,7 +714,7 @@ Docker build 是 `rust:bookworm`（glibc 動態連結）→ `gcr.io/distroless/c
 
 2026-08-08 用生產實測資料重訂（當時 14 天內 89 筆 WARN+，其中 **76% 是兩條噪音**）：
 
-- **WS 收訊/送出失敗記 debug 不記 warn**（`services/ws/socket.rs`、`state.rs` 的 `send_many`/`broadcast`）：40 筆全是 `Connection reset without closing handshake` —— 關分頁、手機睡眠、NAT 逾時都會產生，是公開網站的常態，而且斷線後清理照常走完，沒有任何要人介入的事。
+- **WS 收訊/送出失敗記 debug 不記 warn**（`services/ws/socket.rs` 的 recv 迴圈與 `write_loop` 的 `send_error`）：40 筆全是 `Connection reset without closing handshake` —— 關分頁、手機睡眠、NAT 逾時都會產生，是公開網站的常態，而且斷線後清理照常走完，沒有任何要人介入的事。
 - **`AuthError` 分兩級**（`errors.rs::is_routine_auth`）：`MissingToken` / `TokenExpired` / `InvalidToken` / `InvalidHeader` / `Unauthorized` → debug（前端 token 只有 1 小時、`kawa-logs` CLI 也是 401 才續期，這是客戶端常態）；`Forbidden` / `ForbiddenAction` / `InvalidCredentials` / `WebauthnFailed` / `UserNotFound` → warn（帶著身分卻被擋下，每一筆都值得看，且能用 `request_id` 對回 `admin_audit_logs` 查是誰）。
 - **`RequestError` 同樣分兩級**（`errors.rs::is_routine_request`，2026-08-09）：`UnprocessableContent` / `Conflict` / `InsufficientStorage` / `MultipartError` / `InvalidContent` / `Rejection` → **warn**；`NotFound`、`TooManyRequests` 與 `PathRejection` 留 debug。在那之前整個 `RequestError` 都是 debug，而落地門檻是 WARN，於是**所有 4xx 在 `logs` 表零紀錄** —— 使用者回報最多的「按了沒反應 / 存不進去」正是 422 與 409。
   - `NotFound` 的理由同 `TokenExpired`：爬蟲掃站與 `with_feature` 關閉功能都走這條。
@@ -886,7 +917,7 @@ Method：GET、POST、PUT、DELETE、PATCH。Header：Authorization、Content-Ty
 - ~~5 個逐字同形的 `XxxPaginatedResponse`~~（2026-08-03 全數收斂進 `structs/pagination.rs` 的 `Paginated<T>`，`BlogsResponse` 一併降形狀）；~~`StatusFilter` 定義兩次~~（2026-08-09 收進 `structs/pagination.rs`）；~~`NotifyPrefRequest`/`Response` 各一份~~（曾收進 `structs/notify.rs`；該檔已隨 2026-09-11 移除記帳／發票／樂透一併刪除）。
 - ~~count/list 的 WHERE 條件逐字重寫兩份~~（2026-08-03 全數抽成共用 const）。**原本記的「8 對」是把所有 count+list 配對都算進去，實際有條件重複的只有 5 處**：`gov_tenders`（`LIST_FILTER`，3 個含 ILIKE 的條件）、`torrents`（`LIST_FILTER`，同一函式內兩查詢）、`blogs` 公開列表（`PUBLIC_FILTER`）、`blogs` 後台列表（`OWNER_FILTER`）、`stocks/changes`（QueryBuilder 改成迴圈套用兩個 builder）。另 3 對的 count 根本沒 WHERE（`messages`、`blog_comments::count_all`）或只有單一等值條件（`blog_comments::count_by_blog`，抽 const 反而更難讀，**刻意留著**）。抽出時已逐一比對兩邊條件，**確認原本全部等價、沒有既存的 total/data 不一致**。
 - ~~`games/common/room.rs` 缺 `broadcast_to_room`、N 人房 `err1` 三份、2 人框架 inline error flush 11 處、avalon/farm `handle_disconnect` 純轉發、`start_game` 骨架逐行對應~~（2026-09-25 收斂：`room.rs` 新增 `broadcast_to_room`（吃掉 avalon 6 + farm 1 + `push_room_update` 1 處迴圈）與 `start_game(hub, state, who, setup, on_started)`（avalon 只剩 `announce_start` 推 `role_assigned` → `phase_changed`，farm 直接傳 `broadcast_state`）；兩支轉發廢函式刪掉，`registry.rs` 直呼 `room::handle_disconnect`；`common/service.rs` 補私有 `err1::<E>`，11 處 inline 全換掉（`send_to` 與單則 `flush` 同樣走 `send_many`，行為不變）。實際淨減只有約 10 行 —— **原估的 150–170 行高估了**：avalon/farm 的對局動作各自不同，同構的只有開局骨架與廣播迴圈）。**刻意留著的**：avalon / farm 私有的 `msg` / `err1` 是一行委派 `room::msg::<K>` / `room::err1::<K>` 的 turbofish 縮寫，不是重複邏輯；2 人框架的 `illegal_move` 兩處 inline（型別不是 `error`）。~~`flush` 逐字重複兩份~~（2026-08-06 兩邊都改成委派 `AppState::send_outbox`，剩一行）。
-- ~~Redis `user:login:{}` 的 format 字串散在 4 個檔案~~（2026-08-06 收斂：`repositories/redis.rs` 的 `login_key` 私有 + `set_user_login` / `user_login_exists` / `del_user_login` 三件套，format 字串只剩一處；附 2 個真實 Redis 測試守著 set→exists→del 與 TTL 存在）。
+- ~~Redis `user:login:{}` 的 format 字串散在 4 個檔案~~（2026-08-06 收斂：`repositories/redis.rs` 的 `login_key` 私有 + `set_user_login` / `user_login_exists` / `del_user_login` 三件套，format 字串只剩一處；附 2 個真實 Redis 測試守著 set→exists→del 與 TTL 存在）。2026-12-07 `user_login_exists` 併進 `get_login_and_identity`（pipeline，見「身分快取」），測試改走它並補一個「兩個值各自對應自己的 key」的測試。
 - ~~`repositories/redis.rs` 5 個 TTL 全是裸數字~~（2026-08-06 全部命名：`LOGIN_TTL_SECS` / `IDENTITY_TTL_SECS`（當時叫 `PERMISSIONS_TTL_SECS`，2026-08-09 併成身分快取時改名）/ `OAUTH_STATE_TTL_SECS` / `MEMBER_REFRESH_TTL_SECS` / `WS_TICKET_TTL_SECS`；名字沒暗示會設 TTL 的 `redis_set()` / `redis_check_key_exists()` 一併刪掉）。
 - ~~`services/portfolio/pricing.rs` 兩個 ~80 行的快取管線（Redis→DB→上游→寫回）骨架同構~~（2026-11-14 查證：**流程本身不該合併**。`fetch_closing_month` 是「Redis → DB（只查過去月份）→ 上游單發 → 寫 DB → 寫 Redis」，`fetch_ex_events` 後來改成「Redis → DB 涵蓋進度 → 上游**分段迴圈**＋逐段寫 checked → 結果一律從 DB 讀 → 完整才寫 Redis」，兩者的停止條件、預算位置、寫回時機都不同，硬抽泛型只會換來一堆 closure。真正重複的是 Redis 那段手寫的 tuple 編解碼，已收成 `cache_get_json` / `cache_set_json`，`DayClose` / `ExEvent` 改 derive serde。快取格式從 tuple 陣列變成物件，但 serde derive 的 struct 也吃陣列形式，**存量 key 不必換版本**，代價是那兩個 struct 的欄位順序不能改，有測試 `cache_codec_round_trips` 守著）；~~`normalize_optional` 兩份~~（2026-08-09 收進 `utils/text.rs`，附 3 測）；~~`unprocessable` 3 份~~（收進 `errors.rs`，簽名統一成 `impl Into<String>`）；~~權限載入的 Redis→DB fallback 兩份~~（收成 `services::auth::load_identity`，見「身分快取」）。
 - ~~`services/stocks.rs` 手刻民國年解析、西元→民國散在 `jobs/fetch_buyback_periods.rs`、`1911` 散在 3 個檔案~~（2026-11-14：`parse_stock_day_avg_response` 改用 `parse_roc_date`；`utils/date.rs` 補 `to_roc_compact()`（`parse_roc_compact_date` 的反向，附來回測試），`1911` 收成同檔私有常數 `ROC_YEAR_OFFSET`，全 repo 只剩那一處）。
@@ -921,13 +952,15 @@ Method：GET、POST、PUT、DELETE、PATCH。Header：Authorization、Content-Ty
 - `farm/hub.rs` 設 `SEAT_IN_ROOM_UPDATE = true`、avalon 吃預設 `false`，但註解說的成因（`common/room.rs` 的座位重編號）**兩個遊戲都有**。實際理由是 farm 要判 `myTurn`（`current_player == mySeat`）且沒有私有訊息可夾帶，avalon 的 seat 從私有 `role_assigned` 拿 —— ~~註解該改成這個理由~~（2026-09-07 commit `235d764` 已改，`farm/hub.rs` 現在寫的就是這個理由，並註明重編號解釋不了差異）。（前端 avalon 的 `iAmHost` 用本地 flag 是**正確的**，因為 host 離開＝解散房間，重整後沒有房可以回。）
 - ~~`jobs/fetch_historical_closing_prices.rs` 不分辨錯誤種類，查無資料的那筆每分鐘被重撿、卡住整條補價佇列~~（2026-10-21 修：`services/stocks.rs::get_stock_day_avg_or_none` 把 TWSE 明確回「查無資料」獨立成 `Ok(None)`，job 據此寫 `stock_buyback_periods.start_price_unavailable_at`（migration `20261021000000`）、記一筆 WARN，`get_buybacks_missing_start_price` 排除有標記的列；`ON CONFLICT` 只更新 `end_date`，每日同步不會清掉它）。⚠️ **不能拿 `InvalidContent` 當「查無資料」**：它還包含狀態碼錯誤與 decode 失敗（被擋時回 HTML），那些可能是暫時的，照舊 ERROR、下一分鐘重試。**仍會卡的殘餘情況**：抓到資料但起始日 +3 天內沒有收盤價（例如起始日落在月底連假，價格在下個月，而 job 只抓起始日那個月），目前沒遇過。
 - ~~`services/vocab/answer.rs` 的 `member_id.expect("review mode requires member")`~~（2026-11-14 改成 `ok_or(AuthError::Unauthorized)?`：`run` 是從 Redis 反序列化來的外部狀態，不能當不變式 panic；壞狀態的 run 在回 401 前已刪除）。
-- `state.rs` 三次 `write()` 不是原子的，設定更新瞬間可能讀到混合狀態（影響輕微，設定更新極罕見）。~~`AppStateInner` 13 個欄位宣告 `pub`~~（2026-09-24 struct 與欄位全改私有；`AppState` 的 tuple 欄位本來就私有，所以封裝其實一直由編譯器守著，這次只是拿掉誤導的 `pub`）。
+- ~~`state.rs` 三次 `write()` 不是原子的，設定更新瞬間可能讀到混合狀態~~（2026-12-07 改成單一 `RwLock<Arc<SettingsSnapshot>>`，見「狀態管理」）。~~`AppStateInner` 13 個欄位宣告 `pub`~~（2026-09-24 struct 與欄位全改私有；`AppState` 的 tuple 欄位本來就私有，所以封裝其實一直由編譯器守著，這次只是拿掉誤導的 `pub`）。
 - ~~job panic 不致命但**無痕**~~（已修：`scheduler.rs` 把 `job.run` 包在自己的 `tokio::spawn` 裡再 `await`，`e.is_panic()` 時把 payload 取出記 `error!` —— tokio-cron-scheduler 自己不 join handle，不包這層的話 panic 就只剩 runtime 預設 hook 印的那行 stderr，不進 tracing，而生產 image 無 shell。防重疊的 `running` guard 是 `MutexGuard`，unwind 時正常 drop，**不會卡死後續 tick**。）
 - `migrations/20260713000000_logs_retention.up.sql` 的註解寫「清理 job 見 `jobs/cleanup_logs.rs`」，該檔早已改名 `cleanup_observability.rs`。**不能改** —— sqlx 會驗已套用 migration 的 checksum，改了下次啟動直接失敗。已套用的 migration 內容（含註解）一律不可動。
-- `20260728000000_media_domain_backfill` 的 down 是**刻意 no-op**（註解說明反向替換會連新圖一起改壞），是 43 個 migration 中唯一一個 —— `sqlx migrate revert` 跑它會「成功」但什麼都沒回退。**此 migration 不可 revert，要回退請從備份還原。**
-- migration 命名有兩套：41 個是手寫整點時間戳（`HHMMSS` = `000000`/`100000`…），但 `20260710155453_vocab_seed_ja_pilot` 與 `20260710162925_vocab_seed_ja_n5n4` 是 `sqlx migrate add` 生成的真實秒級時間戳。功能無害（排序仍正確），但下一位開發者不知道該用哪種。
+- `20260728000000_media_domain_backfill` 的 down 是**刻意 no-op**（註解說明反向替換會連新圖一起改壞），是 44 個 migration 中唯一一個 —— `sqlx migrate revert` 跑它會「成功」但什麼都沒回退。**此 migration 不可 revert，要回退請從備份還原。**
+- migration 命名有兩套：42 個是手寫整點時間戳（`HHMMSS` = `000000`/`100000`…），但 `20260710155453_vocab_seed_ja_pilot` 與 `20260710162925_vocab_seed_ja_n5n4` 是 `sqlx migrate add` 生成的真實秒級時間戳。功能無害（排序仍正確），但下一位開發者不知道該用哪種。
+
+- ~~限流與到訪統計的 Lua 腳本每次請求 `Script::new`（重算 SHA1）~~（2026-12-07 改 `static LazyLock<Script>`：`middleware/rate_limit.rs::INCR_WITH_TTL`、`repositories/visitors.rs::PFADD_WITH_TTL`）。
 
 **已查證「不是問題」，別再動**
-- `AppStateInner` 封裝零違反；sync `RwLock` 跨 `.await` 零違反（三個 getter 都在同一 expression 內取完釋放，`get_settings()` 只 clone Arc）；Redis TTL 遺漏零筆（`cache_set` 把 `ttl_secs` 設成必填參數，型別層就不可能忘）；handler 內零 inline SQL；11 個 job 的四層註冊全對；7 個遊戲的 engine 測試數與本檔聲稱**完全相符**（2026-08-17 複驗，2026-09-11 重數仍是 76，2026-10-15 farm +1 後為 77，2026-12-07 farm 結算明細 +1 後為 78）；43 個 migration up/down 100% 成對（2026-11-20 重數）；vocab 多語言 language 零遺漏。
+- `AppStateInner` 封裝零違反；sync `RwLock` 跨 `.await` 零違反（`get_settings()` 只在讀鎖內 clone 一個 Arc；2026-12-07 起 `connections` 也是 std Mutex，同樣不跨 await，clippy `await_holding_lock` 守著）；Redis TTL 遺漏零筆（`cache_set` 把 `ttl_secs` 設成必填參數，型別層就不可能忘）；handler 內零 inline SQL；11 個 job 的四層註冊全對；7 個遊戲的 engine 測試數與本檔聲稱**完全相符**（2026-08-17 複驗，2026-09-11 重數仍是 76，2026-10-15 farm +1 後為 77，2026-12-07 farm 結算明細 +1 後為 78）；44 個 migration up/down 100% 成對（2026-12-07 重數）；vocab 多語言 language 零遺漏。
 - **`#[serde(flatten)] PageQuery` 行不通**，別再嘗試（詳見 `structs/pagination.rs` 的註解）。
 - **直接依賴沒有「完全沒用到」的了**（2026-08-19 逐一掃過 41 個）：當時只揪出 `tokio-util`（src 零引用）、`futures-util`（與 `futures` 重複）、`reqwest` 的 `multipart` feature（multipart 只發生在 axum 收上傳那側），已於 commit `f205d7f` 砍掉；`scraper` 改 regex（`83d66fa`）。其餘全部有實際 `use`。（當時唯一「src 零引用但必留」的 `openssl`，已隨 2026-11-27 webauthn-rs 0.6 不再依賴 OpenSSL 而刪除，見上面「依賴約束」。）⚠️ **刪 manifest 條目不等於少編一個 crate**：`tokio-util` / `futures-util` 被 redis / librqbit / axum / bb8 各自拉，那次三項合計 crate 數 **0 減少**（純 manifest 噪音）；真正減量要看「獨占 crate 數」（`scraper` -28、`tokio-cron-scheduler` -10）。

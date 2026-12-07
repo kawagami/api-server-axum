@@ -105,6 +105,42 @@ pub fn make_excerpt(markdown: &str, title: &str) -> String {
     format!("{}…", cut.trim_end())
 }
 
+/// 公開列表用的衍生值 (excerpt, cover_url)：存檔與回填共用這一支，兩邊算法不會分岔。
+fn list_summary(markdown: &str, tocs: &[String]) -> (String, Option<String>) {
+    (
+        make_excerpt(markdown, tocs.first().map_or("", String::as_str)),
+        first_image_url(markdown),
+    )
+}
+
+/// 回填尚未算過摘要的文章（`excerpt IS NULL`）。啟動時跑一次（`routes.rs`），
+/// 既有文章靠它補上 migration `20261207000000` 新增的兩欄；改摘要演算法時寫一支
+/// migration 把 excerpt 設回 NULL，下次啟動就會整批重算。
+///
+/// best-effort：失敗只記 WARN —— 沒回填的文章在列表上只是摘要空白，下次啟動再補。
+pub async fn backfill_summaries(pool: &Pool<Postgres>) {
+    let rows = match blogs_repo::list_missing_summary(pool).await {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::warn!("blog 摘要回填：讀取失敗 {e:?}");
+            return;
+        }
+    };
+    if rows.is_empty() {
+        return;
+    }
+    let total = rows.len();
+    let mut failed = 0usize;
+    for (id, markdown, tocs) in rows {
+        let (excerpt, cover_url) = list_summary(&markdown, &tocs);
+        if let Err(e) = blogs_repo::set_summary_if_missing(pool, id, &excerpt, cover_url.as_deref()).await {
+            failed += 1;
+            tracing::warn!("blog 摘要回填失敗 id={id}: {e:?}");
+        }
+    }
+    tracing::info!("blog 摘要回填完成：{} 篇（失敗 {failed}）", total);
+}
+
 /// 從 markdown 抽出各級標題文字（`tocs` 欄位、`tocs[0]` 即文章標題）。
 ///
 /// 這件事原本是**前端**做的：編輯器 `blog-component.tsx` 自己 parse 一份 `tocs` 隨
@@ -179,9 +215,14 @@ pub async fn get_blogs(
         blogs_repo::count_blogs(pool, tag_ref, author_ref, q_ref),
         blogs_repo::get_blogs_with_pagination(pool, per_page, offset, tag_ref, author_ref, q_ref, ascending),
     )?;
-    // 縮圖：每篇取第一張圖，整頁一次查 images 表；查不到（外部圖、舊資料沒寬高）就不給
-    let firsts: Vec<Option<String>> = data.iter().map(|b| first_image_url(&b.markdown)).collect();
-    let urls: Vec<String> = firsts.iter().flatten().cloned().collect::<HashSet<_>>().into_iter().collect();
+    // 縮圖：封面 URL 存檔時已算好（`cover_url`），整頁一次查 images 表拿版位與模糊預覽；
+    // 查不到（外部圖、舊資料沒寬高）就不給
+    let urls: Vec<String> = data
+        .iter()
+        .filter_map(|b| b.cover_url.clone())
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
     let placeholders: HashMap<String, _> = if urls.is_empty() {
         HashMap::new()
     } else {
@@ -193,10 +234,9 @@ pub async fn get_blogs(
     };
     let data = data
         .into_iter()
-        .zip(firsts)
-        .map(|(b, first)| PublicBlogListItem {
-            excerpt: make_excerpt(&b.markdown, b.tocs.first().map_or("", String::as_str)),
-            cover: first.and_then(|url| {
+        .map(|b| PublicBlogListItem {
+            excerpt: b.excerpt.unwrap_or_default(),
+            cover: b.cover_url.and_then(|url| {
                 let placeholder = placeholders.get(&url)?.clone();
                 Some(BlogCover { url, placeholder })
             }),
@@ -329,8 +369,10 @@ async fn upsert_blog_inner(pool: &Pool<Postgres>, id: Uuid, blog: PutBlog, autho
 
     let tags = normalize_tags(blog.tags);
 
+    let summary = list_summary(&blog.markdown, &tocs);
+
     let mut tx = pool.begin().await?;
-    blogs_repo::upsert_blog_in_tx(&mut tx, id, blog.markdown, tocs, tags, author_id).await?;
+    blogs_repo::upsert_blog_in_tx(&mut tx, id, blog.markdown, tocs, tags, summary, author_id).await?;
     if !new_urls.is_empty() {
         images_repo::mark_images_active_by_urls_in_tx(&mut tx, &new_urls).await?;
     }

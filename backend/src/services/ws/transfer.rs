@@ -21,7 +21,7 @@ use std::net::SocketAddr;
 /// 加上檔案清單（檔名 + 大小）留足餘裕；超過的多半不是正常客戶端。
 const MAX_RELAY_BYTES: usize = 64 * 1024;
 
-/// 轉發時要驗證的連線最小視圖（純函式測試用，不必造出 `WsSender`）
+/// 轉發時要驗證的連線最小視圖（純函式測試用，不必造出 `TrackedConnection`）
 #[derive(Clone, Copy)]
 struct Member<'a> {
     user_name: Option<&'a str>,
@@ -71,7 +71,7 @@ pub(super) async fn dispatch_transfer(state: &AppState, who: SocketAddr, value: 
 
 async fn set_ready(state: &AppState, who: SocketAddr, ready: bool) {
     let user_name = {
-        let mut conns = state.get_connections().lock().await;
+        let mut conns = state.get_connections().lock().unwrap();
         let Some(conn) = conns.get_mut(&who) else { return };
         let Some(name) = conn.user_name.clone() else {
             drop(conns);
@@ -101,7 +101,7 @@ async fn relay(state: &AppState, who: SocketAddr, typ: &str, data: &Value) {
         return;
     };
     let checked = {
-        let conns = state.get_connections().lock().await;
+        let conns = state.get_connections().lock().unwrap();
         let view = |addr: &SocketAddr| {
             conns.get(addr).map(|c| Member {
                 user_name: c.user_name.as_deref(),
@@ -120,7 +120,7 @@ async fn relay(state: &AppState, who: SocketAddr, typ: &str, data: &Value) {
 /// 斷線清理（`socket::cleanup_connection`）也走這裡：連線已從 map 移除，自然不在清單裡。
 pub(super) async fn push_peers(state: &AppState, user_name: &str) {
     let members: Vec<(SocketAddr, Value)> = {
-        let conns = state.get_connections().lock().await;
+        let conns = state.get_connections().lock().unwrap();
         conns
             .iter()
             .filter(|(_, c)| c.transfer_ready && c.user_name.as_deref() == Some(user_name))

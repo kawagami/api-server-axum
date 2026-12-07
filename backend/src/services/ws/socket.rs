@@ -1,10 +1,13 @@
 use super::{connections::to_iso, guard::MessageBudget};
-use crate::state::{AppState, TrackedConnection};
+use crate::state::{AppState, TrackedConnection, WsOutbox};
 use axum::{
     body::Bytes,
     extract::ws::{Message, WebSocket},
 };
-use futures::{sink::SinkExt, stream::StreamExt};
+use futures::{
+    sink::SinkExt,
+    stream::{SplitSink, StreamExt},
+};
 use std::{
     net::SocketAddr,
     ops::ControlFlow,
@@ -15,7 +18,7 @@ use std::{
     time::SystemTime,
 };
 use tokio::{
-    sync::Mutex,
+    sync::{mpsc, Notify},
     time::{Duration, Instant},
 };
 
@@ -34,27 +37,34 @@ const PONG_TIMEOUT_SECONDS: u64 = PING_INTERVAL_SECONDS * 2 + 15;
 /// 會到的只有跑迴圈灌訊息的腳本 —— 那條連線留著只是白佔記憶體。
 const MAX_DROPPED_MESSAGES: u32 = 200;
 
-/// 單條 WS 連線的完整生命週期：登記進 `connections` → 收訊迴圈 + ping task → 任一邊結束就
-/// 收掉另一邊並 `cleanup_connection` → 留一行 INFO 摘要。由 `routes/ws.rs` 的握手 handler 在
+/// 寫出一批訊息的時間上限。`send` 只有在 kernel 送出緩衝滿了（對端不讀 / 網路極差）才會卡，
+/// 正常客戶端離這個值差好幾個數量級；卡到這裡就當作連線已死。
+///
+/// **這是 Pong 逾時之外必要的第二道**：Pong 逾時靠 ping 送得出去才有意義，而 ping 跟其他訊息
+/// 走同一個 writer —— 寫出卡住時 ping 也排在後面，只靠 Pong 逾時的話要等到佇列塞滿才收得掉。
+const SEND_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// 單條 WS 連線的完整生命週期：登記進 `connections` → 收訊迴圈 + ping task + writer task →
+/// 任一個結束就收掉其餘並 `cleanup_connection` → 留一行 INFO 摘要。由 `routes/ws.rs` 的握手 handler 在
 /// `on_upgrade` 裡呼叫（外層已掛好 `ws` span）。
 pub async fn handle_socket(socket: WebSocket, who: SocketAddr, state: AppState, user_name: Option<String>, real_ip: String, user_agent: String) {
-    let (sender, receiver) = socket.split();
-    let sender_arc = Arc::new(Mutex::new(sender));
+    let (sink, receiver) = socket.split();
+    let (outbox, outbox_rx, kill) = WsOutbox::new();
 
     let connected_at = SystemTime::now();
     let connection_info = TrackedConnection {
         connected_at,
-        sender: sender_arc.clone(),
+        sender: outbox.clone(),
         user_name: user_name.clone(),
         real_ip: real_ip.clone(),
         user_agent: user_agent.clone(),
         transfer_ready: false,
     };
 
-    {
-        let mut connections = state.get_connections().lock().await;
-        connections.insert(who, connection_info);
-    }
+    state.get_connections().lock().unwrap().insert(who, connection_info);
+
+    // --- write_task: 這條連線唯一的寫出者（見 `WsOutbox`）---
+    let mut write_task = tokio::spawn(write_loop(sink, outbox_rx, kill, who));
 
     // 含 IP / UA / 管理員名 個資，只推給 admin 連線，不對匿名訪客廣播。
     // 欄位與 list_connections 的列一致，admin 頁可直接用這則事件插入新列，不必重抓。
@@ -142,9 +152,10 @@ pub async fn handle_socket(socket: WebSocket, who: SocketAddr, state: AppState, 
     });
 
     // --- ping_task: 主動發 Ping，並在遲遲收不到 Pong 時收掉連線 ---
-    // 這個 task 結束 = 下面的 select! 收到 → abort recv_task → cleanup_connection，
+    // 這個 task 結束 = 下面的 select! 收到 → abort 其餘 task → cleanup_connection，
     // 所以「判定死掉」只要 break 就會走完整的清理流程（含遊戲桌位斷線處理）。
-    let ping_sender_clone = sender_arc.clone();
+    // Ping 跟其他訊息走同一個佇列：送不進去代表佇列已滿（writer 已被通知收線）或正在收尾，
+    // 兩者都由 write_task 結束來觸發清理，這裡不必另外處理。
     let ping_last_pong = last_pong.clone();
     let mut ping_task = tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(PING_INTERVAL_SECONDS));
@@ -162,13 +173,7 @@ pub async fn handle_socket(socket: WebSocket, who: SocketAddr, state: AppState, 
                 break "pong_timeout";
             }
 
-            {
-                let mut sender_guard = ping_sender_clone.lock().await;
-                if let Err(e) = sender_guard.send(Message::Ping(Bytes::new())).await {
-                    tracing::warn!("Failed to send ping to {who}: {}", e);
-                    break "ping_failed";
-                }
-            }
+            outbox.push(vec![Message::Ping(Bytes::new())]);
         }
     });
 
@@ -182,11 +187,16 @@ pub async fn handle_socket(socket: WebSocket, who: SocketAddr, state: AppState, 
             tracing::error!("Error in ping_task for {who}: {:?}", e);
             "ping_task_error"
         }),
+        rv_w = (&mut write_task) => rv_w.unwrap_or_else(|e| {
+            tracing::error!("Error in write_task for {who}: {:?}", e);
+            "write_task_error"
+        }),
     };
 
     // 清理工作
     recv_task.abort();
     ping_task.abort();
+    write_task.abort();
 
     // 最終清理連接
     cleanup_connection(&state, who).await;
@@ -205,6 +215,59 @@ pub async fn handle_socket(socket: WebSocket, who: SocketAddr, state: AppState, 
         messages = msg_count.load(Ordering::Relaxed),
         "websocket 連線結束"
     );
+}
+
+/// 連線的寫出迴圈：從佇列一批一批取出、整批寫完再取下一批（批內順序與不被插隊的保證來自這裡）。
+///
+/// 回傳值是結束原因，進連線結束摘要。任何一種結束都會讓 `handle_socket` 收掉整條連線。
+async fn write_loop(
+    mut sink: SplitSink<WebSocket, Message>,
+    mut rx: mpsc::Receiver<Vec<Message>>,
+    kill: Arc<Notify>,
+    who: SocketAddr,
+) -> &'static str {
+    loop {
+        // 收線訊號在「等下一批」與「寫出途中」都要聽得到：寫出卡住正是佇列會塞滿的原因，
+        // 只在批次之間檢查的話，佇列滿了也得等寫出逾時才收得掉。
+        // biased：佇列滿的連線收線優先，不再寫它佇列裡的存貨。
+        let step = async {
+            // 送出端全在 TrackedConnection / ping_task 手上，連線還在時不會全部 drop
+            let Some(batch) = rx.recv().await else { return Err("outbox_closed") };
+            // feed 全部再 flush 一次：一批多則時只 flush 一次
+            let write = async {
+                for msg in batch {
+                    sink.feed(msg).await?;
+                }
+                sink.flush().await
+            };
+            match tokio::time::timeout(SEND_TIMEOUT, write).await {
+                Ok(Ok(())) => Ok(()),
+                Err(_) => {
+                    tracing::warn!("{who} 寫出超過 {}s 未完成，判定連線已死並收線", SEND_TIMEOUT.as_secs());
+                    Err("send_timeout")
+                }
+                Ok(Err(e)) => {
+                    // 同收訊錯誤：對端關頁/睡眠時送出失敗是常態，清理照常走
+                    tracing::debug!("send to {who} failed: {e}");
+                    Err("send_error")
+                }
+            }
+        };
+        let result = tokio::select! {
+            biased;
+            _ = kill.notified() => {
+                tracing::warn!(
+                    "{who} 送出佇列已滿（{} 批），判定對端不讀並收線",
+                    crate::state::WS_OUTBOX_CAPACITY
+                );
+                Err("backpressure")
+            }
+            r = step => r,
+        };
+        if let Err(reason) = result {
+            return reason;
+        }
+    }
 }
 
 /// 依信封 `game` 欄分派給對應遊戲 hub。沒帶 `game` 或未知的遊戲一律忽略。
@@ -274,7 +337,7 @@ async fn cleanup_connection(state: &AppState, who: SocketAddr) {
     }
 
     let (user_name, real_ip, transfer_ready) = {
-        let mut connections = state.get_connections().lock().await;
+        let mut connections = state.get_connections().lock().unwrap();
         let name = connections.get(&who).and_then(|c| c.user_name.clone());
         let ip = connections.get(&who).map(|c| c.real_ip.clone()).unwrap_or_else(|| who.ip().to_string());
         let ready = connections.get(&who).is_some_and(|c| c.transfer_ready);

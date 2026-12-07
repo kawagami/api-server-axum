@@ -29,7 +29,38 @@ pub async fn load_identity(
     redis_pool: &RedisPool<RedisConnectionManager>,
     user_id: i64,
 ) -> Result<Option<CachedIdentity>, AppError> {
-    if let Some(cached) = redis::get_user_identity(redis_pool, user_id).await? {
+    let cached = redis::get_user_identity(redis_pool, user_id).await?;
+    identity_or_load(pool, redis_pool, user_id, cached).await
+}
+
+/// `/admin/*` 每個請求的認證：登入 session 還在 → 身分（快取命中 = 一趟 Redis、零 DB）。
+///
+/// - session 不在（登出 / 改密碼撤銷 / 過期）→ `Unauthorized`。簽章有效不代表 session 還在，
+///   撤銷後未過期的 token 必須立刻失效。
+/// - 回 `None` = 帳號已不存在（同 [`load_identity`]）。
+///
+/// 與 [`load_identity`] 的差別只在 session 檢查與快取讀取併成一個 Redis round-trip
+/// （[`redis::get_login_and_identity`]），miss 之後的 DB fallback 是同一份。
+pub async fn authenticate_admin(
+    pool: &Pool<Postgres>,
+    redis_pool: &RedisPool<RedisConnectionManager>,
+    user_id: i64,
+) -> Result<Option<CachedIdentity>, AppError> {
+    let (logged_in, cached) = redis::get_login_and_identity(redis_pool, user_id).await?;
+    if !logged_in {
+        return Err(AppError::AuthError(AuthError::Unauthorized));
+    }
+    identity_or_load(pool, redis_pool, user_id, cached).await
+}
+
+/// 快取命中直接回；miss 才碰 DB 並回寫快取。Redis→DB fallback 全站只此一份。
+async fn identity_or_load(
+    pool: &Pool<Postgres>,
+    redis_pool: &RedisPool<RedisConnectionManager>,
+    user_id: i64,
+    cached: Option<CachedIdentity>,
+) -> Result<Option<CachedIdentity>, AppError> {
+    if let Some(cached) = cached {
         return Ok(Some(cached));
     }
 
@@ -180,7 +211,7 @@ mod tests {
 
     const SECRET: &str = "test-secret";
 
-    /// 三個欄位都是契約：`sub` 是 user id（`verify_admin_token` 直接 parse 成 i64）、
+    /// 三個欄位都是契約：`sub` 是 user id（`middleware::auth::decode_admin_id` 直接 parse 成 i64）、
     /// `role` 是擋前台 member token 的那道、`exp` 決定前端何時去 refresh。
     /// 順帶當 jsonwebtoken crypto provider 的 smoke test——換 backend 時簽不出來這裡先炸。
     #[test]

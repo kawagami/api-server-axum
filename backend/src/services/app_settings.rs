@@ -1,7 +1,7 @@
 use crate::{
     errors::{unprocessable, AppError},
     repositories::app_settings as repo,
-    state::Settings,
+    state::{Settings, SettingsStore},
     structs::{app_settings::AppSetting, features::Feature},
 };
 use sqlx::{Pool, Postgres};
@@ -382,16 +382,16 @@ pub async fn get_all(
 
 pub async fn update(
     pool: &Pool<Postgres>,
-    settings: &Settings,
+    store: &SettingsStore,
     key: &str,
     value: &str,
 ) -> Result<AppSetting, AppError> {
     validate(key, value)?;
     let mut one = BTreeMap::new();
     one.insert(key.to_string(), value.to_string());
-    validate_cross(settings, &one)?;
+    validate_cross(&store.current(), &one)?;
     let setting = repo::update(pool, key, value).await?;
-    settings.reload(pool).await;
+    store.reload(pool).await;
     Ok(setting)
 }
 
@@ -401,7 +401,7 @@ pub async fn update(
 /// 沒有這支就只能把檢查搬到前端（那等於沒有檢查）。
 pub async fn update_many(
     pool: &Pool<Postgres>,
-    settings: &Settings,
+    store: &SettingsStore,
     updates: &BTreeMap<String, String>,
 ) -> Result<Vec<AppSetting>, AppError> {
     if updates.is_empty() {
@@ -410,12 +410,12 @@ pub async fn update_many(
     for (key, value) in updates {
         validate(key, value)?;
     }
-    validate_cross(settings, updates)?;
+    validate_cross(&store.current(), updates)?;
 
     let pairs: Vec<(String, String)> =
         updates.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     let written = repo::update_many(pool, &pairs).await?;
-    settings.reload(pool).await;
+    store.reload(pool).await;
     Ok(written)
 }
 

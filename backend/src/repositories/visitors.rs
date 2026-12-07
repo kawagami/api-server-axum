@@ -8,6 +8,16 @@ use sqlx::{Pool, Postgres};
 use super::redis::get_redis_conn;
 use crate::utils::date::taipei_today;
 
+/// PFADD 後若 key 尚無 TTL（當日首寫）才設定，避免每次到訪都重設效期。
+/// static：`Script::new` 會算一次 SHA1，每次到訪重建是白算。
+static PFADD_WITH_TTL: std::sync::LazyLock<redis::Script> = std::sync::LazyLock::new(|| {
+    redis::Script::new(
+        "redis.call('PFADD', KEYS[1], ARGV[1]) \
+         if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[2]) end \
+         return 1",
+    )
+});
+
 /// HLL key 保留天數（過後 Redis 自動清；歷史已落 daily_visitor_stats）
 const KEY_TTL_SECS: i64 = 40 * 24 * 3600;
 
@@ -35,17 +45,12 @@ async fn record_visit_inner(
     let key = day_key(taipei_today());
     let element = format!("{ip}|{user_agent}");
     let mut conn = get_redis_conn(pool).await?;
-    // PFADD 後若 key 尚無 TTL（當日首寫）才設定，避免每次到訪都重設效期
-    let _: i64 = redis::Script::new(
-        "redis.call('PFADD', KEYS[1], ARGV[1]) \
-         if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[2]) end \
-         return 1",
-    )
-    .key(&key)
-    .arg(element)
-    .arg(KEY_TTL_SECS)
-    .invoke_async(&mut *conn)
-    .await?;
+    let _: i64 = PFADD_WITH_TTL
+        .key(&key)
+        .arg(element)
+        .arg(KEY_TTL_SECS)
+        .invoke_async(&mut *conn)
+        .await?;
     Ok(())
 }
 

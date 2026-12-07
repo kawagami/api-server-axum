@@ -73,13 +73,23 @@ pub async fn set_user_login(
     Ok(())
 }
 
-/// 登入 session 是否還在（middleware 每請求呼叫）。
-pub async fn user_login_exists(
+/// admin 每個請求的 Redis 部分**一趟做完**：登入 session 是否還在 + 身分快取。
+///
+/// 兩者原本是兩支函式、各借一次連線各一個 round-trip（`user_login_exists` → `get_user_identity`，
+/// 前者已刪 —— session 存在性全站只剩這裡在查），
+/// 而這是每個 `/admin/*` 請求必經的路徑。pipeline 只借一條連線、一個 round-trip。
+/// 身分快取內容壞掉視同 miss，理由同 [`get_user_identity`]。
+pub async fn get_login_and_identity(
     pool: &RedisPool<RedisConnectionManager>,
     user_id: i64,
-) -> Result<bool, crate::errors::AppError> {
+) -> Result<(bool, Option<CachedIdentity>), crate::errors::AppError> {
     let mut conn = get_redis_conn(pool).await?;
-    Ok(conn.exists(login_key(user_id)).await?)
+    let (logged_in, identity): (bool, Option<String>) = redis::pipe()
+        .exists(login_key(user_id))
+        .get(identity_key(user_id))
+        .query_async(&mut *conn)
+        .await?;
+    Ok((logged_in, identity.and_then(|v| serde_json::from_str(&v).ok())))
 }
 
 // ---- 認證身分快取 ----
@@ -414,16 +424,48 @@ mod tests {
     }
 
     /// 登入 session 的三個操作必須是一組：set 之後查得到、del 之後查不到。
-    /// middleware 每個請求都靠 `user_login_exists` 判授權，這條錯了就是全站認證錯。
+    /// middleware 每個請求都靠 `get_login_and_identity` 的第一個值判授權，這條錯了就是全站認證錯。
     #[tokio::test]
     async fn user_login_set_check_del() {
         let Some(p) = pool().await else { return };
         let uid = 9_000_000 + (rand::random::<u32>() % 100_000) as i64;
-        assert!(!user_login_exists(&p, uid).await.unwrap(), "未登入應為 false");
+        let logged_in = |p| async move { get_login_and_identity(p, uid).await.unwrap().0 };
+        assert!(!logged_in(&p).await, "未登入應為 false");
         set_user_login(&p, uid).await.unwrap();
-        assert!(user_login_exists(&p, uid).await.unwrap(), "登入後應為 true");
+        assert!(logged_in(&p).await, "登入後應為 true");
         del_user_login(&p, uid).await.unwrap();
-        assert!(!user_login_exists(&p, uid).await.unwrap(), "撤銷後應為 false");
+        assert!(!logged_in(&p).await, "撤銷後應為 false");
+    }
+
+    /// pipeline 的兩個值必須各自對應自己的 key：session 與身分快取是獨立的
+    /// （例如改權限只清身分快取、session 仍在），任一邊對錯位就是授權錯亂。
+    #[tokio::test]
+    async fn login_and_identity_are_read_independently() {
+        let Some(p) = pool().await else { return };
+        let uid = 9_000_000 + (rand::random::<u32>() % 100_000) as i64;
+        let identity = CachedIdentity {
+            name: "kawa".to_string(),
+            is_super_admin: false,
+            permissions: vec!["blog:update".to_string()],
+        };
+
+        let (logged_in, cached) = get_login_and_identity(&p, uid).await.unwrap();
+        assert!(!logged_in && cached.is_none(), "兩者都沒有");
+
+        set_user_login(&p, uid).await.unwrap();
+        let (logged_in, cached) = get_login_and_identity(&p, uid).await.unwrap();
+        assert!(logged_in && cached.is_none(), "有 session、快取 miss");
+
+        set_user_identity(&p, uid, &identity).await.unwrap();
+        let (logged_in, cached) = get_login_and_identity(&p, uid).await.unwrap();
+        assert!(logged_in);
+        assert_eq!(cached.expect("應命中").permissions, identity.permissions);
+
+        del_user_login(&p, uid).await.unwrap();
+        let (logged_in, cached) = get_login_and_identity(&p, uid).await.unwrap();
+        assert!(!logged_in, "撤銷 session 後應為 false");
+        assert!(cached.is_some(), "身分快取不受 session 撤銷影響");
+        del_user_identity(&p, uid).await.unwrap();
     }
 
     /// 登入 session 一定要有 TTL —— 少了它，Redis 裡的 session 永不過期。
