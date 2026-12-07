@@ -1,6 +1,7 @@
 "use server";
 
 import { fetchApi } from "@/libs/fetchApi";
+import { SETTINGS_TAG } from "@/libs/cache-tags";
 
 // 公開設定白名單（後端硬編碼 PUBLIC_KEYS）。
 //
@@ -21,9 +22,11 @@ export interface PublicSettings {
 
 export async function getPublicSettings(): Promise<PublicSettings> {
     try {
-        // 60s cache：admin 改主題後由 updateSiteTheme 的 revalidatePath 立即失效
+        // 60s cache + tag：後台任何設定寫入（admin/(main)/settings/actions.ts）都 updateTag('settings') 立即失效。
+        // 用 tag 而不是靠 revalidatePath('/', 'layout') 順帶清掉：後者只在少數幾支 action 有呼叫，
+        // 一般設定頁改 default_color_mode / image_client_* 時前台會吃最多 60 秒舊值
         return await fetchApi<PublicSettings>(`${process.env.API_URL}/settings/public`, {
-            next: { revalidate: 60 },
+            next: { revalidate: 60, tags: [SETTINGS_TAG] },
         });
     } catch {
         // 後端不可用時不擋頁面渲染，fallback 預設主題

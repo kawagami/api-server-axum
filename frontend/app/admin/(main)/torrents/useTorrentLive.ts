@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useWsSubscribe } from "@/hooks/useWsSubscribe";
-import { getTorrent, getTorrents, getTorrentStorage } from "@/api/torrents";
+import { getTorrent, getTorrents, getTorrentStorage } from "@/libs/admin-queries";
 import type { Torrent, TorrentProgressEvent, TorrentStorage } from "@/types";
 
 interface Args {

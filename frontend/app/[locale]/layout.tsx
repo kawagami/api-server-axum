@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { routing } from '@/i18n/routing';
 import { notFound } from 'next/navigation';
+import { globalMessages } from '@/libs/i18n-scopes';
 
 export function generateStaticParams() {
     return routing.locales.map((locale) => ({ locale }));
@@ -22,7 +23,8 @@ export default async function LocaleLayout({
 
     setRequestLocale(locale);
 
-    const messages = await getMessages();
+    // 只送全站共用的 namespace；功能專屬的由各 segment 的 <ScopedMessages> 補（見 libs/i18n-scopes.ts）
+    const messages = globalMessages(await getMessages());
 
     return (
         <NextIntlClientProvider messages={messages}>

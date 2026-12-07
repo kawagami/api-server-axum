@@ -44,24 +44,26 @@ export default function RosterPage() {
     const [warnings, setWarnings] = useState<RosterWarning[]>([]);
     const [view, setView] = useState<"person" | "day">("person");
     /** 讀完 localStorage 才可以回寫，否則第一輪 render 的預設值會蓋掉存檔 */
-    const loaded = useRef(false);
+    // 用 state 而不是 ref：讀檔那一輪 commit 裡它還是 false，存檔 effect 才不會先把預設值寫回去
+    // （ref 版本在 StrictMode 的 effect 重跑下，第二次讀檔會讀到剛被覆寫的預設值；同 tools/fgo/fgo-planner.tsx）
+    const [restored, setRestored] = useState(false);
 
     useEffect(() => {
         const saved = readSettings();
         // localStorage 是 client-only，mount 後才讀得到（在 render 期讀會 hydration 不一致）
         // eslint-disable-next-line react-hooks/set-state-in-effect
         if (saved) setSettings(saved);
-        loaded.current = true;
+        setRestored(true);
     }, []);
 
     useEffect(() => {
-        if (!loaded.current) return;
+        if (!restored) return;
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
         } catch {
             // 私密瀏覽或配額滿：存不進去不影響功能
         }
-    }, [settings]);
+    }, [settings, restored]);
 
     const stats = useMemo(() => (entries ? rosterStats(entries) : null), [entries]);
     const rows = useMemo(

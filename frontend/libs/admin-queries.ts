@@ -7,6 +7,9 @@ import type {
     Log,
     PaginatedResponse,
     SystemMetric,
+    Torrent,
+    TorrentPaginatedResponse,
+    TorrentStorage,
     VisitorStats,
     WsConnection,
 } from "@/types";
@@ -71,4 +74,16 @@ export async function getLogs(params: GetLogsParams = {}): Promise<PaginatedResp
 
 export async function getAuditLogs(params: GetAuditLogsParams = {}): Promise<PaginatedResponse<AuditLog>> {
     return (await adminGet<PaginatedResponse<AuditLog> | null>("/api/admin/audit-logs", { ...params })) ?? { data: [], total: 0 };
+}
+
+export function getTorrents(status: string | null = null, page = 1, perPage = 50): Promise<TorrentPaginatedResponse> {
+    return adminGet("/api/admin/torrents", { status, page, per_page: perPage });
+}
+
+export function getTorrentStorage(): Promise<TorrentStorage> {
+    return adminGet("/api/admin/torrents/storage");
+}
+
+export function getTorrent(id: number): Promise<Torrent> {
+    return adminGet(`/api/admin/torrents/${id}`);
 }

@@ -1,8 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import adminRequest from "@/libs/adminRequest";
 import { runAction, type ActionResult } from "@/libs/api-error";
+import { SETTINGS_TAG } from "@/libs/cache-tags";
 import type { Setting, SettingsResponse } from "@/types";
 
 export async function getSettings(): Promise<SettingsResponse> {
@@ -21,6 +22,8 @@ export async function updateSetting(key: string, value: string): Promise<ActionR
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ value }),
         });
+        // 公開設定（getPublicSettings）快取也一起失效；不分 key —— 判斷「哪些 key 是公開的」得再維護一份 PUBLIC_KEYS
+        updateTag(SETTINGS_TAG);
         revalidatePath("/admin/settings");
         return response;
     });
@@ -39,12 +42,17 @@ export async function updateSettings(values: Record<string, string>): Promise<Ac
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ values }),
         });
+        // 公開設定（getPublicSettings）快取也一起失效；不分 key —— 判斷「哪些 key 是公開的」得再維護一份 PUBLIC_KEYS
+        updateTag(SETTINGS_TAG);
         revalidatePath("/admin/settings");
         return response;
     });
 }
 
-/** 寫入一個影響全站渲染的 key，成功才失效整站 layout cache（讓 getPublicSettings 立即重抓） */
+/**
+ * 寫入一個影響全站渲染的 key。資料快取由 updateSetting 的 updateTag 失效；
+ * 這裡再 revalidatePath 整站 layout，讓管理員當下這頁的 root layout（主題、深淺色）也跟著重繪
+ */
 async function updateSiteWideSetting(key: string, value: string): Promise<ActionResult<Setting>> {
     const result = await updateSetting(key, value);
     if (result.ok) revalidatePath("/", "layout");

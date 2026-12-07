@@ -55,7 +55,9 @@ export default function SedentaryCard() {
     const durations = useRef({ sit: DEFAULT_SIT * 60, move: DEFAULT_MOVE * 60 });
     /** 在「開始」的點擊裡建立：自動播放政策下，事後在 timer callback 裡才建的 context 可能被擋 */
     const audioCtx = useRef<AudioContext | null>(null);
-    const loaded = useRef(false);
+    // 用 state 而不是 ref：讀檔那一輪 commit 裡它還是 false，存檔 effect 才不會先把預設值寫回去
+    // （ref 版本在 StrictMode 的 effect 重跑下，第二次讀檔會讀到剛被覆寫的預設值；同 tools/fgo/fgo-planner.tsx）
+    const [restored, setRestored] = useState(false);
     const sitRef = useRef<HTMLInputElement>(null);
     const moveRef = useRef<HTMLInputElement>(null);
     const running = phase !== 'idle';
@@ -73,17 +75,17 @@ export default function SedentaryCard() {
         } catch {
             // 壞掉的存檔就用預設值
         }
-        loaded.current = true;
+        setRestored(true);
     }, []);
 
     useEffect(() => {
-        if (!loaded.current) return;
+        if (!restored) return;
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify({ sit: sitMin, move: moveMin }));
         } catch {
             // 私密瀏覽或配額滿：存不進去不影響功能
         }
-    }, [sitMin, moveMin]);
+    }, [sitMin, moveMin, restored]);
 
     const announce = useCallback((next: Exclude<Phase, 'idle'>) => {
         const text = next === 'moving' ? t('speechMove') : t('speechSit');
