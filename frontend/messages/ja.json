@@ -1229,7 +1229,10 @@
       "nothing": "特に何もありませんでした。",
       "close": "OK",
       "more": "（ほかに以前の出来事が {n} 件あります）",
-      "levelUps": "スキルが {n} 回上がった。"
+      "levelUps": "スキルが {n} 回上がった。",
+      "expeditions": "遠征 {trips} 回：無事に帰還 {won} 回、銀貨 {silver} 枚を持ち帰った",
+      "expeditionRelics": "遠征で見つけた遺物：{relics}",
+      "raidsWon": "襲撃を {n} 回撃退し、銀貨 {silver} 枚を奪い返した"
     },
     "logSep": "。",
     "researchQueued": "予約 {n} 番目",

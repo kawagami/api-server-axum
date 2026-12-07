@@ -1,6 +1,6 @@
 // 依現實時間推進：線上每秒呼叫一次、開頁時補算離線，都是同一支（底下就是連續呼叫 step）。
 
-import { BUILDINGS, CARAVAN_HOURS, OFFLINE_CAP_TICKS, RESOURCES, TICK_MS, TICKS_PER_HOUR, type BuildingId, type ResourceId } from './defs';
+import { BUILDINGS, CARAVAN_HOURS, OFFLINE_CAP_TICKS, RESOURCES, TICK_MS, TICKS_PER_HOUR, type BuildingId, type RelicId, type ResourceId } from './defs';
 import type { ColonyState, LogEntry } from './state';
 import { step } from './step';
 
@@ -55,6 +55,10 @@ export interface AwaySummary {
     levelUps: number;
     /** 日誌最多留 200 筆，離開太久時前面的事件已經被擠掉 */
     eventsTruncated: boolean;
+    /** 遠征回來 2 次以上就合併成一行（開著「回來後再出發」時一晚上會有幾十筆，把大事擠掉） */
+    expeditions: { trips: number; won: number; silver: number; relics: RelicId[] } | null;
+    /** 擊退襲擊 2 次以上合併成一行；失敗、躲起來、付錢還是逐筆列 */
+    raidsWon: { count: number; silver: number } | null;
 }
 
 export function summarize(before: ColonyState, after: ColonyState, realMs: number): AwaySummary {
@@ -65,16 +69,42 @@ export function summarize(before: ColonyState, after: ColonyState, realMs: numbe
         if (diff > 0) built[b] = diff;
     }
     const newEntries = after.log.filter(e => e.seq > before.logSeq);
+    const kept = newEntries.filter(e => SUMMARY_KINDS.has(e.kind));
     const caravanArrivedAt = after.caravan ? after.caravan.until - CARAVAN_HOURS * TICKS_PER_HOUR : null;
+    const trips = kept.filter(e => e.kind === 'expeditionReturn');
+    const wins = kept.filter(e => e.kind === 'raidWon');
+    const lastSeason = kept.findLast(e => e.kind === 'seasonStart');
+    const lastWarning = kept.findLast(e => e.kind === 'raidWarning');
+    const lastEffect = (e: Extract<LogEntry, { kind: 'effectStart' }>) => kept.findLast(x => x.kind === 'effectStart' && x.effect === e.effect) === e;
+    const stillSick = new Set(after.colonists.filter(c => c.sickUntil !== null && c.sickUntil > after.tick).map(c => c.name));
+    // 只留「回來時還成立」或「只發生一次」的事：舊的季節、已結束的天氣、已病好的人、已打完的預警、已走的商隊都不列
+    const events = kept.filter(e => {
+        switch (e.kind) {
+            case 'caravanArrive': return e.tick === caravanArrivedAt;
+            case 'seasonStart': return e === lastSeason;
+            case 'effectStart': return lastEffect(e) && after.effects.some(f => f.id === e.effect);
+            case 'sickStart': return stillSick.has(e.name) && kept.findLast(x => x.kind === 'sickStart' && x.name === e.name) === e;
+            case 'raidWarning': return e === lastWarning && after.raid !== null;
+            case 'expeditionReturn': return trips.length < 2;
+            case 'raidWon': return wins.length < 2;
+            default: return true;
+        }
+    });
     return {
         realMs,
         ticks,
         capped: Math.floor(realMs / TICK_MS) - ticks > CAP_TOLERANCE_TICKS,
         resources: Object.fromEntries(RESOURCES.map(r => [r, after.resources[r] - before.resources[r]])) as Record<ResourceId, number>,
         built,
-        // 商隊只停一天：只列現在還在的那一次，來了又走的不列，免得以為還能交易
-        events: newEntries.filter(e => SUMMARY_KINDS.has(e.kind) && (e.kind !== 'caravanArrive' || e.tick === caravanArrivedAt)),
+        events,
         levelUps: newEntries.filter(e => e.kind === 'levelUp').length,
         eventsTruncated: newEntries.length < after.logSeq - before.logSeq,
+        expeditions: trips.length < 2 ? null : {
+            trips: trips.length,
+            won: trips.filter(e => e.success).length,
+            silver: trips.reduce((n, e) => n + e.silver, 0),
+            relics: trips.flatMap(e => e.relics),
+        },
+        raidsWon: wins.length < 2 ? null : { count: wins.length, silver: wins.reduce((n, e) => n + e.silver, 0) },
     };
 }

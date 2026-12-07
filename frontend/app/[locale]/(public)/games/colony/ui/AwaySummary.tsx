@@ -24,7 +24,8 @@ export function AwaySummary({ summary, onClose }: { summary: Summary; onClose: (
     // 照時間順序講故事；太多就只留最近的
     const events = summary.events.slice(-EVENT_LIMIT);
     const hidden = summary.events.length - events.length;
-    const nothing = resources.length === 0 && built.length === 0 && events.length === 0 && summary.levelUps === 0;
+    const totals = useTotals(summary);
+    const nothing = resources.length === 0 && built.length === 0 && events.length === 0 && totals.length === 0 && summary.levelUps === 0;
 
     return (
         <Modal label={t('away.title')} onClose={onClose} size="md" surface="public" backdrop="blur" className="flex max-h-[80vh] flex-col gap-4 overflow-y-auto p-5">
@@ -57,8 +58,13 @@ export function AwaySummary({ summary, onClose }: { summary: Summary; onClose: (
                 </Section>
             )}
 
-            {(events.length > 0 || summary.levelUps > 0) && (
+            {(events.length > 0 || totals.length > 0 || summary.levelUps > 0) && (
                 <Section title={t('away.events')}>
+                    {totals.length > 0 && (
+                        <ul className="mb-2 flex flex-col gap-0.5 text-sm font-medium">
+                            {totals.map(line => <li key={line}>{line}</li>)}
+                        </ul>
+                    )}
                     {hidden > 0 && <p className={cn('mb-1 text-xs', MUTED)}>{t('away.more', { n: hidden })}</p>}
                     {events.length > 0 && (
                         <ul className="flex list-disc flex-col gap-0.5 pl-5 text-sm">
@@ -80,6 +86,24 @@ export function AwaySummary({ summary, onClose }: { summary: Summary; onClose: (
             </button>
         </Modal>
     );
+}
+
+/** 合併過的統計（遠征、擊退襲擊），找到的遺物單獨一行，重複的寫 ×n */
+function useTotals(summary: Summary): string[] {
+    const t = useTranslations('Colony');
+    const lines: string[] = [];
+    const exp = summary.expeditions;
+    if (exp) {
+        lines.push(t('away.expeditions', { trips: exp.trips, won: exp.won, silver: exp.silver }));
+        if (exp.relics.length > 0) {
+            const counts = new Map<string, number>();
+            for (const r of exp.relics) counts.set(r, (counts.get(r) ?? 0) + 1);
+            const names = [...counts].map(([r, n]) => n > 1 ? `${t(`relic.${r}.name`)} ×${n}` : t(`relic.${r}.name`));
+            lines.push(t('away.expeditionRelics', { relics: names.join(t('sep')) }));
+        }
+    }
+    if (summary.raidsWon) lines.push(t('away.raidsWon', { n: summary.raidsWon.count, silver: summary.raidsWon.silver }));
+    return lines;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

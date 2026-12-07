@@ -1229,7 +1229,10 @@
       "nothing": "沒什麼特別的事。",
       "close": "知道了",
       "more": "（還有 {n} 件更早的事沒列出）",
-      "levelUps": "技能升級了 {n} 次。"
+      "levelUps": "技能升級了 {n} 次。",
+      "expeditions": "遠征 {trips} 趟：平安回來 {won} 趟，帶回 {silver} 銀幣",
+      "expeditionRelics": "遠征找到遺物：{relics}",
+      "raidsWon": "擊退襲擊 {n} 次，搶回 {silver} 銀幣"
     },
     "logSep": "；",
     "researchQueued": "排隊第 {n}",

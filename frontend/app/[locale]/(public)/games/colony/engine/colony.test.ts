@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { advance, catchUp, summarize } from './advance';
 import { cancelJob, canEnqueue, enqueueBuilding, setPriority, setTarget } from './actions';
-import { CARAVAN_HOURS, GOALS, OFFLINE_CAP_TICKS, TICK_MS, TICKS_PER_DAY, TICKS_PER_HOUR, WORKS, type Priority, type WorkId } from './defs';
+import { CARAVAN_HOURS, GOALS, OFFLINE_CAP_TICKS, TICK_MS, TICKS_PER_DAY, TICKS_PER_HOUR, WORKS, type Priority, type RelicId, type WorkId } from './defs';
 import { parseSave, serializeSave, SAVE_VERSION, type SaveFile } from './save';
-import { newColony, type ColonyState } from './state';
+import { newColony, type ColonyState, type LogEntry } from './state';
 import { foodOutlook, moodOf, step } from './step';
 
 // 這個檔測核心規則：關掉每日隨機事件（事件在 events.test.ts 另外測）
@@ -361,6 +361,46 @@ describe('summarize', () => {
         expect(arrive(after)).toEqual([]);
         after.caravan = { until: 100 + CARAVAN_HOURS * TICKS_PER_HOUR, recruited: false, relic: null };
         expect(arrive(after)).toEqual([100]);
+    });
+
+    it('重複的遠征、擊退襲擊合併成統計；過期的季節、天氣、生病、預警不列', () => {
+        const before = colony();
+        const after = structuredClone(before);
+        after.tick += 100;
+        const push = (e: LogEntry extends infer E ? (E extends unknown ? Omit<E, 'seq' | 'tick'> : never) : never) => after.log.push({ ...e, seq: ++after.logSeq, tick: after.tick } as LogEntry);
+        const trip = (success: boolean, silver: number, relics: RelicId[]) =>
+            push({ kind: 'expeditionReturn', expedition: 'near', success, silver, relics, injured: [], again: true });
+        const [a, b] = after.colonists;
+        push({ kind: 'seasonStart', season: 'summer' });
+        push({ kind: 'effectStart', effect: 'coldSnap' });
+        push({ kind: 'sickStart', name: a.name });
+        push({ kind: 'sickStart', name: b.name });
+        push({ kind: 'raidWarning', strength: 2 });
+        push({ kind: 'raidWon', silver: 10, injured: [] });
+        trip(true, 20, ['armor']);
+        trip(false, 0, []);
+        push({ kind: 'raidWarning', strength: 3 });
+        push({ kind: 'raidWon', silver: 15, injured: [] });
+        push({ kind: 'raidLost', stolen: 0.3, injured: [] });
+        push({ kind: 'seasonStart', season: 'autumn' });
+        push({ kind: 'sickStart', name: b.name });
+        b.sickUntil = after.tick + 10;
+        trip(true, 25, ['saw', 'armor']);
+        const sum = summarize(before, after, hours(1) * TICK_MS);
+        expect(sum.expeditions).toEqual({ trips: 3, won: 2, silver: 45, relics: ['armor', 'saw', 'armor'] });
+        expect(sum.raidsWon).toEqual({ count: 2, silver: 25 });
+        // 病好了的 a 不列；b 病了兩次只列還在病的那次
+        expect(sum.events.map(e => e.kind)).toEqual(['raidLost', 'seasonStart', 'sickStart']);
+        expect(sum.events.filter(e => e.kind === 'sickStart').map(e => e.seq)).toEqual([after.logSeq - 1]);
+        expect(sum.events.find(e => e.kind === 'seasonStart')).toMatchObject({ season: 'autumn' });
+
+        // 還沒打的襲擊、還在的天氣照列；只發生一次的遠征照原本那行列
+        after.raid = { at: after.tick + 36, strength: 3, choice: 'fight' };
+        after.effects = [{ id: 'coldSnap', until: after.tick + 50 }];
+        after.log = after.log.filter(e => e.kind !== 'expeditionReturn' || e.success === false);
+        const sum2 = summarize(before, after, hours(1) * TICK_MS);
+        expect(sum2.expeditions).toBeNull();
+        expect(sum2.events.map(e => e.kind)).toEqual(['effectStart', 'expeditionReturn', 'raidWarning', 'raidLost', 'seasonStart', 'sickStart']);
     });
 
     it('現實時間遠多於推進的 tick → 標示被上限截掉', () => {

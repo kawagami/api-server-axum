@@ -1229,7 +1229,10 @@
       "nothing": "Nothing notable happened.",
       "close": "Got it",
       "more": "{n, plural, one {(# earlier event not shown)} other {(# earlier events not shown)}}",
-      "levelUps": "{n, plural, one {A skill leveled up once.} other {Skills leveled up # times.}}"
+      "levelUps": "{n, plural, one {A skill leveled up once.} other {Skills leveled up # times.}}",
+      "expeditions": "{trips} expeditions, {won} came back safely, bringing {silver} silver",
+      "expeditionRelics": "Relics found on expeditions: {relics}",
+      "raidsWon": "Fought off {n, plural, one {# raid} other {# raids}}, taking back {silver} silver"
     },
     "logSep": "; ",
     "researchQueued": "Queued #{n}",
