@@ -35,7 +35,7 @@ export type WorkId = (typeof WORKS)[number];
 export const SKILLS = [...WORKS, 'combat'] as const;
 export type SkillId = (typeof SKILLS)[number];
 /** 每人每小時的基礎產出：cook = 份、build = 工時、craft = 銀幣、research = 研究點數、其餘 = 資源數 */
-export const WORK_RATE: Record<WorkId, number> = { cook: 4, build: 10, farm: 2, wood: 3, stone: 2, craft: 1, research: 3 };
+export const WORK_RATE: Record<WorkId, number> = { cook: 4, build: 10, farm: 3, wood: 3, stone: 2, craft: 1, research: 3 };
 /** 工藝：每 1 銀幣消耗的木材 */
 export const CRAFT_WOOD = 2;
 /** 每塊農田每小時最多產出的生食（所有種田的人共用） */
@@ -44,6 +44,9 @@ export const FIELD_RATE = 1.5;
 export const PRIORITY_VALUES = [1, 2, 3, 4, 0] as const;
 export type Priority = (typeof PRIORITY_VALUES)[number];
 export const DEFAULT_PRIORITY: Priority = 3;
+/** 存糧（生食＋料理換算成飽食度）夠在家的人吃這麼多天時，種田在同優先度裡排到最後（秋天要囤過冬的糧，門檻比較高） */
+export const FOOD_COMFORT_DAYS = 3;
+export const FOOD_COMFORT_DAYS_AUTUMN = 10;
 
 // --- 建築 ---
 export const BUILDINGS = ['bed', 'field', 'campfire', 'storehouse', 'workbench', 'researchBench', 'palisade', 'bellTower'] as const;
@@ -95,6 +98,8 @@ export const WAKE_TO_EAT = 10;
 export const MEAL_FOOD = 50;
 export const RAW_FOOD = 30;
 export const HUNGRY_BELOW = 20;
+/** 餓到虛弱的人還是會勉強去種田（不看優先度）的效率；不然全員虛弱時沒人種田，殖民地永遠爬不起來 */
+export const WEAK_FARM_MULT = 0.5;
 export const REST_DECAY = 5;
 export const REST_BED = 12;
 export const REST_FLOOR = 9;

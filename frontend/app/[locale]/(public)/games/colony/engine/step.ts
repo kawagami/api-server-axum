@@ -5,11 +5,11 @@
 import {
     BREAK_BELOW, BREAK_CHANCE, BREAK_HOURS, BUILDING_DEFS, COLLAPSE_BELOW, COLLAPSE_WAKE, CRAFT_WOOD, EFFECT_FARM,
     FERTILIZER_FARM, GREENHOUSE_WINTER_FARM, MASONRY_STONE, RESEARCH_DEFS, SEASON_FARM, STOVE_COOK, WOODCRAFT_WOOD,
-    EAT_BEFORE_SLEEP, EAT_BELOW, FIELD_RATE, FOOD_DECAY, MEAL_FOOD,
+    EAT_BEFORE_SLEEP, EAT_BELOW, FIELD_RATE, FOOD_COMFORT_DAYS, FOOD_COMFORT_DAYS_AUTUMN, FOOD_DECAY, MEAL_FOOD,
     MOOD_HIGH, MOOD_HIGH_MULT, MOOD_LOW, MOOD_LOW_MULT, RAW_FOOD, REST_BED, REST_DECAY,
-    REST_FLOOR, SLEEP_FROM, SLEEP_UNTIL, TICKS_PER_HOUR, WAKE_TO_EAT, WORK_RATE, WORKS,
+    REST_FLOOR, SLEEP_FROM, SLEEP_UNTIL, TICKS_PER_DAY, TICKS_PER_HOUR, WAKE_TO_EAT, WEAK_FARM_MULT, WORK_RATE, WORKS,
     skillMultiplier,
-    type BuildingId, type ResearchId, type WorkId,
+    type BuildingId, type ResearchId, type SeasonId, type WorkId,
 } from './defs';
 import { addThought, gainXp, moodColony, moodOf, pushLog, rand, relicWork, traitFactor } from './core';
 import { resolveExpedition } from './expedition';
@@ -37,15 +37,53 @@ export function canAfford(s: ColonyState, building: BuildingId): boolean {
 export const hasResearch = (s: ColonyState, id: ResearchId) => s.research.done.includes(id);
 
 /** 這一季的農田倍率（研究溫室後冬天沒那麼慘） */
-export function seasonFarm(s: ColonyState): number {
-    const season = seasonOf(s.tick);
+export function seasonFarm(s: ColonyState, season: SeasonId = seasonOf(s.tick)): number {
     return season === 'winter' && hasResearch(s, 'greenhouse') ? GREENHOUSE_WINTER_FARM : SEASON_FARM[season];
+}
+
+/** 某一季的農田產能（每小時，不含豐收／寒流）：田數、季節、肥料、遺物 */
+function farmBase(s: ColonyState, season: SeasonId): number {
+    return s.buildings.field * FIELD_RATE * seasonFarm(s, season) * (hasResearch(s, 'fertilizer') ? FERTILIZER_FARM : 1) * relicWork(s, 'farm');
 }
 
 /** 目前的農田產能（每小時）：季節、肥料、豐收／寒流倍率 */
 export function farmCapacity(s: ColonyState): number {
-    const base = s.buildings.field * FIELD_RATE * seasonFarm(s) * (hasResearch(s, 'fertilizer') ? FERTILIZER_FARM : 1) * relicWork(s, 'farm');
-    return s.effects.reduce((acc, e) => acc * EFFECT_FARM[e.id], base);
+    return s.effects.reduce((acc, e) => acc * EFFECT_FARM[e.id], farmBase(s, seasonOf(s.tick)));
+}
+
+export interface FoodOutlook {
+    /** 在家的人每天吃掉的飽食度 */
+    need: number;
+    /** 農田現在每天最多能產出的飽食度（生食換算；實際還要有人種） */
+    grow: number;
+    /** 冬天每天最多能產出的飽食度 */
+    growWinter: number;
+    /** 存糧（生食＋料理換算成飽食度） */
+    stock: number;
+    /** 存糧照目前產能還能撐幾天；產能夠吃是 Infinity */
+    daysLeft: number;
+    /** 在家的人都不種田 */
+    noFarmer: boolean;
+    /** 餓到虛弱的人數 */
+    weak: number;
+}
+
+/** 糧食預估（畫面上的警告用；只是估算，不影響模擬） */
+export function foodOutlook(s: ColonyState): FoodOutlook {
+    const home = s.colonists.filter(c => !c.away);
+    const need = home.reduce((acc, c) => acc + FOOD_DECAY * traitFactor(c, 'hunger'), 0) * 24;
+    const perDay = (perHour: number) => perHour * (TICKS_PER_DAY / TICKS_PER_HOUR) * RAW_FOOD;
+    const grow = perDay(farmCapacity(s));
+    const stock = s.resources.rawFood * RAW_FOOD + s.resources.meal * MEAL_FOOD;
+    return {
+        need,
+        grow,
+        growWinter: perDay(farmBase(s, 'winter')),
+        stock,
+        daysLeft: grow >= need ? Infinity : stock / (need - grow),
+        noFarmer: home.length > 0 && home.every(c => c.priorities.farm === 0),
+        weak: home.filter(c => c.food <= 0).length,
+    };
 }
 
 /** 研究帶來的工作產出倍率 */
@@ -100,6 +138,26 @@ function tryBuild(s: ColonyState, output: number): boolean {
 interface TickCtx {
     /** 這個 tick 農田還剩多少產能 */
     farmLeft: number;
+    /** 這個 tick 的工作順序（同優先度時前面的先做） */
+    order: readonly WorkId[];
+}
+
+/**
+ * 這個 tick 同優先度的工作順序（「工作」分頁的欄位順序是 WORKS，實際做的順序會自動調整）：
+ * 烹飪 → 建造 → 種田 → 佇列第一個建築缺的建材 → 研究 → 其餘伐木／採石 → 工藝。
+ * 也就是「蓋東西缺什麼先採什麼，不缺就做研究，最後才囤貨」—— 不然開局大家都在囤木材，研究台蓋好也沒人研究。
+ * 另外存糧夠吃 FOOD_COMFORT_DAYS 天時種田排到最後，不然會有人一直種到倉庫滿。
+ */
+function workOrder(s: ColonyState): readonly WorkId[] {
+    const job = s.queue[0];
+    const cost = job && !job.started ? BUILDING_DEFS[job.building].cost : {};
+    const gather = (['wood', 'stone'] as const);
+    const short = gather.filter(res => s.resources[res] < (cost[res] ?? 0));
+    const order: WorkId[] = ['cook', 'build', 'farm', ...short, 'research', ...gather.filter(r => !short.includes(r)), 'craft'];
+    const comfort = seasonOf(s.tick) === 'autumn' ? FOOD_COMFORT_DAYS_AUTUMN : FOOD_COMFORT_DAYS;
+    const home = s.colonists.filter(c => !c.away).length;
+    const stock = s.resources.rawFood * RAW_FOOD + s.resources.meal * MEAL_FOOD;
+    return stock >= home * FOOD_DECAY * 24 * comfort ? [...order.filter(w => w !== 'farm'), 'farm'] : order;
 }
 
 /** 有事可做就做掉並回傳 true */
@@ -146,7 +204,7 @@ function tryWork(s: ColonyState, work: WorkId, output: number, ctx: TickCtx): bo
 function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
     const mult = moodMultiplier(moodOf(c, s.effects, moodColony(s))) * traitFactor(c, 'output');
     for (const p of PRIORITY_ORDER) {
-        for (const work of WORKS) {
+        for (const work of ctx.order) {
             if (c.priorities[work] !== p) continue;
             const output = (WORK_RATE[work] / TICKS_PER_HOUR) * skillMultiplier(c.skills[work].level) * mult * researchBonus(s, work) * (work === 'farm' ? 1 : relicWork(s, work));
             if (tryWork(s, work, output, ctx)) {
@@ -168,7 +226,7 @@ export function step(s: ColonyState): void {
     const minute = minuteOfDay(tick);
     const night = minute >= SLEEP_FROM || minute < SLEEP_UNTIL;
     const hourStart = tick % TICKS_PER_HOUR === 0;
-    const ctx: TickCtx = { farmLeft: farmCapacity(s) / TICKS_PER_HOUR };
+    const ctx: TickCtx = { farmLeft: farmCapacity(s) / TICKS_PER_HOUR, order: workOrder(s) };
     let bedsFree = s.buildings.bed - s.colonists.filter(c => c.sleep?.bed).length;
 
     for (const c of s.colonists) {
@@ -236,6 +294,9 @@ export function step(s: ColonyState): void {
         }
 
         if (c.food <= 0) {
+            // 餓昏了還是會勉強去種田（不看優先度、效率減半），否則全員虛弱時沒人種田，春天來了也爬不起來
+            const output = (WORK_RATE.farm / TICKS_PER_HOUR) * skillMultiplier(c.skills.farm.level) * WEAK_FARM_MULT;
+            if (tryWork(s, 'farm', output, ctx)) gainXp(s, c, 'farm');
             c.activity = { kind: 'weak' };
             continue;
         }

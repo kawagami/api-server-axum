@@ -4,7 +4,7 @@ import { cancelJob, canEnqueue, enqueueBuilding, setPriority, setTarget } from '
 import { GOALS, OFFLINE_CAP_TICKS, TICK_MS, TICKS_PER_DAY, TICKS_PER_HOUR, WORKS, type Priority, type WorkId } from './defs';
 import { parseSave, serializeSave, SAVE_VERSION, type SaveFile } from './save';
 import { newColony, type ColonyState } from './state';
-import { moodOf, step } from './step';
+import { foodOutlook, moodOf, step } from './step';
 
 // 這個檔測核心規則：關掉每日隨機事件（事件在 events.test.ts 另外測）
 vi.mock('./defs', async importOriginal => ({ ...(await importOriginal<typeof import('./defs')>()), EVENT_CHANCE: 0 }));
@@ -88,10 +88,11 @@ describe('catchUp', () => {
 });
 
 describe('不會死', () => {
-    it('沒有食物、沒人種田，跑 60 天全員都還在，只是虛弱', () => {
+    it('沒有食物、也沒有田，跑 60 天全員都還在，只是虛弱', () => {
         const s = colony();
         s.resources.rawFood = 0;
         s.resources.meal = 0;
+        s.buildings.field = 0;
         const after = advance(s, TICKS_PER_DAY * 60);
         expect(after.colonists).toHaveLength(3);
         for (const c of after.colonists) {
@@ -105,6 +106,7 @@ describe('不會死', () => {
         const s = colony({ wood: 1 });
         s.resources.rawFood = 0;
         s.resources.meal = 0;
+        s.buildings.field = 0;
         const starving = advance(s, hours(30)); // 隔天 12:00，飽食早已歸零
         expect(starving.colonists[0].activity.kind).toBe('weak');
         starving.resources.meal = 10;
@@ -113,12 +115,71 @@ describe('不會死', () => {
         expect(fed.colonists[0].food).toBeGreaterThan(0);
         expect(fed.colonists[0].activity).toEqual({ kind: 'work', work: 'wood' });
     });
+
+    it('虛弱的人會勉強種田（不看優先度），全員餓昏也爬得起來', () => {
+        const s = colony({ wood: 1 }); // 沒人負責種田
+        s.resources.rawFood = 0;
+        s.resources.meal = 0;
+        for (const c of s.colonists) c.food = 0;
+        // 種出來的生食馬上被吃掉，飽食在 0 附近上下，所以看整段期間有沒有人恢復過、回去工作過
+        let st = s;
+        let recovered = false;
+        let worked = false;
+        for (let h = 0; h < 72; h++) {
+            st = advance(st, hours(1));
+            recovered ||= st.colonists.some(c => c.food > 0);
+            worked ||= st.colonists.some(c => c.activity.kind === 'work');
+        }
+        expect(recovered).toBe(true);
+        expect(worked).toBe(true);
+    });
 });
 
 describe('工作指派', () => {
     it('同優先度依欄位順序（伐木在採石左邊）', () => {
         const s = advance(colony({ wood: 1, stone: 1 }), 1);
         expect(s.colonists.every(c => c.activity.kind === 'work' && c.activity.work === 'wood')).toBe(true);
+    });
+
+    it('同優先度：佇列缺石材時先採石；研究台有項目時研究排在囤木材前面', () => {
+        const short = colony({ wood: 1, stone: 1 });
+        short.queue.push({ id: 99, building: 'storehouse', progress: 0, started: false, blockedLogged: false });
+        short.resources.wood = 60; // 木材夠、石材不夠
+        expect(advance(short, 1).colonists.every(c => c.activity.kind === 'work' && c.activity.work === 'stone')).toBe(true);
+
+        const research = colony({ wood: 1, research: 1 });
+        research.buildings.researchBench = 1;
+        research.research.current = 'stove';
+        expect(advance(research, 1).colonists.every(c => c.activity.kind === 'work' && c.activity.work === 'research')).toBe(true);
+        // 建材不夠時還是先去採
+        research.queue.push({ id: 99, building: 'bed', progress: 0, started: false, blockedLogged: false });
+        research.resources.wood = 0;
+        expect(advance(research, 1).colonists.every(c => c.activity.kind === 'work' && c.activity.work === 'wood')).toBe(true);
+    });
+
+    it('存糧夠吃 3 天時，種田排到同優先度最後', () => {
+        const hungry = colony({ farm: 1, wood: 1 });
+        hungry.resources.rawFood = 0;
+        hungry.resources.meal = 0;
+        expect(advance(hungry, 1).colonists[0].activity).toEqual({ kind: 'work', work: 'farm' });
+        const full = colony({ farm: 1, wood: 1 });
+        full.resources.rawFood = 100;
+        full.resources.meal = 0;
+        full.resources.wood = 0;
+        expect(advance(full, 1).colonists.every(c => c.activity.kind === 'work' && c.activity.work === 'wood')).toBe(true);
+    });
+
+    it('糧食預估：需求、產能、還能撐幾天、沒人種田', () => {
+        const s = colony({ wood: 1 });
+        s.resources.rawFood = 10;
+        s.resources.meal = 0;
+        const f = foodOutlook(s);
+        expect(f.need).toBeCloseTo(3 * 4 * 24);
+        expect(f.grow).toBeCloseTo(2 * 1.5 * 24 * 30); // 2 塊田、春天
+        expect(f.daysLeft).toBe(Infinity);
+        expect(f.noFarmer).toBe(true);
+        s.buildings.field = 0;
+        expect(foodOutlook(s).daysLeft).toBeCloseTo((10 * 30) / (3 * 4 * 24));
     });
 
     it('數字小的優先', () => {
