@@ -21,7 +21,7 @@
 | `/{locale}/tools/convert-text` | 文字轉換工具 |
 | `/{locale}/tools/new-password` | 密碼產生工具 |
 | `/{locale}/tools/roster` | 排班功能（貼名單一次多筆、每日人力／連上上限、起始日期與週末標色、按人／按日視圖、點格子手動改班、統計、CSV 匯出／複製；參數存 localStorage）|
-| `/{locale}/tools/fgo` | FGO 周回規劃器（台服）：組隊、逐回合排技能與寶具，算傷害、擊殺機率與 NP 回收；支援場地條件、後排遞補與觸發型效果；可從台服關卡匯入敵人、產生分享連結（狀態壓縮進網址 hash）；資料由瀏覽器直接向 Atlas Academy 抓（IndexedDB 快取），後端不參與；設定存 localStorage。架構見 `ARCHITECTURE.md`「FGO 周回規劃器」 |
+| `/{locale}/tools/fgo` | FGO 周回規劃器（台服）：組隊、逐回合排技能與寶具，算傷害、擊殺機率與 NP 回收；支援場地條件與場地變化、我方換人（Order Change）、後排遞補與觸發型效果；可從台服關卡匯入敵人，也能用日服資料預覽台服未來活動、選台服未實裝的從者／禮裝；常用隊伍存在瀏覽器、可產生分享連結（狀態壓縮進網址 hash）；資料由瀏覽器直接向 Atlas Academy 抓（IndexedDB 快取），後端不參與；設定存 localStorage。架構見 `ARCHITECTURE.md`「FGO 周回規劃器」 |
 | `/{locale}/games` | 遊戲 hub（清單來源 `libs/site-nav.ts` 的 `GAMES`） |
 | `/{locale}/games/chess` | 線上象棋，即時連線對戰（大廳開桌 / 快速配對，server 權威裁判） |
 | `/{locale}/games/western-chess` | 線上西洋棋，即時連線對戰（易位／過路兵／升變，共用大廳框架） |
@@ -30,6 +30,7 @@
 | `/{locale}/games/banqi` | 線上暗棋（翻棋），即時連線對戰（共用大廳框架） |
 | `/{locale}/games/avalon` | 線上阿瓦隆，5–10 人社交推理（私有角色／投票／任務／刺殺／房內聊天） |
 | `/{locale}/games/farm` | 農場經營，2–4 人 worker-placement（完全資訊，每動作後整盤廣播） |
+| `/{locale}/games/colony` | 荒原拓荒，單人掛機殖民地（純前端引擎、離線推算、存檔在瀏覽器 localStorage） |
 | `/{locale}/vocab` · `/{locale}/vocab-ja` | 單字闖關（英文 / 日文），生存模式 + 排行榜 |
 | `/{locale}/dashboard` | 個人儀表板（需登入） |
 | `/{locale}/dashboard/notifications` | 通知列表（需登入） |
@@ -87,6 +88,7 @@ proxy.ts      # 路由保護（Next 16 起 middleware 改名），見「技術�
 pnpm install
 pnpm dev          # http://localhost:3000
 pnpm lint         # ESLint（flat config）
+pnpm test         # vitest（純邏輯模組的單元測試）
 ```
 
 > 套件管理用 pnpm（版本由 `package.json` 的 `packageManager` 釘住，`corepack enable` 即自動取用）。
@@ -109,7 +111,7 @@ GITHUB_REPO=kawagami/api-server-axum
 
 ## 部署
 
-push `master` 即自動部署：GitHub Actions 的 test（`tsc --noEmit` + `pnpm lint` + `scripts/check-conventions.sh`）與 build + push image（`kawagami77/my-next-blog`，`:latest` + `:<commit sha>` 供回滾）**並行**，兩者都過才 SSH 進 VPS pull + 重啟（monorepo 根 `.github/workflows/frontend.yml`）。**test 沒過不會部署，但 image 仍會被推上 Docker Hub。**
+push `master` 即自動部署：GitHub Actions 的 test（`tsc --noEmit` + `pnpm lint` + `scripts/check-conventions.sh` + `pnpm test`）與 build + push image（`kawagami77/my-next-blog`，`:latest` + `:<commit sha>` 供回滾）**並行**，兩者都過才 SSH 進 VPS pull + 重啟（monorepo 根 `.github/workflows/frontend.yml`）。**test 沒過不會部署，但 image 仍會被推上 Docker Hub。**
 
 - image 不含任何 env/secrets，設定由 VPS `/srv/kawa/env/` 的 env 檔經 compose `env_file` 於 runtime 注入（見 `deploy/`）
 - multi-stage build（deps → builder → Node Alpine runner，non-root、standalone output）

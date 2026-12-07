@@ -1,4 +1,5 @@
-// 荒原拓荒：所有可調數值的單一來源。企劃見 docs/2026-12-06-colony-idle-plan.md（不進版控）。
+// 荒原拓荒：所有可調數值的單一來源。數值的取捨與模擬結果見 frontend/ARCHITECTURE.md「荒原拓荒」
+// （原始企劃 docs/2026-12-06-colony-idle-plan.md 不進版控，只當本機備查）。
 // 「每小時」的數值在引擎裡除以 TICKS_PER_HOUR 換成每 tick。
 
 // --- 時間 ---
