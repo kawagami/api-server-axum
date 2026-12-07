@@ -1,7 +1,7 @@
 // 殖民地狀態的型別與開局。整份狀態是純 JSON（存檔直接 JSON.stringify）。
 
 import {
-    BUILDINGS, DEFAULT_PRIORITY, MAX_SKILL, PERK_STORAGE, PERK_SUPPLIES, PERKS, RELIC_MAX, RELICS, RESOURCES, SECOND_TRAIT_CHANCE, START_BUILDINGS, START_COLONISTS,
+    BUILDINGS, DEFAULT_PRIORITY, MAX_SKILL, PERK_SETTLER_FOOD, PERK_STORAGE, PERK_SUPPLIES, PERKS, RELIC_MAX, RELICS, RESOURCES, SECOND_TRAIT_CHANCE, START_BUILDINGS, START_COLONISTS,
     START_FOOD, START_MINUTE, START_RESOURCES, START_REST, START_SKILL_MAX, BASE_CAP, STOREHOUSE_CAP,
     MINUTES_PER_TICK, SEASON_DAYS, SEASONS, SKILLS, START_SILVER_TARGET, TARGET_UNLIMITED, TRAIT_CONFLICTS, TRAITS, UNCAPPED, WORKS,
     type BuildingId, type EffectId, type ExpeditionId, type GoalId, type PerkId, type Priority, type RaidChoice, type RelicId, type ResearchId, type ResourceId, type SeasonId, type SkillId, type ThoughtId,
@@ -225,6 +225,7 @@ export function newColony(seed: number, names: readonly string[], legacy: Legacy
     const cap = BASE_CAP + perks.storage * PERK_STORAGE;
     const resources = { ...START_RESOURCES };
     for (const r of ['wood', 'stone', 'meal'] as const) resources[r] = Math.min(cap, resources[r] + perks.supplies * PERK_SUPPLIES);
+    resources.rawFood = Math.min(cap, resources.rawFood + perks.settlers * PERK_SETTLER_FOOD);
     const relics = fill(RELICS, () => 0);
     for (let i = 0; i < perks.heirloom; i++) {
         const open = RELICS.filter(r => relics[r] < RELIC_MAX);
@@ -236,7 +237,7 @@ export function newColony(seed: number, names: readonly string[], legacy: Legacy
         rng,
         resources,
         targets: fill(RESOURCES, r => (r === 'silver' ? START_SILVER_TARGET : TARGET_UNLIMITED)),
-        buildings: fill(BUILDINGS, b => START_BUILDINGS[b]),
+        buildings: fill(BUILDINGS, b => START_BUILDINGS[b] + (b === 'bed' ? perks.settlers : 0)),
         queue: [],
         colonists,
         effects: [],

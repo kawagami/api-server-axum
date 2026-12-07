@@ -76,9 +76,13 @@ export function ColonyScene({ state }: { state: ColonyState }) {
                 const f = fieldAt(i);
                 return (
                     <g key={i}>
-                        <rect x={f.x} y={f.y} width={20} height={14} rx={1} fill={winter ? '#e7e5e4' : '#7c4a1e'} />
-                        {!winter && [4, 10, 16].map(dx => (
-                            <path key={dx} d={`M${f.x + dx} ${f.y + 12} L${f.x + dx} ${f.y + 4}`} stroke={m.season === 'autumn' ? '#facc15' : '#22c55e'} strokeWidth={2} strokeLinecap="round" />
+                        {/* 冬天：凍土上一層薄雪、剩下短短的殘株（白色畫在雪地上會看不見） */}
+                        <rect x={f.x} y={f.y} width={20} height={14} rx={1} fill={winter ? '#8b6b4a' : '#7c4a1e'} />
+                        {winter && <rect x={f.x} y={f.y} width={20} height={5} rx={1} fill="#ffffff" opacity={0.85} />}
+                        {[4, 10, 16].map(dx => (
+                            winter
+                                ? <path key={dx} d={`M${f.x + dx} ${f.y + 12} L${f.x + dx} ${f.y + 8}`} stroke="#57534e" strokeWidth={1.5} strokeLinecap="round" />
+                                : <path key={dx} d={`M${f.x + dx} ${f.y + 12} L${f.x + dx} ${f.y + 4}`} stroke={m.season === 'autumn' ? '#facc15' : '#22c55e'} strokeWidth={2} strokeLinecap="round" />
                         ))}
                     </g>
                 );

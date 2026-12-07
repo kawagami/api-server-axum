@@ -1333,7 +1333,7 @@
       "perk": {
         "settlers": {
           "name": "Companions",
-          "desc": "Start with 1 more colonist"
+          "desc": "Start with 1 more colonist, bringing a tent and 20 raw food"
         },
         "supplies": {
           "name": "Packed supplies",

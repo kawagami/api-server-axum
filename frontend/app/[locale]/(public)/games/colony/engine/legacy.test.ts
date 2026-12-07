@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { advance } from './advance';
 import {
-    BASE_CAP, LEGACY_BELL_TOWER, MAX_SKILL, PERK_DEFS, PERK_STORAGE, PERK_SUPPLIES, RELICS, START_COLONISTS, START_RESOURCES, TICKS_PER_HOUR,
+    BASE_CAP, LEGACY_BELL_TOWER, MAX_SKILL, PERK_DEFS, PERK_SETTLER_FOOD, PERK_STORAGE, PERK_SUPPLIES, START_BUILDINGS, RELICS, START_COLONISTS, START_RESOURCES, TICKS_PER_HOUR,
 } from './defs';
 import { buysCost, canBuy, canDepart, legacyEarned, newSettlement } from './legacy';
 import { parseSave, serializeSave, SAVE_VERSION, type SaveFile } from './save';
@@ -76,6 +76,10 @@ describe('加成的效果', () => {
         expect(s.resources.wood).toBe(START_RESOURCES.wood + PERK_SUPPLIES);
         expect(s.resources.meal).toBe(START_RESOURCES.meal + PERK_SUPPLIES);
         expect(s.resources.silver).toBe(START_RESOURCES.silver);
+        // 多的人自帶帳篷和糧食
+        expect(s.buildings.bed).toBe(START_BUILDINGS.bed + 2);
+        expect(s.resources.rawFood).toBe(START_RESOURCES.rawFood + 2 * PERK_SETTLER_FOOD);
+        expect(base.buildings.bed).toBe(START_BUILDINGS.bed);
         // 同一個 seed，開局三人的技能都 +2（上限 MAX_SKILL）
         expect(s.colonists[0].skills.build.level).toBe(Math.min(MAX_SKILL, base.colonists[0].skills.build.level + 2));
         expect(relicTotal(s)).toBe(3);

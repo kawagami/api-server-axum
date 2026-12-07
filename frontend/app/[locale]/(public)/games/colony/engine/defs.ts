@@ -328,7 +328,7 @@ export const PERKS = ['settlers', 'supplies', 'diligence', 'storage', 'veterans'
 export type PerkId = (typeof PERKS)[number];
 /** cost = 每一級的點數，max = 最多幾級 */
 export const PERK_DEFS: Record<PerkId, { cost: number; max: number }> = {
-    /** 開局多 1 人 */
+    /** 開局多 1 人，帶著自己的帳篷（床 +1）和 PERK_SETTLER_FOOD 生食，不然多的只是張嘴 */
     settlers: { cost: 15, max: 2 },
     /** 開局木材、石材、料理各多 PERK_SUPPLIES（不超過倉庫上限） */
     supplies: { cost: 5, max: 3 },
@@ -341,6 +341,7 @@ export const PERK_DEFS: Record<PerkId, { cost: number; max: number }> = {
     /** 開局帶 1 件隨機遺物 */
     heirloom: { cost: 12, max: 3 },
 };
+export const PERK_SETTLER_FOOD = 20;
 export const PERK_SUPPLIES = 40;
 export const PERK_DILIGENCE = 0.05;
 export const PERK_STORAGE = 50;
