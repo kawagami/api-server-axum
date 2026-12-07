@@ -3,7 +3,7 @@ import { advance } from './advance';
 import { canResearch, canTrade, setResearch, trade } from './actions';
 import {
     BUILDING_DEFS, GOALS, CARAVAN_HOURS, CRAFT_COST, CRAFT_RESERVE, FIELD_RATE, GOODS_PRICE, GREENHOUSE_WINTER_FARM, SEASON_DAYS, TARGET_UNLIMITED, TICKS_PER_DAY,
-    TICKS_PER_HOUR, TRADE_BUNDLE, TRADE_PRICE, WORKS, type Priority, type WorkId,
+    MAX_SKILL, TICKS_PER_HOUR, TRADE_BUNDLE, TRADE_PRICE, WORK_RATE, WORKS, type Priority, type WorkId,
 } from './defs';
 import { triggerEvent } from './events';
 import { parseSave, serializeSave, SAVE_VERSION } from './save';
@@ -67,17 +67,18 @@ describe('季節', () => {
 });
 
 describe('工藝', () => {
-    it('要有工作台；2 木材或石材換 1 貨品，只用超過倉庫一半的部分', () => {
+    it('要有工作台；4 木材或石材換 1 貨品，只用超過倉庫一半的部分', () => {
         const none = advance(colony({ craft: 1 }), 1);
         expect(none.colonists[0].activity.kind).toBe('train');
 
         const s = colony({ craft: 1 });
         s.buildings.workbench = 1;
         s.resources.wood = 100;
+        for (const c of s.colonists) c.skills.combat = { level: MAX_SKILL, xp: 0 }; // 練滿了才不會有人改去練武
         const after = advance(s, hours(1));
-        // 3 人 × 每小時 1 件
-        expect(after.resources.goods).toBeCloseTo(3);
-        expect(after.resources.wood).toBeCloseTo(100 - 3 * CRAFT_COST);
+        // 3 人 × 每小時 WORK_RATE.craft 件
+        expect(after.resources.goods).toBeCloseTo(3 * WORK_RATE.craft);
+        expect(after.resources.wood).toBeCloseTo(100 - 3 * WORK_RATE.craft * CRAFT_COST);
         expect(after.resources.silver).toBe(0);
 
         // 做到只剩保留量就停

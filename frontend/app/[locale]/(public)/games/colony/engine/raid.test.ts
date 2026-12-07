@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { advance } from './advance';
 import { canPayRaid, setRaidChoice } from './actions';
 import {
-    GOALS, PALISADE_DEFENSE, RAID_COOLDOWN_DAYS, RAID_GRACE_DAYS, RAID_LOOT, RAID_STEAL_HIDE, RAID_STEAL_LOST, RAID_WARNING_HOURS,
+    GOALS, PALISADE_DEFENSE, RAID_BASE, RAID_COOLDOWN_DAYS, RAID_GROWTH, RAID_MAX, RAID_RECORD_SPAN, RAID_GRACE_DAYS, RAID_LOOT, RAID_STEAL_HIDE, RAID_STEAL_LOST, RAID_WARNING_HOURS,
     TICKS_PER_DAY, TICKS_PER_HOUR, WEAPONS_DEFENSE, WORKS, type Priority, type WorkId,
 } from './defs';
 import { triggerEvent } from './events';
-import { canFight, defenseOf, raidEligible, tributeOf, winChance } from './raid';
+import { baseRaidStrength, canFight, defenseOf, raidEligible, raidRecord, tributeOf, winChance } from './raid';
 import { parseSave, serializeSave, SAVE_VERSION } from './save';
 import { dayOf, newColony, type ColonyState } from './state';
 
@@ -79,6 +79,32 @@ describe('防禦力與勝率', () => {
         c.food = 0;
         expect([a, b, c].some(canFight)).toBe(false);
         expect(defenseOf(s)).toBe(0); // 木柵沒人守也沒用
+    });
+
+    it('基準強度：保護期剛過是 RAID_BASE，每天 +RAID_GROWTH，最高 RAID_MAX', () => {
+        const s = colony();
+        expect(baseRaidStrength(s)).toBeCloseTo(RAID_BASE);
+        s.tick += days(10);
+        expect(baseRaidStrength(s)).toBeCloseTo(RAID_BASE + 10 * RAID_GROWTH);
+        s.tick += days(1000);
+        expect(baseRaidStrength(s)).toBe(RAID_MAX);
+        expect(baseRaidStrength(newColony(1, ['甲']))).toBeCloseTo(RAID_BASE); // 保護期內不會是負的
+    });
+
+    it('最近幾次迎戰的戰績：只算擊退與沒擋下，躲起來、付錢不算', () => {
+        const s = colony();
+        expect(raidRecord(s)).toEqual({ fights: 0, lost: 0 });
+        const push = (kind: 'raidWon' | 'raidLost' | 'raidHid') => s.log.push(
+            kind === 'raidWon' ? { seq: ++s.logSeq, tick: s.tick, kind, silver: 0, injured: [] }
+                : kind === 'raidLost' ? { seq: ++s.logSeq, tick: s.tick, kind, stolen: 30, injured: [] }
+                    : { seq: ++s.logSeq, tick: s.tick, kind, stolen: 50 },
+        );
+        push('raidLost');
+        push('raidLost');
+        push('raidHid');
+        expect(raidRecord(s)).toEqual({ fights: 2, lost: 2 });
+        for (let i = 0; i < RAID_RECORD_SPAN; i++) push('raidWon');
+        expect(raidRecord(s)).toEqual({ fights: RAID_RECORD_SPAN, lost: 0 });
     });
 
     it('旗鼓相當一半；防禦 0 必輸', () => {

@@ -147,13 +147,16 @@ interface TickCtx {
     workers: Partial<Record<WorkId, number>>;
     /** 同一種工作先只排到這麼多人（能上工人數的一半，無條件進位），其餘的人先找同優先度的別的事 */
     crew: number;
+    /** 這個 tick 有幾個人放下工藝去練武（最多 crew 人） */
+    trainers: number;
 }
 
 /**
  * 這個 tick 同優先度的工作順序（「工作」分頁的欄位順序是 WORKS，實際做的順序會自動調整）：
  * 烹飪 → 建造 → 種田 → 佇列第一個建築缺的建材 → 研究 → 其餘伐木／採石 → 工藝。
  * 也就是「蓋東西缺什麼先採什麼，不缺就做研究，最後才囤貨」—— 不然開局大家都在囤木材，研究台蓋好也沒人研究。
- * 另外存糧夠吃 FOOD_COMFORT_DAYS 天時種田排到最後，不然會有人一直種到倉庫滿。
+ * 另外存糧夠吃 FOOD_COMFORT_DAYS 天時種田排到伐木／採石之後、工藝之前：不會有人一直種到倉庫滿，
+ * 但也不會排在永遠有事做的工藝後面（那樣存糧會一直壓在 FOOD_COMFORT_DAYS 天的邊緣）。
  */
 function workOrder(s: ColonyState): readonly WorkId[] {
     const job = s.queue[0];
@@ -164,7 +167,9 @@ function workOrder(s: ColonyState): readonly WorkId[] {
     const comfort = seasonOf(s.tick) === 'autumn' ? FOOD_COMFORT_DAYS_AUTUMN : FOOD_COMFORT_DAYS;
     const home = s.colonists.filter(c => !c.away).length;
     const stock = s.resources.rawFood * RAW_FOOD + s.resources.meal * MEAL_FOOD;
-    return stock >= home * FOOD_DECAY * 24 * comfort ? [...order.filter(w => w !== 'farm'), 'farm'] : order;
+    if (stock < home * FOOD_DECAY * 24 * comfort) return order;
+    const rest = order.filter(w => w !== 'farm' && w !== 'craft');
+    return [...rest, 'farm', 'craft'];
 }
 
 /** 工藝不會動到的木材／石材：倉庫上限的 CRAFT_RESERVE，或佇列第一個還沒開工的建築要的量（取大的） */
@@ -179,6 +184,11 @@ function craftSource(s: ColonyState): { res: 'wood' | 'stone'; surplus: number }
     const [a, b] = (['wood', 'stone'] as const).map(res => ({ res, surplus: s.resources[res] - craftReserve(s, res) }));
     const best = a.surplus >= b.surplus ? a : b;
     return best.surplus > EPS ? best : null;
+}
+
+/** 工藝現在有沒有事做（有工作台、有多出來的料、貨品還沒到目標） */
+function canCraft(s: ColonyState): boolean {
+    return s.buildings.workbench > 0 && craftSource(s) !== null && s.resources.goods < limitOf(s, 'goods') - EPS;
 }
 
 /** 有事可做就做掉並回傳 true */
@@ -234,6 +244,13 @@ function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
                 if (c.priorities[work] !== p) continue;
                 const n = ctx.workers[work] ?? 0;
                 if (!crowded && n >= ctx.crew) continue;
+                // 工藝永遠有事做，不讓一點空檔就沒人練武了（後期襲擊會一直輸）：
+                // 戰鬥還沒練滿的人輪到工藝時改去練，但同時最多 crew 人（一半），其他人照做工藝
+                if (work === 'craft' && c.skills.combat.level < MAX_SKILL && ctx.trainers < ctx.crew && canCraft(s)) {
+                    ctx.trainers += 1;
+                    gainXp(s, c, 'combat', TRAIN_XP);
+                    return { kind: 'train' };
+                }
                 const output = (WORK_RATE[work] / TICKS_PER_HOUR) * skillMultiplier(c.skills[work].level) * mult * researchBonus(s, work) * (work === 'farm' ? 1 : relicWork(s, work) * diligence(s));
                 if (tryWork(s, work, output, ctx)) {
                     ctx.workers[work] = n + 1;
@@ -262,7 +279,7 @@ export function step(s: ColonyState): void {
     const hourStart = tick % TICKS_PER_HOUR === 0;
     // 能上工的人：在家、沒生病、沒受傷、沒罷工（睡覺、吃飯是這個 tick 才決定的，不算進來）
     const able = s.colonists.filter(c => !c.away && !(c.sickUntil !== null && c.sickUntil > tick) && !(c.injuredUntil !== null && c.injuredUntil > tick) && !(c.breakUntil !== null && c.breakUntil > tick)).length;
-    const ctx: TickCtx = { farmLeft: farmCapacity(s) / TICKS_PER_HOUR, order: workOrder(s), workers: {}, crew: Math.max(1, Math.ceil(able / 2)) };
+    const ctx: TickCtx = { farmLeft: farmCapacity(s) / TICKS_PER_HOUR, order: workOrder(s), workers: {}, crew: Math.max(1, Math.ceil(able / 2)), trainers: 0 };
     let bedsFree = s.buildings.bed - s.colonists.filter(c => c.sleep?.bed).length;
 
     for (const c of s.colonists) {

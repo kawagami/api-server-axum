@@ -3,7 +3,7 @@
 
 import {
     INJURY_HOURS_MAX, INJURY_HOURS_MIN, MEDICINE_SICK, PALISADE_DEFENSE, RAID_BASE, RAID_COOLDOWN_DAYS, RAID_GRACE_DAYS,
-    RAID_GROWTH, RAID_INJURY_LOST, RAID_INJURY_WON, RAID_LOOT, RAID_MAX, RAID_SPREAD, RAID_STEAL_HIDE, RAID_STEAL_LOST,
+    RAID_GROWTH, RAID_INJURY_LOST, RAID_RECORD_SPAN, RAID_INJURY_WON, RAID_LOOT, RAID_MAX, RAID_SPREAD, RAID_STEAL_HIDE, RAID_STEAL_LOST,
     RAID_TRIBUTE, RAID_WARNING_HOURS, RAID_XP_HOURS, RESOURCES, TICKS_PER_DAY, TICKS_PER_HOUR,
     skillMultiplier,
 } from './defs';
@@ -43,11 +43,22 @@ export function raidEligible(s: ColonyState): boolean {
         && (s.lastRaid === null || s.tick - s.lastRaid >= RAID_COOLDOWN_DAYS * TICKS_PER_DAY);
 }
 
+/** 今天的襲擊基準強度（實際會再 ±RAID_SPREAD 浮動）：隨天數成長，最高 RAID_MAX */
+export function baseRaidStrength(s: ColonyState): number {
+    const days = Math.max(0, dayOf(s.tick) - RAID_GRACE_DAYS - 1);
+    return Math.min(RAID_MAX, RAID_BASE + RAID_GROWTH * days);
+}
+
+/** 最近 RAID_RECORD_SPAN 次迎戰（擊退或沒擋下；躲起來、付錢不算）輸了幾次；從日誌找，太久以前被擠掉的看不到 */
+export function raidRecord(s: ColonyState): { fights: number; lost: number } {
+    const fights = s.log.filter(e => e.kind === 'raidWon' || e.kind === 'raidLost').slice(-RAID_RECORD_SPAN);
+    return { fights: fights.length, lost: fights.filter(e => e.kind === 'raidLost').length };
+}
+
 /** 預警：強度隨天數成長（四捨五入到 0.1） */
 export function startRaid(s: ColonyState): void {
-    const days = dayOf(s.tick) - RAID_GRACE_DAYS - 1;
     const spread = 1 + RAID_SPREAD * (rand(s) * 2 - 1);
-    const strength = Math.round(Math.min(RAID_MAX, (RAID_BASE + RAID_GROWTH * days) * spread) * 10) / 10;
+    const strength = Math.round(Math.min(RAID_MAX, baseRaidStrength(s) * spread) * 10) / 10;
     s.raid = { at: s.tick + RAID_WARNING_HOURS * TICKS_PER_HOUR, strength, choice: 'fight' };
     s.lastRaid = s.tick;
     pushLog(s, { kind: 'raidWarning', strength });

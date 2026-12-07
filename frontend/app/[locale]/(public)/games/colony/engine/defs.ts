@@ -33,9 +33,13 @@ export type WorkId = (typeof WORKS)[number];
 export const SKILLS = [...WORKS, 'combat'] as const;
 export type SkillId = (typeof SKILLS)[number];
 /** 每人每小時的基礎產出：cook = 份、build = 工時、craft = 貨品、research = 研究點數、其餘 = 資源數 */
-export const WORK_RATE: Record<WorkId, number> = { cook: 4, build: 10, farm: 3, wood: 3, stone: 2, craft: 1, research: 3 };
-/** 工藝：每 1 件貨品消耗的木材或石材（哪個多出來的多就用哪個） */
-export const CRAFT_COST = 2;
+export const WORK_RATE: Record<WorkId, number> = { cook: 4, build: 10, farm: 3, wood: 3, stone: 2, craft: 0.5, research: 3 };
+/**
+ * 工藝：每 1 件貨品消耗的木材或石材（哪個多出來的多就用哪個）。
+ * 每人每小時 0.5 件 × 4 份：吃料的速度跟伐木差不多（大家才有事做），銀幣卻不會多到膨脹
+ * （原本 1 件 × 2 份時，線上試玩每離開 12 小時收購 2700–3800 件）
+ */
+export const CRAFT_COST = 4;
 /** 工藝只用倉庫上限這個比例以上的木材石材（或佇列第一個建築要的量，取大的），留給建造 */
 export const CRAFT_RESERVE = 0.5;
 /** 商隊收購貨品的價格（每件銀幣）：抵達與離開時自動收走全部 */
@@ -259,6 +263,9 @@ export const RAID_BASE = 1.5;
 export const RAID_GROWTH = 0.1;
 export const RAID_SPREAD = 0.2;
 export const RAID_MAX = 12;
+/** 「襲擊常輸」提醒：最近這麼多次迎戰裡輸了 RAID_ALERT_LOST 次以上就提醒 */
+export const RAID_RECORD_SPAN = 3;
+export const RAID_ALERT_LOST = 2;
 export const RAID_CHOICES = ['fight', 'hide', 'pay'] as const;
 export type RaidChoice = (typeof RAID_CHOICES)[number];
 /** 每座木柵的防禦力（要至少有一個人能迎戰才算） */
@@ -356,7 +363,7 @@ export const LEGACY_SILVER_MAX = 20;
 export const RELIC_PRICE = 150;
 
 // --- 目標（各自判定，先達成的先給獎勵；畫面依這個順序顯示還沒完成的；最後一個是鐘樓落成）---
-export const GOALS = ['campfire', 'beds', 'storehouse', 'research', 'workbench', 'raid', 'colonists', 'winter', 'expedition', 'allResearch', 'bellTower'] as const;
+export const GOALS = ['campfire', 'beds', 'storehouse', 'workbench', 'research', 'raid', 'colonists', 'winter', 'expedition', 'allResearch', 'bellTower'] as const;
 export type GoalId = (typeof GOALS)[number];
 export const GOAL_BEDS = 3;
 /** 撐過第一個冬天 = 活到第 29 天（第二年春天） */

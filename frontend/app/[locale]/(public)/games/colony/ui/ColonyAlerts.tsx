@@ -3,7 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { TriangleAlert } from 'lucide-react';
 import { cn } from '@/libs/cn';
-import { RESEARCH, SEASON_DAYS } from '../engine/defs';
+import { BUILDING_DEFS, MAX_SKILL, RAID_ALERT_LOST, RAID_STEAL_LOST, RESEARCH, SEASON_DAYS } from '../engine/defs';
+import { baseRaidStrength, defenseOf, raidRecord } from '../engine/raid';
 import { seasonOf, type ColonyState } from '../engine/state';
 import { foodOutlook } from '../engine/step';
 
@@ -13,7 +14,7 @@ interface Alert {
     severe?: boolean;
 }
 
-/** 回來時一眼看到要處理什麼（最多 MAX 則）：糧食（只取最嚴重的一則）→ 床不夠 → 研究台空著 */
+/** 回來時一眼看到要處理什麼（最多 MAX 則）：糧食（只取最嚴重的一則）→ 襲擊常輸 → 床不夠 → 研究台空著 */
 const MAX = 2;
 
 function useAlerts(state: ColonyState): Alert[] {
@@ -26,6 +27,29 @@ function useAlerts(state: ColonyState): Alert[] {
     else if (f.daysLeft < 3) out.push({ id: 'food', text: t('foodLow', { n: Math.max(1, Math.floor(f.daysLeft)) }) });
     else if (seasonOf(state.tick) === 'autumn' && f.growWinter < f.need && f.stock < (f.need - f.growWinter) * SEASON_DAYS) {
         out.push({ id: 'food', text: t('foodWinter') });
+    }
+
+    // 離線時襲擊照預設迎戰，連輸只會在摘要裡看到一串「被搶走 30%」—— 告訴玩家差多少、能做什麼
+    const record = raidRecord(state);
+    if (record.lost >= RAID_ALERT_LOST) {
+        const palisadeMax = BUILDING_DEFS.palisade.max ?? 0;
+        const tips = [
+            state.buildings.palisade < palisadeMax && t('raidTipPalisade', { n: state.buildings.palisade, max: palisadeMax }),
+            !state.research.done.includes('weapons') && t('raidTipWeapons'),
+            // 工藝永遠有事做，沒人會閒到去練武；把工藝關掉的人才會練
+            state.colonists.some(c => c.skills.combat.level < MAX_SKILL) && t('raidTipTrain'),
+            state.expedition !== null && t('raidTipExpedition'),
+        ].filter((tip): tip is string => typeof tip === 'string');
+        out.push({
+            id: 'raid',
+            text: t('alertRaid', {
+                fights: record.fights,
+                lost: record.lost,
+                pct: Math.round(RAID_STEAL_LOST * 100),
+                def: defenseOf(state).toFixed(1),
+                str: baseRaidStrength(state).toFixed(1),
+            }) + (tips.length > 0 ? t('alertRaidTips', { tips: tips.join(t('sep')) }) : ''),
+        });
     }
 
     // 「蓋 3 張床」目標還沒完成時目標卡已經在講了，不重複

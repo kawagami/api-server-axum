@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { advance, catchUp, summarize } from './advance';
 import { cancelJob, canEnqueue, enqueueBuilding, setPriority, setTarget } from './actions';
-import { CARAVAN_HOURS, GOALS, OFFLINE_CAP_TICKS, TICK_MS, TICKS_PER_DAY, TICKS_PER_HOUR, WORKS, type Priority, type RelicId, type WorkId } from './defs';
+import { CARAVAN_HOURS, GOALS, MAX_SKILL, OFFLINE_CAP_TICKS, TICK_MS, TICKS_PER_DAY, TICKS_PER_HOUR, WORKS, type Priority, type RelicId, type WorkId } from './defs';
 import { parseSave, serializeSave, SAVE_VERSION, type SaveFile } from './save';
 import { newColony, type ColonyState, type LogEntry } from './state';
 import { foodOutlook, moodOf, step } from './step';
@@ -174,7 +174,7 @@ describe('工作指派', () => {
         expect(works(advance(research, 1))).toEqual(['wood', 'wood', 'research']);
     });
 
-    it('存糧夠吃 3 天時，種田排到同優先度最後', () => {
+    it('存糧夠吃 3 天時，種田排到伐木採石後面', () => {
         const hungry = colony({ farm: 1, wood: 1 });
         hungry.resources.rawFood = 0;
         hungry.resources.meal = 0;
@@ -184,6 +184,35 @@ describe('工作指派', () => {
         full.resources.meal = 0;
         full.resources.wood = 0;
         expect(works(advance(full, 1))).toEqual(['wood', 'wood', 'wood']); // 生食已到上限，第三個人也沒田可種
+    });
+
+    it('存糧夠時種田仍排在工藝前面（工藝永遠有事做，排在它後面存糧會一直壓在邊緣）', () => {
+        const s = colony({ farm: 1, craft: 1 });
+        s.buildings.workbench = 1;
+        s.resources.wood = 100;
+        s.resources.rawFood = 90;
+        s.resources.meal = 0;
+        for (const c of s.colonists) c.skills.combat = { level: MAX_SKILL, xp: 0 };
+        // 2 塊田一個 tick 只夠一個人種，其他人去做工藝
+        expect(works(advance(s, 1))).toEqual(['farm', 'craft', 'craft']);
+    });
+
+    it('戰鬥還沒練滿的人最多一半放下工藝去練武；工藝沒事做時不會擠掉別的工作', () => {
+        const s = colony({ craft: 1 });
+        s.buildings.workbench = 1;
+        s.resources.wood = 100;
+        for (const c of s.colonists) c.skills.combat = { level: 3, xp: 0 };
+        // 3 人能上工 → 一半無條件進位是 2 人練武，1 人做工藝
+        expect(works(advance(s, 1))).toEqual(['train', 'train', 'craft']);
+        // 練滿的人照做工藝
+        s.colonists[0].skills.combat.level = MAX_SKILL;
+        expect(works(advance(s, 1))).toEqual(['craft', 'train', 'train']);
+
+        // 工藝優先度最高但沒料可做：照樣去做第二優先的伐木，不會被練武擠掉
+        const busy = colony({ craft: 1, wood: 2 });
+        busy.buildings.workbench = 1;
+        for (const c of busy.colonists) c.skills.combat = { level: 3, xp: 0 };
+        expect(works(advance(busy, 1))).toEqual(['wood', 'wood', 'wood']);
     });
 
     it('糧食預估：需求、產能、還能撐幾天、沒人種田', () => {
