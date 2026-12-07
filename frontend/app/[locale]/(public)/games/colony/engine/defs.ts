@@ -209,7 +209,7 @@ export const TRADE_PRICE: Record<TradeGood, { sell: number; buy: number }> = {
 };
 
 // --- 研究（一次研究一個，需要研究台）---
-export const RESEARCH = ['fertilizer', 'stove', 'woodcraft', 'masonry', 'medicine', 'greenhouse', 'weapons'] as const;
+export const RESEARCH = ['fertilizer', 'stove', 'woodcraft', 'masonry', 'medicine', 'greenhouse', 'weapons', 'scouting'] as const;
 export type ResearchId = (typeof RESEARCH)[number];
 export interface ResearchDef {
     /** 需要的研究點數 */
@@ -224,6 +224,7 @@ export const RESEARCH_DEFS: Record<ResearchId, ResearchDef> = {
     medicine: { cost: 80 },
     greenhouse: { cost: 120, requires: 'fertilizer' },
     weapons: { cost: 80 },
+    scouting: { cost: 60 },
 };
 /** 研究完成後的效果 */
 export const FERTILIZER_FARM = 1.25;
@@ -266,8 +267,55 @@ export const INJURY_HOURS_MAX = 72;
 /** 每次迎戰得到的戰鬥經驗（相當於工作幾小時） */
 export const RAID_XP_HOURS = 4;
 
+// --- 遠征（研究偵察後解鎖；一次一隊。出門的人不在殖民地：不吃不睡不工作、不能迎戰襲擊；殖民者一樣不會死）---
+export const EXPEDITIONS = ['near', 'far', 'deep'] as const;
+export type ExpeditionId = (typeof EXPEDITIONS)[number];
+export interface ExpeditionDef {
+    /** 出門幾天（遊戲時間） */
+    days: number;
+    /** 危險度：跟隊伍戰力比，算法同襲擊（戰力² ／（戰力² + 危險²）） */
+    danger: number;
+    /** 成功帶回的銀幣（範圍內隨機） */
+    silver: readonly [number, number];
+    /** 成功帶回的遺物期望值：整數部分一定有，小數部分是再多一個的機率 */
+    relics: number;
+    /** 雇嚮導的銀幣 */
+    guide: number;
+}
+export const EXPEDITION_DEFS: Record<ExpeditionId, ExpeditionDef> = {
+    near: { days: 2, danger: 1.5, silver: [15, 30], relics: 0.25, guide: 10 },
+    far: { days: 5, danger: 3.5, silver: [40, 80], relics: 0.75, guide: 25 },
+    deep: { days: 12, danger: 6, silver: [100, 180], relics: 2, guide: 60 },
+};
+/** 嚮導加的戰力（不吃武器、護甲倍率） */
+export const EXPEDITION_GUIDE_POWER = 2;
+export const EXPEDITION_TEAM_MAX = 3;
+/** 乾糧：每人每天幾份料理（出發時一次扣） */
+export const EXPEDITION_MEALS_PER_DAY = 2;
+/** 每個隊員受傷的機率：成功 15%、失敗 60% */
+export const EXPEDITION_INJURY_WON = 0.15;
+export const EXPEDITION_INJURY_LOST = 0.6;
+/** 每出門一天得到的戰鬥經驗（相當於工作幾小時） */
+export const EXPEDITION_XP_HOURS_PER_DAY = 3;
+
+// --- 遺物（遠征帶回，每種最多 RELIC_MAX 個，效果疊加；全部收齊後多的換成銀幣）---
+export const RELICS = ['seeds', 'saw', 'pickaxe', 'cookbook', 'manuscript', 'loom', 'musicBox', 'armor'] as const;
+export type RelicId = (typeof RELICS)[number];
+export const RELIC_MAX = 3;
+/** 每個加成的工作產出（種子加的是農田產能） */
+export const RELIC_WORK: Partial<Record<RelicId, WorkId>> = { seeds: 'farm', saw: 'wood', pickaxe: 'stone', cookbook: 'cook', manuscript: 'research', loom: 'craft' };
+export const RELIC_WORK_BONUS = 0.1;
+/** 音樂盒：每個讓所有人心情 +2 */
+export const RELIC_MOOD = 2;
+/** 舊式護甲：每個讓防禦力（襲擊與遠征都算）+15% */
+export const RELIC_DEFENSE = 0.15;
+/** 遺物全部收齊後，遠征抽到遺物改給的銀幣 */
+export const RELIC_DUPLICATE_SILVER = 40;
+/** 商隊帶來賣的遺物價格 */
+export const RELIC_PRICE = 150;
+
 // --- 目標（各自判定，先達成的先給獎勵；畫面依這個順序顯示還沒完成的；最後一個是鐘樓落成）---
-export const GOALS = ['campfire', 'beds', 'storehouse', 'research', 'workbench', 'raid', 'colonists', 'winter', 'allResearch', 'bellTower'] as const;
+export const GOALS = ['campfire', 'beds', 'storehouse', 'research', 'workbench', 'raid', 'colonists', 'winter', 'expedition', 'allResearch', 'bellTower'] as const;
 export type GoalId = (typeof GOALS)[number];
 export const GOAL_BEDS = 3;
 /** 撐過第一個冬天 = 活到第 29 天（第二年春天） */
@@ -284,6 +332,7 @@ export const GOAL_REWARD: Record<GoalId, GoalReward> = {
     winter: { kind: 'colonist' },
     raid: { kind: 'resources', resources: { silver: 50 } },
     colonists: { kind: 'resources', resources: { stone: 60 } },
+    expedition: { kind: 'resources', resources: { silver: 30 } },
     allResearch: { kind: 'resources', resources: { silver: 100 } },
     bellTower: { kind: 'none' },
 };

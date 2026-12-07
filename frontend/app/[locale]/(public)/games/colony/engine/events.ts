@@ -6,7 +6,7 @@ import {
     MEDICINE_SICK, SICK_HOURS_MAX, SICK_HOURS_MIN, TICKS_PER_DAY, TICKS_PER_HOUR,
     type EventId,
 } from './defs';
-import { joinColony, pushLog, rand } from './core';
+import { joinColony, pushLog, rand, randomOpenRelic } from './core';
 import { raidEligible, startRaid } from './raid';
 import { dayOfSeason, minuteOfDay, seasonOf, type ColonyState } from './state';
 
@@ -50,7 +50,7 @@ export function triggerEvent(s: ColonyState, id: EventId): boolean {
             return true;
         }
         case 'caravan':
-            s.caravan = { until: s.tick + CARAVAN_HOURS * TICKS_PER_HOUR, recruited: false };
+            s.caravan = { until: s.tick + CARAVAN_HOURS * TICKS_PER_HOUR, recruited: false, relic: randomOpenRelic(s) };
             pushLog(s, { kind: 'caravanArrive' });
             return true;
         case 'raid':

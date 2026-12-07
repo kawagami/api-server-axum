@@ -856,6 +856,7 @@
       "毎朝 8 時に出来事が起きることがあります：流れ者の加入（最大 8 人）、豊作、寒波、病気（働けなくなりますが死にません）。入植者はそれぞれ 1〜2 個の特性を持っています。",
       "1 年は四季、各季節 7 日。冬は畑の収穫が 1/4 になるので、冬の前に食料を蓄えましょう。作業台で銀貨を作り、ときどき通りかかる商隊と売買できます。研究台では農業や医術などを研究できます。",
       "11 日目以降は襲撃者が来ます。6 時間前に予告があり、迎え撃つ・隠れる・銀貨で追い払うから選べます（不在時は今の選択どおり、初期設定は迎え撃つ）。入植者は死なず、負けても物資を奪われたりけがをしたりするだけです。木の柵と武器の研究で防御力が上がります。",
+      "「偵察」を研究すると遠征隊（1〜3 人）を荒野へ送れます。成功すると銀貨と遺物（永続ボーナス）を持ち帰り、失敗すると手ぶらで帰ってけが人が出がちですが、死ぬことはありません。出かけている人は留守なので、襲撃を迎え撃てません。",
       "現実の 5 秒 = ゲーム内 10 分、1 日 = 12 分。ページを閉じて戻ると、最大 12 時間分をまとめて計算します。"
     ],
     "loading": "コロニーを読み込み中…",
@@ -867,7 +868,7 @@
     "goalNext": "次：{name}（{progress}）",
     "goalRewardColonist": "新しい仲間 1 人",
     "goalAllDone": "鐘楼が完成した！",
-    "goalAllDoneBody": "すべての目標を達成しました。鐘の音が荒野に響き、ここはもう小さな町です。このまま運営を続けられます。",
+    "goalAllDoneBody": "すべての目標を達成しました。鐘の音が荒野に響き、ここはもう小さな町です。この先は遠征隊を送り続けて、24 個の遺物を集めきりましょう。",
     "goal": {
       "campfire": {
         "name": "たき火を作る",
@@ -901,9 +902,13 @@
         "name": "入植者を 6 人にする",
         "hint": "放浪者は自分からやって来ます。商隊が来たときは銀貨で勧誘もできます。"
       },
+      "expedition": {
+        "name": "初めての遠征を成功させる",
+        "hint": "偵察を研究したら「遠征」タブで 1〜3 人を送り出しましょう。最初は近くの廃墟が安全です。"
+      },
       "allResearch": {
         "name": "すべての研究を終える",
-        "hint": "研究台は 1 つずつ研究します。終わったら次の項目を選びましょう。"
+        "hint": "研究台は 1 つずつ研究します。ほかの項目を予約しておけば、順番に進めてくれます。"
       },
       "bellTower": {
         "name": "5 層の鐘楼を完成させる",
@@ -927,7 +932,8 @@
       "work": "仕事",
       "build": "建設",
       "research": "研究",
-      "log": "記録"
+      "log": "記録",
+      "expedition": "遠征"
     },
     "res": {
       "rawFood": "生の食材",
@@ -957,7 +963,8 @@
       "weak": "衰弱（空腹で動けない）",
       "sleepFloor": "床で睡眠中",
       "sick": "療養中",
-      "injured": "けがで療養中"
+      "injured": "けがで療養中",
+      "away": "遠征中"
     },
     "needs": {
       "food": "満腹度",
@@ -1012,7 +1019,8 @@
       "raided": "襲撃された",
       "victory": "襲撃者を撃退した",
       "injured": "けが",
-      "bellTower": "鐘楼の鐘の音"
+      "bellTower": "鐘楼の鐘の音",
+      "musicBox": "オルゴールの音色"
     },
     "effect": {
       "harvest": {
@@ -1083,7 +1091,7 @@
     "cancel": "取り消す",
     "cancelAria": "{building}を取り消す",
     "cancelRefundHint": "着工済みのものを取り消すと資材の半分が戻ります",
-    "researchHint": "研究には研究台と、「研究」の仕事を担当する人が必要です。研究は 1 つずつ。切り替えても進捗は失われません。",
+    "researchHint": "研究には研究台と、「研究」の仕事を担当する人が必要です。研究は 1 つずつですが、ほかの項目を予約しておけば終わりしだい次に進みます。切り替えても進捗は失われません。",
     "researchNoBench": "研究台がありません。「建設」タブで建ててください。",
     "researchNobody": "研究を担当する人がいません（「仕事」タブで設定）。",
     "researchDone": "完了",
@@ -1110,7 +1118,7 @@
       },
       "medicine": {
         "name": "医術",
-        "desc": "病気の期間が半分になる"
+        "desc": "病気とけがの期間が半分になる"
       },
       "greenhouse": {
         "name": "温室",
@@ -1119,6 +1127,10 @@
       "weapons": {
         "name": "武器",
         "desc": "入植者が迎え撃つときの防御力 ×1.5"
+      },
+      "scouting": {
+        "name": "偵察",
+        "desc": "「遠征」を解放：荒野の奥へ人を送り、銀貨や遺物を探させる"
       }
     },
     "caravanTitle": "商隊が来た",
@@ -1188,7 +1200,14 @@
       "raidPaid": "銀貨 {silver} を払い、襲撃者は去っていった",
       "injuredEnd": "{name}のけがが治った",
       "goalDone": "目標達成：{goal}",
-      "recruited": "{name}が商隊と一緒にやって来て、コロニーに加わった"
+      "recruited": "{name}が商隊と一緒にやって来て、コロニーに加わった",
+      "expeditionStart": "{names}が{place}へ出発した",
+      "expeditionWon": "遠征隊が{place}から無事に戻り、銀貨 {silver} を持ち帰った",
+      "expeditionLost": "遠征隊は{place}で敗れ、手ぶらで戻った",
+      "expeditionRelics": "遺物を見つけた：{relics}",
+      "expeditionInjured": "{names}がけがをした",
+      "expeditionAgain": "全員が動けるようになったらまた出発する",
+      "relicBought": "商隊から{relic}を買った（銀貨 −{silver}）"
     },
     "away": {
       "title": "留守のあいだに",
@@ -1204,6 +1223,79 @@
       "close": "OK",
       "more": "（ほかに以前の出来事が {n} 件あります）",
       "levelUps": "スキルが {n} 回上がった。"
+    },
+    "logSep": "。",
+    "researchQueued": "予約 {n} 番目",
+    "researchQueue": "予約する",
+    "researchUnqueue": "予約を取り消す",
+    "expeditionHint": "1〜3 人を荒野へ送り出し、数日後に戻ってきます。成功すれば銀貨と遺物、失敗すれば手ぶらで、けが人が出がちです（死にません）。出かけた人は留守になり、仕事も襲撃の迎撃もできません。",
+    "expeditionLocked": "「偵察」を研究すると遠征隊を送れます。",
+    "expeditionRepeat": "戻ったらまた出発する",
+    "expeditionRepeatHint": "隊員全員が動けるようになり（けがが治り）、料理が足りれば、同じ場所へ自動で出発します。不在時も続きます。",
+    "expeditionOut": "遠征隊は{place}にいる",
+    "expeditionMembers": "隊員：{names}",
+    "expeditionWithGuide": "案内人つき",
+    "expeditionReturns": "{day} 日目 {time} に戻る予定（現実で約 {min} 分）",
+    "expeditionWaiting": "遠征隊は準備中。また{place}へ向かう",
+    "expeditionWaitPeople": "{names}の回復待ち",
+    "expeditionWaitMeals": "料理が {n} 食たまるのを待っている（今 {have}）",
+    "expeditionDisband": "隊を解散する",
+    "expeditionPlan": "遠征隊を組む",
+    "expeditionDest": "行き先",
+    "expeditionDays": "往復 {n} 日（現実で約 {min} 分）",
+    "expeditionDanger": "危険度 {n}",
+    "expeditionLoot": "成功時：銀貨 {min}〜{max}、{relics}",
+    "expeditionRelicsSure": "遺物 {n} 個",
+    "expeditionRelicsChance": "{pct}% の確率で遺物",
+    "expeditionTeam": "隊員（最大 {n} 人。戦闘スキルが大事）",
+    "expeditionCombat": "戦闘 Lv {level}",
+    "expeditionGuide": "案内人を雇う（銀貨 −{price}、戦力 +{power}）",
+    "expeditionChance": "成功率 {pct}%",
+    "expeditionMeals": "携帯食 料理 {n} 食（今 {have}）",
+    "expeditionSend": "出発",
+    "relicTitle": "遺物",
+    "relicAllDone": "すべて集めた！",
+    "relicWorkEffect": "1 個ごと：{work}の産出 +{pct}%",
+    "relicMoodEffect": "1 個ごと：全員の気分 +{n}",
+    "relicDefenseEffect": "1 個ごと：防御力 +{pct}%",
+    "relicOffer": "商隊が{name}を持ってきた（{effect}。所持 {n}／{max}）",
+    "relicBuy": "買う（銀貨 −{price}）",
+    "expedition": {
+      "near": {
+        "name": "近くの廃墟"
+      },
+      "far": {
+        "name": "干上がった谷"
+      },
+      "deep": {
+        "name": "沈んだ都市"
+      }
+    },
+    "relic": {
+      "seeds": {
+        "name": "古い種"
+      },
+      "saw": {
+        "name": "旧世界のノコギリ"
+      },
+      "pickaxe": {
+        "name": "合金のつるはし"
+      },
+      "cookbook": {
+        "name": "黄ばんだレシピ帳"
+      },
+      "manuscript": {
+        "name": "研究ノート"
+      },
+      "loom": {
+        "name": "機織り機の部品"
+      },
+      "musicBox": {
+        "name": "オルゴール"
+      },
+      "armor": {
+        "name": "旧式の防具"
+      }
     }
   },
   "Home": {

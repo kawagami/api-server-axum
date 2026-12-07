@@ -1,7 +1,7 @@
 // 存檔格式、版本遷移與讀檔驗證。只處理字串 ↔ 物件，讀寫 localStorage 在畫面層（colony-storage.ts）。
 // 格式改了：SAVE_VERSION 加一、在 migrate 補一段舊版 → 新版，並加測試。
 
-import { BUILDINGS, EFFECTS, GOALS, RAID_CHOICES, RESEARCH, RESOURCES, SKILLS, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
+import { BUILDINGS, EFFECTS, EXPEDITION_TEAM_MAX, EXPEDITIONS, GOALS, RAID_CHOICES, RELIC_MAX, RELICS, RESEARCH, RESOURCES, SKILLS, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
 import type { ColonyState } from './state';
 
 export const SAVE_VERSION = 1;
@@ -31,15 +31,22 @@ function isColonist(v: unknown): boolean {
         && Array.isArray(thoughts) && thoughts.every(t => isObj(t) && typeof t.id === 'string' && t.id in THOUGHTS && isNum(t.until))
         && isObj(activity) && typeof activity.kind === 'string'
         && (sleep === null || (isObj(sleep) && typeof sleep.bed === 'boolean' && typeof sleep.collapsed === 'boolean'))
-        && isNumOrNull(v.breakUntil) && isNumOrNull(v.sickUntil) && isNumOrNull(v.injuredUntil);
+        && isNumOrNull(v.breakUntil) && isNumOrNull(v.sickUntil) && isNumOrNull(v.injuredUntil) && typeof v.away === 'boolean';
 }
 
 function isResearch(v: unknown): boolean {
     if (!isObj(v)) return false;
-    const { done, current, progress } = v;
+    const { done, current, progress, queue } = v;
     return Array.isArray(done) && done.every(d => oneOf(RESEARCH, d))
         && (current === null || oneOf(RESEARCH, current))
-        && isObj(progress) && Object.entries(progress).every(([k, n]) => oneOf(RESEARCH, k) && isNum(n));
+        && isObj(progress) && Object.entries(progress).every(([k, n]) => oneOf(RESEARCH, k) && isNum(n))
+        && Array.isArray(queue) && queue.every(q => oneOf(RESEARCH, q));
+}
+
+function isExpedition(v: unknown): boolean {
+    if (v === null) return true;
+    return isObj(v) && oneOf(EXPEDITIONS, v.id) && isNumOrNull(v.returnAt) && typeof v.repeat === 'boolean' && typeof v.guide === 'boolean'
+        && Array.isArray(v.members) && v.members.length >= 1 && v.members.length <= EXPEDITION_TEAM_MAX && v.members.every(isNum);
 }
 
 function isState(v: unknown): v is ColonyState {
@@ -51,9 +58,11 @@ function isState(v: unknown): v is ColonyState {
         && Array.isArray(v.effects) && v.effects.every(e => isObj(e) && oneOf(EFFECTS, e.id) && isNum(e.until))
         && Array.isArray(v.namePool) && v.namePool.every(n => typeof n === 'string')
         && isResearch(v.research)
-        && (v.caravan === null || (isObj(v.caravan) && isNum(v.caravan.until) && typeof v.caravan.recruited === 'boolean'))
+        && (v.caravan === null || (isObj(v.caravan) && isNum(v.caravan.until) && typeof v.caravan.recruited === 'boolean' && (v.caravan.relic === null || oneOf(RELICS, v.caravan.relic))))
         && (v.raid === null || (isObj(v.raid) && isNum(v.raid.at) && isNum(v.raid.strength) && oneOf(RAID_CHOICES, v.raid.choice)))
         && isNumOrNull(v.lastRaid) && isNum(v.raidsRepelled)
+        && isExpedition(v.expedition) && isNum(v.expeditionsWon)
+        && hasNums(v.relics, RELICS) && RELICS.every(r => (v.relics as Record<string, number>)[r] >= 0 && (v.relics as Record<string, number>)[r] <= RELIC_MAX)
         && Array.isArray(v.goalsDone) && v.goalsDone.every(g => oneOf(GOALS, g))
         && Array.isArray(v.log);
 }

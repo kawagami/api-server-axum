@@ -32,6 +32,18 @@ export function useLogText() {
                 return t('log.goalDone', { goal: t(`goal.${e.goal}.name`) });
             case 'recruited':
                 return t('log.recruited', { name: e.name });
+            case 'expeditionStart':
+                return t('log.expeditionStart', { names: list.format(e.names), place: t(`expedition.${e.expedition}.name`) });
+            case 'expeditionReturn': {
+                const place = t(`expedition.${e.expedition}.name`);
+                const parts = [e.success ? t('log.expeditionWon', { place, silver: e.silver }) : t('log.expeditionLost', { place })];
+                if (e.relics.length > 0) parts.push(t('log.expeditionRelics', { relics: list.format(e.relics.map(r => t(`relic.${r}.name`))) }));
+                if (e.injured.length > 0) parts.push(t('log.expeditionInjured', { names: list.format(e.injured) }));
+                if (e.again) parts.push(t('log.expeditionAgain'));
+                return parts.join(t('logSep'));
+            }
+            case 'relicBought':
+                return t('log.relicBought', { relic: t(`relic.${e.relic}.name`), silver: e.silver });
             case 'raidWarning':
                 return t('log.raidWarning', { strength: e.strength });
             case 'raidWon':
@@ -80,6 +92,9 @@ const CATEGORY: Record<LogKind, Exclude<Filter, 'all'>> = {
     raidLost: 'events',
     raidHid: 'events',
     raidPaid: 'events',
+    expeditionStart: 'events',
+    expeditionReturn: 'events',
+    relicBought: 'events',
     researchDone: 'build',
     built: 'build',
     buildBlocked: 'build',
@@ -100,6 +115,8 @@ function isBad(e: LogEntry): boolean {
         case 'raidLost':
         case 'raidHid':
             return true;
+        case 'expeditionReturn':
+            return !e.success;
         case 'effectStart':
             return e.effect === 'coldSnap';
         default:

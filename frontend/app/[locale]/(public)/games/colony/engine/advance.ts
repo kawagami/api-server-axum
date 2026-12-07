@@ -39,7 +39,7 @@ export function catchUp(state: ColonyState, lastTs: number, now: number): CatchU
 /** 「你不在的時候」要列出的日誌種類（蓋好的建築另外統計、技能升級只算次數，否則會洗掉真正的大事） */
 const SUMMARY_KINDS = new Set<LogEntry['kind']>([
     'breakStart', 'weak', 'wanderer', 'effectStart', 'sickStart', 'seasonStart', 'researchDone', 'caravanArrive',
-    'raidWarning', 'raidWon', 'raidLost', 'raidHid', 'raidPaid', 'recruited', 'goalDone',
+    'raidWarning', 'raidWon', 'raidLost', 'raidHid', 'raidPaid', 'recruited', 'goalDone', 'expeditionReturn',
 ]);
 /** 背景分頁的 timer 會被節流到每分鐘一次，容許這麼多 tick 的落差才判定為「被上限截掉」 */
 const CAP_TOLERANCE_TICKS = 24;

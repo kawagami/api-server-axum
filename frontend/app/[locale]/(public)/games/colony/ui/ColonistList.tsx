@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { cn } from '@/libs/cn';
 import { MAX_SKILL, SKILLS, xpToNext, TICKS_PER_HOUR, MOOD_LOW, TRAITS, type TraitId } from '../engine/defs';
+import { moodColony, type MoodColony } from '../engine/core';
 import type { Colonist, ColonyState, Effect } from '../engine/state';
 import { moodOf, moodReasons } from '../engine/step';
 import { CARD, Meter, MUTED } from './Shared';
@@ -12,7 +13,7 @@ export function ColonistList({ state }: { state: ColonyState }) {
         <ul className="grid gap-3 sm:grid-cols-2">
             {state.colonists.map(c => (
                 <li key={c.id}>
-                    <ColonistCard colonist={c} effects={state.effects} bellTower={state.buildings.bellTower} />
+                    <ColonistCard colonist={c} effects={state.effects} colony={moodColony(state)} />
                 </li>
             ))}
         </ul>
@@ -21,10 +22,10 @@ export function ColonistList({ state }: { state: ColonyState }) {
 
 const isTrait = (id: string): id is TraitId => (TRAITS as readonly string[]).includes(id);
 
-function ColonistCard({ colonist: c, effects, bellTower }: { colonist: Colonist; effects: readonly Effect[]; bellTower: number }) {
+function ColonistCard({ colonist: c, effects, colony }: { colonist: Colonist; effects: readonly Effect[]; colony: MoodColony }) {
     const t = useTranslations('Colony');
-    const mood = moodOf(c, effects, bellTower);
-    const reasons = moodReasons(c, effects, bellTower);
+    const mood = moodOf(c, effects, colony);
+    const reasons = moodReasons(c, effects, colony);
     const a = c.activity;
     const activity = a.kind === 'work'
         ? t('activity.work', { work: t(`work.${a.work}`) })

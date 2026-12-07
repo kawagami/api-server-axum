@@ -1,10 +1,10 @@
 // 殖民地狀態的型別與開局。整份狀態是純 JSON（存檔直接 JSON.stringify）。
 
 import {
-    BUILDINGS, DEFAULT_PRIORITY, RESOURCES, SECOND_TRAIT_CHANCE, START_BUILDINGS, START_COLONISTS,
+    BUILDINGS, DEFAULT_PRIORITY, RELICS, RESOURCES, SECOND_TRAIT_CHANCE, START_BUILDINGS, START_COLONISTS,
     START_FOOD, START_MINUTE, START_RESOURCES, START_REST, START_SKILL_MAX, BASE_CAP, STOREHOUSE_CAP,
     MINUTES_PER_TICK, SEASON_DAYS, SEASONS, SKILLS, START_SILVER_TARGET, TARGET_UNLIMITED, TRAIT_CONFLICTS, TRAITS, UNCAPPED, WORKS,
-    type BuildingId, type EffectId, type GoalId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type SeasonId, type SkillId, type ThoughtId,
+    type BuildingId, type EffectId, type ExpeditionId, type GoalId, type Priority, type RaidChoice, type RelicId, type ResearchId, type ResourceId, type SeasonId, type SkillId, type ThoughtId,
     type TraitId, type WorkId,
 } from './defs';
 import { nextRandom } from './rng';
@@ -29,7 +29,8 @@ export type Activity =
     | { kind: 'break' }
     | { kind: 'weak' }
     | { kind: 'sick' }
-    | { kind: 'injured' };
+    | { kind: 'injured' }
+    | { kind: 'away' };
 
 export interface Colonist {
     id: number;
@@ -51,6 +52,8 @@ export interface Colonist {
     sickUntil: number | null;
     /** 受傷到這個 tick（不含）為止；null = 沒受傷 */
     injuredUntil: number | null;
+    /** 遠征中（不在殖民地：不吃不睡不工作，也不能迎戰） */
+    away: boolean;
 }
 
 export interface BuildJob {
@@ -97,6 +100,10 @@ export type LogEntry = { seq: number; tick: number } & (
     | { kind: 'injuredEnd'; name: string }
     | { kind: 'recruited'; name: string }
     | { kind: 'goalDone'; goal: GoalId }
+    | { kind: 'expeditionStart'; expedition: ExpeditionId; names: string[] }
+    /** again = 開了「回來後再出發」（等大家能出門就會再去） */
+    | { kind: 'expeditionReturn'; expedition: ExpeditionId; success: boolean; silver: number; relics: RelicId[]; injured: string[]; again: boolean }
+    | { kind: 'relicBought'; relic: RelicId; silver: number }
 );
 export type LogKind = LogEntry['kind'];
 
@@ -117,15 +124,26 @@ export interface ColonyState {
         current: ResearchId | null;
         /** 各項目已累積的點數（切換研究不會歸零） */
         progress: Partial<Record<ResearchId, number>>;
+        /** 排隊中的研究：目前的做完就接第一個（前置還沒好的跳過） */
+        queue: ResearchId[];
     };
-    /** 商隊停留到這個 tick（不含）；recruited = 這次已經招募過；null = 沒有商隊 */
-    caravan: { until: number; recruited: boolean } | null;
+    /** 商隊停留到這個 tick（不含）；recruited = 這次已經招募過；relic = 帶來賣的遺物（賣掉或收齊了是 null）；null = 沒有商隊 */
+    caravan: { until: number; recruited: boolean; relic: RelicId | null } | null;
     /** 已預警、還沒抵達的襲擊；choice 是玩家選的應對（預設迎戰，離線時照這個結算） */
     raid: { at: number; strength: number; choice: RaidChoice } | null;
     /** 上次襲擊預警的 tick（算冷卻）；null = 還沒來過 */
     lastRaid: number | null;
     /** 擊退過幾次襲擊（目標用） */
     raidsRepelled: number;
+    /**
+     * 遠征隊：returnAt = 回來的 tick；null = 在家等出發（開了 repeat：等大家都能出門、乾糧夠就再去同一個地方）。
+     * guide = 雇嚮導（再出發時銀幣不夠就不雇）
+     */
+    expedition: { id: ExpeditionId; members: number[]; returnAt: number | null; repeat: boolean; guide: boolean } | null;
+    /** 成功的遠征次數 */
+    expeditionsWon: number;
+    /** 各種遺物的數量（0–RELIC_MAX） */
+    relics: Record<RelicId, number>;
     /** 已完成的目標（依完成順序） */
     goalsDone: GoalId[];
     /** 還沒用過的名字（流浪者加入時從這裡抽），開局時依當時語系決定 */
@@ -166,6 +184,7 @@ export function makeColonist(id: number, name: string, rand: () => number, food:
         breakUntil: null,
         sickUntil: null,
         injuredUntil: null,
+        away: false,
     };
 }
 
@@ -194,11 +213,14 @@ export function newColony(seed: number, names: readonly string[]): ColonyState {
         queue: [],
         colonists,
         effects: [],
-        research: { done: [], current: null, progress: {} },
+        research: { done: [], current: null, progress: {}, queue: [] },
         caravan: null,
         raid: null,
         lastRaid: null,
         raidsRepelled: 0,
+        expedition: null,
+        expeditionsWon: 0,
+        relics: fill(RELICS, () => 0),
         goalsDone: [],
         namePool: pool,
         nextId: START_COLONISTS + 1,

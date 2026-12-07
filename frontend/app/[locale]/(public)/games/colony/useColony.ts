@@ -5,9 +5,12 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocale } from 'next-intl';
-import { catchUp, summarize, type AwaySummary } from './engine/advance';
-import { cancelJob, enqueueBuilding, recruit, setPriority, setRaidChoice, setResearch, setTarget, trade, type TradeSide } from './engine/actions';
-import { AWAY_SUMMARY_MS, type BuildingId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type TradeGood, type WorkId } from './engine/defs';
+import { advance, catchUp, summarize, type AwaySummary } from './engine/advance';
+import {
+    buyRelic, cancelJob, enqueueBuilding, recruit, setExpeditionRepeat, setPriority, setRaidChoice, setResearch, setTarget, startExpedition,
+    toggleResearchQueue, trade, type TradeSide,
+} from './engine/actions';
+import { AWAY_SUMMARY_MS, type BuildingId, type ExpeditionId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type TradeGood, type WorkId } from './engine/defs';
 import { SAVE_VERSION, type SaveFile } from './engine/save';
 import { newColony, type ColonyState } from './engine/state';
 import { discardBrokenSave, isSaveKey, readSave, writeSave } from './colony-storage';
@@ -23,6 +26,9 @@ export interface ColonySnapshot {
 
 const LOADING: ColonySnapshot = { status: 'loading', save: null, saveError: false, summary: null };
 const getServerSnapshot = () => LOADING;
+
+/** 新殖民地先跑 1 tick，開局畫面上大家就已經在做事（不會先顯示 5 秒「閒晃」） */
+const freshColony = (names: readonly string[]) => advance(newColony(randomSeed(), names), 1);
 
 function randomSeed(): number {
     const buf = new Uint32Array(1);
@@ -78,7 +84,7 @@ class ColonyStore {
         const now = Date.now();
         const base: SaveFile = result.kind === 'ok'
             ? result.save
-            : { version: SAVE_VERSION, rev: 0, lastTs: now, state: newColony(randomSeed(), this.names) };
+            : { version: SAVE_VERSION, rev: 0, lastTs: now, state: freshColony(this.names) };
         const r = catchUp(base.state, base.lastTs, now);
         const elapsed = now - base.lastTs;
         const summary = result.kind === 'ok' && elapsed >= AWAY_SUMMARY_MS ? summarize(base.state, r.state, elapsed) : null;
@@ -147,6 +153,11 @@ class ColonyStore {
         enqueue: (building: BuildingId) => this.applyState(s => enqueueBuilding(s, building)),
         cancel: (jobId: number) => this.applyState(s => cancelJob(s, jobId)),
         setResearch: (id: ResearchId | null) => this.applyState(s => setResearch(s, id)),
+        toggleResearchQueue: (id: ResearchId) => this.applyState(s => toggleResearchQueue(s, id)),
+        startExpedition: (id: ExpeditionId, memberIds: number[], repeat: boolean, guide: boolean) =>
+            this.applyState(s => startExpedition(s, id, memberIds, repeat, guide)),
+        setExpeditionRepeat: (repeat: boolean) => this.applyState(s => setExpeditionRepeat(s, repeat)),
+        buyRelic: () => this.applyState(buyRelic),
         trade: (good: TradeGood, side: TradeSide) => this.applyState(s => trade(s, good, side)),
         recruit: () => this.applyState(recruit),
         setRaidChoice: (choice: RaidChoice) => this.applyState(s => setRaidChoice(s, choice)),
@@ -161,7 +172,7 @@ class ColonyStore {
                 version: SAVE_VERSION,
                 rev,
                 lastTs: Date.now(),
-                state: newColony(randomSeed(), this.names),
+                state: freshColony(this.names),
             };
             this.hidden = null;
             this.set({ status: 'ready', save, summary: null, saveError: !writeSave(save) });

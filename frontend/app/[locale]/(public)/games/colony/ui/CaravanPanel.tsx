@@ -1,12 +1,13 @@
 "use client";
 
 import { useTranslations } from 'next-intl';
-import { Coins, Truck, UserPlus } from 'lucide-react';
+import { Coins, Gem, Truck, UserPlus } from 'lucide-react';
 import { cn } from '@/libs/cn';
-import { MAX_COLONISTS, RECRUIT_PRICE, TICKS_PER_HOUR, TRADE_BUNDLE, TRADE_GOODS, TRADE_PRICE } from '../engine/defs';
-import { canRecruit, canTrade } from '../engine/actions';
+import { MAX_COLONISTS, RECRUIT_PRICE, RELIC_MAX, RELIC_PRICE, TICKS_PER_HOUR, TRADE_BUNDLE, TRADE_GOODS, TRADE_PRICE } from '../engine/defs';
+import { canBuyRelic, canRecruit, canTrade } from '../engine/actions';
 import type { ColonyState } from '../engine/state';
 import type { ColonyActions } from '../useColony';
+import { useRelicEffect } from './ExpeditionPanel';
 import { amount, CARD, MUTED } from './Shared';
 
 const BTN = 'rounded-lg border border-neutral-300 px-2.5 py-1 text-xs transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-600 dark:hover:bg-neutral-700';
@@ -14,6 +15,7 @@ const BTN = 'rounded-lg border border-neutral-300 px-2.5 py-1 text-xs transition
 /** 商隊在的時候顯示在分頁上方：每種資源一列，賣一份／買一份 */
 export function CaravanPanel({ state, actions }: { state: ColonyState; actions: ColonyActions }) {
     const t = useTranslations('Colony');
+    const relicEffect = useRelicEffect();
     if (!state.caravan) return null;
     const hoursLeft = Math.ceil((state.caravan.until - state.tick) / TICKS_PER_HOUR);
 
@@ -64,6 +66,22 @@ export function CaravanPanel({ state, actions }: { state: ColonyState; actions: 
                     {t('recruitButton', { price: RECRUIT_PRICE })}
                 </button>
             </div>
+            {state.caravan.relic && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-3 text-sm dark:border-neutral-700">
+                    <span className="flex items-center gap-1.5">
+                        <Gem className="h-4 w-4 text-primary-700 dark:text-primary-400" aria-hidden />
+                        {t('relicOffer', {
+                            name: t(`relic.${state.caravan.relic}.name`),
+                            effect: relicEffect(state.caravan.relic),
+                            n: state.relics[state.caravan.relic],
+                            max: RELIC_MAX,
+                        })}
+                    </span>
+                    <button type="button" className={BTN} disabled={!canBuyRelic(state)} onClick={actions.buyRelic}>
+                        {t('relicBuy', { price: RELIC_PRICE })}
+                    </button>
+                </div>
+            )}
         </section>
     );
 }

@@ -31,6 +31,8 @@ export function goalProgress(s: ColonyState, id: GoalId): { n: number; of: numbe
             return { n: Math.min(1, s.raidsRepelled), of: 1 };
         case 'colonists':
             return { n: Math.min(GOAL_COLONISTS, s.colonists.length), of: GOAL_COLONISTS };
+        case 'expedition':
+            return { n: Math.min(1, s.expeditionsWon), of: 1 };
         case 'allResearch':
             return { n: s.research.done.length, of: RESEARCH.length };
         case 'bellTower':

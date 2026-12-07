@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from 'next-intl';
-import { Check, FlaskConical, Lock } from 'lucide-react';
+import { Check, FlaskConical, ListPlus, Lock, X } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { RESEARCH, RESEARCH_DEFS, type ResearchId } from '../engine/defs';
 import { canResearch } from '../engine/actions';
@@ -11,7 +11,7 @@ import { CARD, MUTED } from './Shared';
 
 export function ResearchPanel({ state, actions }: { state: ColonyState; actions: ColonyActions }) {
     const t = useTranslations('Colony');
-    const { done, current, progress } = state.research;
+    const { done, current, progress, queue } = state.research;
     const noBench = state.buildings.researchBench < 1;
     const nobody = state.colonists.every(c => c.priorities.research === 0);
 
@@ -26,7 +26,10 @@ export function ResearchPanel({ state, actions }: { state: ColonyState; actions:
                     const def = RESEARCH_DEFS[id];
                     const isDone = done.includes(id);
                     const isCurrent = current === id;
+                    const queuedAt = queue.indexOf(id);
                     const available = canResearch(state, id);
+                    // 沒在研究、又能研究：直接開始；其他情況是加入／移出排隊
+                    const startsNow = current === null && available;
                     const points = progress[id] ?? 0;
                     const pct = isDone ? 100 : Math.min(100, (points / def.cost) * 100);
                     const name = t(`research.${id}.name`);
@@ -40,6 +43,7 @@ export function ResearchPanel({ state, actions }: { state: ColonyState; actions:
                                 </h3>
                                 <span className={cn('text-xs tabular-nums', MUTED)}>
                                     {isDone ? t('researchDone') : t('researchPoints', { n: Math.floor(points), total: def.cost })}
+                                    {queuedAt >= 0 && <span className="ml-2 rounded-full bg-primary-50 px-2 py-0.5 text-primary-700 dark:bg-primary-950 dark:text-primary-300">{t('researchQueued', { n: queuedAt + 1 })}</span>}
                                 </span>
                             </div>
                             <p className="text-sm">{t(`research.${id}.desc`)}</p>
@@ -59,9 +63,8 @@ export function ResearchPanel({ state, actions }: { state: ColonyState; actions:
                             {!isDone && (
                                 <button
                                     type="button"
-                                    disabled={!available}
-                                    aria-pressed={isCurrent}
-                                    onClick={() => actions.setResearch(isCurrent ? null : id)}
+                                    aria-pressed={isCurrent || queuedAt >= 0}
+                                    onClick={() => (isCurrent ? actions.setResearch(null) : actions.toggleResearchQueue(id))}
                                     className={cn(
                                         'mt-1 flex items-center justify-center gap-1 self-start rounded-lg border px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50',
                                         isCurrent
@@ -69,8 +72,8 @@ export function ResearchPanel({ state, actions }: { state: ColonyState; actions:
                                             : 'border-neutral-300 hover:bg-neutral-100 dark:border-neutral-600 dark:hover:bg-neutral-700',
                                     )}
                                 >
-                                    <FlaskConical className="h-4 w-4" aria-hidden />
-                                    {isCurrent ? t('researchStop') : t('researchStart')}
+                                    {isCurrent || queuedAt >= 0 ? <X className="h-4 w-4" aria-hidden /> : startsNow ? <FlaskConical className="h-4 w-4" aria-hidden /> : <ListPlus className="h-4 w-4" aria-hidden />}
+                                    {isCurrent ? t('researchStop') : queuedAt >= 0 ? t('researchUnqueue') : startsNow ? t('researchStart') : t('researchQueue')}
                                 </button>
                             )}
                         </li>

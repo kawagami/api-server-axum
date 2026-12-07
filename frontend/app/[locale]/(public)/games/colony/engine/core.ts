@@ -2,8 +2,9 @@
 
 import {
     BELL_TOWER_MOOD, COLD_MOOD, HARVEST_MOOD, HUNGRY_BELOW, HUNGRY_MOOD, INJURED_MOOD, LOG_LIMIT, MAX_SKILL, MOOD_BASE, SICK_MOOD, STARVING_MOOD,
-    MAX_COLONISTS, THOUGHTS, TICKS_PER_HOUR, TRAIT_DEFS, WANDERER_FOOD, WANDERER_REST, xpToNext,
-    type SkillId, type ThoughtId, type TraitId,
+    MAX_COLONISTS, RELIC_DEFENSE, RELIC_MAX, RELIC_MOOD, RELIC_WORK, RELIC_WORK_BONUS, RELICS, THOUGHTS, TICKS_PER_HOUR, TRAIT_DEFS,
+    WANDERER_FOOD, WANDERER_REST, WEAPONS_DEFENSE, xpToNext,
+    type RelicId, type SkillId, type ThoughtId, type TraitId, type WorkId,
 } from './defs';
 import { nextRandom } from './rng';
 import { makeColonist, takeName, type Colonist, type ColonyState, type Effect, type LogEntry } from './state';
@@ -29,10 +30,18 @@ export function addThought(c: Colonist, id: ThoughtId, tick: number): void {
     else c.thoughts.push({ id, until });
 }
 
-export type MoodReasonId = ThoughtId | TraitId | 'hungry' | 'starving' | 'sick' | 'injured' | 'cold' | 'harvest' | 'bellTower';
+export type MoodReasonId = ThoughtId | TraitId | 'hungry' | 'starving' | 'sick' | 'injured' | 'cold' | 'harvest' | 'bellTower' | 'musicBox';
 
-/** 心情的組成（UI 顯示想法明細也用這支）；bellTower = 鐘樓層數 */
-export function moodReasons(c: Colonist, effects: readonly Effect[], bellTower = 0): { id: MoodReasonId; mood: number }[] {
+/** 所有人共用的心情加成來源：鐘樓層數、音樂盒（遺物）數量 */
+export interface MoodColony {
+    bellTower?: number;
+    musicBox?: number;
+}
+export const moodColony = (s: ColonyState): MoodColony => ({ bellTower: s.buildings.bellTower, musicBox: s.relics.musicBox });
+
+/** 心情的組成（UI 顯示想法明細也用這支） */
+export function moodReasons(c: Colonist, effects: readonly Effect[], colony: MoodColony = {}): { id: MoodReasonId; mood: number }[] {
+    const { bellTower = 0, musicBox = 0 } = colony;
     const out: { id: MoodReasonId; mood: number }[] = [];
     for (const t of c.traits) {
         const mood = TRAIT_DEFS[t].mood;
@@ -46,17 +55,34 @@ export function moodReasons(c: Colonist, effects: readonly Effect[], bellTower =
     if (effects.some(e => e.id === 'coldSnap')) out.push({ id: 'cold', mood: COLD_MOOD });
     if (effects.some(e => e.id === 'harvest')) out.push({ id: 'harvest', mood: HARVEST_MOOD });
     if (bellTower > 0) out.push({ id: 'bellTower', mood: bellTower * BELL_TOWER_MOOD });
+    if (musicBox > 0) out.push({ id: 'musicBox', mood: musicBox * RELIC_MOOD });
     return out;
 }
 
-export function moodOf(c: Colonist, effects: readonly Effect[], bellTower = 0): number {
-    const sum = moodReasons(c, effects, bellTower).reduce((acc, r) => acc + r.mood, MOOD_BASE);
+export function moodOf(c: Colonist, effects: readonly Effect[], colony: MoodColony = {}): number {
+    const sum = moodReasons(c, effects, colony).reduce((acc, r) => acc + r.mood, MOOD_BASE);
     return Math.max(0, Math.min(100, sum));
 }
 
 /** 特質倍率相乘（沒有的欄位當 1） */
 export function traitFactor(c: Colonist, key: 'output' | 'hunger' | 'xp'): number {
     return c.traits.reduce((acc, t) => acc * (TRAIT_DEFS[t][key] ?? 1), 1);
+}
+
+/** 遺物對這項工作的產出倍率（種子在 farmCapacity 另外算） */
+export function relicWork(s: ColonyState, work: WorkId): number {
+    return RELICS.reduce((acc, r) => (RELIC_WORK[r] === work ? acc + RELIC_WORK_BONUS * s.relics[r] : acc), 1);
+}
+
+/** 隨機一個還沒滿的遺物（不會改數量）；全部收齊回傳 null */
+export function randomOpenRelic(s: ColonyState): RelicId | null {
+    const open = RELICS.filter(r => s.relics[r] < RELIC_MAX);
+    return open.length === 0 ? null : open[Math.floor(rand(s) * open.length)];
+}
+
+/** 殖民者戰力倍率（襲擊與遠征共用）：武器研究 × 舊式護甲 */
+export function combatMultiplier(s: ColonyState): number {
+    return (s.research.done.includes('weapons') ? WEAPONS_DEFENSE : 1) * (1 + RELIC_DEFENSE * s.relics.armor);
 }
 
 const EPS = 1e-9;

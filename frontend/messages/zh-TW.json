@@ -856,6 +856,7 @@
       "每天早上 8 點可能發生事件：流浪者加入（最多 8 人）、豐收、寒流、生病（不能工作，但不會死）。每位殖民者有 1–2 個特質。",
       "一年四季、每季 7 天，冬天農田只剩 1/4 收成，要在入冬前囤糧。工作台做銀幣、跟偶爾路過的商隊買賣；研究台可以研究農業、醫術等改良。",
       "過了第 10 天會有襲擊者，來之前 6 小時會預警，可以選迎戰、躲起來或付錢打發（不在線上時照目前的選擇，預設迎戰）。殖民者不會死，打輸只會被搶資源、有人受傷。木柵和武器研究能提高防禦力。",
+      "研究「偵察」後可以派遠征隊（1–3 人）到荒原搜刮：成功帶回銀幣和遺物（永久加成），失敗會空手而回、常有人受傷，但一樣不會死。出門的人不在家，不能迎戰襲擊。",
       "現實 5 秒 = 遊戲 10 分鐘，1 遊戲天 = 12 分鐘。關掉頁面回來會補算，最多 12 小時。"
     ],
     "loading": "載入殖民地中…",
@@ -867,7 +868,7 @@
     "goalNext": "下一個：{name}（{progress}）",
     "goalRewardColonist": "一位新夥伴",
     "goalAllDone": "鐘樓落成！",
-    "goalAllDoneBody": "所有目標都完成了。鐘聲響徹荒原，這裡已經是一座小鎮，之後可以繼續經營下去。",
+    "goalAllDoneBody": "所有目標都完成了。鐘聲響徹荒原，這裡已經是一座小鎮。接下來可以繼續派遠征隊，把 24 件遺物收齊。",
     "goal": {
       "campfire": {
         "name": "蓋一座營火",
@@ -901,9 +902,13 @@
         "name": "殖民者達到 6 人",
         "hint": "流浪者會自己找來，商隊來的時候也可以花銀幣招募。"
       },
+      "expedition": {
+        "name": "完成第一次遠征",
+        "hint": "研究偵察後，到「遠征」分頁派 1–3 人出門。先從近處的廢墟開始比較安全。"
+      },
       "allResearch": {
         "name": "完成所有研究",
-        "hint": "研究台一次研究一項，研究完記得選下一項。"
+        "hint": "研究台一次研究一項；把其他項目排進佇列，就會一項接一項做下去。"
       },
       "bellTower": {
         "name": "蓋好 5 層鐘樓",
@@ -927,7 +932,8 @@
       "work": "工作",
       "build": "建造",
       "research": "研究",
-      "log": "日誌"
+      "log": "日誌",
+      "expedition": "遠征"
     },
     "res": {
       "rawFood": "生食",
@@ -957,7 +963,8 @@
       "weak": "虛弱（餓到沒力氣）",
       "sleepFloor": "睡地上",
       "sick": "生病休養中",
-      "injured": "受傷休養中"
+      "injured": "受傷休養中",
+      "away": "遠征中"
     },
     "needs": {
       "food": "飽食",
@@ -1012,7 +1019,8 @@
       "raided": "被襲擊了",
       "victory": "擊退了襲擊者",
       "injured": "受傷",
-      "bellTower": "鐘樓的鐘聲"
+      "bellTower": "鐘樓的鐘聲",
+      "musicBox": "音樂盒的旋律"
     },
     "effect": {
       "harvest": {
@@ -1083,7 +1091,7 @@
     "cancel": "取消",
     "cancelAria": "取消{building}",
     "cancelRefundHint": "已開工的取消會退回一半材料",
-    "researchHint": "研究需要研究台，並且要有人開啟「研究」工作。一次研究一個，切換項目不會讓進度歸零。",
+    "researchHint": "研究需要研究台，並且要有人開啟「研究」工作。一次研究一個，其他的可以排隊，做完自動接下一個；切換項目不會讓進度歸零。",
     "researchNoBench": "還沒有研究台：到「建造」分頁蓋一座。",
     "researchNobody": "沒有人負責研究（到「工作」分頁開啟）。",
     "researchDone": "已完成",
@@ -1110,7 +1118,7 @@
       },
       "medicine": {
         "name": "醫術",
-        "desc": "生病時間減半"
+        "desc": "生病與受傷的時間減半"
       },
       "greenhouse": {
         "name": "溫室",
@@ -1119,6 +1127,10 @@
       "weapons": {
         "name": "武器",
         "desc": "殖民者迎戰時的防禦力 ×1.5"
+      },
+      "scouting": {
+        "name": "偵察",
+        "desc": "解鎖「遠征」：派人到荒原深處搜刮銀幣與遺物"
       }
     },
     "caravanTitle": "商隊來了",
@@ -1188,7 +1200,14 @@
       "raidPaid": "付了 {silver} 銀幣，襲擊者離開了",
       "injuredEnd": "{name} 的傷好了",
       "goalDone": "目標完成：{goal}",
-      "recruited": "{name} 跟著商隊來到這裡，加入了殖民地"
+      "recruited": "{name} 跟著商隊來到這裡，加入了殖民地",
+      "expeditionStart": "{names} 出發前往{place}",
+      "expeditionWon": "遠征隊從{place}平安回來，帶回 {silver} 銀幣",
+      "expeditionLost": "遠征隊在{place}吃了敗仗，空手而回",
+      "expeditionRelics": "找到遺物：{relics}",
+      "expeditionInjured": "{names} 受傷了",
+      "expeditionAgain": "大家都能出門時會再出發",
+      "relicBought": "跟商隊買下了{relic}（−{silver} 銀幣）"
     },
     "away": {
       "title": "你不在的時候",
@@ -1204,6 +1223,79 @@
       "close": "知道了",
       "more": "（還有 {n} 件更早的事沒列出）",
       "levelUps": "技能升級了 {n} 次。"
+    },
+    "logSep": "；",
+    "researchQueued": "排隊第 {n}",
+    "researchQueue": "排入佇列",
+    "researchUnqueue": "取消排隊",
+    "expeditionHint": "派 1–3 人到荒原搜刮，幾天後回來。成功帶回銀幣和遺物；失敗空手而回，常有人受傷（不會死）。出門的人不在家：不工作，也不能迎戰襲擊。",
+    "expeditionLocked": "研究「偵察」後才能派遠征隊。",
+    "expeditionRepeat": "回來後再出發",
+    "expeditionRepeatHint": "等隊員都能出門（傷養好）、料理夠了，就自動再去同一個地方。離線時也照跑。",
+    "expeditionOut": "遠征隊正在{place}",
+    "expeditionMembers": "隊員：{names}",
+    "expeditionWithGuide": "有嚮導同行",
+    "expeditionReturns": "預計第 {day} 天 {time} 回來（現實約 {min} 分鐘）",
+    "expeditionWaiting": "遠征隊在家整備，準備再去{place}",
+    "expeditionWaitPeople": "等 {names} 恢復",
+    "expeditionWaitMeals": "等料理存到 {n} 份（現有 {have}）",
+    "expeditionDisband": "解散隊伍",
+    "expeditionPlan": "組一支遠征隊",
+    "expeditionDest": "目的地",
+    "expeditionDays": "來回 {n} 天（現實約 {min} 分鐘）",
+    "expeditionDanger": "危險度 {n}",
+    "expeditionLoot": "成功：銀幣 {min}–{max}、{relics}",
+    "expeditionRelicsSure": "遺物 {n} 件",
+    "expeditionRelicsChance": "{pct}% 機率找到遺物",
+    "expeditionTeam": "隊員（最多 {n} 人，看戰鬥技能）",
+    "expeditionCombat": "戰鬥 {level} 級",
+    "expeditionGuide": "雇嚮導（−{price} 銀幣，戰力 +{power}）",
+    "expeditionChance": "成功率 {pct}%",
+    "expeditionMeals": "乾糧 {n} 份料理（現有 {have}）",
+    "expeditionSend": "出發",
+    "relicTitle": "遺物",
+    "relicAllDone": "全部收齊！",
+    "relicWorkEffect": "每件：{work}產出 +{pct}%",
+    "relicMoodEffect": "每件：所有人心情 +{n}",
+    "relicDefenseEffect": "每件：防禦力 +{pct}%",
+    "relicOffer": "商隊帶來了{name}（{effect}，已有 {n}／{max}）",
+    "relicBuy": "買下（−{price} 銀幣）",
+    "expedition": {
+      "near": {
+        "name": "近郊廢墟"
+      },
+      "far": {
+        "name": "乾涸河谷"
+      },
+      "deep": {
+        "name": "沉沒之城"
+      }
+    },
+    "relic": {
+      "seeds": {
+        "name": "古老種子"
+      },
+      "saw": {
+        "name": "舊世界鋸子"
+      },
+      "pickaxe": {
+        "name": "合金鎬頭"
+      },
+      "cookbook": {
+        "name": "泛黃食譜"
+      },
+      "manuscript": {
+        "name": "研究手稿"
+      },
+      "loom": {
+        "name": "織機零件"
+      },
+      "musicBox": {
+        "name": "音樂盒"
+      },
+      "armor": {
+        "name": "舊式護甲"
+      }
     }
   },
   "Home": {

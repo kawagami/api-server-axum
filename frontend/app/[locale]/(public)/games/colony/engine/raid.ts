@@ -4,24 +4,27 @@
 import {
     INJURY_HOURS_MAX, INJURY_HOURS_MIN, MEDICINE_SICK, PALISADE_DEFENSE, RAID_BASE, RAID_COOLDOWN_DAYS, RAID_GRACE_DAYS,
     RAID_GROWTH, RAID_INJURY_LOST, RAID_INJURY_WON, RAID_LOOT, RAID_MAX, RAID_SPREAD, RAID_STEAL_HIDE, RAID_STEAL_LOST,
-    RAID_TRIBUTE, RAID_WARNING_HOURS, RAID_XP_HOURS, RESOURCES, TICKS_PER_DAY, TICKS_PER_HOUR, WEAPONS_DEFENSE,
+    RAID_TRIBUTE, RAID_WARNING_HOURS, RAID_XP_HOURS, RESOURCES, TICKS_PER_DAY, TICKS_PER_HOUR,
     skillMultiplier,
 } from './defs';
-import { addThought, gainXp, pushLog, rand } from './core';
+import { addThought, combatMultiplier, gainXp, pushLog, rand } from './core';
 import { dayOf, type Colonist, type ColonyState } from './state';
 
-/** 能迎戰的人：沒生病、沒受傷、沒餓昏、沒在罷工（睡著的會被叫醒） */
+/** 能迎戰（或出遠征）的人：在殖民地、沒生病、沒受傷、沒餓昏、沒在罷工（睡著的會被叫醒） */
 export function canFight(c: Colonist): boolean {
-    return c.sickUntil === null && c.injuredUntil === null && c.food > 0 && c.breakUntil === null;
+    return !c.away && c.sickUntil === null && c.injuredUntil === null && c.food > 0 && c.breakUntil === null;
 }
 
-/** 目前的防禦力：迎戰的人（戰鬥技能 0 級 0.5、10 級 1.5）× 武器 + 木柵；沒人能迎戰就是 0 */
+/** 一群人的戰力：每人依戰鬥技能（0 級 0.5、10 級 1.5）× 武器 × 護甲（遠征隊也用這支） */
+export function powerOf(s: ColonyState, people: readonly Colonist[]): number {
+    return people.reduce((acc, c) => acc + skillMultiplier(c.skills.combat.level), 0) * combatMultiplier(s);
+}
+
+/** 目前的防禦力：迎戰的人的戰力 + 木柵；沒人能迎戰就是 0 */
 export function defenseOf(s: ColonyState): number {
     const fighters = s.colonists.filter(canFight);
     if (fighters.length === 0) return 0;
-    const people = fighters.reduce((acc, c) => acc + skillMultiplier(c.skills.combat.level), 0);
-    const weapons = s.research.done.includes('weapons') ? WEAPONS_DEFENSE : 1;
-    return people * weapons + s.buildings.palisade * PALISADE_DEFENSE;
+    return powerOf(s, fighters) + s.buildings.palisade * PALISADE_DEFENSE;
 }
 
 /** 迎戰的勝率：防禦² ／（防禦² + 強度²），旗鼓相當是一半 */
@@ -56,7 +59,8 @@ function steal(s: ColonyState, fraction: number): number {
     return Math.round(fraction * 100);
 }
 
-function injure(s: ColonyState, c: Colonist): void {
+/** 受傷 INJURY_HOURS 小時（醫術減半）；已經受傷的取比較晚的 */
+export function injure(s: ColonyState, c: Colonist): void {
     const hours = INJURY_HOURS_MIN + Math.floor(rand(s) * (INJURY_HOURS_MAX - INJURY_HOURS_MIN + 1));
     const factor = s.research.done.includes('medicine') ? MEDICINE_SICK : 1;
     const until = s.tick + Math.round(hours * factor) * TICKS_PER_HOUR;

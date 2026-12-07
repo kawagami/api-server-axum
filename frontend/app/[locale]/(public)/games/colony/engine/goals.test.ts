@@ -92,7 +92,7 @@ describe('鐘樓', () => {
         expect(canEnqueue(s, 'bellTower')).toBe(true);
         const c = s.colonists[0];
         const base = moodOf(c, s.effects);
-        expect(moodOf(c, s.effects, 3)).toBe(base + 3 * BELL_TOWER_MOOD);
+        expect(moodOf(c, s.effects, { bellTower: 3 })).toBe(base + 3 * BELL_TOWER_MOOD);
     });
 });
 

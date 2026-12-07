@@ -13,13 +13,14 @@ import { ColonistList } from './ui/ColonistList';
 import { CaravanPanel } from './ui/CaravanPanel';
 import { RaidPanel } from './ui/RaidPanel';
 import { ColonyLog } from './ui/ColonyLog';
+import { ExpeditionPanel } from './ui/ExpeditionPanel';
 import { GoalCard } from './ui/GoalCard';
 import { ResearchPanel } from './ui/ResearchPanel';
 import { ResourceBar } from './ui/ResourceBar';
 import { CARD, ConfirmTwiceButton, MUTED } from './ui/Shared';
 import { WorkMatrix } from './ui/WorkMatrix';
 
-const TABS = ['colonists', 'work', 'build', 'research', 'log'] as const;
+const TABS = ['colonists', 'work', 'build', 'research', 'expedition', 'log'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ColonyGame() {
@@ -95,6 +96,7 @@ export default function ColonyGame() {
                         {tab === 'work' && <WorkMatrix state={state} actions={colony.actions} />}
                         {tab === 'build' && <BuildPanel state={state} actions={colony.actions} />}
                         {tab === 'research' && <ResearchPanel state={state} actions={colony.actions} />}
+                        {tab === 'expedition' && <ExpeditionPanel state={state} actions={colony.actions} />}
                         {tab === 'log' && <ColonyLog log={state.log} />}
                     </div>
 

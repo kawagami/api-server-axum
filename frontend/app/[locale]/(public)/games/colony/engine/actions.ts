@@ -1,10 +1,11 @@
 // 玩家操作。一律回傳新的 state（不改傳入的），畫面層可以把 state 當不可變資料用。
 
 import {
-    BUILDING_DEFS, CANCEL_REFUND, MAX_COLONISTS, RECRUIT_PRICE, RESEARCH_DEFS, TARGET_UNLIMITED, TRADE_BUNDLE, TRADE_PRICE,
-    type BuildingId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type TradeGood, type WorkId,
+    BUILDING_DEFS, CANCEL_REFUND, MAX_COLONISTS, RECRUIT_PRICE, RELIC_MAX, RELIC_PRICE, RESEARCH_DEFS, TARGET_UNLIMITED, TRADE_BUNDLE, TRADE_PRICE,
+    type BuildingId, type ExpeditionId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type TradeGood, type WorkId,
 } from './defs';
-import { joinColony } from './core';
+import { joinColony, pushLog } from './core';
+import { canStartExpedition, departExpedition } from './expedition';
 import { tributeOf } from './raid';
 import { capFor, type ColonyState } from './state';
 
@@ -62,6 +63,21 @@ export function setResearch(state: ColonyState, id: ResearchId | null): ColonySt
     if (id !== null && !canResearch(state, id)) return state;
     const s = structuredClone(state);
     s.research.current = id;
+    if (id !== null) s.research.queue = s.research.queue.filter(q => q !== id);
+    return s;
+}
+
+/** 加入／移出研究排隊（沒有在研究、又能研究的話直接開始）；排隊不檢查前置，輪到時前置還沒好就先跳過 */
+export function toggleResearchQueue(state: ColonyState, id: ResearchId): ColonyState {
+    if (state.research.done.includes(id) || state.research.current === id) return state;
+    if (state.research.queue.includes(id)) {
+        const s = structuredClone(state);
+        s.research.queue = s.research.queue.filter(q => q !== id);
+        return s;
+    }
+    if (state.research.current === null && canResearch(state, id)) return setResearch(state, id);
+    const s = structuredClone(state);
+    s.research.queue.push(id);
     return s;
 }
 
@@ -115,5 +131,39 @@ export function recruit(state: ColonyState): ColonyState {
     s.resources.silver -= RECRUIT_PRICE;
     s.caravan!.recruited = true;
     joinColony(s, 'recruited');
+    return s;
+}
+
+/** 派遠征隊出門（不能出發就原樣回傳） */
+export function startExpedition(state: ColonyState, id: ExpeditionId, memberIds: readonly number[], repeat: boolean, guide: boolean): ColonyState {
+    if (!canStartExpedition(state, id, memberIds, guide)) return state;
+    const s = structuredClone(state);
+    departExpedition(s, id, memberIds, repeat, guide);
+    return s;
+}
+
+/** 切換「回來後再出發」；在家等出發的隊伍關掉就直接解散 */
+export function setExpeditionRepeat(state: ColonyState, repeat: boolean): ColonyState {
+    if (!state.expedition || state.expedition.repeat === repeat) return state;
+    const s = structuredClone(state);
+    if (!repeat && s.expedition!.returnAt === null) s.expedition = null;
+    else s.expedition!.repeat = repeat;
+    return s;
+}
+
+/** 商隊有帶遺物、還沒收滿那種、付得起才能買 */
+export function canBuyRelic(state: ColonyState): boolean {
+    const relic = state.caravan?.relic;
+    return relic != null && state.relics[relic] < RELIC_MAX && state.resources.silver >= RELIC_PRICE;
+}
+
+export function buyRelic(state: ColonyState): ColonyState {
+    if (!canBuyRelic(state)) return state;
+    const s = structuredClone(state);
+    const relic = s.caravan!.relic!;
+    s.resources.silver -= RELIC_PRICE;
+    s.relics[relic] += 1;
+    s.caravan!.relic = null;
+    pushLog(s, { kind: 'relicBought', relic, silver: RELIC_PRICE });
     return s;
 }

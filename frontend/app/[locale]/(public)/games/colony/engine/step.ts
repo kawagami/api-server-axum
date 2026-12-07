@@ -11,7 +11,8 @@ import {
     skillMultiplier,
     type BuildingId, type ResearchId, type WorkId,
 } from './defs';
-import { addThought, gainXp, moodOf, pushLog, rand, traitFactor } from './core';
+import { addThought, gainXp, moodColony, moodOf, pushLog, rand, relicWork, traitFactor } from './core';
+import { resolveExpedition } from './expedition';
 import { announceSeason, expireTimed, rollDailyEvent } from './events';
 import { checkGoals } from './goals';
 import { resolveRaid } from './raid';
@@ -43,7 +44,7 @@ export function seasonFarm(s: ColonyState): number {
 
 /** 目前的農田產能（每小時）：季節、肥料、豐收／寒流倍率 */
 export function farmCapacity(s: ColonyState): number {
-    const base = s.buildings.field * FIELD_RATE * seasonFarm(s) * (hasResearch(s, 'fertilizer') ? FERTILIZER_FARM : 1);
+    const base = s.buildings.field * FIELD_RATE * seasonFarm(s) * (hasResearch(s, 'fertilizer') ? FERTILIZER_FARM : 1) * relicWork(s, 'farm');
     return s.effects.reduce((acc, e) => acc * EFFECT_FARM[e.id], base);
 }
 
@@ -55,7 +56,7 @@ function researchBonus(s: ColonyState, work: WorkId): number {
     return 1;
 }
 
-/** 研究工作：累積點數，夠了就完成（目前的項目清空，要玩家再選下一個） */
+/** 研究工作：累積點數，夠了就完成，接著換排隊中的第一個（前置還沒好的先跳過）；沒有排隊就停 */
 function tryResearch(s: ColonyState, output: number): boolean {
     const current = s.research.current;
     if (s.buildings.researchBench < 1 || current === null) return false;
@@ -63,9 +64,11 @@ function tryResearch(s: ColonyState, output: number): boolean {
     s.research.progress[current] = progress;
     if (progress >= RESEARCH_DEFS[current].cost - EPS) {
         s.research.done.push(current);
-        s.research.current = null;
         delete s.research.progress[current];
         pushLog(s, { kind: 'researchDone', research: current });
+        const next = s.research.queue.find(id => !hasResearch(s, id) && (RESEARCH_DEFS[id].requires === undefined || hasResearch(s, RESEARCH_DEFS[id].requires)));
+        s.research.queue = s.research.queue.filter(id => id !== next && !hasResearch(s, id));
+        s.research.current = next ?? null;
     }
     return true;
 }
@@ -141,11 +144,11 @@ function tryWork(s: ColonyState, work: WorkId, output: number, ctx: TickCtx): bo
 }
 
 function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
-    const mult = moodMultiplier(moodOf(c, s.effects, s.buildings.bellTower)) * traitFactor(c, 'output');
+    const mult = moodMultiplier(moodOf(c, s.effects, moodColony(s))) * traitFactor(c, 'output');
     for (const p of PRIORITY_ORDER) {
         for (const work of WORKS) {
             if (c.priorities[work] !== p) continue;
-            const output = (WORK_RATE[work] / TICKS_PER_HOUR) * skillMultiplier(c.skills[work].level) * mult * researchBonus(s, work);
+            const output = (WORK_RATE[work] / TICKS_PER_HOUR) * skillMultiplier(c.skills[work].level) * mult * researchBonus(s, work) * (work === 'farm' ? 1 : relicWork(s, work));
             if (tryWork(s, work, output, ctx)) {
                 gainXp(s, c, work);
                 return { kind: 'work', work };
@@ -159,6 +162,7 @@ export function step(s: ColonyState): void {
     announceSeason(s);
     rollDailyEvent(s);
     resolveRaid(s);
+    resolveExpedition(s);
 
     const tick = s.tick;
     const minute = minuteOfDay(tick);
@@ -168,6 +172,11 @@ export function step(s: ColonyState): void {
     let bedsFree = s.buildings.bed - s.colonists.filter(c => c.sleep?.bed).length;
 
     for (const c of s.colonists) {
+        // 遠征中：不在殖民地，需求凍結
+        if (c.away) {
+            c.activity = { kind: 'away' };
+            continue;
+        }
         // 需求
         const prevFood = c.food;
         c.food = Math.max(0, c.food - (FOOD_DECAY * traitFactor(c, 'hunger')) / TICKS_PER_HOUR);
@@ -203,7 +212,7 @@ export function step(s: ColonyState): void {
             addThought(c, 'catharsis', tick);
             pushLog(s, { kind: 'breakEnd', name: c.name });
         }
-        if (c.breakUntil === null && hourStart && moodOf(c, s.effects, s.buildings.bellTower) < BREAK_BELOW && rand(s) < BREAK_CHANCE) {
+        if (c.breakUntil === null && hourStart && moodOf(c, s.effects, moodColony(s)) < BREAK_BELOW && rand(s) < BREAK_CHANCE) {
             c.breakUntil = tick + BREAK_HOURS * TICKS_PER_HOUR;
             pushLog(s, { kind: 'breakStart', name: c.name });
         }

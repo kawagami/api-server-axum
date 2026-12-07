@@ -856,6 +856,7 @@
       "Events may happen every morning at 8:00: wanderers joining (up to 8 colonists), bumper harvests, cold snaps, and illness (can't work, but never dies). Each colonist has 1–2 traits.",
       "A year has four 7-day seasons. Fields yield only a quarter in winter, so stock up on food beforehand. Make silver at a workbench and trade with passing caravans; research farming, medicine, and more at a research bench.",
       "After day 10, raiders show up. You get a 6-hour warning and can fight, hide, or pay them off (while you're away, your current choice applies; the default is to fight). Colonists never die: losing only costs supplies and injuries. Palisades and weapons research raise your defense.",
+      "After researching Scouting, you can send an expedition of 1–3 people into the wasteland. Success brings back silver and relics (permanent bonuses); failure means coming back empty-handed, often injured, but never dead. People on an expedition aren't home to fight off raids.",
       "5 real seconds = 10 game minutes; a game day is 12 minutes. Time away is caught up when you return, up to 12 hours."
     ],
     "loading": "Loading colony…",
@@ -867,7 +868,7 @@
     "goalNext": "Next: {name} ({progress})",
     "goalRewardColonist": "a new colonist",
     "goalAllDone": "The bell tower is finished!",
-    "goalAllDoneBody": "Every goal is complete. The bells ring across the wasteland, and this place is a small town now. You can keep running it as long as you like.",
+    "goalAllDoneBody": "Every goal is complete. The bells ring across the wasteland, and this place is a small town now. From here, keep sending expeditions until you've found all 24 relics.",
     "goal": {
       "campfire": {
         "name": "Build a campfire",
@@ -901,9 +902,13 @@
         "name": "Reach 6 colonists",
         "hint": "Wanderers come on their own, and you can recruit with silver when a caravan visits."
       },
+      "expedition": {
+        "name": "Complete an expedition",
+        "hint": "After researching Scouting, send 1–3 people out from the Expedition tab. The nearby ruins are the safest start."
+      },
       "allResearch": {
         "name": "Finish all research",
-        "hint": "The bench researches one project at a time, so pick the next one when it's done."
+        "hint": "The bench researches one project at a time; queue the rest and it'll work through them in order."
       },
       "bellTower": {
         "name": "Build a five-story bell tower",
@@ -927,7 +932,8 @@
       "work": "Work",
       "build": "Build",
       "research": "Research",
-      "log": "Log"
+      "log": "Log",
+      "expedition": "Expedition"
     },
     "res": {
       "rawFood": "Raw food",
@@ -957,7 +963,8 @@
       "weak": "Weak (too hungry to work)",
       "sleepFloor": "Sleeping on the floor",
       "sick": "Sick, resting",
-      "injured": "Recovering from injury"
+      "injured": "Recovering from injury",
+      "away": "On an expedition"
     },
     "needs": {
       "food": "Food",
@@ -1012,7 +1019,8 @@
       "raided": "Got raided",
       "victory": "Drove off raiders",
       "injured": "Injured",
-      "bellTower": "Bell tower chimes"
+      "bellTower": "Bell tower chimes",
+      "musicBox": "Music box melody"
     },
     "effect": {
       "harvest": {
@@ -1083,7 +1091,7 @@
     "cancel": "Cancel",
     "cancelAria": "Cancel {building}",
     "cancelRefundHint": "Cancelling a started building refunds half the materials",
-    "researchHint": "Research needs a research bench and someone assigned to Research. One project at a time; switching keeps progress.",
+    "researchHint": "Research needs a research bench and someone assigned to Research. One project at a time, but you can queue others and they'll start automatically; switching keeps progress.",
     "researchNoBench": "No research bench yet. Build one on the Build tab.",
     "researchNobody": "Nobody is assigned to research (enable it on the Work tab).",
     "researchDone": "Done",
@@ -1110,7 +1118,7 @@
       },
       "medicine": {
         "name": "Medicine",
-        "desc": "Illness lasts half as long"
+        "desc": "Illness and injuries last half as long"
       },
       "greenhouse": {
         "name": "Greenhouse",
@@ -1119,6 +1127,10 @@
       "weapons": {
         "name": "Weapons",
         "desc": "Colonists' defense ×1.5 when fighting"
+      },
+      "scouting": {
+        "name": "Scouting",
+        "desc": "Unlocks Expeditions: send people deep into the wasteland for silver and relics"
       }
     },
     "caravanTitle": "A caravan is here",
@@ -1188,7 +1200,14 @@
       "raidPaid": "Paid {silver} silver and the raiders left",
       "injuredEnd": "{name} has recovered from their injury",
       "goalDone": "Goal complete: {goal}",
-      "recruited": "{name} came with the caravan and joined the colony"
+      "recruited": "{name} came with the caravan and joined the colony",
+      "expeditionStart": "{names} set out for {place}",
+      "expeditionWon": "The expedition came back safely from {place} with {silver} silver",
+      "expeditionLost": "The expedition was beaten back at {place} and returned empty-handed",
+      "expeditionRelics": "found {relics}",
+      "expeditionInjured": "{names} got hurt",
+      "expeditionAgain": "they'll head out again once everyone is fit",
+      "relicBought": "Bought {relic} from the caravan (−{silver} silver)"
     },
     "away": {
       "title": "While you were away",
@@ -1204,6 +1223,79 @@
       "close": "Got it",
       "more": "{n, plural, one {(# earlier event not shown)} other {(# earlier events not shown)}}",
       "levelUps": "{n, plural, one {A skill leveled up once.} other {Skills leveled up # times.}}"
+    },
+    "logSep": "; ",
+    "researchQueued": "Queued #{n}",
+    "researchQueue": "Add to queue",
+    "researchUnqueue": "Remove from queue",
+    "expeditionHint": "Send 1–3 people into the wasteland; they return a few days later. Success brings silver and relics; failure means coming back empty-handed and often hurt (never dead). People away don't work and can't fight off raids.",
+    "expeditionLocked": "Research Scouting to send expeditions.",
+    "expeditionRepeat": "Go again after returning",
+    "expeditionRepeatHint": "Once every member is fit (injuries healed) and there are enough meals, they head to the same place again automatically, even while you're away.",
+    "expeditionOut": "Expedition at {place}",
+    "expeditionMembers": "Members: {names}",
+    "expeditionWithGuide": "with a guide",
+    "expeditionReturns": "Due back on day {day} at {time} (about {min} real minutes)",
+    "expeditionWaiting": "The expedition is resting before heading to {place} again",
+    "expeditionWaitPeople": "Waiting for {names} to recover",
+    "expeditionWaitMeals": "Waiting for {n} meals (have {have})",
+    "expeditionDisband": "Disband",
+    "expeditionPlan": "Form an expedition",
+    "expeditionDest": "Destination",
+    "expeditionDays": "{n} days round trip (about {min} real minutes)",
+    "expeditionDanger": "Danger {n}",
+    "expeditionLoot": "On success: {min}–{max} silver, {relics}",
+    "expeditionRelicsSure": "{n, plural, one {# relic} other {# relics}}",
+    "expeditionRelicsChance": "{pct}% chance of a relic",
+    "expeditionTeam": "Members (up to {n}; combat skill matters)",
+    "expeditionCombat": "Combat lv {level}",
+    "expeditionGuide": "Hire a guide (−{price} silver, +{power} power)",
+    "expeditionChance": "Success chance {pct}%",
+    "expeditionMeals": "Rations: {n} meals (have {have})",
+    "expeditionSend": "Set out",
+    "relicTitle": "Relics",
+    "relicAllDone": "All found!",
+    "relicWorkEffect": "Each: {work} output +{pct}%",
+    "relicMoodEffect": "Each: everyone's mood +{n}",
+    "relicDefenseEffect": "Each: defense +{pct}%",
+    "relicOffer": "The caravan has {name} ({effect}; you have {n}/{max})",
+    "relicBuy": "Buy (−{price} silver)",
+    "expedition": {
+      "near": {
+        "name": "Nearby Ruins"
+      },
+      "far": {
+        "name": "Dry Valley"
+      },
+      "deep": {
+        "name": "Sunken City"
+      }
+    },
+    "relic": {
+      "seeds": {
+        "name": "Ancient Seeds"
+      },
+      "saw": {
+        "name": "Old-World Saw"
+      },
+      "pickaxe": {
+        "name": "Alloy Pickaxe"
+      },
+      "cookbook": {
+        "name": "Yellowed Cookbook"
+      },
+      "manuscript": {
+        "name": "Research Notes"
+      },
+      "loom": {
+        "name": "Loom Parts"
+      },
+      "musicBox": {
+        "name": "Music Box"
+      },
+      "armor": {
+        "name": "Old Armor"
+      }
     }
   },
   "Home": {
