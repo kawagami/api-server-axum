@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { cn } from '@/libs/cn';
-import { MAX_SKILL, SKILLS, xpToNext, TICKS_PER_HOUR, MOOD_LOW, TRAITS, type TraitId } from '../engine/defs';
+import { MAX_SKILL, SKILLS, xpToNext, TICKS_PER_HOUR, MOOD_LOW, TRAITS, type SkillId, type TraitId } from '../engine/defs';
 import { moodColony, type MoodColony } from '../engine/core';
 import type { Colonist, ColonyState, Effect } from '../engine/state';
 import { moodOf, moodReasons } from '../engine/step';
@@ -26,6 +26,7 @@ function ColonistCard({ colonist: c, effects, colony }: { colonist: Colonist; ef
     const t = useTranslations('Colony');
     const mood = moodOf(c, effects, colony);
     const reasons = moodReasons(c, effects, colony);
+    const skillName = (w: SkillId) => (w === 'combat' ? t('skillCombat') : t(`work.${w}`));
     const a = c.activity;
     const activity = a.kind === 'work'
         ? t('activity.work', { work: t(`work.${a.work}`) })
@@ -58,21 +59,30 @@ function ColonistCard({ colonist: c, effects, colony }: { colonist: Colonist; ef
                 <Meter label={t('needs.mood')} value={mood} tone={mood < MOOD_LOW ? 'warn' : 'primary'} />
             </div>
 
-            <div>
-                <h4 className={cn('mb-1 text-xs font-semibold', MUTED)}>{t('skills')}</h4>
-                <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm">
+            {/* 技能表收起來（8 個人在手機上會很長），摘要列出最高的兩項 */}
+            <details className="text-sm">
+                <summary className={cn('cursor-pointer select-none text-xs font-semibold', MUTED)}>
+                    {t('skillsTop', {
+                        list: [...SKILLS]
+                            .sort((x, y) => c.skills[y].level - c.skills[x].level)
+                            .slice(0, 2)
+                            .map(w => `${skillName(w)} ${t('level', { level: c.skills[w].level })}`)
+                            .join(t('sep')),
+                    })}
+                </summary>
+                <ul className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5">
                     {SKILLS.map(w => {
                         const s = c.skills[w];
                         const pct = s.level >= MAX_SKILL ? 100 : (s.xp / (xpToNext(s.level) * TICKS_PER_HOUR)) * 100;
                         return (
                             <li key={w} className="flex items-center justify-between gap-2" title={`${Math.floor(pct)}%`}>
-                                <span>{w === 'combat' ? t('skillCombat') : t(`work.${w}`)}</span>
+                                <span>{skillName(w)}</span>
                                 <span className="tabular-nums">{t('level', { level: s.level })}</span>
                             </li>
                         );
                     })}
                 </ul>
-            </div>
+            </details>
 
             <details className="text-sm">
                 <summary className={cn('cursor-pointer select-none text-xs font-semibold', MUTED)}>

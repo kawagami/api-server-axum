@@ -114,7 +114,7 @@ describe('結算', () => {
     });
 
     it('躲起來：搶 50%、沒人受傷、不加戰鬥經驗', () => {
-        let s = raidAt(colony(), 1000);
+        let s = raidAt(colony({ wood: 1 }), 1000); // 有事做，不會去練武
         s.resources.silver = 40;
         s = setRaidChoice(s, 'hide');
         const after = advance(s, hours(RAID_WARNING_HOURS) + 1);

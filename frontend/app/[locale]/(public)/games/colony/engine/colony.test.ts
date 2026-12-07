@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { advance, catchUp, summarize } from './advance';
 import { cancelJob, canEnqueue, enqueueBuilding, setPriority, setTarget } from './actions';
-import { GOALS, OFFLINE_CAP_TICKS, TICK_MS, TICKS_PER_DAY, TICKS_PER_HOUR, WORKS, type Priority, type WorkId } from './defs';
+import { CARAVAN_HOURS, GOALS, OFFLINE_CAP_TICKS, TICK_MS, TICKS_PER_DAY, TICKS_PER_HOUR, WORKS, type Priority, type WorkId } from './defs';
 import { parseSave, serializeSave, SAVE_VERSION, type SaveFile } from './save';
 import { newColony, type ColonyState } from './state';
 import { foodOutlook, moodOf, step } from './step';
@@ -205,9 +205,17 @@ describe('工作指派', () => {
         expect(works).toEqual(['farm', 'wood', 'wood']);
     });
 
+    it('沒事做的人練武，累積戰鬥經驗', () => {
+        const s = colony(); // 誰都不做任何工作
+        const after = advance(s, hours(2));
+        expect(after.colonists.every(c => c.activity.kind === 'train')).toBe(true);
+        expect(after.colonists[0].skills.combat.xp + after.colonists[0].skills.combat.level * 1000)
+            .toBeGreaterThan(s.colonists[0].skills.combat.xp + s.colonists[0].skills.combat.level * 1000);
+    });
+
     it('沒有營火不能烹飪', () => {
         const s = advance(colony({ cook: 1 }), 1);
-        expect(s.colonists[0].activity.kind).toBe('idle');
+        expect(s.colonists[0].activity.kind).toBe('train');
         const withFire = colony({ cook: 1 });
         withFire.buildings.campfire = 1;
         expect(advance(withFire, 1).colonists[0].activity).toEqual({ kind: 'work', work: 'cook' });
@@ -342,6 +350,17 @@ describe('summarize', () => {
         expect(sum.events.map(e => e.kind)).not.toContain('levelUp');
         expect(sum.levelUps).toBe(after.log.filter(e => e.kind === 'levelUp').length);
         expect(sum.capped).toBe(false);
+    });
+
+    it('摘要只列現在還在的那支商隊；來了又走的不列', () => {
+        const before = colony();
+        const after = advance(before, hours(30));
+        after.log.push({ seq: ++after.logSeq, tick: 1, kind: 'caravanArrive' });
+        after.log.push({ seq: ++after.logSeq, tick: 100, kind: 'caravanArrive' });
+        const arrive = (s: ColonyState) => summarize(before, s, hours(30) * TICK_MS).events.filter(e => e.kind === 'caravanArrive').map(e => e.tick);
+        expect(arrive(after)).toEqual([]);
+        after.caravan = { until: 100 + CARAVAN_HOURS * TICKS_PER_HOUR, recruited: false, relic: null };
+        expect(arrive(after)).toEqual([100]);
     });
 
     it('現實時間遠多於推進的 tick → 標示被上限截掉', () => {

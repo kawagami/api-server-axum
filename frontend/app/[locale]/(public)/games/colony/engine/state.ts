@@ -26,6 +26,8 @@ export type Activity =
     | { kind: 'eat' }
     | { kind: 'sleep' }
     | { kind: 'idle' }
+    /** 沒事做，練武（累積戰鬥經驗） */
+    | { kind: 'train' }
     | { kind: 'break' }
     | { kind: 'weak' }
     | { kind: 'sick' }

@@ -69,7 +69,7 @@ describe('季節', () => {
 describe('工藝', () => {
     it('要有工作台；2 木材換 1 銀幣，做到銀幣目標就停', () => {
         const none = advance(colony({ craft: 1 }), 1);
-        expect(none.colonists[0].activity.kind).toBe('idle');
+        expect(none.colonists[0].activity.kind).toBe('train');
 
         const s = colony({ craft: 1 });
         s.buildings.workbench = 1;
@@ -92,9 +92,9 @@ describe('工藝', () => {
 describe('研究', () => {
     it('要有研究台、選了項目才會研究；完成後寫日誌、清空目前項目', () => {
         let s = colony({ research: 1 });
-        expect(advance(s, 1).colonists[0].activity.kind).toBe('idle');
+        expect(advance(s, 1).colonists[0].activity.kind).toBe('train');
         s.buildings.researchBench = 1;
-        expect(advance(s, 1).colonists[0].activity.kind).toBe('idle'); // 還沒選
+        expect(advance(s, 1).colonists[0].activity.kind).toBe('train'); // 還沒選
         s = setResearch(s, 'stove');
         // 3 人 × 每小時 3 點，50 點約 5.6 小時
         const after = advance(s, hours(6));

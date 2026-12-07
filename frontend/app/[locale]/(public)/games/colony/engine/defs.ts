@@ -269,6 +269,8 @@ export const RAID_INJURY_WON = 0.2;
 /** 受傷 24–72 小時：照樣吃睡、不能工作 */
 export const INJURY_HOURS_MIN = 24;
 export const INJURY_HOURS_MAX = 72;
+/** 沒事做的人會練武：每 tick 得到的戰鬥經驗（工作 1 tick = 1），閒著的時間也算進度 */
+export const TRAIN_XP = 0.5;
 /** 每次迎戰得到的戰鬥經驗（相當於工作幾小時） */
 export const RAID_XP_HOURS = 4;
 

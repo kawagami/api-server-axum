@@ -847,7 +847,7 @@
     "description": "A single-player idle colony sim: assign work, build up your settlement, and it keeps growing while the page is closed.",
     "subtitle": "Assign work and set the build order; colonists find things to do on their own. Progress continues while you're away (up to 12 hours).",
     "rules": [
-      "Colonists pick jobs by the priorities on the Work tab: lower numbers come first. Within a tie, they gather what construction is short of first, then research, and stockpile last.",
+      "Colonists pick jobs by the priorities on the Work tab: lower numbers come first. Within a tie, they gather what construction is short of first, then research, and stockpile last. Colonists with nothing to do train, slowly raising their combat skill.",
       "Goals at the top of the screen show you what to do next. Completing a goal gives a reward, and two of them bring a new colonist. The final goal is a five-story bell tower.",
       "When a resource reaches its stock target, that job pauses and colonists move on to the next one.",
       "Queue buildings on the Build tab. Materials are taken when construction starts; if there aren't enough, the queue waits.",
@@ -927,6 +927,8 @@
     "foodNoFarmer": "Nobody is assigned to farming, so people will go hungry once the food runs out. Assign at least one farmer on the Work tab.",
     "foodLow": "Only about {n, plural, one {# day} other {# days}} of food left, and the fields can't keep up. Build more fields.",
     "foodWinter": "Winter is coming: fields yield only a quarter, and your stores won't last. Build more fields and stock up now, or research the greenhouse.",
+    "alertBeds": "{n, plural, one {# colonist sleeps} other {# colonists sleep}} on the floor, recovering slowly and in a worse mood. Build {n, plural, one {# more bed} other {# more beds}} on the Build tab.",
+    "alertResearch": "The research bench is idle. Pick the next project on the Research tab; you can queue the rest.",
     "brokenTitle": "Can't read your save",
     "brokenBody": "The save is corrupted or from an incompatible version. Starting over creates a new colony (the old data is backed up separately in your browser).",
     "reset": "Start over",
@@ -968,14 +970,15 @@
       "sleepFloor": "Sleeping on the floor",
       "sick": "Sick, resting",
       "injured": "Recovering from injury",
-      "away": "On an expedition"
+      "away": "On an expedition",
+      "train": "Training (nothing else to do)"
     },
     "needs": {
       "food": "Food",
       "rest": "Rest",
       "mood": "Mood"
     },
-    "skills": "Skills",
+    "skillsTop": "Skills: {list}",
     "skillCombat": "Combat",
     "traits": "Traits",
     "traitSr": ": {desc}",

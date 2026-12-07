@@ -14,7 +14,7 @@ import { CaravanPanel } from './ui/CaravanPanel';
 import { RaidPanel } from './ui/RaidPanel';
 import { ColonyLog } from './ui/ColonyLog';
 import { ExpeditionPanel } from './ui/ExpeditionPanel';
-import { FoodAlert } from './ui/FoodAlert';
+import { ColonyAlerts } from './ui/ColonyAlerts';
 import { GoalCard } from './ui/GoalCard';
 import { ResearchPanel } from './ui/ResearchPanel';
 import { ResourceBar } from './ui/ResourceBar';
@@ -60,7 +60,7 @@ export default function ColonyGame() {
             {colony.status === 'ready' && state && (
                 <>
                     <ResourceBar state={state} />
-                    <FoodAlert state={state} />
+                    <ColonyAlerts state={state} />
                     {colony.saveError && (
                         <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300" role="status">
                             {t('saveFailed')}

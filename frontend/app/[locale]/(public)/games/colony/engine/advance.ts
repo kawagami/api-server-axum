@@ -1,6 +1,6 @@
 // 依現實時間推進：線上每秒呼叫一次、開頁時補算離線，都是同一支（底下就是連續呼叫 step）。
 
-import { BUILDINGS, OFFLINE_CAP_TICKS, RESOURCES, TICK_MS, type BuildingId, type ResourceId } from './defs';
+import { BUILDINGS, CARAVAN_HOURS, OFFLINE_CAP_TICKS, RESOURCES, TICK_MS, TICKS_PER_HOUR, type BuildingId, type ResourceId } from './defs';
 import type { ColonyState, LogEntry } from './state';
 import { step } from './step';
 
@@ -65,13 +65,15 @@ export function summarize(before: ColonyState, after: ColonyState, realMs: numbe
         if (diff > 0) built[b] = diff;
     }
     const newEntries = after.log.filter(e => e.seq > before.logSeq);
+    const caravanArrivedAt = after.caravan ? after.caravan.until - CARAVAN_HOURS * TICKS_PER_HOUR : null;
     return {
         realMs,
         ticks,
         capped: Math.floor(realMs / TICK_MS) - ticks > CAP_TOLERANCE_TICKS,
         resources: Object.fromEntries(RESOURCES.map(r => [r, after.resources[r] - before.resources[r]])) as Record<ResourceId, number>,
         built,
-        events: newEntries.filter(e => SUMMARY_KINDS.has(e.kind)),
+        // 商隊只停一天：只列現在還在的那一次，來了又走的不列，免得以為還能交易
+        events: newEntries.filter(e => SUMMARY_KINDS.has(e.kind) && (e.kind !== 'caravanArrive' || e.tick === caravanArrivedAt)),
         levelUps: newEntries.filter(e => e.kind === 'levelUp').length,
         eventsTruncated: newEntries.length < after.logSeq - before.logSeq,
     };
