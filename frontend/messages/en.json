@@ -846,6 +846,7 @@
     "title": "Wasteland Frontier",
     "description": "A single-player idle colony sim: assign work, build up your settlement, and it keeps growing while the page is closed.",
     "subtitle": "Assign work and set the build order; colonists find things to do on their own. Progress continues while you're away (up to 12 hours).",
+    "sceneLabel": "Colony view (decorative; the lists below show the same information)",
     "rules": [
       "Colonists pick jobs by the priorities on the Work tab: lower numbers come first. Within a tie, they gather what construction is short of first, then research, and stockpile last. Colonists with nothing to do train, slowly raising their combat skill (once it hits Lv 10, they just idle).",
       "Goals at the top of the screen show you what to do next. Completing a goal gives a reward, and two of them bring a new colonist. The final goal is a five-story bell tower.",
