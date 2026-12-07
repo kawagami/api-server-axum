@@ -59,6 +59,8 @@ export interface AwaySummary {
     expeditions: { trips: number; won: number; silver: number; relics: RelicId[] } | null;
     /** 擊退襲擊 2 次以上合併成一行；失敗、躲起來、付錢還是逐筆列 */
     raidsWon: { count: number; silver: number } | null;
+    /** 商隊收購貨品一律合併成一行（每次商隊來、走各一筆） */
+    goodsSold: { goods: number; silver: number } | null;
 }
 
 export function summarize(before: ColonyState, after: ColonyState, realMs: number): AwaySummary {
@@ -73,6 +75,7 @@ export function summarize(before: ColonyState, after: ColonyState, realMs: numbe
     const caravanArrivedAt = after.caravan ? after.caravan.until - CARAVAN_HOURS * TICKS_PER_HOUR : null;
     const trips = kept.filter(e => e.kind === 'expeditionReturn');
     const wins = kept.filter(e => e.kind === 'raidWon');
+    const sales = newEntries.filter(e => e.kind === 'goodsSold');
     const lastSeason = kept.findLast(e => e.kind === 'seasonStart');
     const lastWarning = kept.findLast(e => e.kind === 'raidWarning');
     const lastEffect = (e: Extract<LogEntry, { kind: 'effectStart' }>) => kept.findLast(x => x.kind === 'effectStart' && x.effect === e.effect) === e;
@@ -106,5 +109,6 @@ export function summarize(before: ColonyState, after: ColonyState, realMs: numbe
             relics: trips.flatMap(e => e.relics),
         },
         raidsWon: wins.length < 2 ? null : { count: wins.length, silver: wins.reduce((n, e) => n + e.silver, 0) },
+        goodsSold: sales.length === 0 ? null : { goods: sales.reduce((n, e) => n + e.goods, 0), silver: sales.reduce((n, e) => n + e.silver, 0) },
     };
 }

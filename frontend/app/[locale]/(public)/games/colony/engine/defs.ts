@@ -17,16 +17,14 @@ export const AWAY_SUMMARY_MS = 5 * 60 * 1000;
 export const LOG_LIMIT = 200;
 
 // --- 資源 ---
-export const RESOURCES = ['rawFood', 'meal', 'wood', 'stone', 'silver'] as const;
+export const RESOURCES = ['rawFood', 'meal', 'wood', 'stone', 'goods', 'silver'] as const;
 export type ResourceId = (typeof RESOURCES)[number];
-/** 銀幣不佔倉庫，沒有上限 */
-export const UNCAPPED: readonly ResourceId[] = ['silver'];
+/** 貨品（等商隊來收）與銀幣不佔倉庫，沒有上限 */
+export const UNCAPPED: readonly ResourceId[] = ['goods', 'silver'];
 export const BASE_CAP = 100;
 /** 目標庫存的「不限」：等於做到上限為止（蓋了倉庫自動跟著變大） */
 export const TARGET_UNLIMITED = 99999;
-export const START_RESOURCES: Record<ResourceId, number> = { rawFood: 30, meal: 0, wood: 40, stone: 0, silver: 0 };
-/** 銀幣的目標庫存預設 50（不限的話工藝會把木材全部吃掉） */
-export const START_SILVER_TARGET = 50;
+export const START_RESOURCES: Record<ResourceId, number> = { rawFood: 30, meal: 0, wood: 40, stone: 0, goods: 0, silver: 0 };
 
 // --- 工作（陣列順序 = 優先度表的欄位順序，同優先度時左邊先做）---
 export const WORKS = ['cook', 'build', 'farm', 'wood', 'stone', 'craft', 'research'] as const;
@@ -34,10 +32,14 @@ export type WorkId = (typeof WORKS)[number];
 /** 技能 = 每種工作各一個，加上只在襲擊時用到的戰鬥 */
 export const SKILLS = [...WORKS, 'combat'] as const;
 export type SkillId = (typeof SKILLS)[number];
-/** 每人每小時的基礎產出：cook = 份、build = 工時、craft = 銀幣、research = 研究點數、其餘 = 資源數 */
+/** 每人每小時的基礎產出：cook = 份、build = 工時、craft = 貨品、research = 研究點數、其餘 = 資源數 */
 export const WORK_RATE: Record<WorkId, number> = { cook: 4, build: 10, farm: 3, wood: 3, stone: 2, craft: 1, research: 3 };
-/** 工藝：每 1 銀幣消耗的木材 */
-export const CRAFT_WOOD = 2;
+/** 工藝：每 1 件貨品消耗的木材或石材（哪個多出來的多就用哪個） */
+export const CRAFT_COST = 2;
+/** 工藝只用倉庫上限這個比例以上的木材石材（或佇列第一個建築要的量，取大的），留給建造 */
+export const CRAFT_RESERVE = 0.5;
+/** 商隊收購貨品的價格（每件銀幣）：抵達與離開時自動收走全部 */
+export const GOODS_PRICE = 1;
 /** 每塊農田每小時最多產出的生食（所有種田的人共用） */
 export const FIELD_RATE = 1.5;
 /** 0 = 不做，1 最優先 */
@@ -174,7 +176,7 @@ export const EVENT_HOUR = 8;
 export const EVENT_CHANCE = 0.4;
 export const EVENTS = ['wanderer', 'harvest', 'coldSnap', 'sickness', 'caravan', 'raid'] as const;
 export type EventId = (typeof EVENTS)[number];
-export const EVENT_WEIGHT: Record<EventId, number> = { wanderer: 2, harvest: 3, coldSnap: 3, sickness: 1, caravan: 2, raid: 3 };
+export const EVENT_WEIGHT: Record<EventId, number> = { wanderer: 2, harvest: 3, coldSnap: 3, sickness: 1, caravan: 3, raid: 3 };
 /** 持續型事件：期間農田產能倍率 */
 export const EFFECTS = ['harvest', 'coldSnap'] as const;
 export type EffectId = (typeof EFFECTS)[number];
@@ -201,7 +203,7 @@ export const EVENT_SEASON_BLOCK: Partial<Record<EventId, readonly SeasonId[]>> =
 // --- 商隊（停留到隔天同一時間，以 10 個為一份交易）---
 export const CARAVAN_HOURS = 24;
 export const TRADE_BUNDLE = 10;
-export type TradeGood = Exclude<ResourceId, 'silver'>;
+export type TradeGood = Exclude<ResourceId, 'silver' | 'goods'>;
 export const TRADE_GOODS: readonly TradeGood[] = ['rawFood', 'meal', 'wood', 'stone'];
 /** 每份的價格（銀幣）：sell = 賣給商隊拿到的、buy = 跟商隊買要付的 */
 /** 每次商隊來可以花銀幣招募一人（一次停留限一人） */

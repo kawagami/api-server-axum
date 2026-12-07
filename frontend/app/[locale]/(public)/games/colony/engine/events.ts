@@ -2,7 +2,7 @@
 // 離線推算時一樣會發生（都不會死人：生病只是不能工作，寒流只是農田減產，襲擊見 raid.ts）。
 
 import {
-    CARAVAN_HOURS, EFFECT_DAYS, EVENT_CHANCE, EVENT_HOUR, EVENT_SEASON_BLOCK, EVENT_WEIGHT, EVENTS, MAX_COLONISTS,
+    CARAVAN_HOURS, EFFECT_DAYS, GOODS_PRICE, EVENT_CHANCE, EVENT_HOUR, EVENT_SEASON_BLOCK, EVENT_WEIGHT, EVENTS, MAX_COLONISTS,
     MEDICINE_SICK, SICK_HOURS_MAX, SICK_HOURS_MIN, TICKS_PER_DAY, TICKS_PER_HOUR,
     type EventId,
 } from './defs';
@@ -52,11 +52,22 @@ export function triggerEvent(s: ColonyState, id: EventId): boolean {
         case 'caravan':
             s.caravan = { until: s.tick + CARAVAN_HOURS * TICKS_PER_HOUR, recruited: false, relic: randomOpenRelic(s) };
             pushLog(s, { kind: 'caravanArrive' });
+            sellGoods(s);
             return true;
         case 'raid':
             startRaid(s);
             return true;
     }
+}
+
+/** 商隊收購全部貨品（抵達、離開時各一次；不滿 1 件的留著） */
+export function sellGoods(s: ColonyState): void {
+    const goods = Math.floor(s.resources.goods);
+    if (goods < 1) return;
+    const silver = goods * GOODS_PRICE;
+    s.resources.goods -= goods;
+    s.resources.silver += silver;
+    pushLog(s, { kind: 'goodsSold', goods, silver });
 }
 
 /** 每 tick 呼叫：換季那天的 00:00 寫一筆日誌（第 1 天的春天由「殖民地成立」代替） */
@@ -91,6 +102,7 @@ export function expireTimed(s: ColonyState): void {
         for (const e of ended) pushLog(s, { kind: 'effectEnd', effect: e.id });
     }
     if (s.caravan && s.caravan.until <= s.tick) {
+        sellGoods(s);
         s.caravan = null;
         pushLog(s, { kind: 'caravanLeave' });
     }

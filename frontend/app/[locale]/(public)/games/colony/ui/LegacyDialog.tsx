@@ -34,7 +34,7 @@ export function LegacyDialog({ state, actions, onClose }: { state: ColonyState; 
                 <ul className="flex flex-col gap-0.5 text-sm">
                     <li>{t('legacy.earnedBell', { n: earned.bellTower })}</li>
                     <li>{t('legacy.earnedRelics', { count: earned.relicCount, n: earned.relics })}</li>
-                    <li>{t('legacy.earnedSilver', { silver: Math.floor(state.resources.silver), n: earned.silver })}</li>
+                    <li>{t('legacy.earnedSilver', { silver: earned.silverWorth, n: earned.silver })}</li>
                     {state.legacy.points > 0 && <li>{t('legacy.carried', { n: state.legacy.points })}</li>}
                 </ul>
                 <p className="mt-1 font-semibold">{t('legacy.available', { n: available })}</p>

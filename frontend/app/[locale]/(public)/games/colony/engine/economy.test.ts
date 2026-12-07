@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { advance } from './advance';
 import { canResearch, canTrade, setResearch, trade } from './actions';
 import {
-    GOALS, CARAVAN_HOURS, CRAFT_WOOD, FIELD_RATE, GREENHOUSE_WINTER_FARM, SEASON_DAYS, START_SILVER_TARGET, TICKS_PER_DAY,
+    BUILDING_DEFS, GOALS, CARAVAN_HOURS, CRAFT_COST, CRAFT_RESERVE, FIELD_RATE, GOODS_PRICE, GREENHOUSE_WINTER_FARM, SEASON_DAYS, TARGET_UNLIMITED, TICKS_PER_DAY,
     TICKS_PER_HOUR, TRADE_BUNDLE, TRADE_PRICE, WORKS, type Priority, type WorkId,
 } from './defs';
 import { triggerEvent } from './events';
 import { parseSave, serializeSave, SAVE_VERSION } from './save';
 import { capFor, dayOf, newColony, seasonOf, type ColonyState } from './state';
-import { farmCapacity } from './step';
+import { craftReserve, farmCapacity } from './step';
 
 // 每日隨機事件關掉，需要的事件直接 triggerEvent
 vi.mock('./defs', async importOriginal => ({ ...(await importOriginal<typeof import('./defs')>()), EVENT_CHANCE: 0 }));
@@ -67,7 +67,7 @@ describe('季節', () => {
 });
 
 describe('工藝', () => {
-    it('要有工作台；2 木材換 1 銀幣，做到銀幣目標就停', () => {
+    it('要有工作台；2 木材或石材換 1 貨品，只用超過倉庫一半的部分', () => {
         const none = advance(colony({ craft: 1 }), 1);
         expect(none.colonists[0].activity.kind).toBe('train');
 
@@ -75,16 +75,43 @@ describe('工藝', () => {
         s.buildings.workbench = 1;
         s.resources.wood = 100;
         const after = advance(s, hours(1));
-        // 3 人 × 每小時 1 銀幣
-        expect(after.resources.silver).toBeCloseTo(3);
-        expect(after.resources.wood).toBeCloseTo(100 - 3 * CRAFT_WOOD);
+        // 3 人 × 每小時 1 件
+        expect(after.resources.goods).toBeCloseTo(3);
+        expect(after.resources.wood).toBeCloseTo(100 - 3 * CRAFT_COST);
+        expect(after.resources.silver).toBe(0);
 
-        const capped = advance(s, days(3));
-        expect(capped.resources.silver).toBeCloseTo(START_SILVER_TARGET);
+        // 做到只剩保留量就停
+        const drained = advance(s, days(3));
+        expect(drained.resources.wood).toBeCloseTo(100 * CRAFT_RESERVE);
+        expect(drained.resources.goods).toBeCloseTo((100 - 100 * CRAFT_RESERVE) / CRAFT_COST);
+        expect(advance(drained, hours(4)).resources.goods).toBeCloseTo(drained.resources.goods);
     });
 
-    it('銀幣沒有上限（不佔倉庫）', () => {
+    it('先用多出來比較多的那種料；佇列第一個建築要的量也會留著', () => {
+        const s = colony({ craft: 1 });
+        s.buildings.workbench = 1;
+        s.resources.wood = 60;
+        s.resources.stone = 90;
+        const after = advance(s, 1);
+        expect(after.resources.stone).toBeLessThan(90);
+        expect(after.resources.wood).toBe(60);
+
+        s.queue = [{ id: 1, building: 'workbench', progress: 0, started: false, blockedLogged: false }];
+        expect(craftReserve(s, 'wood')).toBe(Math.max(100 * CRAFT_RESERVE, BUILDING_DEFS.workbench.cost.wood ?? 0));
+    });
+
+    it('貨品目標設 0 就不做', () => {
+        const s = colony({ craft: 1 });
+        s.buildings.workbench = 1;
+        s.resources.wood = 100;
+        s.targets.goods = 0;
+        expect(advance(s, hours(1)).resources.goods).toBe(0);
+        expect(colony().targets.goods).toBe(TARGET_UNLIMITED);
+    });
+
+    it('貨品、銀幣沒有上限（不佔倉庫）', () => {
         expect(capFor(colony(), 'silver')).toBe(Infinity);
+        expect(capFor(colony(), 'goods')).toBe(Infinity);
         expect(capFor(colony(), 'wood')).toBe(100);
     });
 });
@@ -159,6 +186,29 @@ describe('商隊', () => {
         const left = advance(s, hours(CARAVAN_HOURS));
         expect(left.caravan).toBeNull();
         expect(left.log.some(e => e.kind === 'caravanLeave')).toBe(true);
+    });
+
+    it('抵達時收購全部貨品，離開時再收一次停留期間做的（不滿 1 件留著）', () => {
+        const s = colony({ craft: 1 });
+        s.buildings.workbench = 1;
+        s.resources.goods = 12.5;
+        s.resources.wood = 100;
+        triggerEvent(s, 'caravan');
+        expect(s.resources.goods).toBeCloseTo(0.5);
+        expect(s.resources.silver).toBe(12 * GOODS_PRICE);
+        expect(s.log.at(-1)).toMatchObject({ kind: 'goodsSold', goods: 12, silver: 12 * GOODS_PRICE });
+
+        const left = advance(s, hours(CARAVAN_HOURS));
+        const sales = left.log.filter(e => e.kind === 'goodsSold');
+        expect(sales).toHaveLength(2);
+        expect(left.resources.goods).toBeLessThan(1);
+        expect(left.resources.silver).toBe(sales.reduce((n, e) => n + (e.kind === 'goodsSold' ? e.silver : 0), 0));
+    });
+
+    it('沒有貨品就不寫收購日誌', () => {
+        const s = colony();
+        triggerEvent(s, 'caravan');
+        expect(s.log.some(e => e.kind === 'goodsSold')).toBe(false);
     });
 
     it('銀幣不夠或倉庫放不下都不能買', () => {

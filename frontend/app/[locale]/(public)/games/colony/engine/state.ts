@@ -3,7 +3,7 @@
 import {
     BUILDINGS, DEFAULT_PRIORITY, MAX_SKILL, PERK_SETTLER_FOOD, PERK_STORAGE, PERK_SUPPLIES, PERKS, RELIC_MAX, RELICS, RESOURCES, SECOND_TRAIT_CHANCE, START_BUILDINGS, START_COLONISTS,
     START_FOOD, START_MINUTE, START_RESOURCES, START_REST, START_SKILL_MAX, BASE_CAP, STOREHOUSE_CAP,
-    MINUTES_PER_TICK, SEASON_DAYS, SEASONS, SKILLS, START_SILVER_TARGET, TARGET_UNLIMITED, TRAIT_CONFLICTS, TRAITS, UNCAPPED, WORKS,
+    MINUTES_PER_TICK, SEASON_DAYS, SEASONS, SKILLS, TARGET_UNLIMITED, TRAIT_CONFLICTS, TRAITS, UNCAPPED, WORKS,
     type BuildingId, type EffectId, type ExpeditionId, type GoalId, type PerkId, type Priority, type RaidChoice, type RelicId, type ResearchId, type ResourceId, type SeasonId, type SkillId, type ThoughtId,
     type TraitId, type WorkId,
 } from './defs';
@@ -106,6 +106,7 @@ export type LogEntry = { seq: number; tick: number } & (
     /** again = 開了「回來後再出發」（等大家能出門就會再去） */
     | { kind: 'expeditionReturn'; expedition: ExpeditionId; success: boolean; silver: number; relics: RelicId[]; injured: string[]; again: boolean }
     | { kind: 'relicBought'; relic: RelicId; silver: number }
+    | { kind: 'goodsSold'; goods: number; silver: number }
 );
 export type LogKind = LogEntry['kind'];
 
@@ -236,7 +237,7 @@ export function newColony(seed: number, names: readonly string[], legacy: Legacy
         tick: 0,
         rng,
         resources,
-        targets: fill(RESOURCES, r => (r === 'silver' ? START_SILVER_TARGET : TARGET_UNLIMITED)),
+        targets: fill(RESOURCES, () => TARGET_UNLIMITED),
         buildings: fill(BUILDINGS, b => START_BUILDINGS[b] + (b === 'bed' ? perks.settlers : 0)),
         queue: [],
         colonists,

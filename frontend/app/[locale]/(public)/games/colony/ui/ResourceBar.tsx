@@ -1,13 +1,13 @@
 "use client";
 
 import { useTranslations } from 'next-intl';
-import { Beef, Coins, Hammer, Mountain, Snowflake, Soup, Sprout, Target, TreePine } from 'lucide-react';
+import { Beef, Coins, Hammer, Mountain, Package, Snowflake, Soup, Sprout, Target, TreePine } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { RESOURCES, SEASON_DAYS, TICKS_PER_DAY, TICKS_PER_HOUR, type ResourceId } from '../engine/defs';
 import { capFor, dayOf, dayOfSeason, limitOf, seasonOf, type ColonyState } from '../engine/state';
 import { amount, CARD, clockOf, MUTED } from './Shared';
 
-const ICON: Record<ResourceId, typeof Beef> = { rawFood: Beef, meal: Soup, wood: TreePine, stone: Mountain, silver: Coins };
+const ICON: Record<ResourceId, typeof Beef> = { rawFood: Beef, meal: Soup, wood: TreePine, stone: Mountain, goods: Package, silver: Coins };
 
 /** 頂部列：遊戲日期時間、季節、資源、進行中的事件 */
 export function ResourceBar({ state }: { state: ColonyState }) {

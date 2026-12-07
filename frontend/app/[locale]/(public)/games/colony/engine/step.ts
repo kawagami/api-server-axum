@@ -3,7 +3,7 @@
 // 不變式：殖民者不會死。飽食歸零只會虛弱（不能工作），吃到東西就恢復；生病、受傷也只是不能工作。
 
 import {
-    BREAK_BELOW, BREAK_CHANCE, BREAK_HOURS, BUILDING_DEFS, COLLAPSE_BELOW, COLLAPSE_WAKE, CRAFT_WOOD, EFFECT_FARM,
+    BREAK_BELOW, BREAK_CHANCE, BREAK_HOURS, BUILDING_DEFS, COLLAPSE_BELOW, COLLAPSE_WAKE, CRAFT_COST, CRAFT_RESERVE, EFFECT_FARM,
     FERTILIZER_FARM, GREENHOUSE_WINTER_FARM, MASONRY_STONE, RESEARCH_DEFS, SEASON_FARM, STOVE_COOK, WOODCRAFT_WOOD,
     EAT_BEFORE_SLEEP, EAT_BELOW, FIELD_RATE, FOOD_COMFORT_DAYS, FOOD_COMFORT_DAYS_AUTUMN, FOOD_DECAY, MEAL_FOOD,
     MOOD_HIGH, MOOD_HIGH_MULT, MOOD_LOW, MOOD_LOW_MULT, RAW_FOOD, REST_BED, REST_DECAY,
@@ -16,7 +16,7 @@ import { resolveExpedition } from './expedition';
 import { announceSeason, expireTimed, rollDailyEvent } from './events';
 import { checkGoals } from './goals';
 import { resolveRaid } from './raid';
-import { limitOf, minuteOfDay, seasonOf, type Activity, type Colonist, type ColonyState } from './state';
+import { capOf, limitOf, minuteOfDay, seasonOf, type Activity, type Colonist, type ColonyState } from './state';
 
 export { moodOf, moodReasons, pushLog, type MoodReasonId } from './core';
 
@@ -167,6 +167,20 @@ function workOrder(s: ColonyState): readonly WorkId[] {
     return stock >= home * FOOD_DECAY * 24 * comfort ? [...order.filter(w => w !== 'farm'), 'farm'] : order;
 }
 
+/** 工藝不會動到的木材／石材：倉庫上限的 CRAFT_RESERVE，或佇列第一個還沒開工的建築要的量（取大的） */
+export function craftReserve(s: ColonyState, res: 'wood' | 'stone'): number {
+    const job = s.queue[0];
+    const need = job && !job.started ? BUILDING_DEFS[job.building].cost[res] ?? 0 : 0;
+    return Math.max(capOf(s) * CRAFT_RESERVE, need);
+}
+
+/** 工藝用哪一種料：多出來（超過保留量）比較多的那個；都沒有多就沒事做 */
+function craftSource(s: ColonyState): { res: 'wood' | 'stone'; surplus: number } | null {
+    const [a, b] = (['wood', 'stone'] as const).map(res => ({ res, surplus: s.resources[res] - craftReserve(s, res) }));
+    const best = a.surplus >= b.surplus ? a : b;
+    return best.surplus > EPS ? best : null;
+}
+
 /** 有事可做就做掉並回傳 true */
 function tryWork(s: ColonyState, work: WorkId, output: number, ctx: TickCtx): boolean {
     const r = s.resources;
@@ -195,10 +209,12 @@ function tryWork(s: ColonyState, work: WorkId, output: number, ctx: TickCtx): bo
         }
         case 'craft': {
             if (s.buildings.workbench < 1) return false;
-            const amount = Math.min(output, r.wood / CRAFT_WOOD, limitOf(s, 'silver') - r.silver);
+            const src = craftSource(s);
+            if (!src) return false;
+            const amount = Math.min(output, src.surplus / CRAFT_COST, limitOf(s, 'goods') - r.goods);
             if (amount <= EPS) return false;
-            r.wood -= amount * CRAFT_WOOD;
-            r.silver += amount;
+            r[src.res] -= amount * CRAFT_COST;
+            r.goods += amount;
             return true;
         }
         case 'research':

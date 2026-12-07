@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newColony, type ColonyState } from '../engine/state';
 import { TICKS_PER_HOUR } from '../engine/defs';
-import { fieldAt, SCENE_H, SCENE_W, sceneModel, SHOWN, SPOT, tentAt } from './scene';
+import { fieldAt, GOODS_PER_CRATE, SCENE_H, SCENE_W, sceneModel, SHOWN, SPOT, tentAt } from './scene';
 
 const NAMES = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛'];
 
@@ -58,6 +58,15 @@ describe('殖民地全景', () => {
         const m = sceneModel(s);
         expect(m.beds).toBe(SHOWN.bed);
         expect(m.figures[0]).toMatchObject({ y: SPOT.idle.y });
+    });
+
+    it('貨品箱：不滿 1 件不畫、有就至少一箱、最多 3 箱', () => {
+        const s = colony();
+        const crates = (goods: number) => { s.resources.goods = goods; return sceneModel(s).crates; };
+        expect(crates(0.9)).toBe(0);
+        expect(crates(1)).toBe(1);
+        expect(crates(GOODS_PER_CRATE + 1)).toBe(2);
+        expect(crates(9999)).toBe(SHOWN.crate);
     });
 
     it('晚上天黑、營火亮著；白天沒人煮飯就不燒', () => {

@@ -1,7 +1,7 @@
 // 新一輪拓荒（傳承）：鐘樓蓋好後可以到新的荒地重開；這一局的遺物與銀幣換成傳承點數，買永久加成。
 
 import {
-    LEGACY_BELL_TOWER, LEGACY_PER_RELIC, LEGACY_SILVER_MAX, LEGACY_SILVER_PER_POINT, PERK_DEFS, PERKS, RELICS,
+    GOODS_PRICE, LEGACY_BELL_TOWER, LEGACY_PER_RELIC, LEGACY_SILVER_MAX, LEGACY_SILVER_PER_POINT, PERK_DEFS, PERKS, RELICS,
     type PerkId,
 } from './defs';
 import { newColony, type ColonyState } from './state';
@@ -12,6 +12,8 @@ export interface LegacyEarned {
     bellTower: number;
     relics: number;
     relicCount: number;
+    /** 銀幣加上還沒賣掉的貨品（照商隊價折算） */
+    silverWorth: number;
     silver: number;
     total: number;
 }
@@ -23,8 +25,9 @@ export const canDepart = (s: ColonyState) => s.goalsDone.includes('bellTower');
 export function legacyEarned(s: ColonyState): LegacyEarned {
     const relicCount = RELICS.reduce((n, r) => n + s.relics[r], 0);
     const relics = relicCount * LEGACY_PER_RELIC;
-    const silver = Math.min(LEGACY_SILVER_MAX, Math.floor(s.resources.silver / LEGACY_SILVER_PER_POINT));
-    return { bellTower: LEGACY_BELL_TOWER, relics, relicCount, silver, total: LEGACY_BELL_TOWER + relics + silver };
+    const silverWorth = Math.floor(s.resources.silver + Math.floor(s.resources.goods) * GOODS_PRICE);
+    const silver = Math.min(LEGACY_SILVER_MAX, Math.floor(silverWorth / LEGACY_SILVER_PER_POINT));
+    return { bellTower: LEGACY_BELL_TOWER, relics, relicCount, silverWorth, silver, total: LEGACY_BELL_TOWER + relics + silver };
 }
 
 export const buysCost = (buys: PerkBuys) => PERKS.reduce((n, p) => n + (buys[p] ?? 0) * PERK_DEFS[p].cost, 0);

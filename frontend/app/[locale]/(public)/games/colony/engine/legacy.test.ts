@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { advance } from './advance';
 import {
-    BASE_CAP, LEGACY_BELL_TOWER, MAX_SKILL, PERK_DEFS, PERK_SETTLER_FOOD, PERK_STORAGE, PERK_SUPPLIES, START_BUILDINGS, RELICS, START_COLONISTS, START_RESOURCES, TICKS_PER_HOUR,
+    BASE_CAP, LEGACY_BELL_TOWER, MAX_SKILL, PERK_DEFS, PERK_SETTLER_FOOD, PERK_STORAGE, PERK_SUPPLIES, START_BUILDINGS, TARGET_UNLIMITED, RELICS, START_COLONISTS, START_RESOURCES, TICKS_PER_HOUR,
 } from './defs';
 import { buysCost, canBuy, canDepart, legacyEarned, newSettlement } from './legacy';
 import { parseSave, serializeSave, SAVE_VERSION, type SaveFile } from './save';
@@ -32,7 +32,10 @@ describe('傳承點數', () => {
 
     it('鐘樓 10 點＋每件遺物 1 點＋每 100 銀幣 1 點（最多 20 點）', () => {
         const s = finished();
-        expect(legacyEarned(s)).toEqual({ bellTower: LEGACY_BELL_TOWER, relics: 7, relicCount: 7, silver: 4, total: 21 });
+        expect(legacyEarned(s)).toEqual({ bellTower: LEGACY_BELL_TOWER, relics: 7, relicCount: 7, silverWorth: 456, silver: 4, total: 21 });
+        // 還沒賣掉的貨品照商隊價算進去
+        s.resources.goods = 50.7;
+        expect(legacyEarned(s)).toMatchObject({ silverWorth: 506, silver: 5 });
         s.resources.silver = 99999;
         expect(legacyEarned(s).silver).toBe(20);
     });
@@ -112,6 +115,25 @@ describe('存檔', () => {
         const parsed = parseSave(JSON.stringify({ version: 1, rev: 2, lastTs: 100, state }));
         expect(parsed?.version).toBe(SAVE_VERSION);
         expect(parsed?.state.legacy).toEqual(emptyLegacy());
+    });
+
+    it('版本 2 的存檔補上貨品，舊的銀幣目標改回不限', () => {
+        const state = newColony(5, NAMES) as unknown as { resources: Record<string, number>; targets: Record<string, number> };
+        delete state.resources.goods;
+        delete state.targets.goods;
+        state.targets.silver = 50;
+        const parsed = parseSave(JSON.stringify({ version: 2, rev: 2, lastTs: 100, state }));
+        expect(parsed?.version).toBe(SAVE_VERSION);
+        expect(parsed?.state.resources.goods).toBe(0);
+        expect(parsed?.state.targets.goods).toBe(TARGET_UNLIMITED);
+        expect(parsed?.state.targets.silver).toBe(TARGET_UNLIMITED);
+        expect(parsed?.state.resources.wood).toBe(START_RESOURCES.wood);
+    });
+
+    it('沒有貨品欄位的新版存檔讀不了', () => {
+        const state = newColony(5, NAMES) as unknown as { resources: Record<string, number> };
+        delete state.resources.goods;
+        expect(parseSave(JSON.stringify({ version: SAVE_VERSION, rev: 1, lastTs: 1, state }))).toBeNull();
     });
 
     it('傳承欄位不對就讀不了', () => {

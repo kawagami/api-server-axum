@@ -9,7 +9,8 @@ export const SCENE_H = 160;
 export const HORIZON = 92;
 
 /** 畫面放不下太多，超過的只畫到這個數量（數字在清單裡看得到） */
-export const SHOWN = { field: 8, bed: 8, storehouse: 4, palisade: 4 } as const;
+export const SHOWN = { field: 8, bed: 8, storehouse: 4, palisade: 4, crate: 3 } as const;
+export const GOODS_PER_CRATE = 40;
 
 export type Pose = 'stand' | 'lie' | 'sit';
 export type Mark = 'zzz' | 'hurt' | 'cloud' | 'weak' | 'stick' | null;
@@ -38,6 +39,8 @@ export interface SceneModel {
     /** 營火有沒有在燒：有人煮飯、吃飯，或晚上 */
     fireLit: boolean;
     workbench: boolean;
+    /** 工作台旁堆的貨品箱（0–3，每 GOODS_PER_CRATE 件一箱，有就至少一箱） */
+    crates: number;
     researchBench: boolean;
     /** 佇列第一個已開工 */
     building: boolean;
@@ -169,6 +172,7 @@ export function sceneModel(s: ColonyState): SceneModel {
         campfire: b.campfire > 0,
         fireLit: b.campfire > 0 && (cooking || night),
         workbench: b.workbench > 0,
+        crates: Math.min(SHOWN.crate, Math.ceil(Math.floor(s.resources.goods) / GOODS_PER_CRATE)),
         researchBench: b.researchBench > 0,
         building: s.queue[0]?.started === true,
         raid: s.raid !== null,

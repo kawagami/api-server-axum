@@ -1,9 +1,9 @@
 "use client";
 
 import { useTranslations } from 'next-intl';
-import { Coins, Gem, Truck, UserPlus } from 'lucide-react';
+import { Coins, Gem, Package, Truck, UserPlus } from 'lucide-react';
 import { cn } from '@/libs/cn';
-import { MAX_COLONISTS, RECRUIT_PRICE, RELIC_MAX, RELIC_PRICE, TICKS_PER_HOUR, TRADE_BUNDLE, TRADE_GOODS, TRADE_PRICE } from '../engine/defs';
+import { GOODS_PRICE, MAX_COLONISTS, RECRUIT_PRICE, RELIC_MAX, RELIC_PRICE, TICKS_PER_HOUR, TRADE_BUNDLE, TRADE_GOODS, TRADE_PRICE } from '../engine/defs';
 import { canBuyRelic, canRecruit, canTrade } from '../engine/actions';
 import type { ColonyState } from '../engine/state';
 import type { ColonyActions } from '../useColony';
@@ -33,6 +33,10 @@ export function CaravanPanel({ state, actions }: { state: ColonyState; actions: 
                 <span className="inline-flex items-center gap-1 font-medium text-neutral-800 dark:text-neutral-100">
                     <Coins className="h-3.5 w-3.5" aria-hidden />{t('silverHave', { n: amount(state.resources.silver) })}
                 </span>
+            </p>
+            <p className="flex items-start gap-1.5 text-sm">
+                <Package className="mt-0.5 h-4 w-4 shrink-0 text-primary-700 dark:text-primary-400" aria-hidden />
+                {t('caravanGoods', { n: Math.floor(state.resources.goods), price: GOODS_PRICE })}
             </p>
             <ul className="flex flex-col divide-y divide-neutral-100 dark:divide-neutral-700">
                 {TRADE_GOODS.map(good => {

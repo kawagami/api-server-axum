@@ -394,6 +394,8 @@ describe('summarize', () => {
         const trip = (success: boolean, silver: number, relics: RelicId[]) =>
             push({ kind: 'expeditionReturn', expedition: 'near', success, silver, relics, injured: [], again: true });
         const [a, b] = after.colonists;
+        push({ kind: 'goodsSold', goods: 30, silver: 30 });
+        push({ kind: 'goodsSold', goods: 12, silver: 12 });
         push({ kind: 'seasonStart', season: 'summer' });
         push({ kind: 'effectStart', effect: 'coldSnap' });
         push({ kind: 'sickStart', name: a.name });
@@ -410,6 +412,7 @@ describe('summarize', () => {
         b.sickUntil = after.tick + 10;
         trip(true, 25, ['saw', 'armor']);
         const sum = summarize(before, after, hours(1) * TICK_MS);
+        expect(sum.goodsSold).toEqual({ goods: 42, silver: 42 });
         expect(sum.expeditions).toEqual({ trips: 3, won: 2, silver: 45, relics: ['armor', 'saw', 'armor'] });
         expect(sum.raidsWon).toEqual({ count: 2, silver: 25 });
         // 病好了的 a 不列；b 病了兩次只列還在病的那次
@@ -423,6 +426,8 @@ describe('summarize', () => {
         after.log = after.log.filter(e => e.kind !== 'expeditionReturn' || e.success === false);
         const sum2 = summarize(before, after, hours(1) * TICK_MS);
         expect(sum2.expeditions).toBeNull();
+        after.log = after.log.filter(e => e.kind !== 'goodsSold');
+        expect(summarize(before, after, hours(1) * TICK_MS).goodsSold).toBeNull();
         expect(sum2.events.map(e => e.kind)).toEqual(['effectStart', 'expeditionReturn', 'raidWarning', 'raidLost', 'seasonStart', 'sickStart']);
     });
 

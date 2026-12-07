@@ -88,7 +88,7 @@ export function AwaySummary({ summary, onClose }: { summary: Summary; onClose: (
     );
 }
 
-/** 合併過的統計（遠征、擊退襲擊），找到的遺物單獨一行，重複的寫 ×n */
+/** 合併過的統計（遠征、擊退襲擊、商隊收購貨品），找到的遺物單獨一行，重複的寫 ×n */
 function useTotals(summary: Summary): string[] {
     const t = useTranslations('Colony');
     const lines: string[] = [];
@@ -103,6 +103,7 @@ function useTotals(summary: Summary): string[] {
         }
     }
     if (summary.raidsWon) lines.push(t('away.raidsWon', { n: summary.raidsWon.count, silver: summary.raidsWon.silver }));
+    if (summary.goodsSold) lines.push(t('away.goodsSold', { goods: summary.goodsSold.goods, silver: summary.goodsSold.silver }));
     return lines;
 }
 

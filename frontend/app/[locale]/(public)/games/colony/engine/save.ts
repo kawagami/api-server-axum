@@ -1,11 +1,11 @@
 // 存檔格式、版本遷移與讀檔驗證。只處理字串 ↔ 物件，讀寫 localStorage 在畫面層（colony-storage.ts）。
 // 格式改了：SAVE_VERSION 加一、在 migrate 補一段舊版 → 新版，並加測試。
 
-import { BUILDINGS, EFFECTS, EXPEDITION_TEAM_MAX, EXPEDITIONS, GOALS, PERK_DEFS, PERKS, RAID_CHOICES, RELIC_MAX, RELICS, RESEARCH, RESOURCES, SKILLS, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
+import { BUILDINGS, EFFECTS, EXPEDITION_TEAM_MAX, EXPEDITIONS, GOALS, PERK_DEFS, PERKS, RAID_CHOICES, RELIC_MAX, RELICS, RESEARCH, RESOURCES, SKILLS, TARGET_UNLIMITED, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
 import { emptyLegacy, type ColonyState } from './state';
 
-/** 2：加 state.legacy（新一輪拓荒，2026-12-07） */
-export const SAVE_VERSION = 2;
+/** 2：加 state.legacy（新一輪拓荒，2026-12-07）；3：加貨品 goods（工藝改做貨品給商隊收購，2026-12-07） */
+export const SAVE_VERSION = 3;
 
 export interface SaveFile {
     version: typeof SAVE_VERSION;
@@ -81,7 +81,15 @@ function migrate(raw: Record<string, unknown>): Record<string, unknown> | null {
         case 1:
             // 1 → 2：還沒有傳承，補預設（第 1 片荒地、沒有加成）
             return migrate({ ...raw, version: 2, state: isObj(raw.state) ? { ...raw.state, legacy: emptyLegacy() } : raw.state });
-        case 2:
+        case 2: {
+            // 2 → 3：加貨品（0 件、目標不限）；銀幣不再由工藝產出，舊的銀幣目標留著也沒作用，一併改回不限
+            const st = raw.state;
+            const next = isObj(st) && isObj(st.resources) && isObj(st.targets)
+                ? { ...st, resources: { ...st.resources, goods: 0 }, targets: { ...st.targets, goods: TARGET_UNLIMITED, silver: TARGET_UNLIMITED } }
+                : st;
+            return migrate({ ...raw, version: 3, state: next });
+        }
+        case 3:
             return raw;
         default:
             return null;

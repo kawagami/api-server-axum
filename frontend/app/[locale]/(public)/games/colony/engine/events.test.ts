@@ -142,7 +142,9 @@ describe('事件', () => {
     it('每日事件只在早上 8 點發生，大約 40% 的日子有事', () => {
         chance.value = 0.4;
         const s = advance(newColony(42, NAMES), TICKS_PER_DAY * 100);
-        const starts = s.log.filter(e => e.kind === 'wanderer' || e.kind === 'effectStart' || e.kind === 'sickStart');
+        // 目標獎勵（蓋床、撐過冬天）加入的人是完成目標當下來的，不算每日事件
+        const goalTicks = new Set(s.log.filter(e => e.kind === 'goalDone').map(e => e.tick));
+        const starts = s.log.filter(e => (e.kind === 'wanderer' && !goalTicks.has(e.tick)) || e.kind === 'effectStart' || e.kind === 'sickStart');
         for (const e of starts) expect(minuteOfDay(e.tick)).toBe(EVENT_HOUR * 60);
         // 日誌只留 200 筆，前面的可能被擠掉，所以只檢查下限
         expect(starts.length).toBeGreaterThan(10);

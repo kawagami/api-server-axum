@@ -111,6 +111,17 @@ export function ColonyScene({ state }: { state: ColonyState }) {
                     <rect x={205} y={103} width={6} height={3} fill="#9ca3af" />
                 </g>
             )}
+            {/* 等商隊來收的貨品箱 */}
+            {Array.from({ length: m.crates }, (_, i) => {
+                const x = 220 + (i % 2) * 8;
+                const y = 110 - Math.floor(i / 2) * 7;
+                return (
+                    <g key={`crate${i}`}>
+                        <rect x={x} y={y} width={7} height={7} fill="#b45309" stroke="#78350f" strokeWidth={0.6} />
+                        <path d={`M${x} ${y} L${x + 7} ${y + 7}`} stroke="#78350f" strokeWidth={0.6} />
+                    </g>
+                );
+            })}
 
             {/* 床（帳篷） */}
             {Array.from({ length: m.beds }, (_, i) => {

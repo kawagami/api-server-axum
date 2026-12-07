@@ -72,7 +72,7 @@ export function WorkMatrix({ state, actions }: { state: ColonyState; actions: Co
                     <p className={cn('text-sm', MUTED)}>{t('targetsHint')}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-                    {RESOURCES.map(res => (
+                    {RESOURCES.filter(res => res !== 'silver').map(res => (
                         <TargetInput
                             key={res}
                             label={t(`res.${res}`)}

@@ -44,6 +44,8 @@ export function useLogText() {
             }
             case 'relicBought':
                 return t('log.relicBought', { relic: t(`relic.${e.relic}.name`), silver: e.silver });
+            case 'goodsSold':
+                return t('log.goodsSold', { goods: e.goods, silver: e.silver });
             case 'raidWarning':
                 return t('log.raidWarning', { strength: e.strength });
             case 'raidWon':
@@ -95,6 +97,7 @@ const CATEGORY: Record<LogKind, Exclude<Filter, 'all'>> = {
     expeditionStart: 'events',
     expeditionReturn: 'events',
     relicBought: 'events',
+    goodsSold: 'events',
     researchDone: 'build',
     built: 'build',
     buildBlocked: 'build',

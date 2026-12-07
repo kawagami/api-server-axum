@@ -855,7 +855,7 @@
       "Colonists need food and sleep. Sleeping on the floor or eating raw food lowers mood, and very low mood leads to strikes.",
       "A colonist whose food hits zero becomes weak and can barely farm, but never dies.",
       "Events may happen every morning at 8:00: wanderers joining (up to 8 colonists), bumper harvests, cold snaps, and illness (can't work, but never dies). Each colonist has 1–2 traits.",
-      "A year has four 7-day seasons. Fields yield only a quarter in winter, so stock up on food beforehand. Make silver at a workbench and trade with passing caravans; research farming, medicine, and more at a research bench.",
+      "A year has four 7-day seasons. Fields yield only a quarter in winter, so stock up on food beforehand. A workbench turns spare wood and stone into goods that passing caravans buy (1 silver each), and you can trade with them too; research farming, medicine, and more at a research bench.",
       "After day 10, raiders show up. You get a 6-hour warning and can fight, hide, or pay them off (while you're away, your current choice applies; the default is to fight). Colonists never die: losing only costs supplies and injuries. Palisades and weapons research raise your defense.",
       "After researching Scouting, you can send an expedition of 1–3 people into the wasteland. Success brings back silver and relics (permanent bonuses); failure means coming back empty-handed, often injured, but never dead. People on an expedition aren't home to fight off raids.",
       "Once the bell tower is done you can start over on new land: that run's relics and silver become legacy points for permanent perks (more starting colonists, more output and so on) that apply to every settlement after. \"Start over\" keeps the perks you bought, too.",
@@ -890,7 +890,7 @@
       },
       "workbench": {
         "name": "Build a workbench",
-        "hint": "Crafting turns wood into silver. Use silver to trade with caravans and recruit colonists."
+        "hint": "Crafting turns spare wood and stone into goods; caravans buy them for silver when they come. Use silver to trade with caravans and recruit colonists."
       },
       "winter": {
         "name": "Survive the first winter",
@@ -948,6 +948,7 @@
       "meal": "Meals",
       "wood": "Wood",
       "stone": "Stone",
+      "goods": "Goods",
       "silver": "Silver"
     },
     "resAmount": "{res} {amount} / {cap}",
@@ -1070,7 +1071,7 @@
       },
       "workbench": {
         "name": "Workbench",
-        "desc": "Unlocks crafting (2 wood → 1 silver); max 1"
+        "desc": "Unlocks crafting (2 wood or stone → 1 goods, using only what is above half of storage); max 1"
       },
       "researchBench": {
         "name": "Research bench",
@@ -1145,6 +1146,7 @@
     "caravanTitle": "A caravan is here",
     "caravanLeaves": "Leaves in {n}h",
     "caravanHint": "Trades are in bundles of {n}.",
+    "caravanGoods": "{n} goods: the caravan bought your goods when it arrived and will take what you make before it leaves ({price} silver each).",
     "silverHave": "{n} silver",
     "tradeSell": "Sell {n} (+{price})",
     "tradeBuy": "Buy {n} (−{price})",
@@ -1216,7 +1218,8 @@
       "expeditionRelics": "found {relics}",
       "expeditionInjured": "{names} got hurt",
       "expeditionAgain": "they'll head out again once everyone is fit",
-      "relicBought": "Bought {relic} from the caravan (−{silver} silver)"
+      "relicBought": "Bought {relic} from the caravan (−{silver} silver)",
+      "goodsSold": "The caravan bought {goods} goods (+{silver} silver)"
     },
     "away": {
       "title": "While you were away",
@@ -1234,7 +1237,8 @@
       "levelUps": "{n, plural, one {A skill leveled up once.} other {Skills leveled up # times.}}",
       "expeditions": "{trips} expeditions, {won} came back safely, bringing {silver} silver",
       "expeditionRelics": "Relics found on expeditions: {relics}",
-      "raidsWon": "Fought off {n, plural, one {# raid} other {# raids}}, taking back {silver} silver"
+      "raidsWon": "Fought off {n, plural, one {# raid} other {# raids}}, taking back {silver} silver",
+      "goodsSold": "Caravans bought {goods} goods for {silver} silver"
     },
     "logSep": "; ",
     "researchQueued": "Queued #{n}",
@@ -1317,7 +1321,7 @@
       "earned": "Legacy points",
       "earnedBell": "Bell tower finished: {n}",
       "earnedRelics": "{count, plural, one {# relic} other {# relics}}: {n}",
-      "earnedSilver": "{silver} silver: {n} (1 per 100 silver, up to 20)",
+      "earnedSilver": "{silver} silver, unsold goods included: {n} (1 per 100 silver, up to 20)",
       "carried": "Carried over: {n}",
       "available": "{n} points to spend",
       "perks": "Permanent perks",
