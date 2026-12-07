@@ -140,6 +140,10 @@ interface TickCtx {
     farmLeft: number;
     /** 這個 tick 的工作順序（同優先度時前面的先做） */
     order: readonly WorkId[];
+    /** 這個 tick 每種工作已經有幾個人在做 */
+    workers: Partial<Record<WorkId, number>>;
+    /** 同一種工作先只排到這麼多人（能上工人數的一半，無條件進位），其餘的人先找同優先度的別的事 */
+    crew: number;
 }
 
 /**
@@ -203,13 +207,20 @@ function tryWork(s: ColonyState, work: WorkId, output: number, ctx: TickCtx): bo
 
 function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
     const mult = moodMultiplier(moodOf(c, s.effects, moodColony(s))) * traitFactor(c, 'output');
+    // 同優先度內先挑還沒排滿的工作，都滿了才去擠：大家分頭做事，不會整群人一起砍樹；
+    // 有事做就不會閒著，優先度也照玩家設的（不會因為人滿跳去做低優先度的事）
     for (const p of PRIORITY_ORDER) {
-        for (const work of ctx.order) {
-            if (c.priorities[work] !== p) continue;
-            const output = (WORK_RATE[work] / TICKS_PER_HOUR) * skillMultiplier(c.skills[work].level) * mult * researchBonus(s, work) * (work === 'farm' ? 1 : relicWork(s, work));
-            if (tryWork(s, work, output, ctx)) {
-                gainXp(s, c, work);
-                return { kind: 'work', work };
+        for (const crowded of [false, true]) {
+            for (const work of ctx.order) {
+                if (c.priorities[work] !== p) continue;
+                const n = ctx.workers[work] ?? 0;
+                if (!crowded && n >= ctx.crew) continue;
+                const output = (WORK_RATE[work] / TICKS_PER_HOUR) * skillMultiplier(c.skills[work].level) * mult * researchBonus(s, work) * (work === 'farm' ? 1 : relicWork(s, work));
+                if (tryWork(s, work, output, ctx)) {
+                    ctx.workers[work] = n + 1;
+                    gainXp(s, c, work);
+                    return { kind: 'work', work };
+                }
             }
         }
     }
@@ -228,7 +239,9 @@ export function step(s: ColonyState): void {
     const minute = minuteOfDay(tick);
     const night = minute >= SLEEP_FROM || minute < SLEEP_UNTIL;
     const hourStart = tick % TICKS_PER_HOUR === 0;
-    const ctx: TickCtx = { farmLeft: farmCapacity(s) / TICKS_PER_HOUR, order: workOrder(s) };
+    // 能上工的人：在家、沒生病、沒受傷、沒罷工（睡覺、吃飯是這個 tick 才決定的，不算進來）
+    const able = s.colonists.filter(c => !c.away && !(c.sickUntil !== null && c.sickUntil > tick) && !(c.injuredUntil !== null && c.injuredUntil > tick) && !(c.breakUntil !== null && c.breakUntil > tick)).length;
+    const ctx: TickCtx = { farmLeft: farmCapacity(s) / TICKS_PER_HOUR, order: workOrder(s), workers: {}, crew: Math.max(1, Math.ceil(able / 2)) };
     let bedsFree = s.buildings.bed - s.colonists.filter(c => c.sleep?.bed).length;
 
     for (const c of s.colonists) {

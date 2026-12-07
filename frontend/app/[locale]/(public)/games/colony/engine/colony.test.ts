@@ -136,25 +136,42 @@ describe('不會死', () => {
 });
 
 describe('工作指派', () => {
-    it('同優先度依欄位順序（伐木在採石左邊）', () => {
-        const s = advance(colony({ wood: 1, stone: 1 }), 1);
-        expect(s.colonists.every(c => c.activity.kind === 'work' && c.activity.work === 'wood')).toBe(true);
+    const works = (s: ColonyState) => s.colonists.map(c => c.activity.kind === 'work' ? c.activity.work : c.activity.kind);
+
+    it('同優先度依欄位順序（伐木在採石左邊），同一份工作先只排一半的人', () => {
+        expect(works(advance(colony({ wood: 1, stone: 1 }), 1))).toEqual(['wood', 'wood', 'stone']);
+    });
+
+    it('只有一種事可做時大家照樣擠著做，不會因為人滿去練武', () => {
+        expect(works(advance(colony({ wood: 1 }), 1))).toEqual(['wood', 'wood', 'wood']);
+    });
+
+    it('一半是照能上工的人算：有人生病時，剩下兩人也分頭做', () => {
+        const s = colony({ wood: 1, stone: 1 });
+        s.colonists[0].sickUntil = 999;
+        expect(works(advance(s, 1)).slice(1)).toEqual(['wood', 'stone']);
+    });
+
+    it('人滿也不會跳去做低優先度的事', () => {
+        const s = colony({ wood: 1 });
+        for (const c of s.colonists) c.priorities.stone = 2;
+        expect(works(advance(s, 1))).toEqual(['wood', 'wood', 'wood']);
     });
 
     it('同優先度：佇列缺石材時先採石；研究台有項目時研究排在囤木材前面', () => {
         const short = colony({ wood: 1, stone: 1 });
         short.queue.push({ id: 99, building: 'storehouse', progress: 0, started: false, blockedLogged: false });
         short.resources.wood = 60; // 木材夠、石材不夠
-        expect(advance(short, 1).colonists.every(c => c.activity.kind === 'work' && c.activity.work === 'stone')).toBe(true);
+        expect(works(advance(short, 1))).toEqual(['stone', 'stone', 'wood']);
 
         const research = colony({ wood: 1, research: 1 });
         research.buildings.researchBench = 1;
         research.research.current = 'stove';
-        expect(advance(research, 1).colonists.every(c => c.activity.kind === 'work' && c.activity.work === 'research')).toBe(true);
+        expect(works(advance(research, 1))).toEqual(['research', 'research', 'wood']);
         // 建材不夠時還是先去採
         research.queue.push({ id: 99, building: 'bed', progress: 0, started: false, blockedLogged: false });
         research.resources.wood = 0;
-        expect(advance(research, 1).colonists.every(c => c.activity.kind === 'work' && c.activity.work === 'wood')).toBe(true);
+        expect(works(advance(research, 1))).toEqual(['wood', 'wood', 'research']);
     });
 
     it('存糧夠吃 3 天時，種田排到同優先度最後', () => {
@@ -166,7 +183,7 @@ describe('工作指派', () => {
         full.resources.rawFood = 100;
         full.resources.meal = 0;
         full.resources.wood = 0;
-        expect(advance(full, 1).colonists.every(c => c.activity.kind === 'work' && c.activity.work === 'wood')).toBe(true);
+        expect(works(advance(full, 1))).toEqual(['wood', 'wood', 'wood']); // 生食已到上限，第三個人也沒田可種
     });
 
     it('糧食預估：需求、產能、還能撐幾天、沒人種田', () => {

@@ -1042,7 +1042,7 @@
     "effectChip": "{effect} ({time} left)",
     "effectDays": "{n} days",
     "effectHours": "{n}h",
-    "workHint": "Lower numbers come first (1 is highest). Within a tie, colonists decide for themselves: gather whatever construction is short of, otherwise research, and stockpile wood and stone last; they farm less once there's a few days of food. Tap a cell to cycle: 1 → 2 → 3 → 4 → off.",
+    "workHint": "Lower numbers come first (1 is highest). Within a tie, colonists decide for themselves: gather whatever construction is short of, otherwise research, and stockpile wood and stone last; they farm less once there's a few days of food. At most half of them take the same job at first; the rest split up and do something else. Tap a cell to cycle: 1 → 2 → 3 → 4 → off.",
     "priorityNone": "off",
     "priorityAria": "{name} · {work}: {value}",
     "colonist": "Colonist",
