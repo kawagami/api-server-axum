@@ -221,15 +221,19 @@ export interface ResearchDef {
     cost: number;
     requires?: ResearchId;
 }
+/**
+ * 前三項便宜（「完成第一項研究」目標幾分鐘就達成），後五項貴：
+ * 以前全部 560 點，研究台蓋好後一次回來就全做完、研究分頁從此沒事；現在分散到好幾次回來，遠征也晚一點解鎖
+ */
 export const RESEARCH_DEFS: Record<ResearchId, ResearchDef> = {
     fertilizer: { cost: 60 },
     stove: { cost: 50 },
-    woodcraft: { cost: 50 },
-    masonry: { cost: 60 },
-    medicine: { cost: 80 },
-    greenhouse: { cost: 120, requires: 'fertilizer' },
-    weapons: { cost: 80 },
-    scouting: { cost: 60 },
+    woodcraft: { cost: 60 },
+    masonry: { cost: 500 },
+    medicine: { cost: 400 },
+    greenhouse: { cost: 600, requires: 'fertilizer' },
+    weapons: { cost: 500 },
+    scouting: { cost: 600 },
 };
 /** 研究完成後的效果 */
 export const FERTILIZER_FARM = 1.25;
@@ -318,6 +322,33 @@ export const RELIC_MOOD = 2;
 export const RELIC_DEFENSE = 0.15;
 /** 遺物全部收齊後，遠征抽到遺物改給的銀幣 */
 export const RELIC_DUPLICATE_SILVER = 40;
+
+// --- 新一輪拓荒（傳承）：鐘樓蓋好後可以到新的荒地重開，這一局換成傳承點數買永久加成 ---
+export const PERKS = ['settlers', 'supplies', 'diligence', 'storage', 'veterans', 'heirloom'] as const;
+export type PerkId = (typeof PERKS)[number];
+/** cost = 每一級的點數，max = 最多幾級 */
+export const PERK_DEFS: Record<PerkId, { cost: number; max: number }> = {
+    /** 開局多 1 人 */
+    settlers: { cost: 15, max: 2 },
+    /** 開局木材、石材、料理各多 PERK_SUPPLIES（不超過倉庫上限） */
+    supplies: { cost: 5, max: 3 },
+    /** 所有工作產出（含農田產能）+PERK_DILIGENCE */
+    diligence: { cost: 10, max: 4 },
+    /** 倉庫上限 +PERK_STORAGE */
+    storage: { cost: 8, max: 2 },
+    /** 開局殖民者所有技能 +1 */
+    veterans: { cost: 8, max: 3 },
+    /** 開局帶 1 件隨機遺物 */
+    heirloom: { cost: 12, max: 3 },
+};
+export const PERK_SUPPLIES = 40;
+export const PERK_DILIGENCE = 0.05;
+export const PERK_STORAGE = 50;
+/** 傳承點數：鐘樓完工固定給、每件遺物給、每 LEGACY_SILVER_PER_POINT 銀幣給 1 點（最多 LEGACY_SILVER_MAX） */
+export const LEGACY_BELL_TOWER = 10;
+export const LEGACY_PER_RELIC = 1;
+export const LEGACY_SILVER_PER_POINT = 100;
+export const LEGACY_SILVER_MAX = 20;
 /** 商隊帶來賣的遺物價格 */
 export const RELIC_PRICE = 150;
 

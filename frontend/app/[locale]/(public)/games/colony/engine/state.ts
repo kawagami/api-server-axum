@@ -1,10 +1,10 @@
 // 殖民地狀態的型別與開局。整份狀態是純 JSON（存檔直接 JSON.stringify）。
 
 import {
-    BUILDINGS, DEFAULT_PRIORITY, RELICS, RESOURCES, SECOND_TRAIT_CHANCE, START_BUILDINGS, START_COLONISTS,
+    BUILDINGS, DEFAULT_PRIORITY, MAX_SKILL, PERK_STORAGE, PERK_SUPPLIES, PERKS, RELIC_MAX, RELICS, RESOURCES, SECOND_TRAIT_CHANCE, START_BUILDINGS, START_COLONISTS,
     START_FOOD, START_MINUTE, START_RESOURCES, START_REST, START_SKILL_MAX, BASE_CAP, STOREHOUSE_CAP,
     MINUTES_PER_TICK, SEASON_DAYS, SEASONS, SKILLS, START_SILVER_TARGET, TARGET_UNLIMITED, TRAIT_CONFLICTS, TRAITS, UNCAPPED, WORKS,
-    type BuildingId, type EffectId, type ExpeditionId, type GoalId, type Priority, type RaidChoice, type RelicId, type ResearchId, type ResourceId, type SeasonId, type SkillId, type ThoughtId,
+    type BuildingId, type EffectId, type ExpeditionId, type GoalId, type PerkId, type Priority, type RaidChoice, type RelicId, type ResearchId, type ResourceId, type SeasonId, type SkillId, type ThoughtId,
     type TraitId, type WorkId,
 } from './defs';
 import { nextRandom } from './rng';
@@ -153,10 +153,20 @@ export interface ColonyState {
     nextId: number;
     log: LogEntry[];
     logSeq: number;
+    legacy: Legacy;
+}
+
+/** 跨局保留的傳承：第幾片荒地、還沒花的點數、買過的加成等級（「重新開始」也保留） */
+export interface Legacy {
+    generation: number;
+    points: number;
+    perks: Record<PerkId, number>;
 }
 
 const fill = <K extends string, V>(keys: readonly K[], value: (k: K) => V) =>
     Object.fromEntries(keys.map(k => [k, value(k)])) as Record<K, V>;
+
+export const emptyLegacy = (): Legacy => ({ generation: 1, points: 0, perks: fill(PERKS, () => 0) });
 
 /** 1–2 個不互斥的特質 */
 function rollTraits(rand: () => number): TraitId[] {
@@ -190,8 +200,11 @@ export function makeColonist(id: number, name: string, rand: () => number, food:
     };
 }
 
-/** names：依目前語系的名字池，開局抽 3 個不重複的，剩下的留給之後加入的流浪者 */
-export function newColony(seed: number, names: readonly string[]): ColonyState {
+/**
+ * names：依目前語系的名字池，開局抽 3 個不重複的，剩下的留給之後加入的流浪者。
+ * legacy：傳承加成（多的人、物資、技能、遺物在這裡給；產出與倉庫上限在用到的地方算）
+ */
+export function newColony(seed: number, names: readonly string[], legacy: Legacy = emptyLegacy()): ColonyState {
     let rng = seed | 0;
     const rand = () => {
         const [next, value] = nextRandom(rng);
@@ -199,17 +212,29 @@ export function newColony(seed: number, names: readonly string[]): ColonyState {
         return value;
     };
 
+    const { perks } = legacy;
     const pool = [...names];
     const colonists: Colonist[] = [];
-    for (let i = 0; i < START_COLONISTS; i++) {
+    const count = START_COLONISTS + perks.settlers;
+    for (let i = 0; i < count; i++) {
         const id = i + 1;
-        colonists.push(makeColonist(id, takeName(pool, rand, id), rand, START_FOOD, START_REST));
+        const c = makeColonist(id, takeName(pool, rand, id), rand, START_FOOD, START_REST);
+        for (const k of SKILLS) c.skills[k].level = Math.min(MAX_SKILL, c.skills[k].level + perks.veterans);
+        colonists.push(c);
+    }
+    const cap = BASE_CAP + perks.storage * PERK_STORAGE;
+    const resources = { ...START_RESOURCES };
+    for (const r of ['wood', 'stone', 'meal'] as const) resources[r] = Math.min(cap, resources[r] + perks.supplies * PERK_SUPPLIES);
+    const relics = fill(RELICS, () => 0);
+    for (let i = 0; i < perks.heirloom; i++) {
+        const open = RELICS.filter(r => relics[r] < RELIC_MAX);
+        relics[open[Math.floor(rand() * open.length)]] += 1;
     }
 
     const state: ColonyState = {
         tick: 0,
         rng,
-        resources: { ...START_RESOURCES },
+        resources,
         targets: fill(RESOURCES, r => (r === 'silver' ? START_SILVER_TARGET : TARGET_UNLIMITED)),
         buildings: fill(BUILDINGS, b => START_BUILDINGS[b]),
         queue: [],
@@ -222,12 +247,13 @@ export function newColony(seed: number, names: readonly string[]): ColonyState {
         raidsRepelled: 0,
         expedition: null,
         expeditionsWon: 0,
-        relics: fill(RELICS, () => 0),
+        relics,
         goalsDone: [],
         namePool: pool,
-        nextId: START_COLONISTS + 1,
+        nextId: count + 1,
         log: [],
         logSeq: 0,
+        legacy: structuredClone(legacy),
     };
     state.log.push({ seq: ++state.logSeq, tick: 0, kind: 'founded', names: colonists.map(c => c.name) });
     return state;
@@ -235,7 +261,7 @@ export function newColony(seed: number, names: readonly string[]): ColonyState {
 
 /** 倉庫上限（所有佔倉庫的資源共用同一個數字） */
 export function capOf(state: ColonyState): number {
-    return BASE_CAP + state.buildings.storehouse * STOREHOUSE_CAP;
+    return BASE_CAP + state.buildings.storehouse * STOREHOUSE_CAP + state.legacy.perks.storage * PERK_STORAGE;
 }
 
 /** 這項資源的上限；銀幣不佔倉庫，沒有上限 */

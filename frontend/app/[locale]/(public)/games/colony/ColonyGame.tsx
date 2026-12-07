@@ -67,7 +67,7 @@ export default function ColonyGame() {
                         </p>
                     )}
 
-                    <GoalCard state={state} />
+                    <GoalCard state={state} actions={colony.actions} />
                     <RaidPanel state={state} actions={colony.actions} />
                     <CaravanPanel state={state} actions={colony.actions} />
 

@@ -7,7 +7,7 @@ import {
     FERTILIZER_FARM, GREENHOUSE_WINTER_FARM, MASONRY_STONE, RESEARCH_DEFS, SEASON_FARM, STOVE_COOK, WOODCRAFT_WOOD,
     EAT_BEFORE_SLEEP, EAT_BELOW, FIELD_RATE, FOOD_COMFORT_DAYS, FOOD_COMFORT_DAYS_AUTUMN, FOOD_DECAY, MEAL_FOOD,
     MOOD_HIGH, MOOD_HIGH_MULT, MOOD_LOW, MOOD_LOW_MULT, RAW_FOOD, REST_BED, REST_DECAY,
-    MAX_SKILL, REST_FLOOR, SLEEP_FROM, SLEEP_UNTIL, TICKS_PER_DAY, TRAIN_XP, TICKS_PER_HOUR, WAKE_TO_EAT, WEAK_FARM_MULT, WORK_RATE, WORKS,
+    MAX_SKILL, PERK_DILIGENCE, REST_FLOOR, SLEEP_FROM, SLEEP_UNTIL, TICKS_PER_DAY, TRAIN_XP, TICKS_PER_HOUR, WAKE_TO_EAT, WEAK_FARM_MULT, WORK_RATE, WORKS,
     skillMultiplier,
     type BuildingId, type ResearchId, type SeasonId, type WorkId,
 } from './defs';
@@ -41,9 +41,12 @@ export function seasonFarm(s: ColonyState, season: SeasonId = seasonOf(s.tick)):
     return season === 'winter' && hasResearch(s, 'greenhouse') ? GREENHOUSE_WINTER_FARM : SEASON_FARM[season];
 }
 
-/** 某一季的農田產能（每小時，不含豐收／寒流）：田數、季節、肥料、遺物 */
+/** 傳承加成「勤奮」：所有工作產出與農田產能的倍率 */
+const diligence = (s: ColonyState) => 1 + s.legacy.perks.diligence * PERK_DILIGENCE;
+
+/** 某一季的農田產能（每小時，不含豐收／寒流）：田數、季節、肥料、遺物、傳承 */
 function farmBase(s: ColonyState, season: SeasonId): number {
-    return s.buildings.field * FIELD_RATE * seasonFarm(s, season) * (hasResearch(s, 'fertilizer') ? FERTILIZER_FARM : 1) * relicWork(s, 'farm');
+    return s.buildings.field * FIELD_RATE * seasonFarm(s, season) * (hasResearch(s, 'fertilizer') ? FERTILIZER_FARM : 1) * relicWork(s, 'farm') * diligence(s);
 }
 
 /** 目前的農田產能（每小時）：季節、肥料、豐收／寒流倍率 */
@@ -215,7 +218,7 @@ function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
                 if (c.priorities[work] !== p) continue;
                 const n = ctx.workers[work] ?? 0;
                 if (!crowded && n >= ctx.crew) continue;
-                const output = (WORK_RATE[work] / TICKS_PER_HOUR) * skillMultiplier(c.skills[work].level) * mult * researchBonus(s, work) * (work === 'farm' ? 1 : relicWork(s, work));
+                const output = (WORK_RATE[work] / TICKS_PER_HOUR) * skillMultiplier(c.skills[work].level) * mult * researchBonus(s, work) * (work === 'farm' ? 1 : relicWork(s, work) * diligence(s));
                 if (tryWork(s, work, output, ctx)) {
                     ctx.workers[work] = n + 1;
                     gainXp(s, c, work);

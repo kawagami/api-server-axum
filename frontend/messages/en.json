@@ -857,6 +857,7 @@
       "A year has four 7-day seasons. Fields yield only a quarter in winter, so stock up on food beforehand. Make silver at a workbench and trade with passing caravans; research farming, medicine, and more at a research bench.",
       "After day 10, raiders show up. You get a 6-hour warning and can fight, hide, or pay them off (while you're away, your current choice applies; the default is to fight). Colonists never die: losing only costs supplies and injuries. Palisades and weapons research raise your defense.",
       "After researching Scouting, you can send an expedition of 1–3 people into the wasteland. Success brings back silver and relics (permanent bonuses); failure means coming back empty-handed, often injured, but never dead. People on an expedition aren't home to fight off raids.",
+      "Once the bell tower is done you can start over on new land: that run's relics and silver become legacy points for permanent perks (more starting colonists, more output and so on) that apply to every settlement after. \"Start over\" keeps the perks you bought, too.",
       "5 real seconds = 10 game minutes; a game day is 12 minutes. Time away is caught up when you return, up to 12 hours."
     ],
     "loading": "Loading colony…",
@@ -1305,6 +1306,54 @@
       },
       "armor": {
         "name": "Old Armor"
+      }
+    },
+    "legacy": {
+      "hint": "You can take {n} legacy points to a new stretch of wasteland and start over; perks you buy apply to every settlement after this. Or stay and keep collecting relics (more relics, more points).",
+      "depart": "Head for new land",
+      "title": "New land",
+      "body": "This town stays behind: colonists, buildings, resources and relics don't come with you. Spend the legacy points earned here on permanent perks that apply to every future settlement; unspent points carry over.",
+      "earned": "Legacy points",
+      "earnedBell": "Bell tower finished: {n}",
+      "earnedRelics": "{count, plural, one {# relic} other {# relics}}: {n}",
+      "earnedSilver": "{silver} silver: {n} (1 per 100 silver, up to 20)",
+      "carried": "Carried over: {n}",
+      "available": "{n} points to spend",
+      "perks": "Permanent perks",
+      "level": "Lv {n}/{max}",
+      "cost": "{n} per level",
+      "less": "One level less: {name}",
+      "more": "One level more: {name}",
+      "left": "{n} left (carried over)",
+      "cancel": "Not yet",
+      "confirm": "Set out (land {n})",
+      "line": "Settlement {n} · Legacy: {perks}",
+      "none": "no perks yet",
+      "perk": {
+        "settlers": {
+          "name": "Companions",
+          "desc": "Start with 1 more colonist"
+        },
+        "supplies": {
+          "name": "Packed supplies",
+          "desc": "Start with 40 more wood, stone and meals each"
+        },
+        "diligence": {
+          "name": "Diligence",
+          "desc": "All work output and field yield +5%"
+        },
+        "storage": {
+          "name": "Big storehouse",
+          "desc": "Storage cap +50"
+        },
+        "veterans": {
+          "name": "Veterans",
+          "desc": "Starting colonists get +1 to every skill"
+        },
+        "heirloom": {
+          "name": "Heirloom",
+          "desc": "Start with 1 random relic"
+        }
       }
     }
   },

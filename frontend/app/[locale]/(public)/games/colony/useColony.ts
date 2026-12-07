@@ -12,7 +12,8 @@ import {
 } from './engine/actions';
 import { AWAY_SUMMARY_MS, type BuildingId, type ExpeditionId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type TradeGood, type WorkId } from './engine/defs';
 import { SAVE_VERSION, type SaveFile } from './engine/save';
-import { newColony, type ColonyState } from './engine/state';
+import { newSettlement, type PerkBuys } from './engine/legacy';
+import { newColony, type ColonyState, type Legacy } from './engine/state';
 import { discardBrokenSave, isSaveKey, readSave, writeSave } from './colony-storage';
 import { namePool } from './names';
 
@@ -28,7 +29,7 @@ const LOADING: ColonySnapshot = { status: 'loading', save: null, saveError: fals
 const getServerSnapshot = () => LOADING;
 
 /** 新殖民地先跑 1 tick，開局畫面上大家就已經在做事（不會先顯示 5 秒「閒晃」） */
-const freshColony = (names: readonly string[]) => advance(newColony(randomSeed(), names), 1);
+const freshColony = (names: readonly string[], legacy?: Legacy) => advance(newColony(randomSeed(), names, legacy), 1);
 
 function randomSeed(): number {
     const buf = new Uint32Array(1);
@@ -146,6 +147,16 @@ class ColonyStore {
         });
     }
 
+    /** 整局換掉（重新開始、新的荒地）：不補算、不出摘要 */
+    private replace(state: ColonyState) {
+        const stored = readSave();
+        // rev 要比所有分頁都大，否則下一秒又被別的分頁的舊殖民地蓋回去
+        const rev = Math.max(this.snap.save?.rev ?? 0, stored.kind === 'ok' ? stored.save.rev : 0) + 1;
+        const save: SaveFile = { version: SAVE_VERSION, rev, lastTs: Date.now(), state };
+        this.hidden = null;
+        this.set({ status: 'ready', save, summary: null, saveError: !writeSave(save) });
+    }
+
     actions = {
         setPriority: (colonistId: number, work: WorkId, priority: Priority) =>
             this.applyState(s => setPriority(s, colonistId, work, priority)),
@@ -162,20 +173,17 @@ class ColonyStore {
         recruit: () => this.applyState(recruit),
         setRaidChoice: (choice: RaidChoice) => this.applyState(s => setRaidChoice(s, choice)),
         dismissSummary: () => this.set({ summary: null }),
-        /** 重新開始（讀不了的存檔先備份） */
+        /** 重新開始（讀不了的存檔先備份）；傳承（買過的加成、剩下的點數）保留 */
         reset: () => {
             if (this.snap.status === 'broken') discardBrokenSave();
-            const stored = readSave();
-            // rev 要比所有分頁都大，否則下一秒又被別的分頁的舊殖民地蓋回去
-            const rev = Math.max(this.snap.save?.rev ?? 0, stored.kind === 'ok' ? stored.save.rev : 0) + 1;
-            const save: SaveFile = {
-                version: SAVE_VERSION,
-                rev,
-                lastTs: Date.now(),
-                state: freshColony(this.names),
-            };
-            this.hidden = null;
-            this.set({ status: 'ready', save, summary: null, saveError: !writeSave(save) });
+            this.replace(freshColony(this.names, this.snap.save?.state.legacy));
+        },
+        /** 鐘樓蓋好後到新的荒地：買加成、開新局 */
+        newSettlement: (buys: PerkBuys) => {
+            this.syncFromStorage();
+            const current = this.snap.save?.state;
+            const next = current && newSettlement(current, randomSeed(), this.names, buys);
+            if (next) this.replace(advance(next, 1));
         },
     };
 }

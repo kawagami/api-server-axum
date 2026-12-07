@@ -1,10 +1,11 @@
 // 存檔格式、版本遷移與讀檔驗證。只處理字串 ↔ 物件，讀寫 localStorage 在畫面層（colony-storage.ts）。
 // 格式改了：SAVE_VERSION 加一、在 migrate 補一段舊版 → 新版，並加測試。
 
-import { BUILDINGS, EFFECTS, EXPEDITION_TEAM_MAX, EXPEDITIONS, GOALS, RAID_CHOICES, RELIC_MAX, RELICS, RESEARCH, RESOURCES, SKILLS, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
-import type { ColonyState } from './state';
+import { BUILDINGS, EFFECTS, EXPEDITION_TEAM_MAX, EXPEDITIONS, GOALS, PERK_DEFS, PERKS, RAID_CHOICES, RELIC_MAX, RELICS, RESEARCH, RESOURCES, SKILLS, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
+import { emptyLegacy, type ColonyState } from './state';
 
-export const SAVE_VERSION = 1;
+/** 2：加 state.legacy（新一輪拓荒，2026-12-07） */
+export const SAVE_VERSION = 2;
 
 export interface SaveFile {
     version: typeof SAVE_VERSION;
@@ -49,6 +50,12 @@ function isExpedition(v: unknown): boolean {
         && Array.isArray(v.members) && v.members.length >= 1 && v.members.length <= EXPEDITION_TEAM_MAX && v.members.every(isNum);
 }
 
+function isLegacy(v: unknown): boolean {
+    if (!isObj(v) || !isNum(v.generation) || v.generation < 1 || !isNum(v.points) || v.points < 0) return false;
+    const perks = v.perks;
+    return isObj(perks) && PERKS.every(p => isNum(perks[p]) && Number.isInteger(perks[p]) && (perks[p] as number) >= 0 && (perks[p] as number) <= PERK_DEFS[p].max);
+}
+
 function isState(v: unknown): v is ColonyState {
     if (!isObj(v)) return false;
     return isNum(v.tick) && isNum(v.rng) && isNum(v.nextId) && isNum(v.logSeq)
@@ -64,13 +71,17 @@ function isState(v: unknown): v is ColonyState {
         && isExpedition(v.expedition) && isNum(v.expeditionsWon)
         && hasNums(v.relics, RELICS) && RELICS.every(r => (v.relics as Record<string, number>)[r] >= 0 && (v.relics as Record<string, number>)[r] <= RELIC_MAX)
         && Array.isArray(v.goalsDone) && v.goalsDone.every(g => oneOf(GOALS, g))
-        && Array.isArray(v.log);
+        && Array.isArray(v.log)
+        && isLegacy(v.legacy);
 }
 
 /** 舊版存檔轉成目前版本；不認得的版本回傳 null */
 function migrate(raw: Record<string, unknown>): Record<string, unknown> | null {
     switch (raw.version) {
         case 1:
+            // 1 → 2：還沒有傳承，補預設（第 1 片荒地、沒有加成）
+            return migrate({ ...raw, version: 2, state: isObj(raw.state) ? { ...raw.state, legacy: emptyLegacy() } : raw.state });
+        case 2:
             return raw;
         default:
             return null;
