@@ -103,7 +103,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 - `sqlx 0.8` — async PostgreSQL + 自動 migration
 - `bb8` + `bb8-redis` — Redis 連線池
 - `tokio-cron-scheduler` — cron job
-- `jsonwebtoken 11` — JWT（`default-features = false` + `aws_lc_rs` backend，只簽驗 HS256）
+- `jsonwebtoken 12` — JWT（`default-features = false` + `aws_lc_rs` backend，只簽驗 HS256）
 - `reqwest 0.12` — 對外 HTTP 請求
 - `tower-http 0.7` — CORS、timeout、trace、body limit（10 MB）、catch-panic、靜態檔（`ServeDir` / `ServeFile`，內建 Range）
 - `tower` — `ServiceExt::oneshot`（torrent 簽名下載把請求交給 `ServeFile`）
@@ -112,7 +112,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 - `regex` — 庫藏股 HTML 解析（原用 `scraper`，2026-08-19 改 regex，省 28 個 crate）／文章 markdown 解析（圖片 URL、TOC 標題）。民國日期解析不走 regex，是 `utils/date.rs` 的手刻 split
 - `librqbit 9` — 內嵌 BitTorrent session（rustls）
 - `image 0.25` + `webp 0.3` — 圖片上傳 decode 驗證 + lossy WebP 轉檔（libwebp）
-- `webauthn-rs 0.5`（+ `webauthn-rs-proto`）— admin passkey 登入；硬依賴 OpenSSL ≥3.0，故 openssl crate 開 `vendored`
+- `webauthn-rs 0.6`（+ `webauthn-rs-proto`，兩者須同版一起升）— admin passkey 登入；0.6 起純 Rust 密碼學，全依賴樹零 OpenSSL
 - `wana_kana 5` — 日文讀音正規化（羅馬字 / 平假名 / 片假名互轉）
 - `zhconv 0.4` — 繁簡轉換（`/tools/convert_text`）
 
