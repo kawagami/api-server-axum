@@ -21,8 +21,10 @@ export function AwaySummary({ summary, onClose }: { summary: Summary; onClose: (
     const days = (summary.ticks / TICKS_PER_DAY).toFixed(1);
     const resources = RESOURCES.map(r => ({ r, d: Math.trunc(summary.resources[r]) })).filter(x => x.d !== 0);
     const built = BUILDINGS.filter(b => summary.built[b]);
-    const events = summary.events.slice(-EVENT_LIMIT).reverse();
-    const nothing = resources.length === 0 && built.length === 0 && events.length === 0;
+    // 照時間順序講故事；太多就只留最近的
+    const events = summary.events.slice(-EVENT_LIMIT);
+    const hidden = summary.events.length - events.length;
+    const nothing = resources.length === 0 && built.length === 0 && events.length === 0 && summary.levelUps === 0;
 
     return (
         <Modal label={t('away.title')} onClose={onClose} size="md" surface="public" backdrop="blur" className="flex max-h-[80vh] flex-col gap-4 overflow-y-auto p-5">
@@ -55,11 +57,15 @@ export function AwaySummary({ summary, onClose }: { summary: Summary; onClose: (
                 </Section>
             )}
 
-            {events.length > 0 && (
+            {(events.length > 0 || summary.levelUps > 0) && (
                 <Section title={t('away.events')}>
-                    <ul className="flex list-disc flex-col gap-0.5 pl-5 text-sm">
-                        {events.map(e => <li key={e.seq}>{text(e)}</li>)}
-                    </ul>
+                    {hidden > 0 && <p className={cn('mb-1 text-xs', MUTED)}>{t('away.more', { n: hidden })}</p>}
+                    {events.length > 0 && (
+                        <ul className="flex list-disc flex-col gap-0.5 pl-5 text-sm">
+                            {events.map(e => <li key={e.seq}>{text(e)}</li>)}
+                        </ul>
+                    )}
+                    {summary.levelUps > 0 && <p className={cn('mt-1 text-sm', MUTED)}>{t('away.levelUps', { n: summary.levelUps })}</p>}
                     {summary.eventsTruncated && <p className={cn('mt-1 text-xs', MUTED)}>{t('away.truncated')}</p>}
                 </Section>
             )}

@@ -12,7 +12,7 @@ export function ColonistList({ state }: { state: ColonyState }) {
         <ul className="grid gap-3 sm:grid-cols-2">
             {state.colonists.map(c => (
                 <li key={c.id}>
-                    <ColonistCard colonist={c} effects={state.effects} />
+                    <ColonistCard colonist={c} effects={state.effects} bellTower={state.buildings.bellTower} />
                 </li>
             ))}
         </ul>
@@ -21,10 +21,10 @@ export function ColonistList({ state }: { state: ColonyState }) {
 
 const isTrait = (id: string): id is TraitId => (TRAITS as readonly string[]).includes(id);
 
-function ColonistCard({ colonist: c, effects }: { colonist: Colonist; effects: readonly Effect[] }) {
+function ColonistCard({ colonist: c, effects, bellTower }: { colonist: Colonist; effects: readonly Effect[]; bellTower: number }) {
     const t = useTranslations('Colony');
-    const mood = moodOf(c, effects);
-    const reasons = moodReasons(c, effects);
+    const mood = moodOf(c, effects, bellTower);
+    const reasons = moodReasons(c, effects, bellTower);
     const a = c.activity;
     const activity = a.kind === 'work'
         ? t('activity.work', { work: t(`work.${a.work}`) })

@@ -13,6 +13,7 @@ import { ColonistList } from './ui/ColonistList';
 import { CaravanPanel } from './ui/CaravanPanel';
 import { RaidPanel } from './ui/RaidPanel';
 import { ColonyLog } from './ui/ColonyLog';
+import { GoalCard } from './ui/GoalCard';
 import { ResearchPanel } from './ui/ResearchPanel';
 import { ResourceBar } from './ui/ResourceBar';
 import { CARD, ConfirmTwiceButton, MUTED } from './ui/Shared';
@@ -63,6 +64,7 @@ export default function ColonyGame() {
                         </p>
                     )}
 
+                    <GoalCard state={state} />
                     <RaidPanel state={state} actions={colony.actions} />
                     <CaravanPanel state={state} actions={colony.actions} />
 

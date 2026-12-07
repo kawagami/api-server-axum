@@ -10,7 +10,7 @@ afterEach(() => { chance.value = 0; });
 import { advance } from './advance';
 import { moodOf } from './core';
 import {
-    EFFECT_DAYS, EVENT_HOUR, FIELD_RATE, MAX_COLONISTS, SICK_HOURS_MAX, TICKS_PER_DAY, TICKS_PER_HOUR,
+    GOALS, EFFECT_DAYS, EVENT_HOUR, FIELD_RATE, MAX_COLONISTS, SICK_HOURS_MAX, TICKS_PER_DAY, TICKS_PER_HOUR,
     TRAIT_CONFLICTS, WORKS, type Priority, type TraitId, type WorkId,
 } from './defs';
 import { triggerEvent } from './events';
@@ -24,6 +24,7 @@ const hours = (n: number) => n * TICKS_PER_HOUR;
 /** 技能 5 級、指定特質與優先度 */
 function colony(traits: TraitId[] = [], priorities: Partial<Record<WorkId, Priority>> = {}): ColonyState {
     const s = newColony(1, NAMES);
+    s.goalsDone = [...GOALS]; // 目標獎勵會改資源與人數，規則測試不要被干擾
     for (const c of s.colonists) {
         c.traits = [...traits];
         for (const w of WORKS) {

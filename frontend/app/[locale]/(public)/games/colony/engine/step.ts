@@ -13,6 +13,7 @@ import {
 } from './defs';
 import { addThought, gainXp, moodOf, pushLog, rand, traitFactor } from './core';
 import { announceSeason, expireTimed, rollDailyEvent } from './events';
+import { checkGoals } from './goals';
 import { resolveRaid } from './raid';
 import { limitOf, minuteOfDay, seasonOf, type Activity, type Colonist, type ColonyState } from './state';
 
@@ -140,7 +141,7 @@ function tryWork(s: ColonyState, work: WorkId, output: number, ctx: TickCtx): bo
 }
 
 function doWork(s: ColonyState, c: Colonist, ctx: TickCtx): Activity {
-    const mult = moodMultiplier(moodOf(c, s.effects)) * traitFactor(c, 'output');
+    const mult = moodMultiplier(moodOf(c, s.effects, s.buildings.bellTower)) * traitFactor(c, 'output');
     for (const p of PRIORITY_ORDER) {
         for (const work of WORKS) {
             if (c.priorities[work] !== p) continue;
@@ -202,7 +203,7 @@ export function step(s: ColonyState): void {
             addThought(c, 'catharsis', tick);
             pushLog(s, { kind: 'breakEnd', name: c.name });
         }
-        if (c.breakUntil === null && hourStart && moodOf(c, s.effects) < BREAK_BELOW && rand(s) < BREAK_CHANCE) {
+        if (c.breakUntil === null && hourStart && moodOf(c, s.effects, s.buildings.bellTower) < BREAK_BELOW && rand(s) < BREAK_CHANCE) {
             c.breakUntil = tick + BREAK_HOURS * TICKS_PER_HOUR;
             pushLog(s, { kind: 'breakStart', name: c.name });
         }
@@ -249,4 +250,5 @@ export function step(s: ColonyState): void {
         if (c.thoughts.length > 0) c.thoughts = c.thoughts.filter(t => t.until > s.tick);
     }
     expireTimed(s);
+    checkGoals(s);
 }

@@ -1,10 +1,10 @@
 "use client";
 
 import { useTranslations } from 'next-intl';
-import { Coins, Truck } from 'lucide-react';
+import { Coins, Truck, UserPlus } from 'lucide-react';
 import { cn } from '@/libs/cn';
-import { TICKS_PER_HOUR, TRADE_BUNDLE, TRADE_GOODS, TRADE_PRICE } from '../engine/defs';
-import { canTrade } from '../engine/actions';
+import { MAX_COLONISTS, RECRUIT_PRICE, TICKS_PER_HOUR, TRADE_BUNDLE, TRADE_GOODS, TRADE_PRICE } from '../engine/defs';
+import { canRecruit, canTrade } from '../engine/actions';
 import type { ColonyState } from '../engine/state';
 import type { ColonyActions } from '../useColony';
 import { amount, CARD, MUTED } from './Shared';
@@ -53,6 +53,17 @@ export function CaravanPanel({ state, actions }: { state: ColonyState; actions: 
                     );
                 })}
             </ul>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-3 text-sm dark:border-neutral-700">
+                <span className="flex items-center gap-1.5">
+                    <UserPlus className="h-4 w-4 text-primary-700 dark:text-primary-400" aria-hidden />
+                    {state.caravan.recruited
+                        ? t('recruitDone')
+                        : state.colonists.length >= MAX_COLONISTS ? t('recruitFull', { n: MAX_COLONISTS }) : t('recruitHint')}
+                </span>
+                <button type="button" className={BTN} disabled={!canRecruit(state)} onClick={actions.recruit}>
+                    {t('recruitButton', { price: RECRUIT_PRICE })}
+                </button>
+            </div>
         </section>
     );
 }

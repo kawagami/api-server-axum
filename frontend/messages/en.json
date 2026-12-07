@@ -848,6 +848,7 @@
     "subtitle": "Assign work and set the build order; colonists find things to do on their own. Progress continues while you're away (up to 12 hours).",
     "rules": [
       "Colonists pick jobs by the priorities on the Work tab: lower numbers come first, ties go left to right.",
+      "Goals at the top of the screen show you what to do next. Completing a goal gives a reward, and two of them bring a new colonist. The final goal is a five-story bell tower.",
       "When a resource reaches its stock target, that job pauses and colonists move on to the next one.",
       "Queue buildings on the Build tab. Materials are taken when construction starts; if there aren't enough, the queue waits.",
       "Colonists need food and sleep. Sleeping on the floor or eating raw food lowers mood, and very low mood leads to strikes.",
@@ -859,6 +860,56 @@
     ],
     "loading": "Loading colony…",
     "dayTime": "Day {day} {time}",
+    "goalTitle": "Goal",
+    "goalStep": "{n}/{total} done",
+    "goalProgress": "{n}/{of}",
+    "goalReward": "Reward: {reward}",
+    "goalNext": "Next: {name} ({progress})",
+    "goalRewardColonist": "a new colonist",
+    "goalAllDone": "The bell tower is finished!",
+    "goalAllDoneBody": "Every goal is complete. The bells ring across the wasteland, and this place is a small town now. You can keep running it as long as you like.",
+    "goal": {
+      "campfire": {
+        "name": "Build a campfire",
+        "hint": "A campfire turns raw food into meals, and hot meals lift the mood. Queue one on the Build tab."
+      },
+      "beds": {
+        "name": "Build 3 beds",
+        "hint": "Sleeping on the floor rests poorly and hurts mood. With enough beds, a wanderer will be drawn in."
+      },
+      "storehouse": {
+        "name": "Build a storehouse",
+        "hint": "Each resource cap +100. It needs stone, so assign someone to Mine on the Work tab."
+      },
+      "research": {
+        "name": "Finish your first research",
+        "hint": "Build a research bench, pick a project on the Research tab, and assign someone to research."
+      },
+      "workbench": {
+        "name": "Build a workbench",
+        "hint": "Crafting turns wood into silver. Use silver to trade with caravans and recruit colonists."
+      },
+      "winter": {
+        "name": "Survive the first winter",
+        "hint": "In winter (days 22–28) fields yield only a quarter. Add fields and stock up in storehouses beforehand."
+      },
+      "raid": {
+        "name": "Drive off a raid",
+        "hint": "Raiders show up from day 11. Palisades and weapons research improve your odds."
+      },
+      "colonists": {
+        "name": "Reach 6 colonists",
+        "hint": "Wanderers come on their own, and you can recruit with silver when a caravan visits."
+      },
+      "allResearch": {
+        "name": "Finish all research",
+        "hint": "The bench researches one project at a time, so pick the next one when it's done."
+      },
+      "bellTower": {
+        "name": "Build a five-story bell tower",
+        "hint": "The final project. Unlocked by Masonry; every story lifts everyone's mood."
+      }
+    },
     "season": {
       "spring": "Spring",
       "summer": "Summer",
@@ -960,7 +1011,8 @@
       "harvest": "Bountiful harvest",
       "raided": "Got raided",
       "victory": "Drove off raiders",
-      "injured": "Injured"
+      "injured": "Injured",
+      "bellTower": "Bell tower chimes"
     },
     "effect": {
       "harvest": {
@@ -1010,12 +1062,18 @@
       "palisade": {
         "name": "Palisade",
         "desc": "Defense +1; max 4"
+      },
+      "bellTower": {
+        "name": "Bell tower",
+        "desc": "A late-game project: each one is a story, up to 5. Each story gives everyone +2 mood. Costs exceed 100, so build a storehouse first"
       }
     },
     "owned": "Owned {n}",
     "costLine": "Cost: {cost} · Work {work}",
     "enqueue": "Add to queue",
     "maxReached": "Limit reached",
+    "buildRequires": "Requires research: {name}",
+    "buildLocked": "Locked",
     "queue": "Build queue",
     "queueEmpty": "The queue is empty. Pick a building above to add it.",
     "jobWaiting": "Waiting for materials",
@@ -1071,6 +1129,10 @@
     "tradeBuy": "Buy {n} (−{price})",
     "tradeSellAria": "Sell {n} {name} for {price} silver",
     "tradeBuyAria": "Buy {n} {name} for {price} silver",
+    "recruitHint": "Someone in the caravan wants to stay.",
+    "recruitDone": "Already recruited this visit.",
+    "recruitFull": "The colony is full ({n} people).",
+    "recruitButton": "Recruit (−{price} silver)",
     "raidTitle": "Raiders are approaching",
     "raidArrives": "Arriving in {n}h",
     "raidStats": "Raid strength {strength}, our defense {defense}. Chance to win if we fight: about {pct}%.",
@@ -1124,7 +1186,9 @@
       "raidLostInjured": "Couldn't hold off the raiders; they took {stolen}% of the supplies, and {names} got hurt",
       "raidHid": "Everyone hid; the raiders took {stolen}% of the supplies",
       "raidPaid": "Paid {silver} silver and the raiders left",
-      "injuredEnd": "{name} has recovered from their injury"
+      "injuredEnd": "{name} has recovered from their injury",
+      "goalDone": "Goal complete: {goal}",
+      "recruited": "{name} came with the caravan and joined the colony"
     },
     "away": {
       "title": "While you were away",
@@ -1137,7 +1201,9 @@
       "events": "What happened",
       "truncated": "The log keeps only the latest 200 entries; earlier events aren't shown.",
       "nothing": "Nothing notable happened.",
-      "close": "Got it"
+      "close": "Got it",
+      "more": "{n, plural, one {(# earlier event not shown)} other {(# earlier events not shown)}}",
+      "levelUps": "{n, plural, one {A skill leveled up once.} other {Skills leveled up # times.}}"
     }
   },
   "Home": {

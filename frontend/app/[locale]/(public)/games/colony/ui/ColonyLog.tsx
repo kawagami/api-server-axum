@@ -28,6 +28,10 @@ export function useLogText() {
             case 'caravanArrive':
             case 'caravanLeave':
                 return t(`log.${e.kind}`);
+            case 'goalDone':
+                return t('log.goalDone', { goal: t(`goal.${e.goal}.name`) });
+            case 'recruited':
+                return t('log.recruited', { name: e.name });
             case 'raidWarning':
                 return t('log.raidWarning', { strength: e.strength });
             case 'raidWon':
@@ -70,6 +74,8 @@ const CATEGORY: Record<LogKind, Exclude<Filter, 'all'>> = {
     caravanArrive: 'events',
     caravanLeave: 'events',
     raidWarning: 'events',
+    goalDone: 'events',
+    recruited: 'events',
     raidWon: 'events',
     raidLost: 'events',
     raidHid: 'events',

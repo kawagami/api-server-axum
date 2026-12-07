@@ -4,7 +4,7 @@ import {
     BUILDINGS, DEFAULT_PRIORITY, RESOURCES, SECOND_TRAIT_CHANCE, START_BUILDINGS, START_COLONISTS,
     START_FOOD, START_MINUTE, START_RESOURCES, START_REST, START_SKILL_MAX, BASE_CAP, STOREHOUSE_CAP,
     MINUTES_PER_TICK, SEASON_DAYS, SEASONS, SKILLS, START_SILVER_TARGET, TARGET_UNLIMITED, TRAIT_CONFLICTS, TRAITS, UNCAPPED, WORKS,
-    type BuildingId, type EffectId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type SeasonId, type SkillId, type ThoughtId,
+    type BuildingId, type EffectId, type GoalId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type SeasonId, type SkillId, type ThoughtId,
     type TraitId, type WorkId,
 } from './defs';
 import { nextRandom } from './rng';
@@ -95,6 +95,8 @@ export type LogEntry = { seq: number; tick: number } & (
     | { kind: 'raidHid'; stolen: number }
     | { kind: 'raidPaid'; silver: number }
     | { kind: 'injuredEnd'; name: string }
+    | { kind: 'recruited'; name: string }
+    | { kind: 'goalDone'; goal: GoalId }
 );
 export type LogKind = LogEntry['kind'];
 
@@ -116,12 +118,16 @@ export interface ColonyState {
         /** 各項目已累積的點數（切換研究不會歸零） */
         progress: Partial<Record<ResearchId, number>>;
     };
-    /** 商隊停留到這個 tick（不含）；null = 沒有商隊 */
-    caravan: { until: number } | null;
+    /** 商隊停留到這個 tick（不含）；recruited = 這次已經招募過；null = 沒有商隊 */
+    caravan: { until: number; recruited: boolean } | null;
     /** 已預警、還沒抵達的襲擊；choice 是玩家選的應對（預設迎戰，離線時照這個結算） */
     raid: { at: number; strength: number; choice: RaidChoice } | null;
     /** 上次襲擊預警的 tick（算冷卻）；null = 還沒來過 */
     lastRaid: number | null;
+    /** 擊退過幾次襲擊（目標用） */
+    raidsRepelled: number;
+    /** 已完成的目標（依完成順序） */
+    goalsDone: GoalId[];
     /** 還沒用過的名字（流浪者加入時從這裡抽），開局時依當時語系決定 */
     namePool: string[];
     nextId: number;
@@ -192,6 +198,8 @@ export function newColony(seed: number, names: readonly string[]): ColonyState {
         caravan: null,
         raid: null,
         lastRaid: null,
+        raidsRepelled: 0,
+        goalsDone: [],
         namePool: pool,
         nextId: START_COLONISTS + 1,
         log: [],

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { advance, catchUp, summarize } from './advance';
 import { cancelJob, canEnqueue, enqueueBuilding, setPriority, setTarget } from './actions';
-import { OFFLINE_CAP_TICKS, TICK_MS, TICKS_PER_DAY, TICKS_PER_HOUR, WORKS, type Priority, type WorkId } from './defs';
+import { GOALS, OFFLINE_CAP_TICKS, TICK_MS, TICKS_PER_DAY, TICKS_PER_HOUR, WORKS, type Priority, type WorkId } from './defs';
 import { parseSave, serializeSave, SAVE_VERSION, type SaveFile } from './save';
 import { newColony, type ColonyState } from './state';
 import { moodOf, step } from './step';
@@ -14,6 +14,7 @@ const NAMES = ['甲', '乙', '丙', '丁'];
 /** 技能全部 5 級（產出倍率 ×1）、沒有特質、優先度全部指定，方便算數字 */
 function colony(priorities: Partial<Record<WorkId, Priority>> = {}): ColonyState {
     const s = newColony(1, NAMES);
+    s.goalsDone = [...GOALS]; // 目標獎勵會改資源與人數，規則測試不要被干擾
     for (const c of s.colonists) {
         c.traits = [];
         for (const w of WORKS) {
@@ -268,7 +269,7 @@ describe('需求', () => {
 });
 
 describe('summarize', () => {
-    it('列出資源變化、蓋好的建築與事件', () => {
+    it('列出資源變化、蓋好的建築；建築與升級不重複列進事件，升級只算次數', () => {
         let before = colony({ build: 1 });
         before = enqueueBuilding(before, 'bed');
         const after = advance(before, hours(3));
@@ -276,7 +277,9 @@ describe('summarize', () => {
         expect(sum.ticks).toBe(hours(3));
         expect(sum.built).toEqual({ bed: 1 });
         expect(sum.resources.wood).toBe(-15);
-        expect(sum.events.map(e => e.kind)).toContain('built');
+        expect(sum.events.map(e => e.kind)).not.toContain('built');
+        expect(sum.events.map(e => e.kind)).not.toContain('levelUp');
+        expect(sum.levelUps).toBe(after.log.filter(e => e.kind === 'levelUp').length);
         expect(sum.capped).toBe(false);
     });
 

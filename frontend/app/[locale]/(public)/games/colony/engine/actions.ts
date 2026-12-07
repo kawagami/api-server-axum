@@ -1,9 +1,10 @@
 // 玩家操作。一律回傳新的 state（不改傳入的），畫面層可以把 state 當不可變資料用。
 
 import {
-    BUILDING_DEFS, CANCEL_REFUND, RESEARCH_DEFS, TARGET_UNLIMITED, TRADE_BUNDLE, TRADE_PRICE,
+    BUILDING_DEFS, CANCEL_REFUND, MAX_COLONISTS, RECRUIT_PRICE, RESEARCH_DEFS, TARGET_UNLIMITED, TRADE_BUNDLE, TRADE_PRICE,
     type BuildingId, type Priority, type RaidChoice, type ResearchId, type ResourceId, type TradeGood, type WorkId,
 } from './defs';
+import { joinColony } from './core';
 import { tributeOf } from './raid';
 import { capFor, type ColonyState } from './state';
 
@@ -20,9 +21,10 @@ export function setTarget(state: ColonyState, res: ResourceId, value: number): C
     return s;
 }
 
-/** 還能不能再排一座（max 要算上佇列裡還沒蓋好的） */
+/** 還能不能再排一座（研究過前置、max 要算上佇列裡還沒蓋好的） */
 export function canEnqueue(state: ColonyState, building: BuildingId): boolean {
-    const max = BUILDING_DEFS[building].max;
+    const { max, requires } = BUILDING_DEFS[building];
+    if (requires !== undefined && !state.research.done.includes(requires)) return false;
     if (max === undefined) return true;
     const queued = state.queue.filter(j => j.building === building).length;
     return state.buildings[building] + queued < max;
@@ -98,5 +100,20 @@ export function setRaidChoice(state: ColonyState, choice: RaidChoice): ColonySta
     if (choice === 'pay' && !canPayRaid(state)) return state;
     const s = structuredClone(state);
     s.raid!.choice = choice;
+    return s;
+}
+
+/** 商隊在、這次還沒招募過、付得起、人數沒滿才能招募 */
+export function canRecruit(state: ColonyState): boolean {
+    return state.caravan !== null && !state.caravan.recruited
+        && state.resources.silver >= RECRUIT_PRICE && state.colonists.length < MAX_COLONISTS;
+}
+
+export function recruit(state: ColonyState): ColonyState {
+    if (!canRecruit(state)) return state;
+    const s = structuredClone(state);
+    s.resources.silver -= RECRUIT_PRICE;
+    s.caravan!.recruited = true;
+    joinColony(s, 'recruited');
     return s;
 }

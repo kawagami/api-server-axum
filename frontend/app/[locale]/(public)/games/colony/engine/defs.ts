@@ -46,7 +46,7 @@ export type Priority = (typeof PRIORITY_VALUES)[number];
 export const DEFAULT_PRIORITY: Priority = 3;
 
 // --- 建築 ---
-export const BUILDINGS = ['bed', 'field', 'campfire', 'storehouse', 'workbench', 'researchBench', 'palisade'] as const;
+export const BUILDINGS = ['bed', 'field', 'campfire', 'storehouse', 'workbench', 'researchBench', 'palisade', 'bellTower'] as const;
 export type BuildingId = (typeof BUILDINGS)[number];
 export interface BuildingDef {
     cost: Partial<Record<ResourceId, number>>;
@@ -54,6 +54,8 @@ export interface BuildingDef {
     work: number;
     /** 最多幾座，沒寫 = 不限 */
     max?: number;
+    /** 要先完成的研究 */
+    requires?: ResearchId;
 }
 export const BUILDING_DEFS: Record<BuildingId, BuildingDef> = {
     bed: { cost: { wood: 15 }, work: 20 },
@@ -63,8 +65,10 @@ export const BUILDING_DEFS: Record<BuildingId, BuildingDef> = {
     workbench: { cost: { wood: 30 }, work: 40, max: 1 },
     researchBench: { cost: { wood: 40, stone: 20 }, work: 60, max: 1 },
     palisade: { cost: { wood: 30, stone: 10 }, work: 40, max: 4 },
+    // 後期大工程：一座 = 一層，蓋滿 5 層是最後一個目標
+    bellTower: { cost: { wood: 150, stone: 150, silver: 50 }, work: 200, max: 5, requires: 'masonry' },
 };
-export const START_BUILDINGS: Record<BuildingId, number> = { bed: 0, field: 2, campfire: 0, storehouse: 0, workbench: 0, researchBench: 0, palisade: 0 };
+export const START_BUILDINGS: Record<BuildingId, number> = { bed: 0, field: 2, campfire: 0, storehouse: 0, workbench: 0, researchBench: 0, palisade: 0, bellTower: 0 };
 /** 每座倉庫讓每種資源上限 +100 */
 export const STOREHOUSE_CAP = 100;
 /** 已開工的建築取消時退回的材料比例 */
@@ -129,6 +133,8 @@ export const HUNGRY_MOOD = -10;
 export const STARVING_MOOD = -20;
 export const SICK_MOOD = -8;
 export const INJURED_MOOD = -6;
+/** 鐘樓每層讓所有人心情 +2 */
+export const BELL_TOWER_MOOD = 2;
 export const COLD_MOOD = -5;
 export const HARVEST_MOOD = 5;
 
@@ -193,6 +199,8 @@ export const TRADE_BUNDLE = 10;
 export type TradeGood = Exclude<ResourceId, 'silver'>;
 export const TRADE_GOODS: readonly TradeGood[] = ['rawFood', 'meal', 'wood', 'stone'];
 /** 每份的價格（銀幣）：sell = 賣給商隊拿到的、buy = 跟商隊買要付的 */
+/** 每次商隊來可以花銀幣招募一人（一次停留限一人） */
+export const RECRUIT_PRICE = 60;
 export const TRADE_PRICE: Record<TradeGood, { sell: number; buy: number }> = {
     rawFood: { sell: 3, buy: 6 },
     meal: { sell: 6, buy: 12 },
@@ -236,9 +244,9 @@ export const RAID_COOLDOWN_DAYS = 5;
 export const RAID_WARNING_HOURS = 6;
 /** 襲擊強度 = BASE + GROWTH × 保護期後的天數，上下浮動 SPREAD，最多 MAX */
 export const RAID_BASE = 1.5;
-export const RAID_GROWTH = 0.06;
+export const RAID_GROWTH = 0.1;
 export const RAID_SPREAD = 0.2;
-export const RAID_MAX = 10;
+export const RAID_MAX = 12;
 export const RAID_CHOICES = ['fight', 'hide', 'pay'] as const;
 export type RaidChoice = (typeof RAID_CHOICES)[number];
 /** 每座木柵的防禦力（要至少有一個人能迎戰才算） */
@@ -257,3 +265,26 @@ export const INJURY_HOURS_MIN = 24;
 export const INJURY_HOURS_MAX = 72;
 /** 每次迎戰得到的戰鬥經驗（相當於工作幾小時） */
 export const RAID_XP_HOURS = 4;
+
+// --- 目標（各自判定，先達成的先給獎勵；畫面依這個順序顯示還沒完成的；最後一個是鐘樓落成）---
+export const GOALS = ['campfire', 'beds', 'storehouse', 'research', 'workbench', 'raid', 'colonists', 'winter', 'allResearch', 'bellTower'] as const;
+export type GoalId = (typeof GOALS)[number];
+export const GOAL_BEDS = 3;
+/** 撐過第一個冬天 = 活到第 29 天（第二年春天） */
+export const GOAL_WINTER_DAY = 4 * 7 + 1;
+export const GOAL_COLONISTS = 6;
+/** 獎勵：資源（會被倉庫上限截掉，銀幣不會）或一位新夥伴（人數滿了改給 WANDERER_FALLBACK_SILVER 銀幣） */
+export type GoalReward = { kind: 'resources'; resources: Partial<Record<ResourceId, number>> } | { kind: 'colonist' } | { kind: 'none' };
+export const GOAL_REWARD: Record<GoalId, GoalReward> = {
+    campfire: { kind: 'resources', resources: { wood: 30 } },
+    beds: { kind: 'colonist' },
+    storehouse: { kind: 'resources', resources: { stone: 30 } },
+    research: { kind: 'resources', resources: { silver: 20 } },
+    workbench: { kind: 'resources', resources: { wood: 40 } },
+    winter: { kind: 'colonist' },
+    raid: { kind: 'resources', resources: { silver: 50 } },
+    colonists: { kind: 'resources', resources: { stone: 60 } },
+    allResearch: { kind: 'resources', resources: { silver: 100 } },
+    bellTower: { kind: 'none' },
+};
+export const WANDERER_FALLBACK_SILVER = 40;

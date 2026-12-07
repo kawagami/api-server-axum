@@ -36,10 +36,10 @@ export function catchUp(state: ColonyState, lastTs: number, now: number): CatchU
     };
 }
 
-/** 「你不在的時候」要列出的日誌種類 */
+/** 「你不在的時候」要列出的日誌種類（蓋好的建築另外統計、技能升級只算次數，否則會洗掉真正的大事） */
 const SUMMARY_KINDS = new Set<LogEntry['kind']>([
-    'built', 'levelUp', 'breakStart', 'weak', 'wanderer', 'effectStart', 'sickStart', 'seasonStart', 'researchDone', 'caravanArrive',
-    'raidWarning', 'raidWon', 'raidLost', 'raidHid', 'raidPaid',
+    'breakStart', 'weak', 'wanderer', 'effectStart', 'sickStart', 'seasonStart', 'researchDone', 'caravanArrive',
+    'raidWarning', 'raidWon', 'raidLost', 'raidHid', 'raidPaid', 'recruited', 'goalDone',
 ]);
 /** 背景分頁的 timer 會被節流到每分鐘一次，容許這麼多 tick 的落差才判定為「被上限截掉」 */
 const CAP_TOLERANCE_TICKS = 24;
@@ -51,6 +51,8 @@ export interface AwaySummary {
     resources: Record<ResourceId, number>;
     built: Partial<Record<BuildingId, number>>;
     events: LogEntry[];
+    /** 技能升級次數 */
+    levelUps: number;
     /** 日誌最多留 200 筆，離開太久時前面的事件已經被擠掉 */
     eventsTruncated: boolean;
 }
@@ -70,6 +72,7 @@ export function summarize(before: ColonyState, after: ColonyState, realMs: numbe
         resources: Object.fromEntries(RESOURCES.map(r => [r, after.resources[r] - before.resources[r]])) as Record<ResourceId, number>,
         built,
         events: newEntries.filter(e => SUMMARY_KINDS.has(e.kind)),
+        levelUps: newEntries.filter(e => e.kind === 'levelUp').length,
         eventsTruncated: newEntries.length < after.logSeq - before.logSeq,
     };
 }

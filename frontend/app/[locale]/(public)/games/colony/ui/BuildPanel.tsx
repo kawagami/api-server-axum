@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from 'next-intl';
-import { Plus, X } from 'lucide-react';
+import { Lock, Plus, X } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { BUILDING_DEFS, BUILDINGS, type ResourceId } from '../engine/defs';
 import { canEnqueue } from '../engine/actions';
@@ -22,6 +22,7 @@ export function BuildPanel({ state, actions }: { state: ColonyState; actions: Co
                 {BUILDINGS.map(b => {
                     const def = BUILDING_DEFS[b];
                     const allowed = canEnqueue(state, b);
+                    const locked = def.requires !== undefined && !state.research.done.includes(def.requires);
                     return (
                         <li key={b} className={cn(CARD, 'flex flex-col gap-2 p-4')}>
                             <div className="flex items-baseline justify-between gap-2">
@@ -32,13 +33,19 @@ export function BuildPanel({ state, actions }: { state: ColonyState; actions: Co
                             <p className={cn('text-xs', MUTED)}>
                                 {t('costLine', { cost: costText(def.cost), work: def.work })}
                             </p>
+                            {locked && (
+                                <p className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+                                    <Lock className="h-3.5 w-3.5" aria-hidden />
+                                    {t('buildRequires', { name: t(`research.${def.requires!}.name`) })}
+                                </p>
+                            )}
                             <button
                                 type="button"
                                 disabled={!allowed}
                                 onClick={() => actions.enqueue(b)}
                                 className="mt-auto flex items-center justify-center gap-1 self-start rounded-lg border border-neutral-300 px-3 py-1.5 text-sm transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-600 dark:hover:bg-neutral-700"
                             >
-                                {allowed ? <><Plus className="h-4 w-4" aria-hidden />{t('enqueue')}</> : t('maxReached')}
+                                {allowed ? <><Plus className="h-4 w-4" aria-hidden />{t('enqueue')}</> : locked ? t('buildLocked') : t('maxReached')}
                             </button>
                         </li>
                     );

@@ -1,7 +1,7 @@
 // 存檔格式、版本遷移與讀檔驗證。只處理字串 ↔ 物件，讀寫 localStorage 在畫面層（colony-storage.ts）。
 // 格式改了：SAVE_VERSION 加一、在 migrate 補一段舊版 → 新版，並加測試。
 
-import { BUILDINGS, EFFECTS, RAID_CHOICES, RESEARCH, RESOURCES, SKILLS, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
+import { BUILDINGS, EFFECTS, GOALS, RAID_CHOICES, RESEARCH, RESOURCES, SKILLS, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
 import type { ColonyState } from './state';
 
 export const SAVE_VERSION = 1;
@@ -51,9 +51,10 @@ function isState(v: unknown): v is ColonyState {
         && Array.isArray(v.effects) && v.effects.every(e => isObj(e) && oneOf(EFFECTS, e.id) && isNum(e.until))
         && Array.isArray(v.namePool) && v.namePool.every(n => typeof n === 'string')
         && isResearch(v.research)
-        && (v.caravan === null || (isObj(v.caravan) && isNum(v.caravan.until)))
+        && (v.caravan === null || (isObj(v.caravan) && isNum(v.caravan.until) && typeof v.caravan.recruited === 'boolean'))
         && (v.raid === null || (isObj(v.raid) && isNum(v.raid.at) && isNum(v.raid.strength) && oneOf(RAID_CHOICES, v.raid.choice)))
-        && isNumOrNull(v.lastRaid)
+        && isNumOrNull(v.lastRaid) && isNum(v.raidsRepelled)
+        && Array.isArray(v.goalsDone) && v.goalsDone.every(g => oneOf(GOALS, g))
         && Array.isArray(v.log);
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { advance } from './advance';
 import { canPayRaid, setRaidChoice } from './actions';
 import {
-    PALISADE_DEFENSE, RAID_COOLDOWN_DAYS, RAID_GRACE_DAYS, RAID_LOOT, RAID_STEAL_HIDE, RAID_STEAL_LOST, RAID_WARNING_HOURS,
+    GOALS, PALISADE_DEFENSE, RAID_COOLDOWN_DAYS, RAID_GRACE_DAYS, RAID_LOOT, RAID_STEAL_HIDE, RAID_STEAL_LOST, RAID_WARNING_HOURS,
     TICKS_PER_DAY, TICKS_PER_HOUR, WEAPONS_DEFENSE, WORKS, type Priority, type WorkId,
 } from './defs';
 import { triggerEvent } from './events';
@@ -23,6 +23,7 @@ const days = (n: number) => n * TICKS_PER_DAY;
 /** 保護期剛過的 08:00，戰鬥 5 級（每人 1.0） */
 function colony(priorities: Partial<Record<WorkId, Priority>> = {}): ColonyState {
     const s = newColony(1, ['甲', '乙', '丙']);
+    s.goalsDone = [...GOALS]; // 目標獎勵會改資源與人數，規則測試不要被干擾
     s.tick = days(RAID_GRACE_DAYS) + hours(2);
     for (const c of s.colonists) {
         c.traits = [];

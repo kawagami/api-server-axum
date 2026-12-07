@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { advance } from './advance';
 import { canResearch, canTrade, setResearch, trade } from './actions';
 import {
-    CARAVAN_HOURS, CRAFT_WOOD, FIELD_RATE, GREENHOUSE_WINTER_FARM, SEASON_DAYS, START_SILVER_TARGET, TICKS_PER_DAY,
+    GOALS, CARAVAN_HOURS, CRAFT_WOOD, FIELD_RATE, GREENHOUSE_WINTER_FARM, SEASON_DAYS, START_SILVER_TARGET, TICKS_PER_DAY,
     TICKS_PER_HOUR, TRADE_BUNDLE, TRADE_PRICE, WORKS, type Priority, type WorkId,
 } from './defs';
 import { triggerEvent } from './events';
@@ -18,6 +18,7 @@ const days = (n: number) => n * TICKS_PER_DAY;
 
 function colony(priorities: Partial<Record<WorkId, Priority>> = {}): ColonyState {
     const s = newColony(1, ['甲', '乙', '丙']);
+    s.goalsDone = [...GOALS]; // 目標獎勵會改資源與人數，規則測試不要被干擾
     for (const c of s.colonists) {
         c.traits = [];
         for (const w of WORKS) {

@@ -98,6 +98,7 @@ export function resolveRaid(s: ColonyState): void {
     if (won) {
         const silver = Math.round(strength * RAID_LOOT);
         s.resources.silver += silver;
+        s.raidsRepelled += 1;
         for (const c of s.colonists) addThought(c, 'victory', s.tick);
         pushLog(s, { kind: 'raidWon', silver, injured: names });
     } else {

@@ -3,12 +3,12 @@
 
 import {
     CARAVAN_HOURS, EFFECT_DAYS, EVENT_CHANCE, EVENT_HOUR, EVENT_SEASON_BLOCK, EVENT_WEIGHT, EVENTS, MAX_COLONISTS,
-    MEDICINE_SICK, SICK_HOURS_MAX, SICK_HOURS_MIN, TICKS_PER_DAY, TICKS_PER_HOUR, WANDERER_FOOD, WANDERER_REST,
+    MEDICINE_SICK, SICK_HOURS_MAX, SICK_HOURS_MIN, TICKS_PER_DAY, TICKS_PER_HOUR,
     type EventId,
 } from './defs';
-import { addThought, pushLog, rand } from './core';
+import { joinColony, pushLog, rand } from './core';
 import { raidEligible, startRaid } from './raid';
-import { dayOfSeason, makeColonist, minuteOfDay, seasonOf, takeName, type ColonyState } from './state';
+import { dayOfSeason, minuteOfDay, seasonOf, type ColonyState } from './state';
 
 function eligible(s: ColonyState, id: EventId): boolean {
     if (EVENT_SEASON_BLOCK[id]?.includes(seasonOf(s.tick))) return false;
@@ -33,14 +33,8 @@ export function triggerEvent(s: ColonyState, id: EventId): boolean {
     if (!eligible(s, id)) return false;
     const r = () => rand(s);
     switch (id) {
-        case 'wanderer': {
-            const cid = s.nextId++;
-            const c = makeColonist(cid, takeName(s.namePool, r, cid), r, WANDERER_FOOD, WANDERER_REST);
-            for (const other of s.colonists) addThought(other, 'newcomer', s.tick);
-            s.colonists.push(c);
-            pushLog(s, { kind: 'wanderer', name: c.name });
-            return true;
-        }
+        case 'wanderer':
+            return joinColony(s, 'wanderer') !== null;
         case 'harvest':
         case 'coldSnap':
             s.effects.push({ id, until: s.tick + EFFECT_DAYS * TICKS_PER_DAY });
@@ -56,7 +50,7 @@ export function triggerEvent(s: ColonyState, id: EventId): boolean {
             return true;
         }
         case 'caravan':
-            s.caravan = { until: s.tick + CARAVAN_HOURS * TICKS_PER_HOUR };
+            s.caravan = { until: s.tick + CARAVAN_HOURS * TICKS_PER_HOUR, recruited: false };
             pushLog(s, { kind: 'caravanArrive' });
             return true;
         case 'raid':

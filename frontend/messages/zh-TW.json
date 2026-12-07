@@ -848,6 +848,7 @@
     "subtitle": "分配工作、排好建造順序，殖民者會自己找事做。關掉頁面也會繼續（最多推算 12 小時）。",
     "rules": [
       "殖民者會依「工作」分頁的優先度自己挑事做：數字越小越優先，同優先度由左到右。",
+      "畫面上方會有目標，照著做就不會迷路；完成目標有獎勵，其中兩個會帶來新夥伴。最後的目標是蓋好 5 層鐘樓。",
       "「目標庫存」到了，那項工作就暫停，殖民者自動改做下一項。",
       "在「建造」分頁把建築排進佇列；輪到時一次扣材料，材料不夠會卡住等待。",
       "殖民者要吃要睡：沒床睡地上、吃生食都會讓心情變差；心情太差會罷工。",
@@ -859,6 +860,56 @@
     ],
     "loading": "載入殖民地中…",
     "dayTime": "第 {day} 天 {time}",
+    "goalTitle": "目標",
+    "goalStep": "已完成 {n}／{total}",
+    "goalProgress": "{n}／{of}",
+    "goalReward": "完成獎勵：{reward}",
+    "goalNext": "下一個：{name}（{progress}）",
+    "goalRewardColonist": "一位新夥伴",
+    "goalAllDone": "鐘樓落成！",
+    "goalAllDoneBody": "所有目標都完成了。鐘聲響徹荒原，這裡已經是一座小鎮，之後可以繼續經營下去。",
+    "goal": {
+      "campfire": {
+        "name": "蓋一座營火",
+        "hint": "有營火才能把生食煮成餐點，吃熱食心情比較好。到「建造」分頁排進佇列。"
+      },
+      "beds": {
+        "name": "蓋 3 張床",
+        "hint": "睡地上精力回復慢、心情差。床夠了，會有流浪者被吸引過來。"
+      },
+      "storehouse": {
+        "name": "蓋一座倉庫",
+        "hint": "每種資源上限 +100。需要石材：在「工作」分頁讓人去採石。"
+      },
+      "research": {
+        "name": "完成第一項研究",
+        "hint": "蓋研究台，在「研究」分頁選一個項目，再讓人負責研究。"
+      },
+      "workbench": {
+        "name": "蓋工作台",
+        "hint": "工藝能把木材做成銀幣。銀幣可以跟商隊買東西、招募新夥伴。"
+      },
+      "winter": {
+        "name": "撐過第一個冬天",
+        "hint": "冬天（第 22–28 天）農田只剩 1/4 收成，入冬前多種幾塊田、蓋倉庫囤糧。"
+      },
+      "raid": {
+        "name": "擊退一次襲擊",
+        "hint": "第 11 天起會有襲擊者。蓋木柵、研究武器能提高勝率。"
+      },
+      "colonists": {
+        "name": "殖民者達到 6 人",
+        "hint": "流浪者會自己找來，商隊來的時候也可以花銀幣招募。"
+      },
+      "allResearch": {
+        "name": "完成所有研究",
+        "hint": "研究台一次研究一項，研究完記得選下一項。"
+      },
+      "bellTower": {
+        "name": "蓋好 5 層鐘樓",
+        "hint": "最後的大工程。研究石工後才能蓋，每蓋一層大家心情都會更好。"
+      }
+    },
     "season": {
       "spring": "春天",
       "summer": "夏天",
@@ -960,7 +1011,8 @@
       "harvest": "豐收的喜悅",
       "raided": "被襲擊了",
       "victory": "擊退了襲擊者",
-      "injured": "受傷"
+      "injured": "受傷",
+      "bellTower": "鐘樓的鐘聲"
     },
     "effect": {
       "harvest": {
@@ -1010,12 +1062,18 @@
       "palisade": {
         "name": "木柵",
         "desc": "防禦力 +1，最多 4 座"
+      },
+      "bellTower": {
+        "name": "鐘樓",
+        "desc": "後期大工程，一座＝一層，最多 5 層。每層讓所有人心情 +2。材料超過 100 要先蓋倉庫"
       }
     },
     "owned": "已有 {n}",
     "costLine": "材料：{cost}・工時 {work}",
     "enqueue": "加入佇列",
     "maxReached": "已達上限",
+    "buildRequires": "需要研究：{name}",
+    "buildLocked": "尚未解鎖",
     "queue": "建造佇列",
     "queueEmpty": "佇列是空的，從上面挑一個建築加進來。",
     "jobWaiting": "等待材料",
@@ -1071,6 +1129,10 @@
     "tradeBuy": "買 {n}（−{price}）",
     "tradeSellAria": "賣出 {n} 個{name}，得到 {price} 銀幣",
     "tradeBuyAria": "花 {price} 銀幣買 {n} 個{name}",
+    "recruitHint": "商隊裡有人想留下來。",
+    "recruitDone": "這次已經招募過了。",
+    "recruitFull": "殖民地已經滿 {n} 人了。",
+    "recruitButton": "招募（−{price} 銀幣）",
     "raidTitle": "襲擊者正在逼近",
     "raidArrives": "{n} 小時後抵達",
     "raidStats": "襲擊強度 {strength}，我方防禦力 {defense}，迎戰勝率約 {pct}%。",
@@ -1124,7 +1186,9 @@
       "raidLostInjured": "沒能擋下襲擊者，被搶走了 {stolen}% 的物資；{names} 受傷了",
       "raidHid": "大家躲了起來，襲擊者搶走了 {stolen}% 的物資",
       "raidPaid": "付了 {silver} 銀幣，襲擊者離開了",
-      "injuredEnd": "{name} 的傷好了"
+      "injuredEnd": "{name} 的傷好了",
+      "goalDone": "目標完成：{goal}",
+      "recruited": "{name} 跟著商隊來到這裡，加入了殖民地"
     },
     "away": {
       "title": "你不在的時候",
@@ -1137,7 +1201,9 @@
       "events": "發生的事",
       "truncated": "日誌只保留最近 200 筆，更早的事件沒有列出。",
       "nothing": "沒什麼特別的事。",
-      "close": "知道了"
+      "close": "知道了",
+      "more": "（還有 {n} 件更早的事沒列出）",
+      "levelUps": "技能升級了 {n} 次。"
     }
   },
   "Home": {
