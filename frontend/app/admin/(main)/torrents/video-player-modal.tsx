@@ -34,9 +34,9 @@ export default function VideoPlayerModal({ torrentId, file, onClose }: Props) {
 
     const fetchSrc = useCallback(async () => {
         const result = await createTorrentDownloadLinks(torrentId);
-        const link = result.ok ? result.links?.find((l) => l.file_index === file.index) : undefined;
+        const link = result.ok ? result.data.find((l) => l.file_index === file.index) : undefined;
         if (!link) {
-            setError(`產生播放連結失敗：${result.message ?? "找不到檔案"}`);
+            setError(`產生播放連結失敗：${(!result.ok && result.message) || "找不到檔案"}`);
             return;
         }
         setSrc(`${link.url}&inline=true`);

@@ -31,6 +31,45 @@ forbid '打後端一律走 api/*.ts（fetchApi / adminRequest / memberRequest）
     '\bfetch\(`?\$\{?(process\.env\.)?API_URL' '^(libs/(fetchApi|createAuthRequest)\.ts|app/(api/auth|auth)/.*route\.ts):'
 forbid 'types/ 一律從 barrel `@/types` 引入' "from ['\"]@/types/"
 
+# client 元件直接呼叫 api/*.ts 的讀取（get*）＝讀取走 Server Action：client 端一次只送一個，
+# 會和其他讀取、寫入互相排隊（`Promise.all` 也是逐筆送）。新的讀取改走 Route Handler + client 端 fetch
+# （後台範本：app/api/admin/** + libs/admin-queries.ts），或由 Server Component 讀好當 props 傳下去。
+# 下列是 2026-12-08 盤點時既有的「單次手動觸發、排隊影響小」用法；搬走就從清單刪掉（過期項目同樣會擋）。
+CLIENT_READ_ALLOW="
+app/[locale]/(public)/food-log/food-log-client.tsx getFoodLogDays
+app/[locale]/(public)/food-log/stats/stats-client.tsx getFoodLogStats
+app/[locale]/(public)/portfolio/stock-history-table.tsx getPortfolioHistory
+app/[locale]/(public)/vocab/vocab-client.tsx getVocabLeaderboard
+app/[locale]/(public)/vocab/vocab-client.tsx getVocabMe
+app/[locale]/(public)/vocab/vocab-client.tsx getVocabMistakes
+app/admin/(main)/blog-comments/blog-comments-client.tsx getAllBlogComments
+app/admin/(main)/blogs/blogs-client.tsx getAdminBlogs
+app/admin/(main)/gov_tenders/gov-tenders-client.tsx getGovTenders
+app/admin/(main)/gov_tenders/gov-tenders-client.tsx getGovTenderTypes
+app/admin/(main)/logs/logs-client.tsx getLogTrace
+app/admin/(main)/messages/messages-client.tsx getContactMessages
+app/admin/(main)/passkeys/page.tsx getPasskeys
+app/admin/(main)/vocab/vocab-admin-client.tsx getAdminVocabWords
+app/admin/login/page.tsx getPasskeys
+components/blogs/comments/comment-section.tsx getBlogComments
+"
+client_reads=$(grep -rlE "^[\"']use client[\"']" app components hooks libs --include='*.ts' --include='*.tsx' | sort \
+    | xargs perl -0777 -ne 'while (/import\s*\{([^}]*)\}\s*from\s*["\x27]\@\/api\/[^"\x27]+["\x27]/g) {
+        for my $n (split /,/, $1) { $n =~ s/^\s+|\s+$//g; $n =~ s/\s+as\s+.*//s; print "$ARGV $n\n" if $n =~ /^get[A-Z]/ } }')
+allowed=$(echo "$CLIENT_READ_ALLOW" | sed '/^$/d' | sort)
+new_reads=$(comm -23 <(echo "$client_reads" | sed '/^$/d' | sort) <(echo "$allowed"))
+stale=$(comm -13 <(echo "$client_reads" | sed '/^$/d' | sort) <(echo "$allowed"))
+if [ -n "$new_reads" ]; then
+    echo "✗ client 元件不要直接呼叫 api/*.ts 的讀取（Server Action 會排隊），改走 Route Handler（理由見本腳本 CLIENT_READ_ALLOW 上方）"
+    echo "$new_reads" | sed 's/^/    /'
+    fail=1
+fi
+if [ -n "$stale" ]; then
+    echo "✗ CLIENT_READ_ALLOW 有過期項目（已不再這樣用），從清單刪掉"
+    echo "$stale" | sed 's/^/    /'
+    fail=1
+fi
+
 # --- 樣式 ---
 forbid '色名只用 primary-* / neutral-*（語意色另有列管）' '\b(bg|text|border|ring|from|to|via|fill|stroke)-(gray|slate|zinc|indigo)-[0-9]'
 forbid '焦點樣式走 globals.css 的全域 :focus-visible，元件不要自寫' '\bfocus:(ring|outline|border)'

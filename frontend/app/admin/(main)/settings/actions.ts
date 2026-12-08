@@ -4,11 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import adminRequest from "@/libs/adminRequest";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import { SETTINGS_TAG } from "@/libs/cache-tags";
-import type { Setting, SettingsResponse } from "@/types";
-
-export async function getSettings(): Promise<SettingsResponse> {
-    return adminRequest<SettingsResponse>({ url: `${process.env.API_URL}/admin/settings` });
-}
+import type { Setting } from "@/types";
 
 // 以下寫入都由 client 元件直接呼叫，回結果而不 throw：後端對非法值回 422 並帶原因
 // （「site_theme 必須是 …」「webauthn_rp_id 必須是 origin 的網域」），throw 出去在

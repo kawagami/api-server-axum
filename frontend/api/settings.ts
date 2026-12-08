@@ -1,7 +1,9 @@
 "use server";
 
 import { fetchApi } from "@/libs/fetchApi";
+import adminRequest from "@/libs/adminRequest";
 import { SETTINGS_TAG } from "@/libs/cache-tags";
+import type { SettingsResponse } from "@/types";
 
 // 公開設定白名單（後端硬編碼 PUBLIC_KEYS）。
 //
@@ -32,4 +34,9 @@ export async function getPublicSettings(): Promise<PublicSettings> {
         // 後端不可用時不擋頁面渲染，fallback 預設主題
         return {};
     }
+}
+
+/** 後台設定頁的完整清單（含非公開 key）；寫入在 `app/admin/(main)/settings/actions.ts`（只有該頁的 client 元件用） */
+export async function getSettings(): Promise<SettingsResponse> {
+    return adminRequest<SettingsResponse>({ url: `${process.env.API_URL}/admin/settings` });
 }

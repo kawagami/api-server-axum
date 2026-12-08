@@ -1,4 +1,4 @@
-import { getSettings } from "../settings/actions";
+import { getSettings } from "@/api/settings";
 import EnabledFeaturesPicker from "./enabled-features-picker";
 import WebauthnSettings from "./webauthn-settings";
 import { requirePermission } from "@/libs/admin-permissions";

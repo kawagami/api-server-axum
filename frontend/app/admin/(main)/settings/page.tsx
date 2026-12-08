@@ -1,4 +1,4 @@
-import { getSettings } from "./actions";
+import { getSettings } from "@/api/settings";
 import SettingsClient from "./settings-client";
 import ThemePicker from "./theme-picker";
 import HomeFeaturesPicker from "./home-features-picker";

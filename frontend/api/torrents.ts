@@ -1,31 +1,8 @@
 "use server";
 
-import { unstable_rethrow } from "next/navigation";
 import adminRequest from "@/libs/adminRequest";
+import { runAction, type ActionResult } from "@/libs/api-error";
 import type { Torrent, TorrentPaginatedResponse, TorrentDownloadLink, TorrentStorage } from "@/types";
-
-// 後端錯誤帶 status（409 / 422 / 507 等），mutation 統一回 result object 讓 client 顯示訊息
-// （server action throw 在 production 會被 Next.js 遮蔽，拿不到 status）
-export interface TorrentActionResult {
-    ok: boolean;
-    status?: number;
-    message?: string;
-}
-
-export interface TorrentLinksResult extends TorrentActionResult {
-    links?: TorrentDownloadLink[];
-}
-
-function toErrorResult(e: unknown): TorrentActionResult & { ok: false } {
-    // adminRequest 在 401 會 redirect()，丟的是 Next.js 內部 error — 必須重丟，吞掉會讓 redirect 失效
-    unstable_rethrow(e);
-    const err = e as Error & { status?: number; errorData?: { message?: string } };
-    return {
-        ok: false,
-        status: err.status ?? 0,
-        message: err.errorData?.message ?? err.message ?? "未知錯誤",
-    };
-}
 
 export async function getTorrents(
     status: string | null = null,
@@ -51,22 +28,22 @@ export async function getTorrent(id: number): Promise<Torrent> {
     return adminRequest<Torrent>({ url: `${process.env.API_URL}/admin/torrents/${id}` });
 }
 
-export async function postTorrent(magnetUri: string): Promise<TorrentActionResult> {
-    try {
+// 以下寫入由 client 元件直接呼叫：回 ActionResult 不 throw —— 後端錯誤帶 status（409 / 422 / 507 等），
+// throw 出去在 production 會被 Next 剝掉（見 libs/api-error.ts 的 ActionFailure）
+
+export async function postTorrent(magnetUri: string): Promise<ActionResult> {
+    return runAction(async () => {
         await adminRequest({
             url: `${process.env.API_URL}/admin/torrents`,
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ magnet_uri: magnetUri }),
         });
-        return { ok: true };
-    } catch (e) {
-        return toErrorResult(e);
-    }
+    });
 }
 
-export async function createTorrentDownloadLinks(id: number): Promise<TorrentLinksResult> {
-    try {
+export async function createTorrentDownloadLinks(id: number): Promise<ActionResult<TorrentDownloadLink[]>> {
+    return runAction(async () => {
         const links = await adminRequest<TorrentDownloadLink[]>({
             url: `${process.env.API_URL}/admin/torrents/${id}/download_links`,
             method: "POST",
@@ -74,35 +51,24 @@ export async function createTorrentDownloadLinks(id: number): Promise<TorrentLin
         // 後端回相對路徑，補上 base 給瀏覽器直接下載 — 必須用公開位址，
         // production 的 API_URL 是 docker 內網 hostname，瀏覽器解析不了
         const base = process.env.API_PUBLIC_URL || process.env.API_URL;
-        return {
-            ok: true,
-            links: links.map((l) => ({ ...l, url: `${base}${l.url}` })),
-        };
-    } catch (e) {
-        return toErrorResult(e);
-    }
+        return links.map((l) => ({ ...l, url: `${base}${l.url}` }));
+    });
 }
 
-export async function retryTorrent(id: number): Promise<TorrentActionResult> {
-    try {
+export async function retryTorrent(id: number): Promise<ActionResult> {
+    return runAction(async () => {
         await adminRequest({
             url: `${process.env.API_URL}/admin/torrents/${id}/pending`,
             method: "PATCH",
         });
-        return { ok: true };
-    } catch (e) {
-        return toErrorResult(e);
-    }
+    });
 }
 
-export async function deleteTorrent(id: number): Promise<TorrentActionResult> {
-    try {
+export async function deleteTorrent(id: number): Promise<ActionResult> {
+    return runAction(async () => {
         await adminRequest({
             url: `${process.env.API_URL}/admin/torrents/${id}`,
             method: "DELETE",
         });
-        return { ok: true };
-    } catch (e) {
-        return toErrorResult(e);
-    }
+    });
 }

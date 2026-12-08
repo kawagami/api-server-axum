@@ -1,6 +1,6 @@
 import { getUsers, getUserRoles } from "@/api/users";
 import { getRoles } from "@/api/roles";
-import { getSettings } from "@/app/admin/(main)/settings/actions";
+import { getSettings } from "@/api/settings";
 import { requirePermission, getCurrentAdmin } from "@/libs/admin-permissions";
 import UserRolesPanel from "./user-roles-panel";
 import CreateUserForm from "./create-user-form";

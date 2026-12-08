@@ -63,10 +63,10 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
         setActionError(null);
         const result = await createTorrentDownloadLinks(torrentId);
         if (!result.ok) {
-            setActionError(`產生下載連結失敗：${result.message}`);
+            setActionError(`產生下載連結失敗：${result.message ?? "請稍後再試"}`);
             return null;
         }
-        const link = result.links?.find((l) => l.file_index === fileIndex) ?? result.links?.[0];
+        const link = result.data.find((l) => l.file_index === fileIndex) ?? result.data[0];
         return link?.url ?? null;
     };
 
@@ -109,7 +109,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
         setBusyId(t.id);
         const result = await retryTorrent(t.id);
         setBusyId(null);
-        if (!result.ok) setActionError(`重試失敗：${result.message}`);
+        if (!result.ok) setActionError(`重試失敗：${result.message ?? "請稍後再試"}`);
         refresh();
     };
 
@@ -120,7 +120,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
         const result = await deleteTorrent(t.id);
         setBusyId(null);
         setDeleteTarget(null);
-        if (!result.ok) setActionError(`刪除失敗：${result.message}`);
+        if (!result.ok) setActionError(`刪除失敗：${result.message ?? "請稍後再試"}`);
         refresh();
     };
 
