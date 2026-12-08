@@ -8,7 +8,8 @@ use axum::extract::Multipart;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use image::{DynamicImage, ImageFormat, ImageReader, Limits};
 use sqlx::{Pool, Postgres};
-use std::io::Cursor;
+use std::{io::Cursor, sync::Arc};
+use tokio::sync::Semaphore;
 
 /// decode 階段的資源上限，擋 decode-bomb（小檔解壓成超大點陣）。
 const MAX_DECODE_ALLOC: u64 = 128 * 1024 * 1024;
@@ -24,6 +25,28 @@ pub const DEFAULT_PASSTHROUGH_MAX_EDGE: u32 = 2560;
 /// EXIF / XMP（metadata 洩漏）、ANIM / ANMF（動畫，維持舊行為壓成第一幀）與未知 chunk
 /// （可藏任意 payload）一律不在其中，出現就走重編碼。
 const PASSTHROUGH_CHUNKS: [&[u8; 4]; 5] = [b"VP8 ", b"VP8L", b"VP8X", b"ALPH", b"ICCP"];
+/// 同時處理（decode + encode）的圖片張數上限。
+///
+/// ⚠️ **這個值受記憶體限制，不是看 CPU 核心數，不要改成 `available_parallelism()`。**
+/// 單張最壞情況（逼近 `MAX_PIXELS` 40MP）的峰值約 200MB 以上：decode 緩衝（上限 `MAX_DECODE_ALLOC`
+/// 128MB）+ 色彩正規化的第二份緩衝 + WebP 輸出。生產 backend 的 `mem_limit` 是 320m
+/// （`deploy/docker-compose.yml`），**同時兩張最壞情況的圖就可能被 OOM 殺掉**；換到核心更多但
+/// 記憶體一樣的機器，照核心數放行只會把風險乘上去。正確的上限是
+/// `min(核心數, 可用記憶體 / 單張峰值)`，在 320m 下第二項就是 1。
+/// **要調高，先調高 `mem_limit`**（例如商家 instance 跑在大機器上），兩者是同一件事。
+///
+/// 排隊不會讓整批變快（總 CPU 工作量相同，1 核機上平行只是被 kernel 輪流切），但：
+/// - 記憶體峰值固定一張份，而不是 N 張份
+/// - 先到先完成，平均等待 (N+1)/2 張而不是每張都等滿 N 張
+/// - 不會因為 N 張一起被拖慢而**全部**超過 60 秒 request timeout
+/// - 跟 tokio worker 搶核心的 CPU 密集執行緒最多一條，處理圖片時整站 API 不會被拖得更慢
+///
+/// 在排隊的請求只多佔自己那份上傳原檔（≤ 全域 body 上限 10MB），decode 才是大頭。
+const MAX_CONCURRENT_IMAGE_JOBS: usize = 1;
+
+static IMAGE_JOBS: std::sync::LazyLock<Arc<Semaphore>> =
+    std::sync::LazyLock::new(|| Arc::new(Semaphore::new(MAX_CONCURRENT_IMAGE_JOBS)));
+
 /// 模糊預覽小圖的長邊 px。next/image 會自己放大 + 高斯模糊，官方建議 ≤10px 級；
 /// 16px 的 WebP 約 100–200 bytes，base64 後隨 blog 內文 JSON 一起下發仍可忽略。
 const BLUR_MAX_EDGE: u32 = 16;
@@ -213,10 +236,21 @@ pub async fn upload_image(
             .await
             .map_err(|e| RequestError::MultipartError(e.into()))?;
 
-        // CPU 密集的 decode + encode 走 spawn_blocking，不卡住 tokio worker（1 核機上會凍結全站）
-        let processed = tokio::task::spawn_blocking(move || process_image(&data, quality, passthrough_max_edge))
+        // 先排隊（見 `MAX_CONCURRENT_IMAGE_JOBS`）。permit **move 進 blocking 閉包**、處理完才釋放：
+        // 如果留在這個 async 函式裡，client 斷線或 60 秒 timeout 讓這個 future 被 drop 時 permit 會
+        // 跟著放掉，但 blocking 執行緒還在 decode —— 下一張就會在它還沒結束時開始，上限形同虛設。
+        let permit = IMAGE_JOBS
+            .clone()
+            .acquire_owned()
             .await
-            .map_err(|e| SystemError::Internal(format!("圖片處理任務失敗: {e}")))??;
+            .map_err(|e| SystemError::Internal(format!("圖片處理佇列已關閉: {e}")))?;
+        // CPU 密集的 decode + encode 走 spawn_blocking，不卡住 tokio worker（1 核機上會凍結全站）
+        let processed = tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            process_image(&data, quality, passthrough_max_edge)
+        })
+        .await
+        .map_err(|e| SystemError::Internal(format!("圖片處理任務失敗: {e}")))??;
 
         // 寫檔失敗是伺服器故障（磁碟滿/權限），回 500 而非 4xx
         let (storage_key, url) = storage
