@@ -79,7 +79,7 @@ fn code_level(code: u8) -> tracing::Level {
     }
 }
 
-/// 套用 `log_db_level` 設定值。`Settings::reload` 每次重載都會呼叫。
+/// 套用 `log_db_level` 設定值。`SettingsStore::reload` 每次重載都會呼叫。
 ///
 /// ⚠️ 這個門檻只能在 `RUST_LOG` 這個**天花板底下**調 —— `EnvFilter` 掛在 registry 上
 /// 是全域 filter，被它擋掉的 event 根本到不了這一層。生產的 release 預設是

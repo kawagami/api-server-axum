@@ -16,14 +16,15 @@ use std::sync::LazyLock;
 static DUMMY_HASH: LazyLock<String> =
     LazyLock::new(|| hash("dummy-password", DEFAULT_COST).expect("bcrypt dummy hash"));
 
-/// 認證身分（顯示名 / super_admin / 權限）的**唯一**載入點：Redis 命中 = 零 DB。
+/// 載入認證身分（顯示名 / super_admin / 權限），不檢查登入 session：Redis 命中 = 零 DB。
 ///
 /// 回 `None` = 帳號已不存在（token / session 還沒過期，視同未授權）。
 ///
-/// 兩個呼叫端：`middleware::auth::authorize_and_load`（每個 `/admin/*` 請求）與
-/// `services::torrents::resolve_download_file`（簽名連結即時重查發行者權限）。
-/// 收斂前兩邊各有一份逐字相同的 Redis→DB fallback，而 middleware 那份**還多打一次
-/// PG 拿 name / is_super_admin**，等於權限快取命中也省不掉 round-trip。
+/// 兩個呼叫端：`services::torrents::resolve_download_file`（簽名連結即時重查發行者權限）與
+/// 登入預熱（`complete_admin_login`）。每個 `/admin/*` 請求走的是 [`authenticate_admin`]
+/// （連 session 一起查），兩者共用同一份 DB fallback（私有的 `identity_or_load`）。
+/// 收斂前 middleware 與 torrents 各有一份逐字相同的 Redis→DB fallback，而 middleware 那份
+/// **還多打一次 PG 拿 name / is_super_admin**，等於權限快取命中也省不掉 round-trip。
 pub async fn load_identity(
     pool: &Pool<Postgres>,
     redis_pool: &RedisPool<RedisConnectionManager>,
