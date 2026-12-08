@@ -85,6 +85,7 @@ export default function TorrentSearch({ canCreate }: { canCreate: boolean }) {
     const [error, setError] = useState<string | null>(null);
     const [sort, setSort] = useState<Sort>({ key: "published", desc: true });
     const [rows, setRows] = useState<Record<string, RowState>>({});
+    const [copiedHash, setCopiedHash] = useState<string | null>(null);
     // 連續查詢時只採用最後一次的結果（先送出的請求可能比較晚回來）
     const requestSeq = useRef(0);
 
@@ -131,6 +132,16 @@ export default function TorrentSearch({ canCreate }: { canCreate: boolean }) {
 
     function toggleSort(key: SortKey) {
         setSort(s => (s.key === key ? { key, desc: !s.desc } : { key, desc: true }));
+    }
+
+    async function copyTitle(r: TorrentSearchResult) {
+        try {
+            await navigator.clipboard.writeText(r.title);
+        } catch {
+            return; // 非 HTTPS 或使用者拒絕剪貼簿權限：不顯示「已複製」，看得出沒成功
+        }
+        setCopiedHash(r.info_hash);
+        setTimeout(() => setCopiedHash(h => (h === r.info_hash ? null : h)), 1500);
     }
 
     async function add(r: TorrentSearchResult) {
@@ -224,18 +235,35 @@ export default function TorrentSearch({ canCreate }: { canCreate: boolean }) {
                                 return (
                                     <AdminRow key={r.info_hash} tone={r.remake ? "bg-red-50/60 dark:bg-red-900/10" : undefined}>
                                         <AdminTd className="px-3 py-2 min-w-64">
-                                            <a
-                                                href={r.view_url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-start gap-1 break-all hover:text-primary-700 dark:hover:text-primary-400"
-                                            >
-                                                {r.trusted && (
-                                                    <span className="shrink-0 mt-0.5 px-1.5 rounded-sm text-xs bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400">Trusted</span>
+                                            <div className="flex items-start gap-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => copyTitle(r)}
+                                                    title={r.title}
+                                                    aria-label={`複製標題「${r.title}」`}
+                                                    className="inline-flex items-start gap-1 text-left break-all hover:text-primary-700 dark:hover:text-primary-400 transition-colors"
+                                                >
+                                                    {r.trusted && (
+                                                        <span className="shrink-0 mt-0.5 px-1.5 rounded-sm text-xs bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400">Trusted</span>
+                                                    )}
+                                                    <span className="line-clamp-3">{r.title}</span>
+                                                </button>
+                                                {copiedHash === r.info_hash && (
+                                                    <span role="status" className="shrink-0 mt-0.5 inline-flex items-center gap-0.5 text-xs text-green-700 dark:text-green-400">
+                                                        <Check className="w-3.5 h-3.5" aria-hidden /> 已複製
+                                                    </span>
                                                 )}
-                                                <span className="line-clamp-3" title={r.title}>{r.title}</span>
-                                                <ExternalLink className="shrink-0 mt-0.5 w-3.5 h-3.5 text-neutral-400" aria-hidden />
-                                            </a>
+                                                <a
+                                                    href={r.view_url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    title="在 sukebei 開啟"
+                                                    aria-label={`在 sukebei 開啟「${r.title}」`}
+                                                    className="shrink-0 -m-1 p-1 rounded-sm text-neutral-400 hover:text-primary-700 dark:hover:text-primary-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                                                >
+                                                    <ExternalLink className="w-3.5 h-3.5" />
+                                                </a>
+                                            </div>
                                             {row?.kind === "error" && (
                                                 <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{row.message}</p>
                                             )}
