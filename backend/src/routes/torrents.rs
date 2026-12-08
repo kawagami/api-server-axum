@@ -7,7 +7,7 @@ use crate::{
         auth::AuthenticatedUser,
         pagination::{PageQuery, Paginated, StatusFilter},
         roles::Perm,
-        torrents::{CreateTorrent, DownloadLink, Torrent, TorrentDetail, TorrentStorage}
+        torrents::{CreateTorrent, DownloadLink, Torrent, TorrentDetail, TorrentSearchQuery, TorrentSearchResult, TorrentStorage}
     }
 };
 use axum::{
@@ -27,6 +27,7 @@ pub fn new(state: AppState) -> Router<AppState> {
         Router::new()
             .route("/", post(create_torrent).get(list_torrents))
             .route("/storage", get(storage_stats))
+            .route("/search", get(search_torrents))
             .route("/{id}", get(torrent_detail).delete(delete_torrent))
             .route("/{id}/pending", patch(reset_torrent_pending))
             .route("/{id}/download_links", post(create_download_links)),
@@ -68,6 +69,16 @@ async fn storage_stats(
 ) -> Result<Json<TorrentStorage>, AppError> {
     auth_user.require_permission(Perm::TorrentRead)?;
     Ok(Json(torrents_service::storage_stats(&state).await?))
+}
+
+/// 代查 sukebei RSS；結果的 `magnet_uri` 可直接丟 `POST /`
+async fn search_torrents(
+    Extension(auth_user): Extension<AuthenticatedUser>,
+    State(state): State<AppState>,
+    Query(query): Query<TorrentSearchQuery>,
+) -> Result<Json<Vec<TorrentSearchResult>>, AppError> {
+    auth_user.require_permission(Perm::TorrentRead)?;
+    Ok(Json(torrents_service::search(&state, &query).await?))
 }
 
 async fn torrent_detail(

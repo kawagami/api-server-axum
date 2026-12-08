@@ -40,7 +40,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `/admin/blogs` | 部落格列表（分頁 + `?tag=&q=&sort=`）/ 修改 / 刪除 / tag 改名合併（`PATCH /tags`）/ tag 全站移除（`DELETE /tags?tag=`），兩支 tag 操作需 `blog:update`、回 `{ affected }` |
 | `/admin/images` | 圖片上傳 / 刪除 / 清單 |
 | `/admin/stocks` | 股票資料查詢、pending change 管理 |
-| `/admin/torrents` | torrent 下載任務（新增 / 列表 / 簽名下載連結 / 刪除） |
+| `/admin/torrents` | torrent 下載任務（新增 / 列表 / 簽名下載連結 / 刪除）、代查 sukebei 搜尋 |
 | `/admin/games` | 即時對局總覽（各遊戲等待 / 進行中桌數、在玩人數、排隊、大廳） |
 | `/admin/stats` | 每日不重複到訪統計（today 即時 PFCOUNT + 近 N 天去重 + 歷史） |
 | `/admin/gov_tenders` | 政府採購網標案列表 / 類型清單（需 `gov_tender:read`） |

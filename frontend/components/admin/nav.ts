@@ -63,6 +63,7 @@ export const adminNavGroups: AdminNavGroup[] = [
             { label: "檔案直傳", href: "/admin/transfer", permission: "ws:read", feature: "file_transfer" },
             { label: "對局總覽", href: "/admin/games", permission: "game:read", feature: "games" },
             { label: "Torrent 下載", href: "/admin/torrents", permission: "torrent:read", feature: "torrents" },
+            { label: "Torrent 搜尋", href: "/admin/torrents/search", permission: "torrent:read", feature: "torrents" },
         ],
     },
     {
@@ -109,4 +110,20 @@ export function filterNavByPermissions(
             ),
         }))
         .filter(group => group.items.length > 0);
+}
+
+/**
+ * 當前路徑對應的選單項 href：取**最長**的前綴匹配（`/admin/torrents/search` 命中「Torrent 搜尋」而不是
+ * 「Torrent 下載」）。比對以整段為單位，`/admin/torrentsX` 不算 `/admin/torrents`。查不到回 null。
+ * 2026-12-08 前 sidebar 用裸 `startsWith`，巢狀的兩個選單項會同時亮。
+ */
+export function activeNavHref(groups: AdminNavGroup[], pathname: string): string | null {
+    let best: string | null = null;
+    for (const group of groups) {
+        for (const { href } of group.items) {
+            const hit = pathname === href || pathname.startsWith(`${href}/`);
+            if (hit && (best === null || href.length > best.length)) best = href;
+        }
+    }
+    return best;
 }

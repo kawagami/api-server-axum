@@ -50,6 +50,32 @@ export interface TorrentStorage {
   torrent: { used_bytes: number; max_bytes: number };
 }
 
+/** `GET /admin/torrents/search`：代查 sukebei RSS 的一筆（RSS 只回最新 75 筆、不分頁不排序） */
+export interface TorrentSearchResult {
+  title: string;
+  info_hash: string;
+  /** 可直接丟 postTorrent */
+  magnet_uri: string;
+  size_bytes: number;
+  seeders: number;
+  leechers: number;
+  downloads: number;
+  category_id: string;
+  category: string;
+  trusted: boolean;
+  remake: boolean;
+  published_at: string | null;
+  view_url: string;
+}
+
+export interface TorrentSearchParams {
+  q: string;
+  /** 分類代碼，如 `0_0`（全部）、`2_2` */
+  c?: string;
+  /** 0 = 不過濾、1 = 排除 remake、2 = 只要 trusted */
+  f?: number;
+}
+
 export interface TorrentProgressEvent extends TorrentLive {
   id: number;
   name: string;

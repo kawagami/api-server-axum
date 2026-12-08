@@ -89,6 +89,35 @@ pub struct CreateTorrent {
     pub magnet_uri: String,
 }
 
+/// `GET /admin/torrents/search` 的查詢參數，對應 sukebei 的 `q` / `c` / `f`
+#[derive(Deserialize)]
+pub struct TorrentSearchQuery {
+    pub q: String,
+    /// 分類，如 `0_0`（全部）、`2_2`（Real Life - Videos）；省略 = 全部
+    pub c: Option<String>,
+    /// 0 = 不過濾、1 = 排除 remake、2 = 只要 trusted；省略 = 0
+    pub f: Option<u8>,
+}
+
+/// 搜尋結果一筆（來源是 sukebei RSS，欄位名照本站慣例改寫）
+#[derive(Serialize, Debug, PartialEq)]
+pub struct TorrentSearchResult {
+    pub title: String,
+    pub info_hash: String,
+    /// 由 info_hash + 標題 + sukebei 預設 tracker 組成，可直接丟 `POST /admin/torrents`
+    pub magnet_uri: String,
+    pub size_bytes: u64,
+    pub seeders: u32,
+    pub leechers: u32,
+    pub downloads: u32,
+    pub category_id: String,
+    pub category: String,
+    pub trusted: bool,
+    pub remake: bool,
+    pub published_at: Option<DateTime<Utc>>,
+    pub view_url: String,
+}
+
 
 /// 下載連結的短效 JWT claims（與 admin/member JWT 無關）
 #[derive(Serialize, Deserialize)]

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { postTorrent } from "@/api/torrents";
 
-function addErrorMessage(status?: number, message?: string) {
+export function addErrorMessage(status?: number, message?: string) {
     switch (status) {
         case 409: return "相同 torrent 已存在";
         case 422: return "magnet 格式錯誤（缺少 btih）";

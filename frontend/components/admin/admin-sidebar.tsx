@@ -10,7 +10,7 @@ import useDialog from "@/hooks/useDialog";
 import AdminCommandPalette from "@/components/admin/command-palette";
 import ThemeButton from "@/components/theme-button";
 import type { UserColorMode } from "@/libs/color-mode";
-import { adminNavGroups, filterNavByPermissions, type AdminNavGroup } from "@/components/admin/nav";
+import { activeNavHref, adminNavGroups, filterNavByPermissions, type AdminNavGroup } from "@/components/admin/nav";
 
 export interface AdminIdentity {
     name: string;
@@ -85,10 +85,11 @@ function SidebarFooter({ admin, colorMode, defaultIsDark, onOpenPalette, onNavig
 
 function SidebarContent({ groups, pathname, onNavigate }: { groups: AdminNavGroup[]; pathname: string; onNavigate?: () => void }) {
     const panelIdPrefix = useId();
+    const activeHref = activeNavHref(groups, pathname);
     const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
         Object.fromEntries(groups.map(g => [
             g.label,
-            g.items.some(item => pathname.startsWith(item.href)),
+            g.items.some(item => item.href === activeHref),
         ]))
     );
 
@@ -99,7 +100,7 @@ function SidebarContent({ groups, pathname, onNavigate }: { groups: AdminNavGrou
         setOpenGroups(
             Object.fromEntries(groups.map(g => [
                 g.label,
-                g.items.some(item => pathname.startsWith(item.href)),
+                g.items.some(item => item.href === activeHref),
             ]))
         );
     }
@@ -118,7 +119,7 @@ function SidebarContent({ groups, pathname, onNavigate }: { groups: AdminNavGrou
                 {groups.map((group, groupIndex) => {
                     const Icon = group.icon;
                     const isOpen = openGroups[group.label];
-                    const hasActive = group.items.some(item => pathname.startsWith(item.href));
+                    const hasActive = group.items.some(item => item.href === activeHref);
                     const panelId = `${panelIdPrefix}-group-${groupIndex}`;
 
                     return (
@@ -149,7 +150,7 @@ function SidebarContent({ groups, pathname, onNavigate }: { groups: AdminNavGrou
                                 <div className="overflow-hidden">
                                     <ul className="mt-1 ml-4 space-y-1">
                                         {group.items.map(item => {
-                                            const isActive = pathname.startsWith(item.href);
+                                            const isActive = item.href === activeHref;
                                             return (
                                                 <li key={item.href}>
                                                     <Link

@@ -9,6 +9,8 @@ import type {
     SystemMetric,
     Torrent,
     TorrentPaginatedResponse,
+    TorrentSearchParams,
+    TorrentSearchResult,
     TorrentStorage,
     VisitorStats,
     WsConnection,
@@ -86,4 +88,8 @@ export function getTorrentStorage(): Promise<TorrentStorage> {
 
 export function getTorrent(id: number): Promise<Torrent> {
     return adminGet(`/api/admin/torrents/${id}`);
+}
+
+export function searchTorrents({ q, c, f }: TorrentSearchParams): Promise<TorrentSearchResult[]> {
+    return adminGet("/api/admin/torrents/search", { q, c, f });
 }

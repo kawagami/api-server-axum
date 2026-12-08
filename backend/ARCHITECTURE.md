@@ -234,6 +234,7 @@ sleep 2; kill -TERM <pid>   # 預期約 5.7 秒退出，log 有 WARN 與 "server
 | `POST /` | `torrent:create` | 收 magnet，回 201；重複 409、格式錯 422、容量滿 507 |
 | `GET /?status=&page=&per_page=` | `torrent:read` | 分頁列表 |
 | `GET /storage` | `torrent:read` | 磁碟剩餘空間（statvfs）+ torrent 配額用量 |
+| `GET /search?q=&c=&f=` | `torrent:read` | 代查 sukebei.nyaa.si RSS（`services/torrents/search.rs`），每筆附可直接丟 `POST /` 的 `magnet_uri`；參數錯 400、上游失敗 502 |
 | `GET /{id}` | `torrent:read` | 詳情；進行中任務附 `live` 即時進度（`structs/torrents.rs::TorrentDetail` / `TorrentLive`；`live` 與 WS `torrent_progress` 共用 `TorrentLive`，由 `manager.rs::live_progress` 單一來源產生 —— 2026-09-29 前兩處各手組一份 `json!`） |
 | `POST /{id}/download_links` | `torrent:read` | 產生短效簽名下載連結（效期 `torrent_link_ttl_minutes`） |
 | `GET /{id}/files/{file_index}?token=&inline=` | 簽名 token | 串流下載，支援 Range（影片拖曳靠它）；**不掛 JWT middleware**，但 token 的 `sub` 內嵌發行者 user id，下載時走 `load_identity` 即時重查 `torrent:read` 權限。`inline=true` 回 `Content-Disposition: inline` 供後台線上播放，**只對 video/audio 生效**（依副檔名推的 Content-Type）—— torrent 內容不可信，`.html` / `.svg` inline 會在 api 網域被當頁面渲染，所以其餘類型一律 attachment |
@@ -241,6 +242,7 @@ sleep 2; kill -TERM <pid>   # 預期約 5.7 秒退出，log 有 WARN 與 "server
 | `DELETE /{id}` | `torrent:delete` | 停任務 + 刪 DB + 刪磁碟 |
 
 要點：
+- **搜尋（2026-12-08）走 RSS 不爬 HTML**：`?page=rss` 帶 `nyaa:infoHash` / 做種數 / 大小等結構化欄位，用 `quick-xml`（librqbit-upnp 已拉同版本進 lock，零新增 crate）解析，不必把 2026-08-19 砍掉的 scraper 加回來。⚠️ **RSS 忽略 `p`（分頁）與 `s`/`o`（排序），永遠回最新 75 筆**（實測），排序由前端在這 75 筆內做。magnet 用 infoHash + 標題 + sukebei 網頁 magnet 上的 5 個 tracker 組成（`TRACKERS`）。`c` 走分類白名單、`f` 限 0–2、`q` 上限 200 字，不把任意字串轉給上游。逾時 15 秒（全域 http_client 是 30 秒，搜尋是人在等）。沒加快取：只有後台在用、上游自己有 `max-age=300`。⚠️ quick-xml 0.38 起實體參照是獨立的 `GeneralRef` 事件，`trim_text` 會吃掉 `A &amp; B` 的空白，所以整段收完才 trim（附測試）
 - 併發上限 `torrent_max_active`，超過排隊（pending），完成/失敗/刪除自動補位（`sync_active`），另有每小時 cleanup job 順帶補一次位當保險
 - ⚠ **magnet 的 metadata 解析發生在 `session.add_torrent()` 內部且 librqbit 沒有逾時**——沒 peers 就無限期卡住。所以 metadata 的逾時（`DEFAULT_METADATA_TIMEOUT_SECONDS`，可由 `torrent_metadata_timeout_seconds` 蓋掉）必須包在 `add_torrent` 這一層（包在後面的 `wait_until_initialized` 是抓不到的，那時 metadata 早就到手了）；`INIT_TIMEOUT` 才是後者，等的是既有檔案的 piece 驗證
 - **併發名額在 `add_torrent` 之前就佔位**（`active` map 存 `Slot { task, handle: Option }`，`handle` 要解析完才有）。不先佔位的話解析期間那筆任務不算在併發內，會被重複啟動、名額也算不準；`sync_active` 對每筆 spawn 獨立 task（不可序列 await，第一筆卡住會拖死整排）。刪除時 `slot.task.abort()` 才砍得掉還在解析中的任務

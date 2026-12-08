@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import { getTorrents, getTorrentStorage } from "@/api/torrents";
 import { ListTableSkeleton } from "@/components/loading/table-skeleton";
@@ -50,7 +51,17 @@ export default async function TorrentsPage({ searchParams }: { searchParams: Pro
 
     return (
         <div className="w-full flex min-h-0 flex-1 flex-col gap-4">
-            <PageHeader title="Torrent 下載" />
+            <PageHeader
+                title="Torrent 下載"
+                actions={
+                    <Link
+                        href="/admin/torrents/search"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-sm text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
+                    >
+                        <Search className="w-4 h-4" /> 搜尋 sukebei
+                    </Link>
+                }
+            />
             <div className="flex gap-2 flex-wrap">
                 {STATUS_TABS.map((s) => {
                     const isActive = status === s;

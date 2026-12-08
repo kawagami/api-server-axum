@@ -103,6 +103,7 @@ dependencies = [
  "lettre",
  "libc",
  "librqbit",
+ "quick-xml",
  "rand 0.9.4",
  "redis",
  "regex",
