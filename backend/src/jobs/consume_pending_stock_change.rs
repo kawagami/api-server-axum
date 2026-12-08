@@ -37,7 +37,7 @@ pub async fn run(state: AppState) {
                 if let Err(e) = update_stock_change_failed(pool, &pending_stock).await {
                     tracing::error!("update_stock_change_failed stock_no={}: {:?}", pending_stock.stock_no, e);
                 }
-                state.broadcast(
+                state.broadcast_to_admins(
                     WsEvent::StockFailed,
                     serde_json::json!({ "stock_no": pending_stock.stock_no }),
                 );
@@ -62,7 +62,7 @@ pub async fn run(state: AppState) {
         stock_info.stock_no,
         stock_info.change
     );
-    state.broadcast(
+    state.broadcast_to_admins(
         WsEvent::StockCompleted,
         serde_json::json!({
             "stock_no": stock_info.stock_no,

@@ -119,7 +119,7 @@ async fn run_torrent(state: AppState, row: Torrent) {
         if let Err(e) = torrents_repo::set_retry_pending(state.get_pool(), id, &reason).await {
             tracing::error!("torrent {id} set_retry_pending failed: {e}（狀態可能卡在 downloading）");
         }
-        state.broadcast(
+        state.broadcast_to_admins(
             WsEvent::TorrentRetrying,
             serde_json::json!({ "id": id, "name": row.name, "reason": reason, "attempt": attempt }),
         );
@@ -288,7 +288,7 @@ async fn watch_torrent(state: AppState, id: i32, handle: Arc<ManagedTorrent>) {
         let live = live_progress(&stats);
         if (live.progress - last_percent).abs() > f64::EPSILON {
             last_percent = live.progress;
-            state.broadcast(
+            state.broadcast_to_admins(
                 WsEvent::TorrentProgress,
                 serde_json::to_value(TorrentProgressEvent { id, name: &name, live })
                     .unwrap_or_default(),
@@ -312,7 +312,7 @@ async fn finish_completed(
         tracing::error!("torrent {id} set_completed failed: {e}");
     }
     tracing::info!("torrent {id} ({name}) completed");
-    state.broadcast(
+    state.broadcast_to_admins(
         WsEvent::TorrentCompleted,
         serde_json::json!({ "id": id, "name": name, "total_size": total_size }),
     );
@@ -357,7 +357,7 @@ async fn finish_failed(state: &AppState, id: i32, handle: &Arc<ManagedTorrent>, 
 }
 
 fn broadcast_failed(state: &AppState, id: i32, name: Option<&str>, reason: &str) {
-    state.broadcast(
+    state.broadcast_to_admins(
         WsEvent::TorrentFailed,
         serde_json::json!({ "id": id, "name": name, "reason": reason }),
     );

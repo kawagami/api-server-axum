@@ -418,7 +418,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 - 全站用 `libs/ws-context.tsx` 的 `WsProvider`（layout 注入），建立單一 WS 連線
 - **admin 身分連線走一次性 ticket**：root layout 只傳 `hasSession` 布林（token 不進 RSC payload），client 連線前打同源 `POST /api/auth/ws-ticket`（server 端用 session cookie 向後端 `POST /ws/ticket` 換 30 秒一次性票），再以 `?ticket=` 連 WS；票是一次性的，**每次重連都換新票**，換票失敗退回匿名連線。JWT 不出現在 WS URL / access log
-- 後端 `user_joined` / `user_left` 事件（含 `real_ip`/`user_name`）**只推給 admin 連線**，匿名訪客收不到（`user_name` 與 `GET /ws/connections` 的同名欄位 2026-09-29 前叫 `user_email`，內容一直是 admin 顯示名）
+- 後端 `user_joined` / `user_left` 事件（含 `real_ip`/`user_name`）、4 個 `torrent_*` 與 `stock_completed` / `stock_failed` **只推給 admin 連線**（ticket 換來的、需 `ws:read`），匿名訪客收不到；推給所有人的只剩 `blog_created`。torrent / 股票事件 2026-12-08 以前是全員廣播（訪客看得到 torrent 檔名、前台會對匿名訪客彈股票 toast），理由與代價見 backend ARCHITECTURE「WebSocket 推送」（`user_name` 與 `GET /ws/connections` 的同名欄位 2026-09-29 前叫 `user_email`，內容一直是 admin 顯示名）
 - 訊息格式：`{ type, data, game? }`（`libs/ws-context.tsx` 的 `WsMessage`；`game` 只有對戰遊戲用）。`types/ws.ts` 的 `WsEventType` 與後端 `structs/ws.rs` 的 `WsEvent` enum **一一對應**（新增事件兩邊同步加）；`WsNotifyEventType` 是「會彈 toast / 進通知列表」的子集（排除 `torrent_*`，那些只有後台 torrents 頁在看、每秒推一次）
 - 訂閱用 `useWsContext()` 的 `subscribe(type, fn)` / `unsubscribe(type, fn)`（listener 第二參數拿到整則 `WsMessage`，含 `game` 欄供分流）；上行用 `send(type, data?, game?)`（連線未開時暫存，onopen flush；`game` 為對戰遊戲框架信封欄，一般 WS 訊息省略）
 - `app/[locale]/(public)/dashboard/notifications/` — notification feed 頁（`components/ws/notification-feed.tsx`），訂閱所有 event type 即時顯示，入口在 header 會員下拉／dashboard。**原本另有一支無導航入口的 `/ws` 孤兒頁 render 同一個元件，且未被 `proxy.ts` 保護，已於 2026-07-31 刪除** —— 要再開 debug 頁記得同時加進 `memberPaths`

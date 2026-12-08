@@ -49,7 +49,7 @@
 - 端點：`ws://<host>/ws`（與站上既有 WS 共用，**匿名可玩**，不需 JWT）。
 - 信封一律 `{ "game": <string>, "type": <string>, "data": <object|null> }`。
 - **`game` 欄必填**，值 ∈ `"chess"` / `"gomoku"` / `"banqi"` / `"western_chess"` / `"go"` / `"avalon"` / `"farm"`（2026-09-25 對照 `backend/src/games/registry.rs`）。上行要帶、下行也會帶回。一條連線同一時間只玩一個遊戲，但 socket 共用，故靠 `game` 分流。
-- ⚠️ **同一條 WS 會收到無關訊息**：全站通知事件（`stock_completed`、`admin_message`…；`user_joined` / `user_left` 現在只推給 admin 連線）、連線層的 `{type:"error",data:{reason:"rate_limited"}}`（**不帶 `game`**）。~~非 JSON 的 legacy echo~~ 已移除：server 收到非 JSON / 未知訊息一律忽略、不回應。**前端用 `game` + `type` 白名單過濾，不符的一律丟棄。**
+- ⚠️ **同一條 WS 會收到無關訊息**：全站通知事件（`blog_created`；admin 連線另有 `stock_*`、`torrent_*`、`user_joined` / `user_left`、`admin_message`）、連線層的 `{type:"error",data:{reason:"rate_limited"}}`（**不帶 `game`**）。~~非 JSON 的 legacy echo~~ 已移除：server 收到非 JSON / 未知訊息一律忽略、不回應。**前端用 `game` + `type` 白名單過濾，不符的一律丟棄。**
 - 下方範例為精簡多半只標象棋；**實際每則都必須帶對應 `game` 欄**（如 `"game":"chess"`）。
 
 ### 座標系

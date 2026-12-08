@@ -293,11 +293,14 @@ sleep 2; kill -TERM <pid>   # 預期約 5.7 秒退出，log 有 WARN 與 "server
 
 ## WebSocket 推送
 
-`AppState::broadcast(event, data)` 廣播事件給所有連線中的 WS 客戶端。
-`AppState::broadcast_to_admins(event, data)` 只推給已通過 admin 驗證的連線 —— **含個資（IP / UA / 管理員名）的事件一律走這個**（目前 `user_joined` / `user_left`）。
+`AppState::broadcast(event, data)` 廣播事件給**所有**連線（含匿名訪客）—— **只用在公開資訊**，目前只有 `blog_created`。
+`AppState::broadcast_to_admins(event, data)` 只推給已通過 admin 驗證的連線（持 `ws:read` 換過 ticket 的）—— **含個資（IP / UA / 管理員名）與後台作業的事件一律走這個**：`user_joined` / `user_left`、4 個 `torrent_*`、`stock_completed` / `stock_failed`。
+
+- **2026-12-08 以前 torrent 與股票事件走 `broadcast`**：任何訪客連上 `/ws`（不必登入，開 devtools 就看得到）都會收到 torrent **檔名**、進度（下載中每次百分比變動推一次）、失敗原因，以及股票排程結果；前台 `ws-toast` 還會對匿名訪客彈股票通知。前端不用改 —— 後台 torrents 頁用的是 ticket 連線，`ws-toast` 對 admin 照常彈。
+- **代價**：收得到這些事件的條件變成「有 `ws:read`」，不是 `torrent:read` / `stock:read`。沒有 `ws:read` 的管理員開 torrents 頁拿不到即時進度（列表仍是開頁時的快照）；反過來有 `ws:read` 而沒有 `torrent:read` 的會收到 torrent 檔名。目前只有 super_admin 在用這兩個功能所以無感；**哪天商家 instance 要開 torrents / stocks 給分權角色，就得把連線的權限集存進 `TrackedConnection` 改成依權限過濾**（ticket 換票時載入）。
 
 ```rust
-state.broadcast(WsEvent::StockCompleted, serde_json::json!({ "stock_no": "2330" }));
+state.broadcast_to_admins(WsEvent::StockCompleted, serde_json::json!({ "stock_no": "2330" }));
 ```
 
 事件型別定義於 `src/structs/ws.rs`（`WsEvent` enum）。新增事件：加 variant + `as_str` match arm，**並同步前端 `types/ws.ts` 的 `WsEventType`**（兩邊一一對應）。**事件名不要在 route 裡手寫字串**——`admin_message` 原本就是那樣繞過 enum，於是前端對照表也跟著漏掉它與 4 個 torrent 事件（2026-08-07 收齊）。
