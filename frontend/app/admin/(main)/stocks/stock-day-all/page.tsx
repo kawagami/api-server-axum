@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getStockDayAll } from "@/app/admin/(main)/stocks/actions";
+import { getStockDayAll } from "@/api/stocks";
 import PageHeader from "@/components/admin/page-header";
 import AdminTableContainer from "@/components/admin/admin-table-container";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";

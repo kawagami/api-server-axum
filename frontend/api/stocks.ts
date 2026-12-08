@@ -4,18 +4,20 @@ import { revalidatePath } from "next/cache";
 import adminRequest from "@/libs/adminRequest";
 import type { StockDayAll, StockBuybackPeriod, StockBuybackPriceGap, StockChangePaginatedResponse, PaginatedResponse } from "@/types";
 
+// 異動列表「重查」按鈕（components/stocks/stock-table-row.tsx 的 <form action>）：把該筆異動改回 pending 等排程重查
 export async function patchStockPendingAction(formData: FormData): Promise<void> {
     const id = Number(formData.get('id'));
     await patchOneStockChangePending({ id });
 }
-
 
 export async function patchOneStockChangePending({ id }: { id: string | number }): Promise<void> {
     await adminRequest({
         url: `${process.env.API_URL}/admin/stocks/changes/${id}/pending`,
         method: "PATCH",
     });
-    revalidatePath("/");
+    // Server Action 裡呼叫 revalidatePath 會讓回應附上「當前頁」的重新渲染，清單即時更新。
+    // 以前寫 revalidatePath("/")：清單照樣會更新（靠的就是上面這條），但失效對象寫成了前台首頁
+    revalidatePath("/admin/stocks/list");
 }
 
 export async function getStockChanges(

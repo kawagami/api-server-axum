@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import StockTable from "@/components/stocks/stock-table";
 import PageHeader from "@/components/admin/page-header";
 import AdminTableContainer from "@/components/admin/admin-table-container";
-import { getStockChanges } from "@/app/admin/(main)/stocks/actions";
+import { getStockChanges } from "@/api/stocks";
 import type { StockChange } from "@/types";
 
 export const metadata: Metadata = {
