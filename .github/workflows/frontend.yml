@@ -7,6 +7,7 @@ name: frontend-ci
 # test 與 build 刻意「不」相依（理由同 backend.yml 檔頭）：build 是全新 runner，
 # 用不到 test job 的產物，閘門改掛 deploy 的 `needs: [test, build]`。
 # 代價：測試失敗時 image 仍會被推上 Docker Hub，`:latest` 可能指向沒過 tsc 的 commit。
+# build job 自己會先起 container 跑 frontend/scripts/smoke-test.sh，冒煙沒過就不 push（也就不部署）。
 on:
   push:
     branches:
@@ -81,6 +82,26 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       -
+        # 先只 build 進本機 docker，冒煙測試過了才 push —— `next build` 過不代表 standalone 起得來
+        # （2026-08-16 缺 @swc/helpers/esm 崩潰迴圈、2026-07-25 缺 libvips 靜默不縮圖，都是 build 綠燈）
+        name: Build (load for smoke test)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ./frontend
+          load: true
+          tags: kawa-frontend:smoke
+          cache-from: type=registry,ref=kawagami77/my-next-blog:buildcache
+      -
+        # 不需要後端：API_URL 指向打不通的 port，頁面 fetch 都有 fallback。檢查項目見腳本檔頭
+        name: Smoke test image
+        run: |
+          docker run -d --name smoke -p 3000:3000 -e API_URL=http://127.0.0.1:9 kawa-frontend:smoke
+          if ! frontend/scripts/smoke-test.sh http://127.0.0.1:3000; then
+            docker logs smoke
+            exit 1
+          fi
+      -
+        # 與上一步同參數，layer 全吃 builder 本機快取，只多 push 的時間
         name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:

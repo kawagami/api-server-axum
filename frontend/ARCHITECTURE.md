@@ -408,7 +408,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 流程細節見 `README.md`「部署」一節（進版控，是唯一可信來源）。動手時要記住：
 
-- **push `master` = 直接上 production**（CI 的 `build` 與 `test` 並行、閘門在 `deploy: needs: [test, build]` —— **test 不過不會部署，但 image 仍會推上 Docker Hub**）
+- **push `master` = 直接上 production**（CI 的 `build` 與 `test` 並行、閘門在 `deploy: needs: [test, build]` —— **test 不過不會部署，但 image 仍會推上 Docker Hub**）。`build` job 在 push 前先起 container 跑 `scripts/smoke-test.sh`（2026-12-08 加）：首頁 200 + `/_next/image` 不同 `w` 大小必須不同，擋下 `next build` 過、standalone 卻起不來或靜默不縮圖的 image（`next.config.mjs` 的 `outputFileTracingIncludes` 那兩個坑）。本機跑法：`.next/standalone` 複製到專案外、`node server.js` 後對它跑腳本；**重跑反向測試前要刪 `.next/cache/images`**，否則讀到上一輪縮好的快取，缺 libvips 也會誤判通過
 - **env 全部 runtime 注入**，image 不含任何設定值；build 階段不需要 env（fetch 失敗有 fallback + 10s timeout）
 - 本目錄**沒有** `docker-compose.yml`；部署編排只有 monorepo 根 `deploy/docker-compose.yml` 一份。本地驗證 image 用 `docker run`（見 README「部署」）
 

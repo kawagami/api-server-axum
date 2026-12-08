@@ -20,6 +20,7 @@ const nextConfig = {
     // ⚠ `next build` 過**不代表**這裡沒問題：build 不會啟動 standalone server。
     // 驗證方式：把 .next/standalone 複製到專案外的目錄（避免 node 往上找到 frontend/node_modules
     // 而掩蓋掉缺件）再 `node server.js`，起得來才算過。
+    // CI 的 build job 會在 push 前起 container 跑 scripts/smoke-test.sh，自動驗這兩個坑（啟動 + /_next/image 有縮圖）。
     outputFileTracingIncludes: {
         '/**': [
             './node_modules/.pnpm/@img+sharp-libvips-linux*/**/*',
