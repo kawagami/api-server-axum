@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""kawa 部落格發文 CLI —— 給 AI 代發文用的專屬帳號。
+
+設定檔 `~/.config/kawa-blog-bot.env`(權限 600,**不進 repo**):
+
+    KAWA_BOT_NAME=<帳號 name,同時是公開文章的作者名>
+    KAWA_BOT_PASSWORD=<長隨機字串>
+    # 選填
+    KAWA_API_URL=https://api.kawa.homes
+    KAWA_SITE_URL=https://kawa.homes
+
+那個帳號只掛自訂角色(blog:read / blog:update,可加 image:read / image:create)、非 super_admin、
+**沒有 blog:delete**。後端另有兩道保險:`upsert_blog` 對已存在的 id 先 `require_owner`
+(改不到別人的文章)、列表與圖片走 `owner_filter`(看不到別人的)。
+**不要拿 super_admin 帳號來設定這支。**
+
+用法:
+    kawa-post check FILE.md [-t a,b]           只驗證、印出標題 / 標籤 / 本機圖片,不發文
+    kawa-post post  FILE.md [-t a,b] [--id U]  發文(或以 --id 更新自己的舊文);印出 id 與網址
+    kawa-post image FILE                       上傳單張圖,印出公開 URL
+    kawa-post list  [-n 20]                    列出這個帳號自己的文章
+
+行為重點:
+  * **PUT 下去即公開,沒有草稿狀態。** 發文前先 `check`,稿子給人看過再 `post`。
+  * 標題 = markdown 第一個 heading(後端 `extract_toc_texts`,code fence 內的不算),
+    所以檔案開頭要有 `# 標題`;沒有 heading 會直接拒絕。
+  * `post` 會把 `![alt](相對或絕對本機路徑)` 先上傳再換成公開 URL(http/https 開頭的不動)。
+    本機路徑以 markdown 檔所在目錄為基準。上傳後未被任何文章引用的圖會被後端標成 unused。
+  * 不帶 --id 時用新的 UUIDv4,等於新文章;要改文就帶 `post` 當時印出的 id。
+  * 上傳上限 10MB(nginx `client_max_body_size` 與後端一致)。
+"""
+
+import argparse
+import json
+import mimetypes
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+CONFIG = os.path.expanduser("~/.config/kawa-blog-bot.env")
+TOKEN_CACHE = os.path.expanduser("~/.cache/kawa/blog-bot-token")
+DEFAULT_API = "https://api.kawa.homes"
+DEFAULT_SITE = "https://kawa.homes"
+TIMEOUT = 60
+MAX_UPLOAD = 10 * 1024 * 1024
+
+# api.kawa.homes 在 Cloudflare 後面,urllib 預設 UA 會被擋成 403 + `error code: 1010`
+# (見 kawa-logs 同段註解):看到 403 先看 body 是不是 1010,再懷疑權限。
+USER_AGENT = "kawa-post/1.0"
+
+# 與後端 extract_toc_texts 同邏輯:先剝掉 code fence,再找第一個 ATX heading
+FENCE_RE = re.compile(r"```.*?```", re.S)
+HEADING_RE = re.compile(r"^#{1,6}[ \t]+(.+)$", re.M)
+HEADING_TRAILER_RE = re.compile(r"\s+#*\s*$")
+IMAGE_RE = re.compile(r"(!\[[^\]]*\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
+
+
+def die(msg):
+    print(f"kawa-post: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def note(msg):
+    print(msg, file=sys.stderr)
+
+
+def load_config():
+    if not os.path.exists(CONFIG):
+        die(f"找不到設定檔 {CONFIG}(格式見本檔開頭的 docstring)")
+    conf = {"KAWA_API_URL": DEFAULT_API, "KAWA_SITE_URL": DEFAULT_SITE}
+    with open(CONFIG) as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, _, value = line.partition("=")
+                value = value.strip().strip("'\"")
+                if value:
+                    conf[key.strip()] = value
+    for key in ("KAWA_BOT_NAME", "KAWA_BOT_PASSWORD"):
+        if not conf.get(key):
+            die(f"{CONFIG} 缺少 {key}")
+    conf["KAWA_API_URL"] = conf["KAWA_API_URL"].rstrip("/")
+    conf["KAWA_SITE_URL"] = conf["KAWA_SITE_URL"].rstrip("/")
+    return conf
+
+
+def request(method, url, *, token=None, body=None, content_type=None):
+    """回 (status, parsed_json)。4xx 不 raise,交給呼叫端判斷(401 要觸發重登)。"""
+    req = urllib.request.Request(url, data=body, method=method)
+    req.add_header("User-Agent", USER_AGENT)
+    if content_type:
+        req.add_header("Content-Type", content_type)
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            raw = resp.read()
+            return resp.status, (json.loads(raw) if raw else None)
+    except urllib.error.HTTPError as e:
+        raw = e.read()
+        try:
+            return e.code, json.loads(raw) if raw else None
+        except json.JSONDecodeError:
+            return e.code, {"raw": raw.decode("utf-8", "replace")[:500]}
+    except urllib.error.URLError as e:
+        die(f"連不上 {url}: {e.reason}")
+
+
+def login(conf):
+    payload = json.dumps({"name": conf["KAWA_BOT_NAME"], "password": conf["KAWA_BOT_PASSWORD"]})
+    status, body = request("POST", f"{conf['KAWA_API_URL']}/admin/auth",
+                           body=payload.encode(), content_type="application/json")
+    token = body.get("access_token") if isinstance(body, dict) else None
+    if status != 200 or not isinstance(token, str):
+        die(f"登入失敗({status}): {body}")
+    os.makedirs(os.path.dirname(TOKEN_CACHE), exist_ok=True)
+    # token 等同 1 小時的發文憑證,權限比照設定檔
+    fd = os.open(TOKEN_CACHE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(token)
+    return token
+
+
+def api(conf, method, path, *, body=None, content_type=None):
+    """帶快取 token 打 API;401 就重登一次再試(token 只有 1 小時)。"""
+    url = f"{conf['KAWA_API_URL']}{path}"
+    token = None
+    if os.path.exists(TOKEN_CACHE):
+        with open(TOKEN_CACHE) as f:
+            token = f.read().strip() or None
+    if token:
+        status, resp = request(method, url, token=token, body=body, content_type=content_type)
+        if status != 401:
+            return check(status, resp, path)
+    status, resp = request(method, url, token=login(conf), body=body, content_type=content_type)
+    return check(status, resp, path)
+
+
+def check(status, body, path):
+    if status == 403:
+        if isinstance(body, dict) and "1010" in str(body.get("raw", "")):
+            die(f"403 {path} —— Cloudflare 擋下(error 1010),不是權限問題")
+        die(f"403 {path}: {json.dumps(body, ensure_ascii=False)[:300]}"
+            " —— 帳號沒權限,或想改的文章不是這個帳號的")
+    if status >= 400:
+        die(f"{status} {path}: {json.dumps(body, ensure_ascii=False)[:300]}")
+    return body
+
+
+def extract_title(markdown):
+    for match in HEADING_RE.finditer(FENCE_RE.sub("", markdown)):
+        title = HEADING_TRAILER_RE.sub("", match.group(1).rstrip()).strip()
+        if title:
+            return title
+    return None
+
+
+def parse_tags(raw):
+    if not raw:
+        return []
+    seen, tags = set(), []
+    for tag in (t.strip() for t in raw.split(",")):
+        if tag and tag not in seen:
+            seen.add(tag)
+            tags.append(tag)
+    return tags
+
+
+def local_images(markdown, base_dir):
+    """回 [(原始寫法, 絕對路徑)];http(s) / data: / 協定相對網址不算本機圖"""
+    found = []
+    for match in IMAGE_RE.finditer(markdown):
+        target = match.group(2)
+        if re.match(r"^(https?:|data:|//)", target):
+            continue
+        path = os.path.normpath(os.path.join(base_dir, urllib.parse.unquote(target)))
+        found.append((target, path))
+    return found
+
+
+def read_markdown(path):
+    if not os.path.isfile(path):
+        die(f"找不到檔案 {path}")
+    with open(path, encoding="utf-8") as f:
+        markdown = f.read()
+    if not markdown.strip():
+        die(f"{path} 是空的")
+    title = extract_title(markdown)
+    if not title:
+        die(f"{path} 沒有任何 markdown heading —— 後端拿第一個 heading 當標題,開頭請加 `# 標題`")
+    return markdown, title
+
+
+def validate_images(images):
+    for target, path in images:
+        if not os.path.isfile(path):
+            die(f"圖片不存在:{target}(解析成 {path})")
+        if os.path.getsize(path) > MAX_UPLOAD:
+            die(f"圖片超過 10MB:{path}")
+
+
+def upload_image(conf, path):
+    if not os.path.isfile(path):
+        die(f"找不到檔案 {path}")
+    size = os.path.getsize(path)
+    if size > MAX_UPLOAD:
+        die(f"{path} 有 {size} bytes,超過 10MB 上限")
+    mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
+    if not mime.startswith("image/"):
+        die(f"{path} 看起來不是圖片({mime})")
+    boundary = f"----kawa-post-{uuid.uuid4().hex}"
+    with open(path, "rb") as f:
+        data = f.read()
+    # 後端只認有 filename 的 part,欄位名不拘
+    filename = os.path.basename(path).replace('"', "_")
+    body = (
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+        f"Content-Type: {mime}\r\n\r\n"
+    ).encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    record = api(conf, "POST", "/admin/images", body=body,
+                 content_type=f"multipart/form-data; boundary={boundary}")
+    url = record.get("url") if isinstance(record, dict) else None
+    if not url:
+        die(f"上傳回應沒有 url:{record}")
+    return url
+
+
+def cmd_check(args):
+    markdown, title = read_markdown(args.file)
+    images = local_images(markdown, os.path.dirname(os.path.abspath(args.file)))
+    validate_images(images)
+    print(json.dumps({
+        "title": title,
+        "tags": parse_tags(args.tags),
+        "chars": len(markdown),
+        "local_images": [p for _, p in images],
+    }, ensure_ascii=False, indent=2))
+
+
+def cmd_post(args):
+    conf = load_config()
+    markdown, title = read_markdown(args.file)
+    tags = parse_tags(args.tags)
+    if args.id:
+        try:
+            blog_id = str(uuid.UUID(args.id))
+        except ValueError:
+            die(f"--id 不是合法 UUID:{args.id}")
+    else:
+        blog_id = str(uuid.uuid4())
+
+    images = local_images(markdown, os.path.dirname(os.path.abspath(args.file)))
+    validate_images(images)  # 先全部驗過再上傳,避免傳到一半才發現缺檔留下孤兒圖
+    uploaded = {}
+    for target, path in images:
+        if path not in uploaded:
+            uploaded[path] = upload_image(conf, path)
+            note(f"上傳 {target} → {uploaded[path]}")
+    if images:
+        mapping = {target: uploaded[path] for target, path in images}
+        markdown = IMAGE_RE.sub(
+            lambda m: m.group(1) + mapping.get(m.group(2), m.group(2)) + m.group(3), markdown)
+
+    payload = json.dumps({"markdown": markdown, "tags": tags}, ensure_ascii=False).encode()
+    api(conf, "PUT", f"/admin/blogs/{blog_id}", body=payload, content_type="application/json")
+    print(json.dumps({
+        "id": blog_id,
+        "title": title,
+        "tags": tags,
+        "url": f"{conf['KAWA_SITE_URL']}/zh-TW/blogs/{blog_id}",
+        "updated": bool(args.id),
+    }, ensure_ascii=False, indent=2))
+
+
+def cmd_image(args):
+    conf = load_config()
+    print(upload_image(conf, args.file))
+
+
+def cmd_list(args):
+    conf = load_config()
+    body = api(conf, "GET", f"/admin/blogs?per_page={args.limit}&page=1")
+    rows = body.get("data", []) if isinstance(body, dict) else []
+    for row in rows:
+        title = (row.get("tocs") or [""])[0]
+        tags = ",".join(row.get("tags") or [])
+        print(f"{row['id']}  {row.get('updated_at', '')[:10]}  {title}  [{tags}]")
+    sys.stdout.flush()
+    total = body.get("total") if isinstance(body, dict) else None
+    note(f"— {len(rows)} 篇" + (f" / 總計 {total}" if total is not None else ""))
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="kawa-post",
+        description="kawa 部落格發文(AI 代發專屬帳號)",
+        epilog="細節見本檔開頭的 docstring",
+    )
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("check", help="只驗證,不發文")
+    p.add_argument("file")
+    p.add_argument("-t", "--tags", help="逗號分隔")
+    p.set_defaults(func=cmd_check)
+
+    p = sub.add_parser("post", help="發文 / 以 --id 更新自己的舊文(立即公開)")
+    p.add_argument("file")
+    p.add_argument("-t", "--tags", help="逗號分隔")
+    p.add_argument("--id", help="要更新的文章 UUID;省略 = 新文章")
+    p.set_defaults(func=cmd_post)
+
+    p = sub.add_parser("image", help="上傳單張圖,印出 URL")
+    p.add_argument("file")
+    p.set_defaults(func=cmd_image)
+
+    p = sub.add_parser("list", help="列出自己的文章")
+    p.add_argument("-n", "--limit", type=int, default=20)
+    p.set_defaults(func=cmd_list)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
