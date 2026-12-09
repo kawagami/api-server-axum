@@ -35,6 +35,9 @@
   每個請求都查的唯一判斷，`/admin/auth/refresh` 本身也在認證牆後 —— key 沒了下一個請求就 401。
 - 會中斷但不登出：進行中的單字闖關（run 狀態，30m）、進行到一半的 passkey 登入 / 註冊（challenge，5m）、
   oauth state（5m）、ws ticket（30s），重來一次即可。
+- 會留下永久誤差：每日不重複訪客的 HyperLogLog（`visitors:{日期}`，TTL 40 天，`repositories/visitors.rs`）。
+  當天的 key 沒了，台北 00:05 的 `aggregate_visitors` 只會把重啟後才累積的數字寫進 `daily_visitor_stats`，那天就永久偏低；
+  後台「近 N 天不重複」是即時對 Redis 多把 key 合併計算，也會整段歸零重新累積。已落地 DB 的每日歷史不受影響。
 - 掉了無感：身分 / 權限快取（1h）、持股的月收盤價與除權息快取，會自動回頭查 DB（或重抓 TWSE）重建。
 
 所以 `docker compose restart valkey`、整機重開、image 更新都會踢人。哪天覺得代價太大，
@@ -73,6 +76,8 @@ sudo du -sh /var/lib/docker/containers/*/*-json.log | sort -h | tail
 
 - 改 `deploy/**` → `deploy.yml`：scp 到 staging → `compose config` 驗證 → rsync 覆蓋 `~/kawa-deploy` → `compose up -d` → `docker pull nginx:alpine`（浮動 tag 不 pull 就永遠停在舊版；失敗只警告不擋部署）→ 一次性容器 `nginx -t` → `--force-recreate` nginx → 冒煙檢查（`curl https://api.kawa.homes/health`，最多重試 10 次）→ 通過才 `docker image prune --force`。
 - 改 `backend/**` / `frontend/**` → 各自 workflow build image 後 SSH：`cd ~/kawa-deploy && docker pull … && docker compose up -d` → **`nginx -s reload`**（原因見下）。
+  frontend 在 push image 前會先在 runner 起 container 跑 `frontend/scripts/smoke-test.sh`（首頁 200、`/_next/image` 真的有縮圖，2026-12-08 起），
+  沒過就不 push、也不部署 —— 擋的是 standalone 起不來、sharp 靜默不縮圖這類 `next build` 綠燈但 image 壞掉的情況。backend 沒有這一步。
 - 三條 deploy 共用 `concurrency: vps-deploy`，序列化不撞車。
 
 ### `docker ps` 的 IMAGE 欄顯示一串 ID，而不是 image 名稱 —— 通常不是部署失敗
