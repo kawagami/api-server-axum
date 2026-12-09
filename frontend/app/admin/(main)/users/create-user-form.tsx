@@ -74,6 +74,7 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
                     placeholder="名稱（登入帳號）"
                     aria-label="名稱（登入帳號）"
                     autoComplete="off"
+                    spellCheck={false}
                     autoFocus
                     maxLength={255}
                     className={cn(ADMIN_INPUT, "text-sm")}
