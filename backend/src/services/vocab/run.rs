@@ -3,19 +3,24 @@ use crate::{
     repositories::{redis, vocab as vocab_repo},
     state::AppState,
     structs::vocab::{
-        AnswerResponse, CurrentQuestion,
-        Language, QuestionKind, RunMode, RunResult, RunState, StartRunResponse,
+        AnswerResponse, CurrentQuestion, Language, QuestionDto, RunMode, RunResult, RunState,
+        StartRunResponse,
     },
 };
 use uuid::Uuid;
-use super::engine::{level_for_exp, resolve_duration_minutes};
-use super::question::{next_question, pop_review_question};
+use super::engine::{daily_seed, level_for_exp, resolve_duration_minutes, DAILY_TOTAL, MAX_LIVES, START_ITEMS};
+use super::question::{next_scored_question, pop_review_question};
 
-const INITIAL_LIVES: i32 = 3;
 /// 複習模式單局最多出幾個錯字
 const REVIEW_BATCH: i64 = 20;
 /// 進行中對局的 Redis TTL(秒),每次答題續期;放著不玩自動蒸發、不結算
 const RUN_TTL_SECS: u64 = 1800;
+/// 每日挑戰「今天開過局」鎖的 TTL:跨過午夜也要撐到隔天結束
+const DAILY_LOCK_TTL_SECS: u64 = 2 * 86_400;
+
+pub(super) fn daily_lock_key(language: Language, date: chrono::NaiveDate, member_id: i64) -> String {
+    format!("vocab:daily:{}:{date}:{member_id}", language.as_str())
+}
 
 pub(super) fn run_key(run_id: Uuid) -> String {
     format!("vocab:run:{run_id}")
@@ -74,7 +79,10 @@ pub async fn start_run(
         language,
         diff_min,
         diff_max,
-        lives: INITIAL_LIVES,
+        lives: MAX_LIVES,
+        lives_regained: 0,
+        items: if mode.has_extras() { START_ITEMS } else { 0 },
+        revenge: vec![],
         combo: 0,
         max_combo: 0,
         answered: 0,
@@ -84,15 +92,7 @@ pub async fn start_run(
         deadline: None,
         seen_word_ids: vec![],
         review_queue: vec![],
-        current: CurrentQuestion {
-            word_id: 0,
-            kind: QuestionKind::Choice,
-            difficulty: 1,
-            answer_index: None,
-            answer_text: None,
-            accepted_texts: vec![],
-            reading: None,
-        },
+        current: CurrentQuestion::default(),
     };
 
     let mut remaining_secs = None;
@@ -120,14 +120,47 @@ pub async fn start_run(
             run.current = current;
             (Some(total), question)
         }
+        // 每日挑戰:全站當天同一組字;會員一天一局(開局就上鎖,開了不打也算,免得先偷看題目再重開)
+        RunMode::Daily => {
+            let today = crate::utils::date::taipei_today();
+            if let Some(mid) = member_id {
+                let fresh = redis::cache_set_nx(
+                    state.get_redis_pool(),
+                    &daily_lock_key(language, today, mid),
+                    "1",
+                    DAILY_LOCK_TTL_SECS,
+                )
+                .await?;
+                if !fresh {
+                    return Err(AppError::RequestError(RequestError::Conflict(
+                        "今天的每日挑戰已經玩過了".to_string(),
+                    )));
+                }
+            }
+            let seed = daily_seed(today, language.as_str());
+            run.review_queue =
+                vocab_repo::daily_word_ids(state.get_pool(), language.as_str(), &seed, DAILY_TOTAL)
+                    .await?;
+            let total = run.review_queue.len() as i32;
+            let (current, question) = pop_review_question(state, &mut run)
+                .await?
+                .ok_or_else(|| {
+                    AppError::RequestError(RequestError::UnprocessableContent(
+                        "題庫沒有可出題的單字".to_string(),
+                    ))
+                })?;
+            run.current = current;
+            (Some(total), question)
+        }
         // 生存 / 限時 / 限時生存:都是隨機出題
         _ => {
-            let (current, question) = next_question(state, &run).await?;
+            let (current, question) = next_scored_question(state, &mut run).await?;
             run.seen_word_ids.push(current.word_id);
             run.current = current;
             (None, question)
         }
     };
+    stamp(&mut run.current, 0.0);
 
     let run_id = Uuid::new_v4();
     save_run(state, run_id, &run).await?;
@@ -139,6 +172,7 @@ pub async fn start_run(
         lives: run.lives,
         total,
         remaining_secs,
+        items: run.items,
         question,
     })
 }
@@ -206,31 +240,70 @@ pub(super) async fn finalize(
     })
 }
 
-/// 結算後的 AnswerResponse(答題已計入或棄置皆可用;feedback 欄由 caller 決定)
-pub(super) fn finished_response(
+/// 答後揭曉的正解資訊(從 CurrentQuestion 取出;主動結束 / 時間到為全空)
+#[derive(Default)]
+pub(super) struct Reveal {
+    pub correct_choice_index: Option<usize>,
+    pub correct_text: Option<String>,
+    pub reading: Option<String>,
+    pub meaning_zh: Option<String>,
+    pub word: Option<String>,
+}
+
+impl Reveal {
+    pub fn of(q: &CurrentQuestion) -> Self {
+        Self {
+            correct_choice_index: q.answer_index,
+            correct_text: q.answer_text.clone(),
+            reading: q.reading.clone(),
+            meaning_zh: q.meaning_zh.clone(),
+            word: q.word.clone(),
+        }
+    }
+}
+
+/// 本題得分拆項(gained 已含兩種加成)
+#[derive(Default, Clone, Copy)]
+pub(super) struct Gain {
+    pub gained: i64,
+    pub speed: i64,
+    pub revenge: i64,
+}
+
+/// 組 AnswerResponse:有 result = 本局結束,有 question = 續局
+pub(super) fn respond(
     run: &RunState,
-    result: RunResult,
     correct: bool,
-    correct_choice_index: Option<usize>,
-    correct_text: Option<String>,
-    reading: Option<String>,
-    gained_exp: i64,
+    reveal: Reveal,
+    gain: Gain,
+    question: Option<QuestionDto>,
+    result: Option<RunResult>,
 ) -> AnswerResponse {
     AnswerResponse {
         correct,
-        correct_choice_index,
-        correct_text,
-        reading,
-        gained_exp,
+        correct_choice_index: reveal.correct_choice_index,
+        correct_text: reveal.correct_text,
+        reading: reveal.reading,
+        meaning_zh: reveal.meaning_zh,
+        word: reveal.word,
+        gained_exp: gain.gained,
+        speed_bonus: gain.speed,
+        revenge_bonus: gain.revenge,
+        items: run.items,
         lives: run.lives,
         combo: run.combo,
         answered: run.answered,
         correct_count: run.correct,
         run_exp: run.exp,
-        finished: true,
-        question: None,
-        result: Some(result),
+        finished: result.is_some(),
+        question,
+        result,
     }
+}
+
+/// 標記題目「預計出現」的時間:伺服器現在 + 前端回饋停留秒數(速度加成以它起算)
+pub(super) fn stamp(q: &mut CurrentQuestion, delay_secs: f64) {
+    q.issued_at = Some(chrono::Utc::now() + chrono::Duration::milliseconds((delay_secs * 1000.0) as i64));
 }
 
 /// 限時到時或玩家主動結束:結算並回結果。
@@ -245,7 +318,7 @@ pub async fn finish(
 ) -> Result<AnswerResponse, AppError> {
     let run = load_run(state, run_id, caller).await?;
     let result = finalize(state, run_id, &run).await?;
-    Ok(finished_response(&run, result, false, None, None, None, 0))
+    Ok(respond(&run, false, Reveal::default(), Gain::default(), None, Some(result)))
 }
 
 /// 這局是否刷新個人紀錄（先比答對數、同分再比最高連對）。

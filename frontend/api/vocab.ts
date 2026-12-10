@@ -1,7 +1,7 @@
 "use server";
 
 import memberRequest from "@/libs/memberRequest";
-import type { VocabAnswer, VocabAnswerInput, VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakeSort, VocabMistakesPage, VocabRunMode, VocabStartRun } from "@/types";
+import type { VocabAnswer, VocabAnswerInput, VocabAssist, VocabAssistKind, VocabDaily, VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakeSort, VocabMistakesPage, VocabRunMode, VocabStartRun } from "@/types";
 
 export async function getVocabMe(language: VocabLanguage = 'en'): Promise<VocabMe> {
     return memberRequest<VocabMe>({
@@ -71,5 +71,22 @@ export async function answerVocabRun(runId: string, input: VocabAnswerInput): Pr
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
+    });
+}
+
+/** 用道具;只有生存 / 限時 / 限時生存可用 */
+export async function assistVocabRun(runId: string, kind: VocabAssistKind): Promise<VocabAssist> {
+    return memberRequest<VocabAssist>({
+        url: `${process.env.API_URL}/member/vocab/runs/${runId}/assist`,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind }),
+    });
+}
+
+// 訪客也能看今天的每日挑戰榜;登入時多回自己的名次與是否玩過
+export async function getVocabDaily(language: VocabLanguage = 'en'): Promise<VocabDaily> {
+    return memberRequest<VocabDaily>({
+        url: `${process.env.API_URL}/member/vocab/daily?language=${language}`,
     });
 }

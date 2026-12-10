@@ -11,12 +11,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function VocabJaPage() {
     const t = await getTranslations("Vocab");
-    const { isMember, me, mistakes, leaderboard } = await loadVocabPage("ja");
+    const { isMember, me, mistakes, leaderboard, daily } = await loadVocabPage("ja");
 
     return (
         <PageShell width="form" className="flex flex-col gap-6">
             <VocabClient isMember={isMember} initialMe={me} initialMistakes={mistakes}
-                initialLeaderboard={leaderboard} language="ja" />
+                initialLeaderboard={leaderboard} initialDaily={daily} language="ja" />
             {/* JMdict 為 CC BY-SA 授權,出處標註是硬需求 */}
             <p className="text-xs text-neutral-500 dark:text-neutral-400 text-center">
                 {t("jmdictAttribution")}

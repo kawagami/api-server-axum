@@ -20,9 +20,210 @@ pub fn normalize_reading(input: &str) -> String {
     })
 }
 
+/// 題面是否含漢字(含「々」)。純假名詞沒有「漢字→讀音」可考。
+pub fn has_kanji(word: &str) -> bool {
+    word.chars()
+        .any(|c| ('\u{4E00}'..='\u{9FFF}').contains(&c) || c == '々')
+}
+
+// ---------- 讀音四選一的假讀音 ----------
+
+/// 濁音 / 半濁音互換組(ぢ・づ太少見,不造)
+const VOICING: &[&str] = &[
+    "かが", "きぎ", "くぐ", "けげ", "こご", "さざ", "しじ", "すず", "せぜ", "そぞ", "ただ", "てで",
+    "とど", "はばぱ", "ひびぴ", "ふぶぷ", "へべぺ", "ほぼぽ",
+];
+/// 後面可接「う」拉長的字:お段 + 拗音 ょ・ゅ
+const O_ROW: &str = "おこごそぞとどのほぼぽもよろょゅ";
+/// う段(「くう」「ふう」這類拿掉 う 也像真的)
+const U_ROW: &str = "うくぐすずつぬふぶぷむゆる";
+/// 後面可接「い」拉長的字:え段(音讀「せい」「けい」)
+const E_ROW: &str = "えけげせぜてでねへべぺめれ";
+/// 前面可插促音「っ」的字:か・さ・た・ぱ行
+const SOKUON_NEXT: &str = "かきくけこさしすせそたちつてとぱぴぷぺぽ";
+
+fn voicing_alts(c: char) -> impl Iterator<Item = char> {
+    VOICING
+        .iter()
+        .find(|g| g.contains(c))
+        .into_iter()
+        .flat_map(move |g| g.chars().filter(move |&x| x != c))
+}
+
+fn is_hiragana(c: char) -> bool {
+    ('ぁ'..='ゖ').contains(&c)
+}
+
+/// 片假名折成平假名(題面的送り仮名偶有片假名),其他字原樣
+fn fold_kana(c: char) -> char {
+    if ('ァ'..='ヶ').contains(&c) {
+        char::from_u32(c as u32 - 0x60).unwrap_or(c)
+    } else {
+        c
+    }
+}
+
+/// 「漢字→讀音」四選一用的假讀音:把正解讀音做一處學習者最常搞混的變形
+/// ——濁音／半濁音、長音（う・い）、促音（っ）、拗音（ゅ↔ょ）。
+///
+/// 只動「漢字那一段」的讀音:題面看得到的前後綴假名(お菓子的「お」、始まる的「まる」)
+/// 保持原樣,否則對一下送り仮名就能刪去。題面中段可見的假名(引き出し的「き」)也不動。
+/// 回傳去重、不含正解本身;是否撞到該字的其他合法讀音由呼叫端再濾。
+pub fn reading_variants(word: &str, reading: &str) -> Vec<String> {
+    let r: Vec<char> = reading.chars().collect();
+    let w: Vec<char> = word.chars().map(fold_kana).collect();
+    let visible = |a: &char, b: &char| is_hiragana(*a) && a == b;
+    let pre = w.iter().zip(&r).take_while(|(a, b)| visible(a, b)).count();
+    let suf = w
+        .iter()
+        .rev()
+        .zip(r.iter().rev())
+        .take_while(|(a, b)| visible(a, b))
+        .count();
+    if pre + suf >= r.len() || pre + suf >= w.len() {
+        return vec![];
+    }
+    let (start, end) = (pre, r.len() - suf);
+    let mid_kana: Vec<char> = w[pre..w.len() - suf]
+        .iter()
+        .copied()
+        .filter(|&c| is_hiragana(c))
+        .collect();
+
+    let mut out: Vec<Vec<char>> = Vec::new();
+    let mut push = |v: Vec<char>| {
+        if v != r && !out.contains(&v) {
+            out.push(v);
+        }
+    };
+    for i in start..end {
+        let c = r[i];
+        if mid_kana.contains(&c) {
+            continue;
+        }
+        let prev = i.checked_sub(1).map(|p| r[p]);
+        let next = r.get(i + 1).copied();
+        for alt in voicing_alts(c) {
+            let mut v = r.clone();
+            v[i] = alt;
+            push(v);
+        }
+        if c == 'ゅ' || c == 'ょ' {
+            let mut v = r.clone();
+            v[i] = if c == 'ゅ' { 'ょ' } else { 'ゅ' };
+            push(v);
+        }
+        // 拿掉促音 / 長音。單一漢字詞不拿長音:一字多讀很常見,
+        // 「背」存せい但せ也對,拿掉剛好變成另一個合法讀音
+        let drops_long = i > start
+            && w.len() > 1
+            && prev.is_some_and(|p| {
+                (c == 'う' && (O_ROW.contains(p) || U_ROW.contains(p)))
+                    || (c == 'い' && E_ROW.contains(p))
+            });
+        if c == 'っ' || drops_long {
+            let mut v = r.clone();
+            v.remove(i);
+            push(v);
+        }
+        // 插入促音:不在開頭、前一字不是っ/ん/長音的う(「こうっちょう」日文不存在)
+        if i > 0 && SOKUON_NEXT.contains(c) && prev.is_some_and(|p| !"っんうー".contains(p)) {
+            let mut v = r.clone();
+            v.insert(i, 'っ');
+            push(v);
+        }
+        // 插入長音
+        if O_ROW.contains(c) && next != Some('う') {
+            let mut v = r.clone();
+            v.insert(i + 1, 'う');
+            push(v);
+        }
+        if E_ROW.contains(c) && next != Some('い') {
+            let mut v = r.clone();
+            v.insert(i + 1, 'い');
+            push(v);
+        }
+    }
+    out.into_iter().map(|v| v.into_iter().collect()).collect()
+}
+
+/// 題面看得到的前後綴假名(DB 補假讀音時用:補進來的真讀音也得對得上送り仮名)
+pub fn visible_affixes(word: &str, reading: &str) -> (String, String) {
+    let r: Vec<char> = reading.chars().collect();
+    let w: Vec<char> = word.chars().map(fold_kana).collect();
+    let visible = |a: &char, b: &char| is_hiragana(*a) && a == b;
+    let pre = w.iter().zip(&r).take_while(|(a, b)| visible(a, b)).count();
+    let suf = w
+        .iter()
+        .rev()
+        .zip(r.iter().rev())
+        .take_while(|(a, b)| visible(a, b))
+        .count();
+    if pre + suf >= r.len() {
+        return (String::new(), String::new());
+    }
+    (
+        r[..pre].iter().collect(),
+        r[r.len() - suf..].iter().collect(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn has_kanji_detects_ideographs() {
+        assert!(has_kanji("食堂"));
+        assert!(has_kanji("お菓子"));
+        assert!(has_kanji("時々"));
+        assert!(!has_kanji("どれ"));
+        assert!(!has_kanji("コーヒー"));
+    }
+
+    #[test]
+    fn variants_cover_common_confusions() {
+        let v = reading_variants("切符", "きっぷ");
+        assert!(v.contains(&"きぷ".to_string()), "拿掉促音:{v:?}");
+        assert!(v.contains(&"ぎっぷ".to_string()), "濁音:{v:?}");
+        assert!(v.contains(&"きっぶ".to_string()), "半濁音↔濁音:{v:?}");
+        assert!(!v.contains(&"きっぷ".to_string()), "不含正解");
+
+        let v = reading_variants("食堂", "しょくどう");
+        assert!(v.contains(&"しょくど".to_string()), "拿掉長音:{v:?}");
+        assert!(v.contains(&"しゅくどう".to_string()), "拗音:{v:?}");
+        assert!(v.contains(&"しょうくどう".to_string()), "插入長音:{v:?}");
+
+        // 單一漢字詞不拿掉長音(背:せい/せ 都對)
+        assert!(!reading_variants("背", "せい").contains(&"せ".to_string()));
+
+        // 長音後不插促音
+        assert!(!reading_variants("校長", "こうちょう").contains(&"こうっちょう".to_string()));
+    }
+
+    #[test]
+    fn variants_keep_visible_okurigana() {
+        // 始まる:「まる」看得到,變形只能動「はじ」
+        for v in reading_variants("始まる", "はじまる") {
+            assert!(v.ends_with("まる"), "{v}");
+        }
+        // お菓子:「お」看得到
+        for v in reading_variants("お菓子", "おかし") {
+            assert!(v.starts_with('お'), "{v}");
+        }
+    }
+
+    #[test]
+    fn variants_of_kana_only_word_are_empty() {
+        assert!(reading_variants("どれ", "どれ").is_empty());
+    }
+
+    #[test]
+    fn visible_affixes_split_okurigana() {
+        assert_eq!(visible_affixes("始まる", "はじまる"), ("".into(), "まる".into()));
+        assert_eq!(visible_affixes("お菓子", "おかし"), ("お".into(), "".into()));
+        assert_eq!(visible_affixes("食堂", "しょくどう"), ("".into(), "".into()));
+    }
 
     #[test]
     fn romaji_converts_to_hiragana() {

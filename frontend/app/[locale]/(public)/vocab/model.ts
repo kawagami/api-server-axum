@@ -8,6 +8,9 @@ export interface Feedback {
     correctChoiceIndex: number | null;
     correctText: string | null;
     reading: string | null; // 日文局答後回饋的讀音
+    meaning: string | null; // 答後回饋的中文意思
+    speedBonus: number;     // 其中的速度加成
+    revengeBonus: number;   // 其中的錯字回頭加成
     gainedExp: number;
     answer: string | null;  // 拼字題使用者送出的字,答錯時拿來跟正解逐字比對
 }
@@ -25,6 +28,15 @@ export interface MistakeQuery {
     unmastered: boolean;
 }
 
+/** 本局答錯的字(結算卡回顧用,純前端收集) */
+export interface MissedWord {
+    word: string;
+    reading: string | null;
+    meaning: string | null;
+    /** 回頭再考時答對了 */
+    redeemed: boolean;
+}
+
 export const DEFAULT_MISTAKE_QUERY: MistakeQuery = { q: "", sort: "wrong", unmastered: false };
 
 export function hasLives(mode: VocabRunMode) {
@@ -33,6 +45,10 @@ export function hasLives(mode: VocabRunMode) {
 /** 連對里程碑:5、10、20,之後每 10 題 */
 export function isComboMilestone(combo: number) {
     return combo === 5 || combo === 10 || (combo >= 20 && combo % 10 === 0);
+}
+/** 有道具、錯字回頭再考的模式(隨機出題的三種;與後端 RunMode::has_extras 一致) */
+export function hasExtras(mode: VocabRunMode) {
+    return mode === "survival" || mode === "timed" || mode === "timed_survival";
 }
 export function hasTimer(mode: VocabRunMode) {
     return mode === "timed" || mode === "timed_survival";
@@ -61,4 +77,29 @@ export function diffMarks(answer: string, correct: string): { answer: boolean[];
         else j++;
     }
     return { answer: am, correct: cm };
+}
+
+/** 記一個答錯的字(同一個字只記一次) */
+export function addMissed(list: MissedWord[], entry: Omit<MissedWord, "redeemed">): MissedWord[] {
+    if (!entry.word || list.some(m => m.word === entry.word)) return list;
+    return [...list, { ...entry, redeemed: false }];
+}
+
+/** 回頭再考答對:把那個字標成已扳回 */
+export function markRedeemed(list: MissedWord[], word: string | null | undefined): MissedWord[] {
+    if (!word) return list;
+    return list.map(m => (m.word === word ? { ...m, redeemed: true } : m));
+}
+
+/** 每日挑戰成績格:一題一格,每 10 格換行(Wordle 式,貼到聊天室也排得整齊) */
+export function dailyGrid(grid: string): string {
+    const cells = Array.from(grid, c => (c === "1" ? "🟩" : "🟥"));
+    const rows: string[] = [];
+    for (let i = 0; i < cells.length; i += 10) rows.push(cells.slice(i, i + 10).join(""));
+    return rows.join("\n");
+}
+
+/** 分享文字:標題行(已翻譯)+ 成績格 + 連結 */
+export function dailyShareText(header: string, grid: string, url: string): string {
+    return `${header}\n${dailyGrid(grid)}\n${url}`;
 }

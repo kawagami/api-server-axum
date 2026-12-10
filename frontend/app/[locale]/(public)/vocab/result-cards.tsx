@@ -26,12 +26,15 @@ function Confetti() {
     );
 }
 
-export function ScoredResultCard({ timeUp, result, busy, isMember, loginHref, onAgain, onMenu, t }: {
+export function ScoredResultCard({ timeUp, daily = false, result, busy, isMember, loginHref, onAgain, onMenu, t }: {
     /** 這局是倒數歸零結束的（命用完、主動結束都不是，標題不該寫「時間到」） */
-    timeUp: boolean; result: VocabRunResult; busy: boolean; isMember: boolean; loginHref: string;
-    onAgain: () => void; onMenu: () => void; t: T;
+    timeUp: boolean;
+    /** 每日挑戰:標題換掉、不給「再挑戰一次」(一天一局) */
+    daily?: boolean;
+    result: VocabRunResult; busy: boolean; isMember: boolean; loginHref: string;
+    onAgain?: () => void; onMenu: () => void; t: T;
 }) {
-    const overKey = timeUp ? "timeUpOver" : "runOver";
+    const overKey = daily ? "dailyOver" : timeUp ? "timeUpOver" : "runOver";
     const celebrate = isMember && (result.leveled_up || result.new_best);
 
     // 升級／新紀錄的音效在結算卡出現時播(稍微延後,不跟「時間到」的音效疊在一起)
@@ -101,14 +104,16 @@ export function ReviewResultCard({ result, busy, onAgain, onMenu, t }: {
 }
 
 function ResultActions({ busy, onAgain, onMenu, againLabel, t }: {
-    busy: boolean; onAgain: () => void; onMenu: () => void; againLabel: string; t: T;
+    busy: boolean; onAgain?: () => void; onMenu: () => void; againLabel: string; t: T;
 }) {
     return (
         <div className="mt-2 flex items-center gap-3">
-            <button onClick={onAgain} disabled={busy}
-                className="px-6 py-2 rounded-lg bg-primary-700 hover:bg-primary-800 text-white font-semibold transition-colors disabled:opacity-50 flex items-center gap-2">
-                {busy ? <Loader2 size={18} className="animate-spin" /> : againLabel}
-            </button>
+            {onAgain && (
+                <button onClick={onAgain} disabled={busy}
+                    className="px-6 py-2 rounded-lg bg-primary-700 hover:bg-primary-800 text-white font-semibold transition-colors disabled:opacity-50 flex items-center gap-2">
+                    {busy ? <Loader2 size={18} className="animate-spin" /> : againLabel}
+                </button>
+            )}
             <button onClick={onMenu} disabled={busy}
                 className="px-4 py-2 rounded-lg border border-neutral-200 dark:border-neutral-600 text-sm hover:border-primary-400 transition-colors disabled:opacity-50">
                 {t("backToMenu")}

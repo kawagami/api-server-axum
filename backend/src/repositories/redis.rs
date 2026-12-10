@@ -263,6 +263,25 @@ pub async fn cache_set(
     Ok(())
 }
 
+/// 只在 key 不存在時寫入（SET NX EX，原子操作）；寫入成功回 true，已存在回 false。
+pub async fn cache_set_nx(
+    pool: &RedisPool<RedisConnectionManager>,
+    key: &str,
+    value: &str,
+    ttl_secs: u64,
+) -> Result<bool, crate::errors::AppError> {
+    let mut conn = get_redis_conn(pool).await?;
+    let res: Option<String> = redis::cmd("SET")
+        .arg(key)
+        .arg(value)
+        .arg("NX")
+        .arg("EX")
+        .arg(ttl_secs)
+        .query_async(&mut *conn)
+        .await?;
+    Ok(res.is_some())
+}
+
 #[cfg(test)]
 mod tests {
     //! 針對真實 Redis 的整合測試。
@@ -333,6 +352,16 @@ mod tests {
             .await
             .unwrap();
         assert!((1..=42).contains(&ttl), "TTL 應在 1..=42，實際 {ttl}");
+        cache_del(&p, &k).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn cache_set_nx_only_first_wins() {
+        let Some(p) = pool().await else { return };
+        let k = uniq("setnx");
+        assert!(cache_set_nx(&p, &k, "a", 60).await.unwrap(), "第一次應寫入");
+        assert!(!cache_set_nx(&p, &k, "b", 60).await.unwrap(), "已存在不可覆寫");
+        assert_eq!(cache_get(&p, &k).await.unwrap(), Some("a".into()));
         cache_del(&p, &k).await.unwrap();
     }
 

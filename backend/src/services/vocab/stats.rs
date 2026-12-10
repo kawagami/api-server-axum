@@ -5,13 +5,17 @@ use crate::{
     structs::{
         pagination::PageQuery,
         vocab::{
-            Language, LeaderboardPeriod, LeaderboardResponse, MistakeListQuery, MistakesResponse,
-            VocabMe, MISTAKES_DEFAULT_PER_PAGE,
+            DailyResponse, Language, LeaderboardPeriod, LeaderboardResponse, MistakeListQuery,
+            MistakesResponse, VocabMe, MISTAKES_DEFAULT_PER_PAGE,
         },
     },
 };
 use chrono::Utc;
-use super::engine::{exp_for_level, level_for_exp, period_start, streak_from_days};
+use super::engine::{
+    day_start, exp_for_level, level_for_exp, period_start, streak_from_days, DAILY_TOTAL,
+};
+use super::run::daily_lock_key;
+use crate::repositories::redis;
 
 pub async fn mistakes(
     state: &AppState,
@@ -48,6 +52,40 @@ pub async fn leaderboard(
         None => None,
     };
     Ok(LeaderboardResponse { top, me })
+}
+
+/// 每日挑戰榜名額
+const DAILY_BOARD_SIZE: i64 = 10;
+
+/// 今天的每日挑戰:榜單 + (登入時)自己的名次與是否已開過局
+pub async fn daily(
+    state: &AppState,
+    member_id: Option<i64>,
+    language: Language,
+) -> Result<DailyResponse, AppError> {
+    let now = Utc::now();
+    let from = day_start(now);
+    let date = crate::utils::date::taipei_today();
+    let lang = language.as_str();
+    let top = vocab_repo::daily_top(state.get_pool(), lang, from, DAILY_BOARD_SIZE).await?;
+    let (me, played) = match member_id {
+        Some(mid) => {
+            let me = vocab_repo::daily_me(state.get_pool(), lang, from, mid).await?;
+            let locked = redis::cache_get(state.get_redis_pool(), &daily_lock_key(language, date, mid))
+                .await?
+                .is_some();
+            let played = locked || me.is_some();
+            (me, played)
+        }
+        None => (None, false),
+    };
+    Ok(DailyResponse {
+        date,
+        total: DAILY_TOTAL,
+        top,
+        me,
+        played,
+    })
 }
 
 /// 連續天數往回看幾天就好 —— 再長的紀錄對「連續」沒有意義,查詢也不該無界

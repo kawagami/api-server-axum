@@ -1,8 +1,10 @@
 // 單字闖關(/member/vocab;英文 en / 日文 ja 共用一套對局 API)
 
-export type VocabQuestionKind = 'choice' | 'spelling';
+// reading:日文限定,看漢字選讀音;reverse:英文限定,看中文意思選英文字(兩者都四選一,用 choice_index 作答)
+export type VocabQuestionKind = 'choice' | 'spelling' | 'reading' | 'reverse';
 
-export type VocabRunMode = 'survival' | 'timed' | 'timed_survival' | 'review';
+// daily:每日挑戰(全站當天同一組 20 題,會員一天一次)
+export type VocabRunMode = 'survival' | 'timed' | 'timed_survival' | 'review' | 'daily';
 
 export type VocabLanguage = 'en' | 'ja';
 
@@ -10,7 +12,7 @@ export interface VocabQuestion {
     number: number; // 第幾題,1 起算
     kind: VocabQuestionKind;
     difficulty: number;
-    // choice:英文單字選中文釋義
+    // choice:單字選中文釋義;reading:漢字選讀音(options 是假名);reverse:meaning_zh 選英文字
     word?: string;
     part_of_speech?: string;
     options?: string[];
@@ -20,6 +22,7 @@ export interface VocabQuestion {
     sentence_masked?: string;
     hint_first_letter?: string;
     hint_length?: number;
+    revenge?: boolean; // 本局答錯過、回頭再考的字(答對有加成)
 }
 
 export interface VocabStartRun {
@@ -29,6 +32,7 @@ export interface VocabStartRun {
     lives: number;
     total?: number; // 複習模式的本局題數
     remaining_secs?: number; // 限時模式的剩餘秒數
+    items: number; // 持有道具數(只有生存 / 限時 / 限時生存有)
     question: VocabQuestion;
 }
 
@@ -71,7 +75,12 @@ export interface VocabAnswer {
     correct_choice_index?: number;
     correct_text?: string;
     reading?: string; // 該題讀音(日文局答後回饋)
-    gained_exp: number;
+    meaning_zh?: string; // 答後回饋的中文意思
+    word?: string; // 答後回饋的單字表記(本局錯字回顧以它為鍵)
+    gained_exp: number; // 已含 speed_bonus / revenge_bonus
+    speed_bonus: number;
+    revenge_bonus: number;
+    items: number;
     lives: number;
     combo: number;
     answered: number;
@@ -148,4 +157,31 @@ export interface UpdateVocabWordInput {
     example_sentence: string;
     difficulty: number;
     enabled: boolean;
+}
+
+/** 道具:刪去兩個錯誤選項 / 跳過這題 */
+export type VocabAssistKind = 'fifty' | 'skip';
+
+export interface VocabAssist {
+    items: number;
+    removed?: number[]; // fifty:被刪去的選項 index
+    question?: VocabQuestion; // skip:換上的新題
+}
+
+export interface VocabDailyRow {
+    rank: number;
+    name: string;
+    avatar_url: string | null;
+    correct_count: number;
+    max_combo: number;
+    duration_secs: number;
+}
+
+/** GET /member/vocab/daily:今天的每日挑戰榜 */
+export interface VocabDaily {
+    date: string; // 台北日期 YYYY-MM-DD
+    total: number;
+    top: VocabDailyRow[];
+    me?: Omit<VocabDailyRow, 'name' | 'avatar_url'>;
+    played: boolean; // 會員今天已開過局(訪客恆 false,由 localStorage 判斷)
 }

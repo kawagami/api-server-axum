@@ -75,27 +75,107 @@ pub async fn difficulty_bounds(
     Ok(min.zip(max))
 }
 
-/// 抽 3 個干擾選項:鄰近難度、排除正解字、排除同釋義
+/// 抽 3 個干擾選項:鄰近難度、排除正解字、排除同釋義,**同詞性優先**
+/// (詞性不同的選項一眼就能刪:問動詞時混進「…的」形容詞、名詞)
 pub async fn distractor_meanings(
     pool: &Pool<Postgres>,
     word_id: i64,
     language: &str,
     difficulty: i16,
     meaning_zh: &str,
+    part_of_speech: &str,
 ) -> Result<Vec<String>, AppError> {
     // language 必濾:跨語言會撞同義釋義(en "eat" 的「吃」對上 ja 食べる)
     let rows: Vec<(String,)> = sqlx::query_as(
         "SELECT meaning_zh FROM words
          WHERE enabled AND language = $5 AND id <> $1 AND meaning_zh <> $2
            AND difficulty BETWEEN $3 AND $4
-         ORDER BY random() LIMIT 3",
+         ORDER BY (part_of_speech = $6) DESC, random() LIMIT 3",
     )
     .bind(word_id)
     .bind(meaning_zh)
     .bind((difficulty - 1).max(1))
     .bind((difficulty + 1).min(5))
     .bind(language)
+    .bind(part_of_speech)
     .fetch_all(pool)
     .await?;
     Ok(rows.into_iter().map(|(m,)| m).collect())
+}
+
+/// 反向選擇題(看意思選字)的干擾字候選:拼法相近——長度 ±2、開頭 2 字或結尾 3 字相同、
+/// 難度 ±2(太冷僻的字當干擾項反而好刪)。排序與意思重疊的過濾在 service 端做(編輯距離)
+pub async fn reverse_candidates(
+    pool: &Pool<Postgres>,
+    language: &str,
+    word: &Word,
+) -> Result<Vec<Word>, AppError> {
+    let rows = sqlx::query_as(&format!(
+        "SELECT {WORD_COLS} FROM words
+         WHERE enabled AND language = $1 AND id <> $2 AND lower(word) <> lower($3)
+           AND char_length(word) BETWEEN char_length($3) - 2 AND char_length($3) + 2
+           AND (left(lower(word), 2) = left(lower($3), 2) OR right(lower(word), 3) = right(lower($3), 3))
+           AND difficulty BETWEEN $4 - 2 AND $4 + 2
+         LIMIT 300"
+    ))
+    .bind(language)
+    .bind(word.id)
+    .bind(&word.word)
+    .bind(word.difficulty)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
+/// 反向選擇題補位用:拼法相近的不夠時,隨機抽同詞性、鄰近難度的字
+pub async fn reverse_fillers(
+    pool: &Pool<Postgres>,
+    language: &str,
+    word: &Word,
+) -> Result<Vec<Word>, AppError> {
+    let rows = sqlx::query_as(&format!(
+        "SELECT {WORD_COLS} FROM words
+         WHERE enabled AND language = $1 AND id <> $2 AND lower(word) <> lower($3)
+           AND difficulty BETWEEN $4 - 1 AND $4 + 1
+         ORDER BY (part_of_speech = $5) DESC, random() LIMIT 20"
+    ))
+    .bind(language)
+    .bind(word.id)
+    .bind(&word.word)
+    .bind(word.difficulty)
+    .bind(&word.part_of_speech)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
+/// 讀音題的真讀音干擾項(日文限定):拍數 ±1、純平假名(片假名外來語一眼就刪)、
+/// 對得上題面看得到的前後綴假名、**同首字優先**;排除 `exclude`(正解的全部合法讀音 + 已選的假讀音)
+pub async fn similar_readings(
+    pool: &Pool<Postgres>,
+    word_id: i64,
+    prefix: &str,
+    suffix: &str,
+    exclude: &[String],
+    limit: i64,
+    reading: &str,
+) -> Result<Vec<String>, AppError> {
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT reading FROM (
+             SELECT DISTINCT reading FROM words
+             WHERE enabled AND language = 'ja' AND id <> $1 AND reading ~ '^[ぁ-ゖ]+$'
+               AND char_length(reading) BETWEEN char_length($6) - 1 AND char_length($6) + 1
+               AND starts_with(reading, $2) AND right(reading, char_length($3)) = $3
+               AND NOT (reading = ANY($4))
+         ) t ORDER BY (left(reading, 1) = left($6, 1)) DESC, random() LIMIT $5",
+    )
+    .bind(word_id)
+    .bind(prefix)
+    .bind(suffix)
+    .bind(exclude)
+    .bind(limit)
+    .bind(reading)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(|(r,)| r).collect())
 }

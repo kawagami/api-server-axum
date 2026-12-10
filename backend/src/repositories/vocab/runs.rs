@@ -1,6 +1,6 @@
 use crate::{
     errors::AppError,
-    structs::vocab::{BestRun, LeaderboardMe, LeaderboardRow, RunState},
+    structs::vocab::{BestRun, DailyMe, DailyRow, LeaderboardMe, LeaderboardRow, RunState},
 };
 use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, Pool, Postgres};
@@ -150,6 +150,80 @@ pub async fn leaderboard_me(
         "SELECT rank, exp FROM (
             SELECT member_id, RANK() OVER (ORDER BY exp DESC) AS rank, exp
             FROM ({LEADERBOARD_AGG}) a
+         ) r WHERE member_id = $3"
+    ))
+    .bind(language)
+    .bind(from)
+    .bind(member_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row)
+}
+
+/// 每日挑戰當天的字:依種子 md5 排序取前 n 個(全站同一組),再依難度由易到難排
+pub async fn daily_word_ids(
+    pool: &Pool<Postgres>,
+    language: &str,
+    seed: &str,
+    n: i32,
+) -> Result<Vec<i64>, AppError> {
+    let rows: Vec<(i64,)> = sqlx::query_as(
+        "SELECT id FROM (
+             SELECT id, difficulty FROM words
+             WHERE enabled AND language = $1
+             ORDER BY md5(id::text || $2) LIMIT $3
+         ) t ORDER BY difficulty, id",
+    )
+    .bind(language)
+    .bind(seed)
+    .bind(i64::from(n))
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(|(id,)| id).collect())
+}
+
+/// 每個會員當天的「第一局」每日挑戰(正常一天只有一局;Redis 鎖遺失時以第一局為準)。
+/// 以開局時間歸日:23:59 開、00:01 打完的局算前一天(題目也是前一天的那組)
+const DAILY_FIRST: &str = "SELECT DISTINCT ON (member_id) member_id, correct_count, max_combo,
+            EXTRACT(EPOCH FROM ended_at - started_at)::BIGINT AS duration_secs
+     FROM vocab_runs
+     WHERE language = $1 AND mode = 'daily' AND started_at >= $2
+     ORDER BY member_id, ended_at";
+
+/// 每日挑戰榜 top N:答對多者在前,同分用時短者在前
+pub async fn daily_top(
+    pool: &Pool<Postgres>,
+    language: &str,
+    from: DateTime<Utc>,
+    limit: i64,
+) -> Result<Vec<DailyRow>, AppError> {
+    let rows = sqlx::query_as(&format!(
+        "SELECT RANK() OVER (ORDER BY d.correct_count DESC, d.duration_secs) AS rank,
+                m.name, m.avatar_url, d.correct_count, d.max_combo, d.duration_secs
+         FROM ({DAILY_FIRST}) d
+         JOIN members m ON m.id = d.member_id
+         ORDER BY d.correct_count DESC, d.duration_secs LIMIT $3"
+    ))
+    .bind(language)
+    .bind(from)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
+/// 自己今天的每日挑戰名次;今天沒打完回 None
+pub async fn daily_me(
+    pool: &Pool<Postgres>,
+    language: &str,
+    from: DateTime<Utc>,
+    member_id: i64,
+) -> Result<Option<DailyMe>, AppError> {
+    let row = sqlx::query_as(&format!(
+        "SELECT rank, correct_count, max_combo, duration_secs FROM (
+            SELECT member_id, correct_count, max_combo, duration_secs,
+                   RANK() OVER (ORDER BY correct_count DESC, duration_secs) AS rank
+            FROM ({DAILY_FIRST}) d
          ) r WHERE member_id = $3"
     ))
     .bind(language)

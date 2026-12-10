@@ -1,25 +1,27 @@
 "use client";
 
-import { answerVocabRun, finishVocabRun, getVocabLeaderboard, getVocabMe, getVocabMistakes, startVocabRun } from "@/api/vocab";
-import type { VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakesPage, VocabQuestion, VocabRunMode, VocabRunResult } from "@/types";
+import { answerVocabRun, assistVocabRun, finishVocabRun, getVocabLeaderboard, getVocabMe, getVocabMistakes, startVocabRun } from "@/api/vocab";
+import type { VocabAssistKind, VocabDaily, VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakesPage, VocabQuestion, VocabRunMode, VocabRunResult } from "@/types";
 import { Link } from "@/i18n/navigation";
 import { BookOpenCheck, Clock } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { vocabSound } from "./sound";
 import { canSpeak, speak } from "./speak";
-import { addGuestRun, loadGuestStats, loadPrefs, savePrefs, type GuestStats } from "./prefs";
-import { DURATIONS, FEEDBACK_MS, MISTAKE_PAGE_SIZE, SEARCH_DEBOUNCE_MS } from "./config";
+import { addGuestRun, loadDailyRecord, loadGuestStats, loadPrefs, saveDailyRecord, savePrefs, type DailyRecord, type GuestStats } from "./prefs";
+import { DailyCard, DailyResultCard, ItemBar, MissedWordsCard, RevengeBadge, SpeedBar } from "./extras";
+import { DURATIONS, FEEDBACK_MS_CORRECT, FEEDBACK_MS_WRONG, MISTAKE_PAGE_SIZE, SEARCH_DEBOUNCE_MS } from "./config";
 import { LeaderboardCard } from "./leaderboard-card";
 import { MistakeBook } from "./mistake-book";
-import { DEFAULT_MISTAKE_QUERY, type Feedback, type MistakeQuery, type Pending, type Phase, hasTimer, isComboMilestone } from "./model";
+import { DEFAULT_MISTAKE_QUERY, type Feedback, type MissedWord, type MistakeQuery, type Pending, type Phase, addMissed, dailyShareText, hasExtras, hasTimer, isComboMilestone, markRedeemed } from "./model";
 import { ChoiceCard, PlayHeader, ReviewHeader, SpellingCard } from "./play-cards";
 import { ReviewResultCard, ScoredResultCard } from "./result-cards";
-import { AutoSpeakButton, ErrorNote, GuestBanner, GuestStatsCard, LevelCard, ModeButton, MuteButton, QuitButton, VocabHeading } from "./ui";
+import { AutoSpeakButton, ErrorNote, GuestBanner, GuestStatsCard, LevelCard, ModeButton, MuteButton, QuitButton, VocabHeading, fmtTime } from "./ui";
 
-export default function VocabClient({ initialMe, initialMistakes, initialLeaderboard, isMember, language = "en" }: {
+export default function VocabClient({ initialMe, initialMistakes, initialLeaderboard, initialDaily, isMember, language = "en" }: {
     initialMe: VocabMe | null; initialMistakes: VocabMistakesPage | null;
-    initialLeaderboard: VocabLeaderboard | null; isMember: boolean; language?: VocabLanguage;
+    initialLeaderboard: VocabLeaderboard | null; initialDaily: VocabDaily | null;
+    isMember: boolean; language?: VocabLanguage;
 }) {
     const t = useTranslations("Vocab");
     const locale = useLocale();
@@ -50,7 +52,21 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     const [mistakeLoading, setMistakeLoading] = useState(false);
     const [mistakeError, setMistakeError] = useState(false);
 
+    // 每日挑戰:今日榜(伺服器)+ 本機成績(逐題對錯格只存在這裡)
+    const [daily, setDaily] = useState<VocabDaily | null>(initialDaily);
+    const [dailyRecord, setDailyRecord] = useState<DailyRecord | null>(null);
+    // 道具 / 本局錯字
+    const [items, setItems] = useState(0);
+    const [removed, setRemoved] = useState<number[]>([]);
+    const [missed, setMissed] = useState<MissedWord[]>([]);
+    // 換題序號:跳過道具換上的題目題號不變,動畫與計時條要靠它重播
+    const [qSeq, setQSeq] = useState(0);
+    const gridRef = useRef("");
+    const runStartRef = useRef(0);
+
     const [lives, setLives] = useState(3);
+    // 本題連對回了一條命(回饋期間顯示 +1 命、愛心播填滿動畫,換題清掉)
+    const [lifeGained, setLifeGained] = useState(false);
     const [combo, setCombo] = useState(0);
     const [runExp, setRunExp] = useState(0);
     const [total, setTotal] = useState(0);
@@ -89,6 +105,10 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         setAutoSpeak(prefs.autoSpeak);
         if (!isMember) setGuest(loadGuestStats(language));
     }, [isMember, language]);
+    const dailyDate = daily?.date;
+    useEffect(() => {
+        if (dailyDate) setDailyRecord(loadDailyRecord(language, dailyDate));
+    }, [language, dailyDate]);
     /* eslint-enable react-hooks/set-state-in-effect */
 
     function toggleMute() {
@@ -183,6 +203,23 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     function settle(runResult: VocabRunResult) {
         setResult(runResult);
         setPhase("finished");
+        if (mode === "daily" && daily) {
+            const rec: DailyRecord = {
+                date: daily.date,
+                correct: runResult.correct_count,
+                total: gridRef.current.length,
+                maxCombo: runResult.max_combo,
+                secs: Math.round((Date.now() - runStartRef.current) / 1000),
+                grid: gridRef.current,
+            };
+            saveDailyRecord(language, rec);
+            setDailyRecord(rec);
+            // 刷新今日榜(拿自己的名次);讀取走 Route Handler,不和答題的 Server Action 排隊
+            fetch(`/api/vocab/daily?language=${language}`, { cache: "no-store" })
+                .then(r => (r.ok ? r.json() as Promise<VocabDaily> : Promise.reject(new Error(String(r.status)))))
+                .then(setDaily)
+                .catch(() => { });
+        }
         if (isMember) {
             refreshAfterRun();
         } else if (mode !== "review") {
@@ -203,6 +240,8 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             timerRef.current = null;
         }
         setFeedback(null);
+        setLifeGained(false);
+        setRemoved([]);
         setSpellInput("");
         if (next.finished && next.result) {
             // 本題結束對局:一定顯示結算(endedRef 已設,不可用來擋這裡)
@@ -210,10 +249,11 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         } else if (!endedRef.current && next.question) {
             // 未結束才換下一題;若期間被倒數結束則不動,交給 timeUp 的結算
             setQuestion(next.question);
+            setQSeq(n => n + 1);
         }
         // settle 依賴一票 state setter 與 mode,拆出來只會讓 deps 更長
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isMember, language, mode, mistakeQuery, boardPeriod]);
+    }, [isMember, language, mode, mistakeQuery, boardPeriod, daily]);
 
     async function timeUp() {
         if (endedRef.current) return;
@@ -269,13 +309,17 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         }
     }, [phase, question, feedback]);
 
-    // 自動發音:選擇題出題時唸題目;拼字題要等作答後才唸正解(先唸等於報答案)。靜音時不唸
+    // 自動發音:選擇題出題時唸題目;拼字題、讀音題、反向題要等作答後才唸(先唸等於報答案)。靜音時不唸
     const speakNow = canTts && autoSpeak && !muted && phase === "playing";
     useEffect(() => {
         if (speakNow && question?.kind === "choice" && !feedback) say(question.word);
     }, [speakNow, question, feedback, say]);
     useEffect(() => {
         if (speakNow && question?.kind === "spelling" && feedback?.correctText) say(feedback.correctText);
+        if (speakNow && question?.kind === "reading" && feedback?.reading) say(feedback.reading);
+        if (speakNow && question?.kind === "reverse" && feedback?.correctChoiceIndex != null) {
+            say(question.options?.[feedback.correctChoiceIndex]);
+        }
     }, [speakNow, question, feedback, say]);
 
     // 倒數最後 10 秒每秒輕敲一聲(remaining 同值不會重 render,所以一秒只響一次)
@@ -319,6 +363,13 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             setRemaining(res.remaining_secs ?? 0);
             setTimeTotal(res.remaining_secs ?? 0);
             setCombo(0);
+            setLifeGained(false);
+            setItems(res.items ?? 0);
+            setRemoved([]);
+            setMissed([]);
+            setQSeq(n => n + 1);
+            gridRef.current = "";
+            runStartRef.current = Date.now();
             setRunExp(0);
             setQuestion(res.question);
             setFeedback(null);
@@ -354,7 +405,10 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         try {
             const res = await answerVocabRun(runIdRef.current, input);
             if (res.finished) endedRef.current = true; // 立即封鎖倒數,避免重複結算
-            if (res.correct) {
+            const gainedLife = res.lives > lives;
+            if (gainedLife) {
+                vocabSound.lifeGained();
+            } else if (res.correct) {
                 if (isComboMilestone(res.combo)) vocabSound.comboMilestone(); else vocabSound.correct(res.combo);
             } else if (res.lives < lives) {
                 vocabSound.lifeLost();
@@ -362,6 +416,14 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                 vocabSound.wrong();
             }
             setLives(res.lives);
+            setLifeGained(gainedLife);
+            setItems(res.items ?? 0);
+            gridRef.current += res.correct ? "1" : "0";
+            if (!res.correct) {
+                setMissed(m => addMissed(m, { word: res.word ?? "", reading: res.reading ?? null, meaning: res.meaning_zh ?? null }));
+            } else if (question?.revenge) {
+                setMissed(m => markRedeemed(m, res.word));
+            }
             setCombo(res.combo);
             setRunExp(res.run_exp);
             setFeedback({
@@ -370,6 +432,9 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                 correctChoiceIndex: res.correct_choice_index ?? null,
                 correctText: res.correct_text ?? null,
                 reading: res.reading ?? null,
+                meaning: res.meaning_zh ?? null,
+                speedBonus: res.speed_bonus ?? 0,
+                revengeBonus: res.revenge_bonus ?? 0,
                 gainedExp: res.gained_exp,
                 answer: input.text ?? null,
             });
@@ -378,7 +443,29 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                 result: res.result ?? null,
                 question: res.question ?? null,
             };
-            timerRef.current = setTimeout(advance, FEEDBACK_MS);
+            timerRef.current = setTimeout(advance, res.correct ? FEEDBACK_MS_CORRECT : FEEDBACK_MS_WRONG);
+        } catch {
+            setError(true);
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    /** 用道具:刪去兩個錯誤選項 / 跳過這題(換題不計答題、不斷連對) */
+    async function applyItem(kind: VocabAssistKind) {
+        if (busy || feedback || endedRef.current || items <= 0) return;
+        setBusy(true);
+        setError(false);
+        try {
+            const res = await assistVocabRun(runIdRef.current, kind);
+            setItems(res.items);
+            if (res.removed) setRemoved(res.removed);
+            if (res.question) {
+                setQuestion(res.question);
+                setQSeq(n => n + 1);
+                setRemoved([]);
+                setSpellInput("");
+            }
         } catch {
             setError(true);
         } finally {
@@ -397,9 +484,9 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                 }
                 return;
             }
-            if (busy || question?.kind !== "choice") return;
+            if (busy || !question || question.kind === "spelling") return;
             const picked = Number(e.key);
-            if (Number.isInteger(picked) && picked >= 1 && picked <= (question.options?.length ?? 0)) {
+            if (Number.isInteger(picked) && picked >= 1 && picked <= (question.options?.length ?? 0) && !removed.includes(picked - 1)) {
                 e.preventDefault();
                 void submit({ choice_index: picked - 1 });
             }
@@ -408,7 +495,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         return () => window.removeEventListener("keydown", onKey);
         // submit 每次 render 都是新的 closure,但它讀的都是最新 state,不需要進 deps
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [phase, feedback, question, busy, advance]);
+    }, [phase, feedback, question, busy, advance, removed]);
 
     const reviewableCount = mistakes?.reviewable ?? 0;
     const bestOf = (m: VocabRunMode) => me?.bests.find(b => b.mode === m);
@@ -426,29 +513,50 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             isMember={isMember} onPeriod={switchBoardPeriod} t={t} />
     );
 
+    // 每日挑戰分享文字(成績格只在本機,要 mount 後才有 record,所以 window 一定在)
+    const shareText = dailyRecord && typeof window !== "undefined"
+        ? dailyShareText(
+            t("dailyShareHeader", {
+                lang: ja ? t("langJa") : t("langEn"), date: dailyRecord.date,
+                correct: dailyRecord.correct, total: dailyRecord.total,
+                combo: dailyRecord.maxCombo, time: fmtTime(dailyRecord.secs),
+            }),
+            dailyRecord.grid,
+            `${window.location.origin}/${locale}${pagePath}`,
+        )
+        : null;
+    const dailyPlayed = !!dailyRecord || !!daily?.played;
+
     if (phase === "playing" && question) {
         const fxClass = feedback ? (feedback.correct ? "fx-pop" : "fx-shake") : "";
         return (
             <div className="flex flex-col gap-6">
-                <div className="flex items-center gap-3">
-                    <div className="flex-1 min-w-0">
+                {/* 手機寬度擠不下「命／題號／連對／EXP」+ 三顆按鈕:按鈕移到上一列靠右,狀態列獨佔一行 */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <div className="order-2 basis-full min-w-0 sm:order-1 sm:basis-auto sm:flex-1">
                         {mode === "review"
                             ? <ReviewHeader number={question.number} total={total} t={t} />
-                            : <PlayHeader mode={mode} lives={lives} combo={combo} runExp={runExp}
+                            : <PlayHeader mode={mode} lives={lives} combo={combo} runExp={runExp} lifeGained={lifeGained}
+                                total={mode === "daily" ? total : undefined}
                                 number={question.number} remaining={remaining} timeTotal={timeTotal} t={t} />}
                     </div>
-                    {canTts && <AutoSpeakButton on={autoSpeak} onToggle={toggleAutoSpeak} t={t} />}
-                    <MuteButton muted={muted} onToggle={toggleMute} t={t} />
-                    <QuitButton armed={quitArmed} disabled={busy} onClick={() => void quit()} t={t} />
+                    <div className="order-1 ml-auto flex items-center gap-3 sm:order-2">
+                        {canTts && <AutoSpeakButton on={autoSpeak} onToggle={toggleAutoSpeak} t={t} />}
+                        <MuteButton muted={muted} onToggle={toggleMute} t={t} />
+                        <QuitButton armed={quitArmed} disabled={busy} onClick={() => void quit()} t={t} />
+                    </div>
                 </div>
                 {/* 回饋期間整塊可點 = 立刻續題 */}
                 <div className={`relative ${fxClass}`} onClick={feedback ? advance : undefined}>
                     {/* key = 題號:換題時重新掛載,播一次滑入。
                         key 一定要帶前綴:跟下面連對字樣同一層,純數字會撞(第 5 題剛好 5 連對 → 兩個 key="5",舊卡片殘留) */}
-                    <div key={`q${question.number}`} className="fx-slide-in">
-                    {question.kind === "choice" ? (
+                    <div key={`q${qSeq}`} className="fx-slide-in flex flex-col gap-2">
+                    {question.revenge && <RevengeBadge t={t} />}
+                    {/* 快答計時條;複習不計經驗,不給 */}
+                    {mode !== "review" && <SpeedBar kind={question.kind} hidden={!!feedback} t={t} />}
+                    {question.kind !== "spelling" ? (
                         <ChoiceCard question={question} feedback={feedback} busy={busy} ja={ja} t={t}
-                            canTts={canTts} onSpeak={say}
+                            canTts={canTts} onSpeak={say} removed={removed}
                             onPick={(i) => submit({ choice_index: i })} />
                     ) : (
                         <SpellingCard question={question} feedback={feedback} busy={busy} ja={ja} t={t}
@@ -459,16 +567,30 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                     )}
                     </div>
                     {feedback?.correct && feedback.gainedExp > 0 && (
-                        <span className="fx-float pointer-events-none absolute left-1/2 -translate-x-1/2 top-1 text-primary-500 font-bold text-lg">
+                        // 放右上角:作答後計時條隱藏,那一列是空的;置中會疊到回頭題標籤或題目字
+                        <span className="fx-float pointer-events-none absolute right-2 top-0 text-primary-500 font-bold text-lg">
                             +{feedback.gainedExp} EXP
                         </span>
                     )}
+                    {/* 回命一定落在 10 的倍數連對 = 里程碑,兩行併成同一塊字樣,不各飄各的疊在選項上 */}
                     {feedback?.correct && isComboMilestone(combo) && (
-                        <span key={`combo${combo}`} className="fx-combo pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 whitespace-nowrap text-3xl font-extrabold text-orange-500 drop-shadow-[0_2px_6px_rgba(249,115,22,0.5)]">
-                            {t("comboMilestone", { count: combo })}
+                        <span key={`combo${combo}`} className="fx-combo pointer-events-none absolute left-1/2 top-1/3 flex -translate-x-1/2 flex-col items-center whitespace-nowrap font-extrabold">
+                            <span className="text-3xl text-orange-500 drop-shadow-[0_2px_6px_rgba(249,115,22,0.5)]">
+                                {t("comboMilestone", { count: combo })}
+                            </span>
+                            {lifeGained && (
+                                <span className="text-2xl text-red-500 drop-shadow-[0_2px_6px_rgba(239,68,68,0.5)]">
+                                    {t("lifeGained")}
+                                </span>
+                            )}
                         </span>
                     )}
                 </div>
+                {hasExtras(mode) && (
+                    <ItemBar items={items} disabled={busy || !!feedback}
+                        canFifty={question.kind !== "spelling" && removed.length === 0}
+                        onFifty={() => void applyItem("fifty")} onSkip={() => void applyItem("skip")} t={t} />
+                )}
                 {error && (
                     <div className="flex flex-col items-center gap-2">
                         <ErrorNote t={t} />
@@ -489,8 +611,13 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                 {mode === "review"
                     ? <ReviewResultCard result={result} busy={busy} onAgain={() => start("review")}
                         onMenu={abort} t={t} />
-                    : <ScoredResultCard timeUp={endedByTime} result={result} busy={busy} isMember={isMember}
-                        loginHref={loginHref} onAgain={() => start(mode)} onMenu={abort} t={t} />}
+                    : <ScoredResultCard timeUp={endedByTime} daily={mode === "daily"} result={result} busy={busy}
+                        isMember={isMember} loginHref={loginHref}
+                        onAgain={mode === "daily" ? undefined : () => start(mode)} onMenu={abort} t={t} />}
+                {mode === "daily" && dailyRecord && shareText && (
+                    <DailyResultCard record={dailyRecord} rank={daily?.me?.rank ?? null} shareText={shareText} t={t} />
+                )}
+                {mode !== "review" && <MissedWordsCard missed={missed} ja={ja} canTts={canTts} onSpeak={say} t={t} />}
                 {me && <LevelCard me={me} t={t} />}
                 {!isMember && guest && <GuestStatsCard stats={guest} t={t} />}
                 {leaderboardCard}
@@ -512,6 +639,10 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             </div>
             {me ? <LevelCard me={me} t={t} /> : <GuestBanner loginHref={loginHref} t={t} />}
             {!isMember && guest && guest.runs > 0 && <GuestStatsCard stats={guest} t={t} />}
+            {daily && (
+                <DailyCard daily={daily} record={dailyRecord} played={dailyPlayed} busy={busy}
+                    shareText={shareText} onStart={() => start("daily")} t={t} />
+            )}
             <div className="bg-white dark:bg-neutral-800 rounded-xl p-6 shadow-sm flex flex-col gap-5">
                 <div className="grid grid-cols-2 gap-3">
                     <ModeButton label={t("modeSurvival")} desc={t("modeSurvivalDesc")}
@@ -557,7 +688,8 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                     <summary className="cursor-pointer font-medium text-neutral-600 dark:text-neutral-300">
                         {t("rulesToggle")}
                     </summary>
-                    <p className="mt-2 leading-relaxed">{t("rules")}</p>
+                    <p className="mt-2 leading-relaxed">{t(ja ? "rulesJa" : "rules")}</p>
+                    <p className="mt-1 leading-relaxed">{t("rulesExtras")}</p>
                     <p className="mt-1 leading-relaxed">{t("keyboardHint")}</p>
                 </details>
 

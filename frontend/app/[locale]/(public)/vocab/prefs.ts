@@ -89,3 +89,37 @@ export function addGuestRun(
     write(guestKey(language), next);
     return next;
 }
+
+/**
+ * 每日挑戰的本機紀錄:訪客靠它判斷「今天玩過了」(後端擋不了訪客),會員靠它留成績格給分享用
+ * (後端只存答對數,不存逐題對錯)。date 不是今天就當沒玩過。
+ */
+export interface DailyRecord {
+    date: string;      // 台北日期 YYYY-MM-DD(以後端回的為準)
+    correct: number;
+    total: number;
+    maxCombo: number;
+    secs: number;
+    grid: string;      // 逐題對錯:"1" 對、"0" 錯
+}
+
+function dailyKey(language: VocabLanguage) {
+    return `vocab:daily:${language}`;
+}
+
+export function loadDailyRecord(language: VocabLanguage, date: string): DailyRecord | null {
+    const saved = read<DailyRecord>(dailyKey(language));
+    if (!saved || saved.date !== date || typeof saved.grid !== "string") return null;
+    return {
+        date: saved.date,
+        correct: saved.correct ?? 0,
+        total: saved.total ?? saved.grid.length,
+        maxCombo: saved.maxCombo ?? 0,
+        secs: saved.secs ?? 0,
+        grid: saved.grid,
+    };
+}
+
+export function saveDailyRecord(language: VocabLanguage, record: DailyRecord) {
+    write(dailyKey(language), record);
+}

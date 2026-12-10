@@ -20,6 +20,8 @@ export const vocabSound = {
     levelUp() { playTones([{ freq: 523, dur: 0.09, type: "sine" }, { freq: 659, dur: 0.09, type: "sine" }, { freq: 784, dur: 0.09, type: "sine" }, { freq: 1047, dur: 0.16, type: "sine" }]); },
     // 生存模式扣命:比一般答錯更重的「碎裂」下滑音
     lifeLost() { playTones([{ freq: 330, dur: 0.07, type: "square", gain: 0.09 }, { freq: 220, dur: 0.09, type: "sawtooth", gain: 0.1 }, { freq: 110, dur: 0.22, type: "sawtooth", gain: 0.1 }]); },
+    // 連對回一條命:明亮的上行雙音 + 高音收尾
+    lifeGained() { playTones([{ freq: 880, dur: 0.08, type: "triangle", gain: 0.14 }, { freq: 1319, dur: 0.08, type: "triangle", gain: 0.14 }, { freq: 1760, dur: 0.18, type: "sine", gain: 0.12 }]); },
     // 倒數最後 10 秒:每秒一聲輕敲
     tick() { playTones([{ freq: 1000, dur: 0.03, type: "square", gain: 0.05 }]); },
     // 刷新個人紀錄

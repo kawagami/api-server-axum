@@ -8,7 +8,7 @@ use crate::{
         members::AuthenticatedMember,
         pagination::PageQuery,
         vocab::{
-            AnswerRequest, AnswerResponse, Language, LeaderboardPeriod, LeaderboardResponse,
+            AnswerRequest, AnswerResponse, AssistRequest, AssistResponse, DailyResponse, Language, LeaderboardPeriod, LeaderboardResponse,
             MistakeListQuery, MistakesResponse, StartRunRequest, StartRunResponse, VocabMe,
         },
     },
@@ -28,6 +28,8 @@ pub fn new(state: AppState) -> Router<AppState> {
         .route("/runs", post(start_run))
         .route("/runs/{id}/answer", post(answer))
         .route("/runs/{id}/finish", post(finish))
+        .route("/runs/{id}/assist", post(assist))
+        .route("/daily", get(daily))
         .route("/me", get(me))
         .route("/mistakes", get(mistakes))
         .route("/leaderboard", get(leaderboard))
@@ -83,6 +85,26 @@ async fn answer(
     Ok(Json(
         vocab_service::answer(&state, id, caller(member), &req).await?,
     ))
+}
+
+async fn assist(
+    member: Option<Extension<AuthenticatedMember>>,
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<AssistRequest>,
+) -> Result<Json<AssistResponse>, AppError> {
+    Ok(Json(
+        vocab_service::assist(&state, id, caller(member), req.kind).await?,
+    ))
+}
+
+/// 今天的每日挑戰榜;訪客可看,登入時多回自己的名次與是否已玩過
+async fn daily(
+    member: Option<Extension<AuthenticatedMember>>,
+    State(state): State<AppState>,
+    Query(q): Query<LangQuery>,
+) -> Result<Json<DailyResponse>, AppError> {
+    Ok(Json(vocab_service::daily(&state, caller(member), q.language).await?))
 }
 
 /// 排行榜 query(?language=ja&period=monthly),缺省 en + weekly

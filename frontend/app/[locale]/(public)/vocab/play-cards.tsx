@@ -17,8 +17,12 @@ function comboTier(combo: number) {
     return combo >= 20 ? 3 : combo >= 10 ? 2 : combo >= 5 ? 1 : 0;
 }
 
-export function PlayHeader({ mode, lives, combo, runExp, number, remaining, timeTotal, t }: {
-    mode: VocabRunMode; lives: number; combo: number; runExp: number; number: number; remaining: number; timeTotal: number; t: T;
+export function PlayHeader({ mode, lives, combo, runExp, number, total, remaining, timeTotal, lifeGained, t }: {
+    mode: VocabRunMode; lives: number; combo: number; runExp: number; number: number; remaining: number; timeTotal: number;
+    /** 每日挑戰的總題數:題號顯示成「3 / 20」 */
+    total?: number;
+    /** 本題連對回了一條命:最後一顆實心愛心播填滿動畫 */
+    lifeGained: boolean; t: T;
 }) {
     const timePct = timeTotal > 0 ? Math.min(100, (remaining / timeTotal) * 100) : 0;
     return (
@@ -29,7 +33,8 @@ export function PlayHeader({ mode, lives, combo, runExp, number, remaining, time
                     <div className="flex gap-1" role="img" aria-label={t("livesLeft", { count: lives })}>
                         {/* key 帶滿／空:扣命那一顆換元素,碎裂動畫只播一次 */}
                         {[0, 1, 2].map(i => i < lives
-                            ? <Heart key={`${i}f`} size={20} aria-hidden className="text-red-500 fill-red-500" />
+                            ? <Heart key={`${i}f`} size={20} aria-hidden
+                                className={`text-red-500 fill-red-500 ${lifeGained && i === lives - 1 ? "fx-heart-gain" : ""}`} />
                             : <Heart key={`${i}e`} size={20} aria-hidden className="fx-heart-break text-neutral-300 dark:text-neutral-600" />)}
                     </div>
                 )}
@@ -42,16 +47,17 @@ export function PlayHeader({ mode, lives, combo, runExp, number, remaining, time
                     </span>
                 )}
             </div>
-            <span className="text-sm font-medium text-neutral-500 dark:text-neutral-400">
-                {t("questionNumber", { number })}
+            <span className="whitespace-nowrap text-sm font-medium text-neutral-500 dark:text-neutral-400 tabular-nums">
+                {total ? `${number} / ${total}` : t("questionNumber", { number })}
             </span>
-            <div className="flex items-center gap-3">
+            {/* gap 大一點:連對 10+ 的火焰 scale-125 不佔版面,會壓到旁邊的 EXP */}
+            <div className="flex items-center gap-4">
                 {combo > 1 && (
-                    <span className={`flex items-center gap-1 font-semibold text-sm transition-transform ${COMBO_TIER[comboTier(combo)]}`}>
+                    <span className={`flex items-center gap-1 whitespace-nowrap font-semibold text-sm transition-transform ${COMBO_TIER[comboTier(combo)]}`}>
                         <Flame size={16} aria-hidden className={comboTier(combo) >= 2 ? "fill-current" : ""} />{t("comboLabel", { count: combo })}
                     </span>
                 )}
-                <span className="text-sm font-semibold">{runExp} EXP</span>
+                <span className="whitespace-nowrap text-sm font-semibold tabular-nums">{runExp} EXP</span>
             </div>
         </div>
         {/* 倒數條:最後 30 秒變紅閃爍 */}
@@ -97,11 +103,27 @@ function DifficultyDots({ difficulty, t }: { difficulty: number; t: T }) {
 /** 答對/答錯的播報區。role="status" 讓讀屏在不搶焦點的情況下唸出結果。 */
 function FeedbackBanner({ feedback, t }: { feedback: Feedback; t: T }) {
     return (
-        <div role="status" aria-live="polite"
-            className={`text-center font-semibold ${feedback.correct ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
-            {feedback.correct
-                ? <>{t("correct")}{feedback.gainedExp > 0 && <span className="ml-1">+{feedback.gainedExp} EXP</span>}</>
-                : t("wrong")}
+        <div role="status" aria-live="polite" className="flex flex-col items-center gap-1">
+            <span className={`text-center font-semibold ${feedback.correct ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                {feedback.correct
+                    ? <>{t("correct")}{feedback.gainedExp > 0 && <span className="ml-1">+{feedback.gainedExp} EXP</span>}</>
+                    : t("wrong")}
+            </span>
+            {/* 加成拆開講,玩家才知道分數從哪來 */}
+            {(feedback.speedBonus > 0 || feedback.revengeBonus > 0) && (
+                <span className="flex flex-wrap justify-center gap-1.5 text-xs font-semibold">
+                    {feedback.speedBonus > 0 && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                            {t("speedBonus", { exp: feedback.speedBonus })}
+                        </span>
+                    )}
+                    {feedback.revengeBonus > 0 && (
+                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-700 dark:bg-green-950 dark:text-green-300">
+                            {t("revengeBonus", { exp: feedback.revengeBonus })}
+                        </span>
+                    )}
+                </span>
+            )}
         </div>
     );
 }
@@ -116,41 +138,65 @@ function ContinueHint({ t }: { t: T }) {
     );
 }
 
-export function ChoiceCard({ question, feedback, busy, ja, canTts, onPick, onSpeak, t }: {
+export function ChoiceCard({ question, feedback, busy, ja, canTts, removed, onPick, onSpeak, t }: {
     question: VocabQuestion; feedback: Feedback | null; busy: boolean; ja: boolean; canTts: boolean;
+    /** 道具「刪去兩個」拿掉的選項 */
+    removed: number[];
     onPick: (i: number) => void; onSpeak: (text: string) => void; t: T;
 }) {
+    // 讀音題:選項是假名;作答前不給發音鈕(TTS 唸漢字 = 直接報讀音)
+    const readingQ = question.kind === "reading";
+    // 反向題:題面是中文意思,選項是英文字;答後才唸正解
+    const reverseQ = question.kind === "reverse";
+    const reverseAnswer = reverseQ && feedback?.correctChoiceIndex != null
+        ? question.options?.[feedback.correctChoiceIndex] ?? null : null;
+    // 純假名詞(どれ)讀音就是題面,不必再秀一次
+    const showReading = ja && !!feedback?.reading && feedback.reading !== question.word;
     return (
         <div className="bg-white dark:bg-neutral-800 rounded-xl p-6 shadow-sm flex flex-col gap-5">
             <div className="flex flex-col items-center gap-2">
                 <DifficultyDots difficulty={question.difficulty} t={t} />
+                {reverseQ ? (
+                    <span className="text-2xl font-bold text-center">{cjkPunct(question.meaning_zh ?? "")}</span>
+                ) : (
                 <div className="flex items-center gap-1">
                     {/* lang="ja" + 日文字型:避免瀏覽器用中文字形渲染日文漢字 */}
                     <span className={`text-3xl font-bold tracking-wide ${ja ? "font-ja" : ""}`}
                         lang={ja ? "ja" : undefined}>{question.word}</span>
-                    <SpeakButton text={question.word} canTts={canTts} onSpeak={onSpeak} t={t} size={18} />
+                    {(!readingQ || feedback) && <SpeakButton text={readingQ ? (feedback?.reading ?? "") : question.word}
+                        canTts={canTts} onSpeak={onSpeak} t={t} size={18} />}
                 </div>
+                )}
                 <span className="text-sm text-neutral-500 dark:text-neutral-400">{question.part_of_speech}</span>
-                <span className="text-sm text-neutral-500 dark:text-neutral-400">{t("chooseMeaning")}</span>
+                <span className={`text-sm ${readingQ || reverseQ ? "font-semibold text-primary-700 dark:text-primary-400" : "text-neutral-500 dark:text-neutral-400"}`}>
+                    {t(readingQ ? "chooseReading" : reverseQ ? "chooseWord" : "chooseMeaning")}
+                </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {question.options?.map((opt, i) => {
                     const isAnswer = feedback && i === feedback.correctChoiceIndex;
                     const isWrongPick = feedback && !isAnswer && i === feedback.selectedIndex;
+                    const isRemoved = removed.includes(i);
                     let cls = "border-neutral-200 dark:border-neutral-600 hover:border-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950";
-                    if (feedback) {
+                    if (isRemoved && !isAnswer) {
+                        cls = "border-dashed border-neutral-200 dark:border-neutral-700 opacity-30 line-through";
+                    } else if (feedback) {
                         if (isAnswer) cls = "border-green-500 bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300";
                         else if (isWrongPick) cls = "border-red-500 bg-red-50 dark:bg-red-950 text-red-600 dark:text-red-300";
                         else cls = "border-neutral-200 dark:border-neutral-600 opacity-60";
                     }
                     return (
-                        <button key={i} onClick={() => onPick(i)} disabled={busy || !!feedback}
+                        <button key={i} onClick={() => onPick(i)} disabled={busy || !!feedback || isRemoved}
                             className={`flex items-center gap-2 px-4 py-3 rounded-lg border text-left transition-colors ${cls}`}>
                             {/* 數字對應鍵盤 1–4,不是裝飾 */}
                             <kbd className="shrink-0 w-5 h-5 rounded border border-current/30 text-[11px] font-mono flex items-center justify-center opacity-60">
                                 {i + 1}
                             </kbd>
-                            <span className="flex-1 min-w-0">{cjkPunct(opt)}</span>
+                            {readingQ
+                                ? <span className="flex-1 min-w-0 font-ja text-lg" lang="ja">{opt}</span>
+                                : reverseQ
+                                    ? <span className="flex-1 min-w-0 text-lg font-medium" lang="en">{opt}</span>
+                                    : <span className="flex-1 min-w-0">{cjkPunct(opt)}</span>}
                             {/* 對錯不能只靠顏色 */}
                             {isAnswer && <Check size={16} className="shrink-0" aria-label={t("correctCount")} />}
                             {isWrongPick && <X size={16} className="shrink-0" aria-label={t("wrongCount")} />}
@@ -161,8 +207,21 @@ export function ChoiceCard({ question, feedback, busy, ja, canTts, onPick, onSpe
             {feedback && (
                 <div className="flex flex-col items-center gap-1">
                     <FeedbackBanner feedback={feedback} t={t} />
-                    {/* 日文:答後回饋讀音(題面不顯示 furigana,避免白給讀音) */}
-                    {ja && feedback.reading && (
+                    {/* 反向題:答後可再聽一次正解 */}
+                    {reverseAnswer && (
+                        <span className="flex items-center gap-1 text-sm text-neutral-500 dark:text-neutral-400" lang="en">
+                            {reverseAnswer}
+                            <SpeakButton text={reverseAnswer} canTts={canTts} onSpeak={onSpeak} t={t} />
+                        </span>
+                    )}
+                    {/* 讀音題:答後揭曉意思 */}
+                    {readingQ && feedback.meaning && (
+                        <span className="text-sm text-neutral-600 dark:text-neutral-300">
+                            {t("meaningIs", { meaning: cjkPunct(feedback.meaning) })}
+                        </span>
+                    )}
+                    {/* 日文:答後回饋讀音(題面不顯示 furigana,避免白給讀音);讀音題的讀音已標在選項上 */}
+                    {!readingQ && showReading && feedback.reading && (
                         <span className="flex items-center gap-1 text-sm text-neutral-500 dark:text-neutral-400 font-ja" lang="ja">
                             {t("readingIs", { reading: feedback.reading })}
                             <SpeakButton text={feedback.reading} canTts={canTts} onSpeak={onSpeak} t={t} />

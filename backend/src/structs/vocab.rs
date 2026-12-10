@@ -37,11 +37,18 @@ pub struct Word {
     pub accepted_readings: Option<Vec<String>>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum QuestionKind {
+    /// 看單字選中文意思
+    #[default]
     Choice,
+    /// 看中文意思打出單字(日文為讀音)
     Spelling,
+    /// 日文限定:看漢字選讀音(四選一,只出含漢字的字)
+    Reading,
+    /// 英文限定:看中文意思選英文字(四選一,干擾項是拼法相近的字)
+    Reverse,
 }
 
 /// 對局模式
@@ -49,6 +56,7 @@ pub enum QuestionKind {
 /// - Timed:限時,不限命,時間到結束
 /// - TimedSurvival:限時 + 3 命,先到先算
 /// - Review:只出答錯過的字,不計命/時間/經驗
+/// - Daily:每日挑戰,全站當天同一組 20 字,不計命、答完 20 題結算;會員每天一次
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum RunMode {
@@ -57,6 +65,7 @@ pub enum RunMode {
     Timed,
     TimedSurvival,
     Review,
+    Daily,
 }
 
 impl RunMode {
@@ -67,7 +76,12 @@ impl RunMode {
             RunMode::Timed => "timed",
             RunMode::TimedSurvival => "timed_survival",
             RunMode::Review => "review",
+            RunMode::Daily => "daily",
         }
+    }
+    /// 有道具、錯字回頭再考的模式(隨機出題的三種;複習 / 每日挑戰題目固定,不給)
+    pub fn has_extras(self) -> bool {
+        matches!(self, RunMode::Survival | RunMode::Timed | RunMode::TimedSurvival)
     }
     pub fn has_lives(self) -> bool {
         matches!(self, RunMode::Survival | RunMode::TimedSurvival)
@@ -78,7 +92,7 @@ impl RunMode {
 }
 
 /// 進行中對局的當前題目(只存 Redis;正解不下發前端)
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Default)]
 pub struct CurrentQuestion {
     pub word_id: i64,
     pub kind: QuestionKind,
@@ -93,6 +107,29 @@ pub struct CurrentQuestion {
     /// 該字讀音(答後回饋用;英文為 None)
     #[serde(default)]
     pub reading: Option<String>,
+    /// 答後回饋的中文意思(本局錯字回顧也用;題面給不給依題型)
+    #[serde(default)]
+    pub meaning_zh: Option<String>,
+    /// 答後回饋的單字表記(拼字題、反向題題面沒有;本局錯字回顧以它為鍵)
+    #[serde(default)]
+    pub word: Option<String>,
+    /// 預計顯示給玩家的時間(伺服器時間 + 前端回饋停留);速度加成以它起算
+    #[serde(default)]
+    pub issued_at: Option<DateTime<Utc>>,
+    /// 這題是「錯字回頭再考」
+    #[serde(default)]
+    pub revenge: bool,
+    /// 這題用過「刪去兩個」(答對經驗減半、不可再用)
+    #[serde(default)]
+    pub fifty_used: bool,
+}
+
+/// 答錯的字排程在第幾題之後回頭再考
+#[derive(Serialize, Deserialize, Clone, Copy)]
+pub struct RevengeEntry {
+    pub word_id: i64,
+    /// 已答題數 ≥ due 時出題
+    pub due: i32,
 }
 
 fn default_diff_min() -> i16 {
@@ -118,6 +155,15 @@ pub struct RunState {
     #[serde(default = "default_diff_max")]
     pub diff_max: i16,
     pub lives: i32,
+    /// 本局已連對回命幾次(有上限;serde default 讓部署前開的局照常)
+    #[serde(default)]
+    pub lives_regained: i32,
+    /// 持有道具數(連對換得,有上限)
+    #[serde(default)]
+    pub items: i32,
+    /// 待回頭再考的錯字
+    #[serde(default)]
+    pub revenge: Vec<RevengeEntry>,
     pub combo: i32,
     pub max_combo: i32,
     pub answered: i32,
@@ -140,7 +186,8 @@ pub struct QuestionDto {
     pub number: i32, // 第幾題,1 起算
     pub kind: QuestionKind,
     pub difficulty: i16,
-    // choice:顯示英文單字,四選一中文釋義
+    // choice:顯示單字,四選一中文釋義;reading:顯示漢字,四選一讀音;
+    // reverse:顯示中文釋義(meaning_zh),四選一英文字
     #[serde(skip_serializing_if = "Option::is_none")]
     pub word: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -156,6 +203,9 @@ pub struct QuestionDto {
     pub hint_first_letter: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint_length: Option<usize>,
+    /// 錯字回頭再考(答對有加成)
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub revenge: bool,
 }
 
 /// 拼字題答案的長度上限（bytes）。一個單字／讀音遠遠用不到這麼多。
@@ -209,6 +259,8 @@ pub struct StartRunResponse {
     /// 限時模式的剩餘秒數(其他模式為 None),前端據此本地倒數
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remaining_secs: Option<i64>,
+    /// 持有道具數(只有隨機出題的三種模式會給)
+    pub items: i32,
     pub question: QuestionDto,
 }
 
@@ -224,7 +276,20 @@ pub struct AnswerResponse {
     /// 該題單字讀音(日文局答後回饋;英文為 None)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reading: Option<String>,
+    /// 答後回饋的中文意思
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meaning_zh: Option<String>,
+    /// 答後回饋的單字表記
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub word: Option<String>,
+    /// 本題總得分(已含 speed_bonus / revenge_bonus)
     pub gained_exp: i64,
+    /// 其中的速度加成
+    pub speed_bonus: i64,
+    /// 其中的「錯字回頭答對」加成
+    pub revenge_bonus: i64,
+    /// 答後持有道具數
+    pub items: i32,
     pub lives: i32,
     pub combo: i32,
     pub answered: i32,
@@ -483,4 +548,65 @@ mod answer_request_tests {
         let huge = "a".repeat(10 * 1024 * 1024);
         assert!(with_text(Some(huge.as_str())).validate().is_err());
     }
+}
+
+/// POST /member/vocab/runs/{id}/assist 的道具
+#[derive(Deserialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum AssistKind {
+    /// 刪去兩個錯誤選項(點選題限定;該題經驗減半)
+    Fifty,
+    /// 跳過這題換一題(不斷連對、不計答題、不給經驗)
+    Skip,
+}
+
+#[derive(Deserialize)]
+pub struct AssistRequest {
+    pub kind: AssistKind,
+}
+
+#[derive(Serialize)]
+pub struct AssistResponse {
+    /// 用完後持有道具數
+    pub items: i32,
+    /// fifty:被刪去的選項 index
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub removed: Option<Vec<usize>>,
+    /// skip:換上的新題
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub question: Option<QuestionDto>,
+}
+
+/// 每日挑戰榜一列:答對多者在前,同分用時短者在前
+#[derive(Serialize, FromRow)]
+pub struct DailyRow {
+    pub rank: i64,
+    pub name: String,
+    pub avatar_url: Option<String>,
+    pub correct_count: i32,
+    pub max_combo: i32,
+    pub duration_secs: i64,
+}
+
+#[derive(Serialize, FromRow)]
+pub struct DailyMe {
+    pub rank: i64,
+    pub correct_count: i32,
+    pub max_combo: i32,
+    pub duration_secs: i64,
+}
+
+/// GET /member/vocab/daily 回傳
+#[derive(Serialize)]
+pub struct DailyResponse {
+    /// 台北日期(YYYY-MM-DD),每日挑戰以它換題
+    pub date: chrono::NaiveDate,
+    /// 一局的題數
+    pub total: i32,
+    pub top: Vec<DailyRow>,
+    /// 登入且今天已完成才有
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub me: Option<DailyMe>,
+    /// 登入且今天已開過局(含沒打完的);訪客恆 false,由前端 localStorage 管
+    pub played: bool,
 }

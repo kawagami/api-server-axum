@@ -890,6 +890,16 @@ member 端單字生存模式,**多語言**(en 英文 / ja 日文,`words.language
 
 **日文專屬**:讀音比對走 `services/vocab_ja.rs::normalize_reading`(NFKC → 轉平假名,長音符「ー」保留原樣;`wana_kana` crate),接受羅馬字/平假名/片假名輸入,與 `words.accepted_readings`(多讀音陣列)任一正規化後完全比對。`QuestionDto` 不下發 reading(讀音是潛在正解),答後 `AnswerResponse.reading` 回饋。ja 拼字題 = 意思→讀音(首假名+拍數提示、無例句挖空)。
 
+**題型與節奏(2026-12-10 試玩後改)**:題型四種 `choice`(看字選意思)/ `spelling`(看意思打字)/ `reading`(**日文限定**,看漢字選讀音,`choice_index` 作答,答後 `AnswerResponse.meaning_zh` 揭曉意思)/ `reverse`(**英文限定**,看中文意思選英文字,`choice_index` 作答)。加讀音題的理由:日文漢字詞的「看字選意思」對中文母語者近乎送分(1048 個漢字詞有 270 個釋義直接含原字)。`engine.rs::pick_kind` 決定比例(第二參數 = 該字可出的語言專屬點選題,`question.rs::alt_kind`):前 5 題不出拼字(專屬點選題照出)、第 5–19 題拼字 30%、第 20 題起 40%;含漢字的日文字另有讀音題 40%/45%,英文字另有反向題 30%。反向題干擾字 = 拼法相近(`reverse_candidates`:長度 ±2、開頭 2 字或結尾 3 字相同、難度 ±2,service 端依 `edit_distance` + 詞性不同罰 1 排序,取最近 5 個隨機挑 3)、**剔除意思重疊的**(`meanings_overlap`:以、；;，,/ 切義項比對,否則 economic／economical 會兩個正解),不足用 `reverse_fillers`(同詞性隨機)補,還不滿退回 choice。讀音題選項 = 2 個假讀音(`vocab_ja::reading_variants`:濁音／長音／促音／拗音變形,只動漢字那段讀音,題面看得到的送り仮名不動)+ 1 個真讀音(`similar_readings`:拍數 ±1、純平假名、對得上前後綴、同首字優先),補不滿用變形頂上、還不滿退回 choice。**避開第二正解**:單一漢字詞不做「拿掉長音」(背:DB 存せい但せ也對)、接頭／接尾詞不出讀音題(建て:たて／だて 連濁都對)——`accepted_readings` 不完整,假讀音可能剛好是沒收錄的合法讀音。干擾意思選項**同詞性優先**(`distractor_meanings` 的 `ORDER BY (part_of_speech = $6) DESC`)。有命模式**每連對 10 題回一條命**(命上限 3、**每局最多回 2 次**,`regains_life`;RunState `lives_regained` 計次)。不設次數上限時蒙地卡羅模擬:準確率 95% 的生存局平均 60 → 164 題、97% 為 100 → 549 題,等於打不完;上限 2 次約 91 / 159 題。經驗:讀音題 / 反向題 ×1.25。
+
+**每日挑戰(`mode = daily`,2026-12-10)**:全站當天同一組 20 題(`DAILY_TOTAL`),無命、答完即結算,照常發經驗、計入週期榜。種子 `engine.rs::daily_seed` = `"{台北日期}:{語言}"`:抽字走 SQL `ORDER BY md5(id::text || seed)`(`daily_word_ids`,字庫變動才會換題),題型走 `daily_roll`(**FNV-1a 自己寫,不用 std hasher——它不保證跨版本穩定,換 Rust 版本會讓同一天前後兩批人題目不同**)套 `pick_kind_with` 同一套比例。字放進 `review_queue`,出題共用 `pop_review_question`。**會員一天一局**:開局就 `cache_set_nx` 上鎖 `vocab:daily:{lang}:{date}:{mid}`(TTL 2 天),開了不打也算,第二次開局回 409——擋的是「先偷看題目再重開」;訪客不擋(只有前端 localStorage 記成績),本來就不進榜。`GET /member/vocab/daily?language=` 回當日 top + 登入者自己的名次/是否已玩(看鎖,不看 vocab_runs——開了沒打完也算玩過);榜依 `correct_count DESC, 用時 ASC`,以 **`started_at >= day_start`** 歸日(跨午夜那局算開局那天,和鎖的日期一致)。
+
+**道具 / 快答 / 錯字回頭(只在 survival / timed / timed_survival,`RunMode::has_extras`;每日挑戰與複習沒有)**:
+- **道具**:開局 1 個、上限 3、連對每滿 5 題 +1(`item_earned`)。`POST /runs/{id}/assist` body `{kind: fifty|skip}`:fifty = 點選題刪掉兩個錯誤選項(server 端記 `CurrentQuestion.fifty_used`,該題經驗減半;拼字題不收),skip = 換一題,不算作答、不斷 combo。沒道具回 422。
+- **快答加成**:答對且在窗口內(點選題 4 秒、拼字題 8 秒,另給 1 秒網路寬限)+ 基礎分一半。計時起點是 `CurrentQuestion.issued_at` = 伺服器產生下一題的時間 **+ 前端答後回饋停留秒數**(`FEEDBACK_SECS_CORRECT` 1.0 / `FEEDBACK_SECS_WRONG` 2.2)——產題時玩家還看不到。**這兩個常數與 frontend `vocab/config.ts` 的 `FEEDBACK_MS_*` 是契約,改一邊必須同步**,不然加成窗口會偏移。只加不扣,作弊空間就是「比真人快」,不值得防。
+- **錯字回頭**:答錯的字排進 `RunState.revenge`,4–6 題後(`revenge_delay`)由 `next_scored_question` 優先出,`QuestionDto.revenge = true` 讓前端標示;答對 + 基礎分一半(`revenge_bonus`)。回頭題再答錯不重排,一個字只給一次機會。
+- 三者都存在 RunState(`items` / `revenge` / `CurrentQuestion.issued_at` 等全 `#[serde(default)]`),上線當下 Redis 裡的舊局反序列化不會炸。
+
 **題庫擴充不改程式碼**:
 - 英文照 SOP `docs/2026-07-08-vocab-word-seeding.md` + `scripts/add_vocab_words.py`
 - 日文照 `scripts/import_jmdict_ja.py`(JMdict × JLPT 字表 extract → LLM 翻中文釋義 → assemble 驗證+組 migration);讀音/詞性取 JMdict 權威值,授權 CC BY-SA 4.0 前端已標註。規格見 `docs/2026-07-10-japanese-vocab-mvp-spec.md`
@@ -951,7 +961,7 @@ Method：GET、POST、PUT、DELETE、PATCH。Header：Authorization、Content-Ty
 **測試空缺**
 - ~~`services/portfolio.rs`（557 行，**0 測**）、還原公式逐字複製兩份~~（2026-09-08 隨期間增減一併處理：公式收斂成單一 `ex_adjust_factor`（`compute_latest` / `build_history` / `period_change` 共用），並補 6 個純函式測試 —— 全在 `changes` 那組（前一交易日基準、單日無增減、除息日不算大跌、週/月取不晚於目標日的最近交易日、太新的持股回 `None`、基準過舊寧可回 `None`））。**仍缺的是 `build_history` 自己的測試**（逐日還原成本那條路徑目前零覆蓋），以及下面那條金額算錯的 bug。
 - `games/common/room.rs`(413) + `common/service.rs`(523) —— 7 個遊戲共用的 ~940 行框架 **0 測試**，而本檔逐一列出 7 個 engine 的 78 個測試。框架已用 `outbox: Vec<(SocketAddr,String)>` 把 IO 隔離掉，測試不需要真 WS。**一個 bug 在這裡 = 7 個遊戲一起壞。**
-- ~~`structs/pagination.rs::to_limit_offset`~~（2026-08-03 補了 4 個 clamp / page 邊界測試）；`structs/roles.rs` 的 `Perm::as_str`（缺 `Feature` 那種 round-trip 測試，permission string 打錯字 = **靜默 403**）；`services/twse.rs`；`services/vocab/engine.rs` 的 `pick_kind` 與 `resolve_duration_minutes`（同檔其他 8 個純函式有測 —— `exp_for_level` / `level_for_exp` / `answer_exp` / `difficulty_window` / `clamped_window` / `mask_sentence` / `period_start` / `streak_from_days`，這兩個漏）。
+- ~~`structs/pagination.rs::to_limit_offset`~~（2026-08-03 補了 4 個 clamp / page 邊界測試）；`structs/roles.rs` 的 `Perm::as_str`（缺 `Feature` 那種 round-trip 測試，permission string 打錯字 = **靜默 403**）；`services/twse.rs`；`services/vocab/engine.rs` 的 `resolve_duration_minutes`（`pick_kind` 2026-12-10 已拆出純函式 `pick_kind_with` 補測）。
 
 **其他觀察**
 - `games/common/room.rs` 的 `start_check` 用 `h.rooms.get(&room_id).unwrap()`，而同檔 `remove_from_room` 對同一組查詢用 `let Some(...) else { return }` 防禦 —— 目前 invariant 成立故不可達，但兩種寫法並存。

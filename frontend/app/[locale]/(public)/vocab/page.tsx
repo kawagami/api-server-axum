@@ -10,12 +10,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function VocabPage() {
-    const { isMember, me, mistakes, leaderboard } = await loadVocabPage("en");
+    const { isMember, me, mistakes, leaderboard, daily } = await loadVocabPage("en");
 
     return (
         <PageShell width="form">
             <VocabClient isMember={isMember} initialMe={me} initialMistakes={mistakes}
-                initialLeaderboard={leaderboard} />
+                initialLeaderboard={leaderboard} initialDaily={daily} />
         </PageShell>
     );
 }
