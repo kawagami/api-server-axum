@@ -23,5 +23,12 @@ export default function TimerCard({
     );
 }
 
-/** 卡片內主要動作鈕的共用底樣式，顏色由呼叫端接上去 */
-export const ACTION_BTN = "w-full px-6 py-3 text-white font-semibold rounded-lg shadow-md transition-colors";
+/** 卡片內動作鈕共用的尺寸 */
+const BTN_BASE = "w-full px-6 py-3 font-semibold rounded-lg transition-colors";
+/** 主要動作（開始、繼續、響鈴時的關閉）：實心主色 */
+export const PRIMARY_BTN = `${BTN_BASE} text-white shadow-md bg-primary-700 hover:bg-primary-800`;
+/**
+ * 次要動作（暫停、跳過、重置、取消、停止）：中性外框。
+ * 以前是黃／紅／綠實心大色塊，紅色「重置」看起來像危險操作，也跟全站主色不搭（2026-12-11 巡檢）
+ */
+export const SECONDARY_BTN = `${BTN_BASE} border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-700`;

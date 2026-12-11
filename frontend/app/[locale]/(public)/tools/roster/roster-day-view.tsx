@@ -41,7 +41,7 @@ export default function RosterDayView({ entries, startDate }: { entries: RosterE
                 return (
                     <li
                         key={index}
-                        className="rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-white/70 dark:bg-neutral-800/60 p-4"
+                        className="rounded-lg border border-neutral-200 dark:border-neutral-700 p-4"
                     >
                         <p className={`text-sm font-bold mb-2 ${isWeekend(date) ? "text-primary-700 dark:text-primary-400" : ""}`}>
                             {date ? dateFormat.format(date) : t("dayColumn", { n: index + 1 })}

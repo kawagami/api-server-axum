@@ -1611,7 +1611,8 @@
     "cancel": "取消鬧鐘",
     "stop": "關閉鬧鐘",
     "ringing": "時間到！播放提醒中…",
-    "idle": "尚未設定"
+    "idle": "尚未設定",
+    "setAtTomorrow": "鬧鐘設定：明天 {time}"
   },
   "Countdown": {
     "title": "倒數計時器",
@@ -1625,12 +1626,13 @@
   "HourlyChime": {
     "title": "整點報時",
     "on": "報時中",
-    "off": "已停用",
+    "off": "已關閉",
     "nextChime": "距下一個整點",
     "lastChime": "最近報時",
     "hint": "開啟後，每個整點自動播報語音",
     "speech": "現在 {hour} 點整",
-    "speechLang": "zh-TW"
+    "speechLang": "zh-TW",
+    "switchLabel": "整點語音報時"
   },
   "Sedentary": {
     "title": "久坐提醒",
@@ -1673,7 +1675,9 @@
     "success": "轉換完成",
     "failed": "轉換失敗，請稍後再試",
     "tooLong": "文字超過 {maxKb} KB 上限，請分段轉換",
-    "rateLimited": "請求過於頻繁，請稍後再試"
+    "rateLimited": "請求過於頻繁，請稍後再試",
+    "intro": "把簡體或繁體中文貼上，選方向後轉換，結果可直接複製。",
+    "resultPlaceholder": "轉換後的文字會出現在這裡"
   },
   "NewPassword": {
     "title": "密碼產生器",
@@ -1711,7 +1715,7 @@
     "copyFail": "複製失敗"
   },
   "Roster": {
-    "title": "自動排班",
+    "title": "排班",
     "paramsHeading": "排班參數設定",
     "membersLabel": "參與人員（{count}）",
     "namePlaceholder": "輸入姓名…",
@@ -1775,7 +1779,8 @@
     "statsCoverage": "每日人力",
     "statsGapDays": "有 {count} 天出現班別 0 人",
     "statsNoGap": "每天每班都有人",
-    "dayNobody": "無"
+    "dayNobody": "無",
+    "intro": "輸入人員名單與天數，自動排出早班、晚班、休假平均的班表；排完可點格子手動換班，再複製或匯出 CSV。"
   },
   "FgoPlanner": {
     "title": "FGO 周回規劃",

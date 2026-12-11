@@ -91,21 +91,39 @@ export default function HourlyChimeCard() {
                     {currentTime || '--:--:--'}
                 </div>
 
+                {/* 開關（role="switch"）：以前是一顆寫著「已停用」的灰色圓鈕，看起來像狀態標籤、不像能按（2026-12-11 巡檢） */}
                 <button
+                    type="button"
+                    role="switch"
+                    aria-checked={enabled}
                     onClick={() => {
                         // iOS：之後在 timer 裡自動念的前提是先在使用者手勢內念過一次
                         if (!enabled) unlockSpeech();
                         setEnabled(v => !v);
                     }}
-                    aria-pressed={enabled}
-                    className={`flex items-center justify-center gap-2 px-6 py-3 rounded-full text-lg font-semibold transition-colors ${
-                        enabled
-                            ? 'bg-primary-700 hover:bg-primary-800 text-white'
-                            : 'bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 text-neutral-800 dark:text-neutral-200'
-                    }`}
+                    className="group flex items-center justify-center gap-3 rounded-lg px-2 py-2 text-left"
                 >
-                    {enabled ? <Bell size={20} /> : <BellOff size={20} />}
-                    {enabled ? t('on') : t('off')}
+                    <span
+                        aria-hidden="true"
+                        className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full transition-colors ${
+                            enabled ? 'bg-primary-700' : 'bg-neutral-300 dark:bg-neutral-600'
+                        }`}
+                    >
+                        <span
+                            className={`inline-block size-6 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${
+                                enabled ? 'translate-x-7' : 'translate-x-1'
+                            }`}
+                        />
+                    </span>
+                    <span className="flex flex-col">
+                        <span className="flex items-center gap-1.5 font-semibold text-neutral-800 dark:text-neutral-100">
+                            {enabled ? <Bell size={16} aria-hidden="true" /> : <BellOff size={16} aria-hidden="true" />}
+                            {t('switchLabel')}
+                        </span>
+                        <span className={`text-sm ${enabled ? 'text-primary-700 dark:text-primary-300' : 'text-neutral-500 dark:text-neutral-400'}`}>
+                            {enabled ? t('on') : t('off')}
+                        </span>
+                    </span>
                 </button>
 
                 <div className="bg-neutral-100 dark:bg-neutral-700 rounded-lg p-4 flex flex-col gap-2 text-sm text-neutral-600 dark:text-neutral-300 md:min-w-56">

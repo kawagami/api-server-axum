@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { TimerReset } from 'lucide-react';
 import useTimer from '@/hooks/useTimer';
 import { useAudioBeeper } from '@/hooks/useAudioBeeper';
-import TimerCard, { ACTION_BTN } from './timer-card';
+import TimerCard, { PRIMARY_BTN, SECONDARY_BTN } from './timer-card';
 import TimeDisplay from './time-display';
 import { selectOnHover, NUMBER_INPUT } from './hover-select';
 
@@ -59,22 +59,22 @@ export default function CountdownCard() {
             <TimeDisplay seconds={timeLeft} />
 
             {!disabled && (
-                <button onClick={startCountdown} className={`${ACTION_BTN} bg-primary-700 hover:bg-primary-800`}>
+                <button onClick={startCountdown} className={PRIMARY_BTN}>
                     {t('start')}
                 </button>
             )}
             {isRunning && (
-                <button onClick={pauseCountdown} className={`${ACTION_BTN} bg-yellow-500 hover:bg-yellow-600`}>
+                <button onClick={pauseCountdown} className={SECONDARY_BTN}>
                     {t('pause')}
                 </button>
             )}
             {isPaused && (
-                <button onClick={startCountdown} className={`${ACTION_BTN} bg-green-500 hover:bg-green-600`}>
+                <button onClick={startCountdown} className={PRIMARY_BTN}>
                     {t('resume')}
                 </button>
             )}
             {disabled && (
-                <button onClick={resetCountdown} className={`${ACTION_BTN} bg-red-500 hover:bg-red-600`}>
+                <button onClick={resetCountdown} className={SECONDARY_BTN}>
                     {t('reset')}
                 </button>
             )}

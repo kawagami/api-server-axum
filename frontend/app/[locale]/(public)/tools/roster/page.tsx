@@ -205,7 +205,7 @@ export default function RosterPage() {
 
     return (
         <PageShell width="wide" className="flex flex-col gap-6">
-            <PageTitle title={t("title")} />
+            <PageTitle title={t("title")} description={t("intro")} />
 
             <RosterForm
                 settings={settings}

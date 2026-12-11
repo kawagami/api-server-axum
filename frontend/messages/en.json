@@ -1611,7 +1611,8 @@
     "cancel": "Cancel alarm",
     "stop": "Stop alarm",
     "ringing": "Time's up — alarm ringing…",
-    "idle": "Not set"
+    "idle": "Not set",
+    "setAtTomorrow": "Set for tomorrow {time}"
   },
   "Countdown": {
     "title": "Countdown timer",
@@ -1630,7 +1631,8 @@
     "lastChime": "Last chime",
     "hint": "Once on, the time is announced every hour",
     "speech": "It is now {hour} o'clock",
-    "speechLang": "en-US"
+    "speechLang": "en-US",
+    "switchLabel": "Announce every hour"
   },
   "Sedentary": {
     "title": "Sit-stand reminder",
@@ -1673,7 +1675,9 @@
     "success": "Converted",
     "failed": "Conversion failed — please try again",
     "tooLong": "Text exceeds the {maxKb} KB limit — convert it in smaller chunks",
-    "rateLimited": "Too many requests — please try again shortly"
+    "rateLimited": "Too many requests — please try again shortly",
+    "intro": "Paste Simplified or Traditional Chinese, pick a direction and convert. Copy the result in one click.",
+    "resultPlaceholder": "The converted text will appear here"
   },
   "NewPassword": {
     "title": "Password generator",
@@ -1711,7 +1715,7 @@
     "copyFail": "Copy failed"
   },
   "Roster": {
-    "title": "Shift scheduler",
+    "title": "Roster",
     "paramsHeading": "Schedule settings",
     "membersLabel": "People ({count})",
     "namePlaceholder": "Enter a name…",
@@ -1775,7 +1779,8 @@
     "statsCoverage": "Daily staffing",
     "statsGapDays": "{count} day(s) have a shift with nobody on it",
     "statsNoGap": "Every shift is staffed every day",
-    "dayNobody": "nobody"
+    "dayNobody": "nobody",
+    "intro": "Enter your staff and the number of days to generate a fair roster of morning, night and off shifts. Tap any cell to swap shifts by hand, then copy or export as CSV."
   },
   "FgoPlanner": {
     "title": "FGO Farming Planner",

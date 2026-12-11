@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import ScrollFade from "@/components/scroll-fade";
 import ShiftBadge from "./shift-badge";
 import {
     dayDate,
@@ -58,10 +59,11 @@ export default function RosterTable({ entries, startDate, onToggle }: Props) {
     );
 
     // whitespace-nowrap：手機上表格很寬，第一欄被擠到一字一行（「小／明」）
-    const stickyCell = "sticky left-0 whitespace-nowrap bg-white/95 dark:bg-neutral-800/95";
+    const stickyCell = "sticky left-0 whitespace-nowrap bg-white dark:bg-neutral-800";
 
     return (
-        <div className="overflow-x-auto">
+        // 31 天在手機上一定要橫捲：右緣漸層提示還有內容（2026-12-11 巡檢）
+        <ScrollFade>
             <table className="w-full text-left border-collapse">
                 <caption className="sr-only">{t("resultHeading")}</caption>
                 <thead>
@@ -83,7 +85,7 @@ export default function RosterTable({ entries, startDate, onToggle }: Props) {
                 </thead>
                 <tbody>
                     {entries.map((staff, personIndex) => (
-                        <tr key={staff.id} className="hover:bg-white/40 dark:hover:bg-neutral-800/40 transition-colors">
+                        <tr key={staff.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-700/40 transition-colors">
                             <th scope="row" className={`p-4 border-b dark:border-neutral-700 font-bold text-left z-10 ${stickyCell}`}>
                                 {staff.name}
                             </th>
@@ -128,6 +130,6 @@ export default function RosterTable({ entries, startDate, onToggle }: Props) {
                     ))}
                 </tfoot>
             </table>
-        </div>
+        </ScrollFade>
     );
 }

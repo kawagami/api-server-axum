@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { PersonStanding } from 'lucide-react';
 import { startSecondTick } from '@/libs/second-tick';
 import { speakText, stopSpeaking, unlockSpeech } from '@/libs/speech';
-import TimerCard, { ACTION_BTN } from './timer-card';
+import TimerCard, { PRIMARY_BTN, SECONDARY_BTN } from './timer-card';
 import TimeDisplay from './time-display';
 import { selectOnHover, NUMBER_INPUT } from './hover-select';
 
@@ -237,15 +237,15 @@ export default function SedentaryCard() {
                     <TimeDisplay seconds={timeLeft} />
 
                     {!running ? (
-                        <button onClick={start} className={`${ACTION_BTN} bg-primary-700 hover:bg-primary-800`}>
+                        <button onClick={start} className={PRIMARY_BTN}>
                             {t('start')}
                         </button>
                     ) : (
                         <div className="grid grid-cols-2 gap-4">
-                            <button onClick={skip} className={`${ACTION_BTN} bg-yellow-500 hover:bg-yellow-600`}>
+                            <button onClick={skip} className={SECONDARY_BTN}>
                                 {phase === 'sitting' ? t('skipToMove') : t('skipToSit')}
                             </button>
-                            <button onClick={stop} className={`${ACTION_BTN} bg-red-500 hover:bg-red-600`}>
+                            <button onClick={stop} className={SECONDARY_BTN}>
                                 {t('stop')}
                             </button>
                         </div>

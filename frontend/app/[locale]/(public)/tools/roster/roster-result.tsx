@@ -43,10 +43,10 @@ export default function RosterResult({
     const t = useTranslations("Roster");
 
     return (
-        <section className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-lg rounded-3xl shadow-xl border border-white/30 overflow-hidden">
+        <section className="bg-white dark:bg-neutral-800 shadow-lg rounded-lg overflow-hidden">
             <div className="p-4 sm:p-6 flex flex-col gap-3 border-b border-neutral-200 dark:border-neutral-700">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="text-xl font-bold">{t("resultHeading")}</h2>
+                    <h2 className="text-lg font-semibold text-neutral-800 dark:text-neutral-100">{t("resultHeading")}</h2>
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                         {[
                             { key: "person" as const, label: t("viewByPerson") },
@@ -59,7 +59,7 @@ export default function RosterResult({
                                 className={`px-3 py-1.5 rounded-full border transition-colors ${
                                     view === option.key
                                         ? "bg-primary-700 text-white border-primary-700"
-                                        : "border-neutral-300 dark:border-neutral-600 hover:bg-white/60 dark:hover:bg-neutral-800"
+                                        : "border-neutral-300 dark:border-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-700"
                                 }`}
                             >
                                 {option.label}
@@ -67,13 +67,13 @@ export default function RosterResult({
                         ))}
                         <button
                             onClick={copyTable}
-                            className="px-3 py-1.5 rounded-full border border-neutral-300 dark:border-neutral-600 flex items-center gap-1.5 hover:bg-white/60 dark:hover:bg-neutral-800 transition-colors"
+                            className="px-3 py-1.5 rounded-full border border-neutral-300 dark:border-neutral-600 flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
                         >
                             <ClipboardCopy size={14} /> {t("copyTable")}
                         </button>
                         <button
                             onClick={exportCsv}
-                            className="px-3 py-1.5 rounded-full border border-neutral-300 dark:border-neutral-600 flex items-center gap-1.5 hover:bg-white/60 dark:hover:bg-neutral-800 transition-colors"
+                            className="px-3 py-1.5 rounded-full border border-neutral-300 dark:border-neutral-600 flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
                         >
                             <Download size={14} /> {t("exportCsv")}
                         </button>
@@ -93,7 +93,7 @@ export default function RosterResult({
                     <div
                         role="alert"
                         // 橘＝警示語意（ARCHITECTURE.md「語意色保留」列明的例外）：班表排得出來但有前提，不是錯誤
-                        className="rounded-xl border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-900/20 p-3 text-sm text-orange-700 dark:text-orange-300"
+                        className="rounded-lg border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-900/20 p-3 text-sm text-orange-700 dark:text-orange-300"
                     >
                         <p className="font-semibold flex items-center gap-1.5">
                             <AlertTriangle size={15} /> {t("warningsHeading")}

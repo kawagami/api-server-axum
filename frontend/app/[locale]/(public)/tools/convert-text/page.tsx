@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useActionState, useMemo, useRef } from "react";
+import { useState, useActionState, useEffect, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowLeftRight } from "lucide-react";
 import { convertTextAction, type ConvertTextState } from "@/app/[locale]/(public)/tools/convert-text/actions";
@@ -26,7 +26,6 @@ const DIRECTIONS = [
 const textareaBase = "w-full p-3 text-base rounded-md border";
 const neutralBorder = "border-neutral-300 dark:border-neutral-600";
 const inputBg = "bg-white dark:bg-neutral-800";
-const resultBg = "bg-neutral-100 dark:bg-neutral-700";
 
 const buttonBase = "px-5 py-2 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 
@@ -43,6 +42,15 @@ export default function ConvertText() {
     const formRef = useRef<HTMLFormElement>(null);
     const radioRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
+    // 換方向後要不要自動再轉一次：方向存在 hidden input 裡，得等 re-render 把新方向寫進表單才能送，
+    // 所以先記旗標、由下面的 effect 在方向生效後 requestSubmit
+    const autoConvertRef = useRef(false);
+    useEffect(() => {
+        if (!autoConvertRef.current) return;
+        autoConvertRef.current = false;
+        formRef.current?.requestSubmit();
+    }, [direction]);
+
     const byteLength = useMemo(() => utf8ByteLength(inputText), [inputText]);
     const overLimit = byteLength > CONVERT_TEXT_MAX_BYTES;
     const canSubmit = !isPending && !overLimit && inputText.trim().length > 0;
@@ -51,7 +59,8 @@ export default function ConvertText() {
         if (value === direction) return;
         setDirection(value);
         // 方向換了，畫面上那份結果就是「上一個方向」的產物。留著會讓標籤寫繁→簡、
-        // 內容卻是簡→繁的字，比清空更誤導。
+        // 內容卻是簡→繁的字，比清空更誤導。已經轉過一次就直接用新方向重轉，不必再按一次
+        if (result && canSubmit) autoConvertRef.current = true;
         setResult("");
     };
 
@@ -68,10 +77,13 @@ export default function ConvertText() {
     };
 
     // 反轉方向並把結果丟回輸入 = 一鍵「再轉回去」
+    // 以前交換後結果清空、要再按一次「轉換」（2026-12-11 巡檢）：有文字就自動轉
     const handleSwap = () => {
+        const nextInput = result || inputText;
         setDirection(prev => (prev === "s2t" ? "t2s" : "s2t"));
         if (result) setInputText(result);
         setResult("");
+        if (nextInput.trim() && utf8ByteLength(nextInput) <= CONVERT_TEXT_MAX_BYTES) autoConvertRef.current = true;
     };
 
     const handleClear = () => {
@@ -110,7 +122,7 @@ export default function ConvertText() {
 
     return (
         <PageShell width="form" className="flex flex-col gap-6">
-            <PageTitle title={t("title")} />
+            <PageTitle title={t("title")} description={t("intro")} />
 
             <form ref={formRef} action={formAction} className="flex flex-col gap-3">
                 <input type="hidden" name="direction" value={direction} />
@@ -210,7 +222,9 @@ export default function ConvertText() {
                     readOnly
                     aria-labelledby="convert-result-heading"
                     value={result}
-                    className={`${textareaBase} ${resultBg} ${neutralBorder}`}
+                    // 跟輸入框同底色：以前是更亮的灰底，看起來像停用欄位（2026-12-11 巡檢）
+                    placeholder={t("resultPlaceholder")}
+                    className={`${textareaBase} ${inputBg} ${neutralBorder} placeholder:text-neutral-400`}
                 />
                 <button
                     type="button"

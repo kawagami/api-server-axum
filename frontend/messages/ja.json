@@ -1611,7 +1611,8 @@
     "cancel": "アラームを解除",
     "stop": "アラームを止める",
     "ringing": "時間です!通知を再生中…",
-    "idle": "未設定"
+    "idle": "未設定",
+    "setAtTomorrow": "アラーム設定：明日 {time}"
   },
   "Countdown": {
     "title": "カウントダウンタイマー",
@@ -1630,7 +1631,8 @@
     "lastChime": "直近の時報",
     "hint": "オンにすると、毎正時に音声でお知らせします",
     "speech": "ただいま {hour} 時です",
-    "speechLang": "ja-JP"
+    "speechLang": "ja-JP",
+    "switchLabel": "毎正時に音声でお知らせ"
   },
   "Sedentary": {
     "title": "座りすぎ防止",
@@ -1673,7 +1675,9 @@
     "success": "変換完了",
     "failed": "変換に失敗しました。しばらくしてからお試しください",
     "tooLong": "テキストが上限の {maxKb} KB を超えています。分割して変換してください",
-    "rateLimited": "リクエストが多すぎます。しばらくしてからお試しください"
+    "rateLimited": "リクエストが多すぎます。しばらくしてからお試しください",
+    "intro": "簡体字・繁体字の中国語を貼り付けて方向を選び、変換します。結果はそのままコピーできます。",
+    "resultPlaceholder": "変換結果がここに表示されます"
   },
   "NewPassword": {
     "title": "パスワード生成",
@@ -1711,7 +1715,7 @@
     "copyFail": "コピーに失敗しました"
   },
   "Roster": {
-    "title": "シフト自動作成",
+    "title": "シフト作成",
     "paramsHeading": "シフト条件の設定",
     "membersLabel": "メンバー（{count}）",
     "namePlaceholder": "名前を入力…",
@@ -1775,7 +1779,8 @@
     "statsCoverage": "1日の人数",
     "statsGapDays": "{count} 日、0 人のシフトがあります",
     "statsNoGap": "毎日すべてのシフトに人がいます",
-    "dayNobody": "なし"
+    "dayNobody": "なし",
+    "intro": "メンバーと日数を入力すると、早番・遅番・休みが偏らないシフト表を自動で作成します。マスをタップして手動で入れ替え、コピーや CSV 出力もできます。"
   },
   "FgoPlanner": {
     "title": "FGO周回プランナー",

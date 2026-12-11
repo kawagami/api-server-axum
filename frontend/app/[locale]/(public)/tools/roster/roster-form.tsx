@@ -5,6 +5,7 @@ import { CalendarDays, Send, Trash2, UserPlus } from "lucide-react";
 import { MAX_DAYS, ROSTER_RULES, type RosterRule } from "@/libs/roster";
 import { clampNumber, digitsOnly, type Settings } from "./settings";
 import { PublicPendingButton } from "@/components/pending-button";
+import { PUBLIC_INPUT } from "@/libs/input-styles";
 
 const RULE_LABEL_KEYS: Record<RosterRule, string> = {
     fairness: "ruleFairness",
@@ -12,8 +13,8 @@ const RULE_LABEL_KEYS: Record<RosterRule, string> = {
     night_heavy: "ruleNight",
 };
 
-const fieldClass =
-    "w-full px-4 py-2 rounded-xl border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700";
+// 卡片、欄位、按鈕跟其他工具同一套（以前是半透明大圓角卡＋漸層按鈕，2026-12-11 巡檢收斂）
+const fieldClass = `w-full ${PUBLIC_INPUT}`;
 const labelClass = "text-sm font-medium text-neutral-700 dark:text-neutral-300";
 
 /** 參數表單：名單、天數、起始日、規則，以及進階的每日人力 / 連續上班上限。狀態全在 page，這裡只顯示與回報 */
@@ -44,9 +45,9 @@ export default function RosterForm({
     const { names, days, rule, startDate, manualSlots, morningSlots, nightSlots, maxConsecutive } = settings;
 
     return (
-        <section className="bg-white/60 dark:bg-neutral-800/60 backdrop-blur-md p-6 rounded-3xl shadow-lg border border-white/20">
-            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <CalendarDays className="text-primary-500" /> {t("paramsHeading")}
+        <section className="bg-white dark:bg-neutral-800 shadow-lg rounded-lg p-4 sm:p-6">
+            <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-neutral-800 dark:text-neutral-100">
+                <CalendarDays size={20} className="text-primary-700 dark:text-primary-400" /> {t("paramsHeading")}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-3">
@@ -70,7 +71,7 @@ export default function RosterForm({
                         <button
                             onClick={addNames}
                             aria-label={t("addName")}
-                            className="p-2 bg-primary-700 text-white rounded-xl hover:bg-primary-800 transition-colors"
+                            className="p-2 bg-primary-700 text-white rounded-sm hover:bg-primary-800 transition-colors"
                         >
                             <UserPlus size={20} />
                         </button>
@@ -80,7 +81,7 @@ export default function RosterForm({
                         {names.map((name, i) => (
                             <span
                                 key={name}
-                                className="px-3 py-1 bg-white/80 dark:bg-neutral-600 rounded-full text-sm flex items-center gap-2 shadow-xs border border-neutral-100 dark:border-neutral-500"
+                                className="px-3 py-1 bg-neutral-100 dark:bg-neutral-700 rounded-full text-sm flex items-center gap-2"
                             >
                                 {name}
                                 <button
@@ -142,7 +143,7 @@ export default function RosterForm({
                 </div>
             </div>
 
-            <details className="mt-6 rounded-2xl border border-neutral-200 dark:border-neutral-700 p-4">
+            <details className="mt-6 rounded-lg border border-neutral-200 dark:border-neutral-700 p-4">
                 <summary className="cursor-pointer font-medium">{t("advancedHeading")}</summary>
                 <div className="mt-4 space-y-4">
                     <div className="flex flex-wrap gap-2">
@@ -157,7 +158,7 @@ export default function RosterForm({
                                 className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
                                     manualSlots === option.manual
                                         ? "bg-primary-700 text-white border-primary-700"
-                                        : "border-neutral-300 dark:border-neutral-600 hover:bg-white/60 dark:hover:bg-neutral-700"
+                                        : "border-neutral-300 dark:border-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-700"
                                 }`}
                             >
                                 {option.label}
@@ -211,7 +212,7 @@ export default function RosterForm({
                 pending={loading}
                 pendingLabel={t("generating")}
                 disabled={names.length === 0}
-                className="w-full mt-6 py-3 bg-linear-to-r from-primary-700 to-primary-800 text-white rounded-2xl font-bold shadow-lg flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity active:scale-[0.98]"
+                className="w-full mt-6 px-6 py-3 bg-primary-700 hover:bg-primary-800 text-white rounded-lg font-semibold shadow-md flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
                 <Send size={18} />
                 {t("generate")}
@@ -220,7 +221,7 @@ export default function RosterForm({
             {error && (
                 <p
                     role="alert"
-                    className="mt-4 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-700 dark:text-red-400"
+                    className="mt-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-700 dark:text-red-400"
                 >
                     {error}
                 </p>

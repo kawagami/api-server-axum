@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { AlarmClock } from 'lucide-react';
 import useAlarm from '@/hooks/useAlarm';
 import { useAudioBeeper } from '@/hooks/useAudioBeeper';
-import TimerCard, { ACTION_BTN } from './timer-card';
+import TimerCard, { PRIMARY_BTN, SECONDARY_BTN } from './timer-card';
 import TimeDisplay from './time-display';
 import { selectOnHover, NUMBER_INPUT } from './hover-select';
 
@@ -20,6 +20,7 @@ export default function AlarmCard() {
         targetTime,
         isRunning,
         isBeeping,
+        isTomorrow,
         startAlarm,
         resetAlarm,
         stopBeeping,
@@ -72,7 +73,9 @@ export default function AlarmCard() {
                     />
                 </div>
                 <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400 text-center">
-                    {t('setAt', { time: hour === null || minute === null ? '--:--' : `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` })}
+                    {/* 設定的時刻今天已過 → 會響在明天，要講出來：以前預設就是「現在」，按下去變成明天同一時刻、
+                        倒數顯示 23:59 卻沒說是明天（2026-12-11 巡檢） */}
+                    {t(isTomorrow ? 'setAtTomorrow' : 'setAt', { time: hour === null || minute === null ? '--:--' : `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` })}
                 </p>
                 <button type="submit" className="hidden" />
             </form>
@@ -80,18 +83,18 @@ export default function AlarmCard() {
             <TimeDisplay seconds={timeLeft} placeholder={isRunning ? undefined : '--:--'} />
 
             {!disabled && (
-                <button onClick={startAlarm} className={`${ACTION_BTN} bg-primary-700 hover:bg-primary-800`}>
+                <button onClick={startAlarm} className={PRIMARY_BTN}>
                     {t('start')}
                 </button>
             )}
             {isRunning && (
-                <button onClick={resetAlarm} className={`${ACTION_BTN} bg-red-500 hover:bg-red-600`}>
+                <button onClick={resetAlarm} className={SECONDARY_BTN}>
                     {t('cancel')}
                 </button>
             )}
             {isBeeping && (
                 <>
-                    <button onClick={resetAlarm} className={`${ACTION_BTN} bg-red-500 hover:bg-red-600`}>
+                    <button onClick={resetAlarm} className={PRIMARY_BTN}>
                         {t('stop')}
                     </button>
                     <p className="text-lg text-red-600 dark:text-red-400 font-medium text-center" role="status">
