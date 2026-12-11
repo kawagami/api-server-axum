@@ -1399,7 +1399,7 @@
       },
       "vocab": {
         "title": "Vocab Challenge",
-        "desc": "Answer streaks to earn EXP and level up."
+        "desc": "English and Japanese runs with daily challenges, power-ups and a leaderboard."
       },
       "games": {
         "title": "Games",
@@ -1421,8 +1421,10 @@
     "latest": {
       "title": "Latest Posts",
       "viewAll": "View all posts",
-      "untitled": "Untitled post"
-    }
+      "untitled": "Untitled post",
+      "photos": "{count, plural, one {# photo} other {# photos}}"
+    },
+    "loginRequired": "Sign-in required"
   },
   "ToolsHub": {
     "metaTitle": "Tools",

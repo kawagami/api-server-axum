@@ -1399,7 +1399,7 @@
       },
       "vocab": {
         "title": "單字闖關",
-        "desc": "英文單字連續答題，賺經驗值升級。"
+        "desc": "英文、日文兩種版本，每日挑戰、道具與排行榜。"
       },
       "games": {
         "title": "遊戲",
@@ -1421,8 +1421,10 @@
     "latest": {
       "title": "最新文章",
       "viewAll": "看全部文章",
-      "untitled": "未命名文章"
-    }
+      "untitled": "未命名文章",
+      "photos": "{count} 張照片"
+    },
+    "loginRequired": "需登入"
   },
   "ToolsHub": {
     "metaTitle": "實用工具",

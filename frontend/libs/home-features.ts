@@ -20,13 +20,15 @@ export interface HomeFeature {
     icon: LucideIcon;
     label: string;
     feature?: string;
+    /** 會員才能用（訪客點了會被導去登入頁）：首頁卡片對訪客標「需登入」 */
+    requiresLogin?: boolean;
 }
 
 export const HOME_FEATURES: readonly HomeFeature[] = [
     { key: "blog", href: "/blogs", icon: FileText, label: "文章", feature: "blog" },
     { key: "vocab", href: "/vocab", icon: GraduationCap, label: "單字闖關", feature: "vocab" },
     { key: "games", href: "/games", icon: Gamepad2, label: "遊戲", feature: "games" },
-    { key: "portfolio", href: "/portfolio", icon: TrendingUp, label: "投資組合", feature: "portfolio" },
+    { key: "portfolio", href: "/portfolio", icon: TrendingUp, label: "投資組合", feature: "portfolio", requiresLogin: true },
     { key: "tools", href: "/tools", icon: Wrench, label: "實用工具", feature: "tools" },
     { key: "about", href: "/about", icon: Info, label: "關於本站" },
 ] as const;

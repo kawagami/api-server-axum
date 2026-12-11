@@ -20,7 +20,7 @@ export default function LocaleSwitcher() {
     };
 
     return (
-        <div className="flex items-center text-sm">
+        <div className="flex shrink-0 items-center text-sm">
             {routing.locales.map((l, i) => (
                 <span key={l} className="flex items-center">
                     {i > 0 && <span className="text-neutral-400 dark:text-neutral-600">|</span>}
@@ -29,7 +29,7 @@ export default function LocaleSwitcher() {
                         onClick={() => handleChange(l)}
                         lang={l}
                         aria-current={locale === l ? 'true' : undefined}
-                        className={`rounded-sm px-1.5 py-2 ${locale === l
+                        className={`whitespace-nowrap rounded-sm px-1.5 py-2 ${locale === l
                             ? 'font-bold text-primary-700 dark:text-primary-400'
                             : 'text-neutral-600 hover:text-primary-700 dark:text-neutral-400 dark:hover:text-primary-400'
                         }`}

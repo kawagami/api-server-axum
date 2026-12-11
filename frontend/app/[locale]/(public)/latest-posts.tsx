@@ -1,13 +1,15 @@
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Images } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import ShowClientTime from "@/components/blogs/show-client-time";
 import { getBlogs } from "@/api/blogs";
 
-const LIMIT = 3;
+// 抓 4 篇：手機與桌機（3 欄）只顯示 3 篇，平板兩欄才顯示第 4 篇 —— 3 篇排兩欄會剩一張孤兒（2026-12-11 巡檢）
+const LIMIT = 4;
+const DEFAULT_SHOWN = 3;
 
-// 首頁「最新文章」：純展示，抓最新 3 篇。
+// 首頁「最新文章」：純展示，抓最新幾篇。
 // 後端掛掉不能讓首頁跟著 500，故 catch 後回空陣列；沒文章就整段不渲染。
 export default async function LatestPosts() {
     const [t, blogs] = await Promise.all([
@@ -35,10 +37,10 @@ export default async function LatestPosts() {
             </div>
 
             <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {blogs.map((blog) => {
+                {blogs.map((blog, i) => {
                     const title = blog.tocs[0] || t("latest.untitled");
                     return (
-                        <li key={blog.id} className="flex">
+                        <li key={blog.id} className={i < DEFAULT_SHOWN ? "flex" : "hidden sm:flex lg:hidden"}>
                             <Link
                                 href={`/blogs/${blog.id}`}
                                 className="group flex w-full flex-col gap-2 rounded-xl bg-white dark:bg-neutral-800 p-5 shadow-md hover:shadow-lg transition-shadow duration-300"
@@ -48,9 +50,17 @@ export default async function LatestPosts() {
                                         <h3 className="line-clamp-2 font-semibold text-neutral-800 dark:text-neutral-100 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
                                             {title}
                                         </h3>
-                                        <p className="line-clamp-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
-                                            {blog.excerpt}
-                                        </p>
+                                        {blog.excerpt ? (
+                                            <p className="line-clamp-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
+                                                {blog.excerpt}
+                                            </p>
+                                        ) : (blog.image_count ?? 0) > 0 ? (
+                                            // 相簿文沒有摘要（後端只取文字），改顯示照片張數，同 /blogs 列表卡
+                                            <p className="flex items-center gap-1.5 text-sm text-neutral-600 dark:text-neutral-400">
+                                                <Images size={15} aria-hidden="true" className="shrink-0" />
+                                                {t("latest.photos", { count: blog.image_count })}
+                                            </p>
+                                        ) : null}
                                     </div>
                                     {blog.cover && (
                                         // 同 /blogs 列表卡（BlogListCard）：標題旁的方形縮圖，不放卡片頂端大圖 ——

@@ -21,7 +21,10 @@ interface HeaderProps {
     enabledFeatures: string[] | null
 }
 
-const navLinkClass = "block px-4 rounded-sm hover:text-primary-700 dark:hover:text-primary-300 hover:underline underline-offset-4 whitespace-nowrap";
+// 桌面導覽從 lg（1024）起才出現，以下用漢堡選單：以前 md（768）就展開，820px 寬時語言切換被擠成「繁／中」兩行，
+// 日文版在 768～1024、英文版在 768～820 整排超出畫面（2026-12-11 巡檢實測）。
+// lg～xl 每項左右只留 px-2.5，日文版在 1024 才放得下；xl 起恢復 px-4
+const navLinkClass = "block px-2.5 xl:px-4 rounded-sm hover:text-primary-700 dark:hover:text-primary-300 hover:underline underline-offset-4 whitespace-nowrap";
 const navTriggerClass = navLinkClass.replace('block', 'inline-flex items-center gap-1');
 const activeNavClass = "text-primary-700 dark:text-primary-300 font-medium";
 const dropdownItemClass = "flex items-center gap-2 px-4 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700";
@@ -188,7 +191,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                 </div>
 
                 {/* Desktop nav */}
-                <nav ref={navRef} className="hidden md:flex items-center gap-2">
+                <nav ref={navRef} className="hidden lg:flex items-center gap-1 xl:gap-2">
                     {showBlog && <Link href="/blogs" aria-label={t('blog')} className={`${navLinkClass} ${isBlogActive ? activeNavClass : ''}`}>{t('blog')}</Link>}
                     {showVocab && <Link href="/vocab" aria-label={t('vocab')} className={`${navLinkClass} ${isVocabActive ? activeNavClass : ''}`}>{t('vocab')}</Link>}
                     {tools.length > 0 && <div
@@ -280,7 +283,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                 {/* Mobile hamburger */}
                 <button
                     ref={hamburgerRef}
-                    className="md:hidden p-2 rounded-sm"
+                    className="lg:hidden p-2 rounded-sm"
                     onClick={() => setIsOpen(o => !o)}
                     aria-label={isOpen ? t('closeMenu') : t('openMenu')}
                     aria-expanded={isOpen}
@@ -293,11 +296,11 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
             {/* Mobile nav overlay */}
             {isOpen && (
                 <>
-                    <div className="md:hidden fixed inset-0 z-30 bg-black/40" onClick={closeAll} aria-hidden="true" />
+                    <div className="lg:hidden fixed inset-0 z-30 bg-black/40" onClick={closeAll} aria-hidden="true" />
                     <nav
                         id="mobile-nav"
                         ref={mobileNavRef}
-                        className="md:hidden fixed top-12.5 left-0 right-0 z-40 max-h-[calc(100svh-(--spacing(12.5)))] overflow-y-auto bg-white dark:bg-neutral-900 shadow-lg border-t border-neutral-200 dark:border-neutral-700 flex flex-col p-4 gap-1"
+                        className="lg:hidden fixed top-12.5 left-0 right-0 z-40 max-h-[calc(100svh-(--spacing(12.5)))] overflow-y-auto bg-white dark:bg-neutral-900 shadow-lg border-t border-neutral-200 dark:border-neutral-700 flex flex-col p-4 gap-1"
                     >
                         {showBlog && <Link href="/blogs" className={`${mobileItemClass} ${isBlogActive ? activeNavClass : ''}`} onClick={closeAll}>{t('blog')}</Link>}
                         {showVocab && <Link href="/vocab" className={`${mobileItemClass} ${isVocabActive ? activeNavClass : ''}`} onClick={closeAll}>{t('vocab')}</Link>}

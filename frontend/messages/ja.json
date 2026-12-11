@@ -1399,7 +1399,7 @@
       },
       "vocab": {
         "title": "単語チャレンジ",
-        "desc": "英単語の連続回答で経験値を稼いでレベルアップ。"
+        "desc": "英語と日本語の2種類。デイリーチャレンジ、アイテム、ランキングも。"
       },
       "games": {
         "title": "ゲーム",
@@ -1421,8 +1421,10 @@
     "latest": {
       "title": "最新記事",
       "viewAll": "すべての記事を見る",
-      "untitled": "無題の記事"
-    }
+      "untitled": "無題の記事",
+      "photos": "写真 {count} 枚"
+    },
+    "loginRequired": "ログインが必要"
   },
   "ToolsHub": {
     "metaTitle": "便利ツール",
