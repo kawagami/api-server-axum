@@ -894,7 +894,7 @@ member 端單字生存模式,**多語言**(en 英文 / ja 日文,`words.language
 
 **每日挑戰(`mode = daily`,2026-12-10)**:全站當天同一組 20 題(`DAILY_TOTAL`),無命、答完即結算,照常發經驗、計入週期榜。種子 `engine.rs::daily_seed` = `"{台北日期}:{語言}"`:抽字走 SQL `ORDER BY md5(id::text || seed)`(`daily_word_ids`,字庫變動才會換題),題型走 `daily_roll`(**FNV-1a 自己寫,不用 std hasher——它不保證跨版本穩定,換 Rust 版本會讓同一天前後兩批人題目不同**)套 `pick_kind_with` 同一套比例。字放進 `review_queue`,出題共用 `pop_review_question`。**會員一天一局**:開局就 `cache_set_nx` 上鎖 `vocab:daily:{lang}:{date}:{mid}`(TTL 2 天),開了不打也算,第二次開局回 409——擋的是「先偷看題目再重開」;訪客不擋(只有前端 localStorage 記成績),本來就不進榜。`GET /member/vocab/daily?language=` 回當日 top + 登入者自己的名次/是否已玩(看鎖,不看 vocab_runs——開了沒打完也算玩過);榜依 `correct_count DESC, 用時 ASC`,以 **`started_at >= day_start`** 歸日(跨午夜那局算開局那天,和鎖的日期一致)。
 
-**道具 / 快答 / 錯字回頭(只在 survival / timed / timed_survival,`RunMode::has_extras`;每日挑戰與複習沒有)**:
+**道具 / 快答 / 錯字回頭**(道具與錯字回頭只在 survival / timed / timed_survival,`RunMode::has_extras`;**快答加成所有計分模式都有,含每日挑戰**——每日榜排答對數與用時,快答只影響經驗,不影響名次;複習局不發經驗故沒有):
 - **道具**:開局 1 個、上限 3、連對每滿 5 題 +1(`item_earned`)。`POST /runs/{id}/assist` body `{kind: fifty|skip}`:fifty = 點選題刪掉兩個錯誤選項(server 端記 `CurrentQuestion.fifty_used`,該題經驗減半;拼字題不收),skip = 換一題,不算作答、不斷 combo。沒道具回 422。
 - **快答加成**:答對且在窗口內(點選題 4 秒、拼字題 8 秒,另給 1 秒網路寬限)+ 基礎分一半。計時起點是 `CurrentQuestion.issued_at` = 伺服器產生下一題的時間 **+ 前端答後回饋停留秒數**(`FEEDBACK_SECS_CORRECT` 1.0 / `FEEDBACK_SECS_WRONG` 2.2)——產題時玩家還看不到。**這兩個常數與 frontend `vocab/config.ts` 的 `FEEDBACK_MS_*` 是契約,改一邊必須同步**,不然加成窗口會偏移。只加不扣,作弊空間就是「比真人快」,不值得防。
 - **錯字回頭**:答錯的字排進 `RunState.revenge`,4–6 題後(`revenge_delay`)由 `next_scored_question` 優先出,`QuestionDto.revenge = true` 讓前端標示;答對 + 基礎分一半(`revenge_bonus`)。回頭題再答錯不重排,一個字只給一次機會。
