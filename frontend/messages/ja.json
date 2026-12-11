@@ -1391,7 +1391,6 @@
     "metaDescription": "個人ブログに、ポートフォリオ、単語チャレンジ、対戦ゲームなど多彩な便利ツールを組み合わせた統合プラットフォーム。",
     "title": "Kawa's Homes",
     "tagline": "ブログと多彩な便利ツールを組み合わせた個人の統合プラットフォーム。",
-    "techStack": "フロントエンドは Next.js（React）、バックエンドは Rust Axum による API。",
     "features": {
       "blog": {
         "title": "記事",

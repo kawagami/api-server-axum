@@ -1391,7 +1391,6 @@
     "metaDescription": "A personal blog combined with a suite of tools: portfolio tracking, vocabulary drills, and multiplayer games.",
     "title": "Kawa's Homes",
     "tagline": "A personal platform blending a blog with a suite of handy tools.",
-    "techStack": "Frontend built with Next.js (React); backend API powered by Rust Axum.",
     "features": {
       "blog": {
         "title": "Blog",

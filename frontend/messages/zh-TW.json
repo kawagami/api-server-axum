@@ -1391,7 +1391,6 @@
     "metaDescription": "個人部落格，結合投資組合、單字闖關、對戰遊戲等多種實用工具的整合平台。",
     "title": "Kawa's Homes",
     "tagline": "一個結合部落格與多種實用工具的個人整合平台。",
-    "techStack": "前端以 Next.js（React）打造，後端由 Rust Axum 提供 API。",
     "features": {
       "blog": {
         "title": "文章",

@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
-import KawaLogo from "@/components/kawa-logo";
 import FeatureCard from "@/components/feature-card";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
@@ -35,13 +34,10 @@ export default async function ProjectIntro() {
 
     return (
         <PageShell width="wide" className="flex flex-col gap-10">
-            {/* Hero */}
-            <section className="flex flex-col items-center gap-4 pt-2 sm:pt-6">
-                <KawaLogo width={160} height={64} />
+            {/* Hero：只留標題＋一句介紹。以前另有大 logo（左上角導覽列已有一個，同畫面出現兩次）
+                與「前端 Next.js、後端 Rust Axum」一行（訪客不在意，/about 的技術棧區已列）—— 2026-12-11 巡檢拿掉 */}
+            <section className="flex flex-col items-center gap-4 pt-4 sm:pt-10">
                 <PageTitle variant="hero" title={t("title")} description={t("tagline")} />
-                <p className="max-w-2xl mx-auto text-center text-xs sm:text-sm text-neutral-500 dark:text-neutral-400">
-                    {t("techStack")}
-                </p>
             </section>
 
             {/* 功能卡片 */}
