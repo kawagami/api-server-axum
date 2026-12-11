@@ -9,6 +9,7 @@ import PageHeader from "@/components/admin/page-header";
 import AdminTableContainer from "@/components/admin/admin-table-container";
 import usePagedList from "@/hooks/usePagedList";
 import useFilterUrl from "@/hooks/useFilterUrl";
+import { formatDate } from "@/libs/admin-datetime";
 import type { GovTender } from "@/types";
 import { ADMIN_FILTER_INPUT } from "@/libs/input-styles";
 import PendingButton from "@/components/pending-button";
@@ -125,7 +126,7 @@ export default function GovTendersClient() {
                                     <AdminTh className="col-date">公告日</AdminTh>
                                     <AdminTh className="w-[9em] hidden sm:table-cell">類型</AdminTh>
                                     <AdminTh>標案名稱</AdminTh>
-                                    <AdminTh className="w-[9em]">機關</AdminTh>
+                                    <AdminTh className="w-[11em]">機關</AdminTh>
                                     <AdminTh className="w-[15em] hidden xl:table-cell">廠商</AdminTh>
                                     <AdminTh className="w-[6em]">關鍵字</AdminTh>
                                 </AdminHeadRow>
@@ -139,7 +140,7 @@ export default function GovTendersClient() {
                                     tenders.map(t => (
                                         <AdminRow key={t.id}>
                                             <AdminTd className="whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
-                                                {t.date}
+                                                {formatDate(t.date)}
                                             </AdminTd>
                                             <AdminTd className="text-xs hidden sm:table-cell">
                                                 {t.tender_type}

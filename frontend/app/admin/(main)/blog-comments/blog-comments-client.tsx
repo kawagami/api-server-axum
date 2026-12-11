@@ -21,6 +21,35 @@ function blogLabel(c: AdminBlogComment): string {
     return c.blog_title || `未命名文章 · ${c.blog_id.slice(0, 8)}`;
 }
 
+/** 留言者名稱＋會員標記（桌機在「來自」欄、手機在內容上方共用） */
+function CommentAuthor({ c }: { c: AdminBlogComment }) {
+    return (
+        <>
+            <span className="text-neutral-800 dark:text-neutral-200">{c.author_name || '訪客'}</span>
+            {c.is_member && (
+                <span className="ml-1.5 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300">
+                    會員
+                </span>
+            )}
+        </>
+    );
+}
+
+/** 以前只有「查看」兩字，要點開才知道是哪篇；圖示 inline-block 跟在最後一行後面（標題會折行，不用 inline-flex） */
+function CommentBlogLink({ c, className = '' }: { c: AdminBlogComment; className?: string }) {
+    return (
+        <Link
+            href={`/zh-TW/blogs/${c.blog_id}`}
+            target="_blank"
+            title="在新分頁開啟文章"
+            className={`text-primary-700 dark:text-primary-300 hover:underline wrap-break-word ${className}`}
+        >
+            {blogLabel(c)}
+            <ExternalLink className="ml-1 inline-block h-3 w-3 align-[-2px]" aria-hidden />
+        </Link>
+    );
+}
+
 /** 確認框裡引用的留言摘要：太長只取開頭，換行壓成空白 */
 function excerpt(text: string): string {
     const flat = text.replace(/\s+/g, " ").trim();
@@ -69,10 +98,12 @@ export default function BlogCommentsClient({ canDelete }: { canDelete: boolean }
                     <AdminTable className="text-sm">
                         <thead>
                             <AdminHeadRow>
-                                <AdminTh className="whitespace-nowrap">時間</AdminTh>
-                                <AdminTh className="whitespace-nowrap">來自</AdminTh>
-                                <AdminTh className="min-w-[16rem]">內容</AdminTh>
-                                <AdminTh className="whitespace-nowrap">文章</AdminTh>
+                                {/* 手機（< md）只留 內容／刪除，時間・來自・文章收成內容上方一行小字：
+                                    以前「來自」被擠成一字一行（會／員／2），內容還被推出畫面 */}
+                                <AdminTh className="whitespace-nowrap hidden md:table-cell">時間</AdminTh>
+                                <AdminTh className="whitespace-nowrap hidden md:table-cell">來自</AdminTh>
+                                <AdminTh className="md:min-w-[16rem]">內容</AdminTh>
+                                <AdminTh className="whitespace-nowrap hidden md:table-cell">文章</AdminTh>
                                 {canDelete && <AdminTh className="whitespace-nowrap"></AdminTh>}
                             </AdminHeadRow>
                         </thead>
@@ -84,33 +115,21 @@ export default function BlogCommentsClient({ canDelete }: { canDelete: boolean }
                             ) : (
                                 comments.map(c => (
                                     <AdminRow key={c.id}>
-                                        <AdminTd className="whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
+                                        <AdminTd className="whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400 hidden md:table-cell">
                                             {formatDateTime(c.created_at)}
                                         </AdminTd>
-                                        <AdminTd className="text-xs">
-                                            <div className="flex items-center gap-1.5">
-                                                <span className="text-neutral-800 dark:text-neutral-200">{c.author_name || '訪客'}</span>
-                                                {c.is_member && (
-                                                    <span className="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300">
-                                                        會員
-                                                    </span>
-                                                )}
+                                        <AdminTd className="text-xs whitespace-nowrap hidden md:table-cell">
+                                            <CommentAuthor c={c} />
+                                        </AdminTd>
+                                        <AdminTd className="max-w-md text-neutral-800 dark:text-neutral-200">
+                                            <div className="md:hidden mb-1 text-xs text-neutral-500 dark:text-neutral-400">
+                                                <CommentAuthor c={c} />{' · '}{formatDateTime(c.created_at)}
+                                                <CommentBlogLink c={c} className="block" />
                                             </div>
+                                            <div className="whitespace-pre-wrap wrap-break-word">{c.content}</div>
                                         </AdminTd>
-                                        <AdminTd className="max-w-md whitespace-pre-wrap wrap-break-word text-neutral-800 dark:text-neutral-200">
-                                            {c.content}
-                                        </AdminTd>
-                                        <AdminTd className="max-w-56 text-xs">
-                                            {/* 以前只有「查看」兩字，要點開才知道是哪篇；圖示 inline-block 跟在最後一行後面（標題會折行，不用 inline-flex） */}
-                                            <Link
-                                                href={`/zh-TW/blogs/${c.blog_id}`}
-                                                target="_blank"
-                                                title="在新分頁開啟文章"
-                                                className="text-primary-700 dark:text-primary-300 hover:underline wrap-break-word"
-                                            >
-                                                {blogLabel(c)}
-                                                <ExternalLink className="ml-1 inline-block h-3 w-3 align-[-2px]" aria-hidden />
-                                            </Link>
+                                        <AdminTd className="max-w-56 text-xs hidden md:table-cell">
+                                            <CommentBlogLink c={c} />
                                         </AdminTd>
                                         {canDelete && (
                                             <AdminTd className="whitespace-nowrap">

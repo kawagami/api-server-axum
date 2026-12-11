@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from 'react';
+import { roleLabel } from "@/libs/role-labels";
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { setUserRoles } from '@/app/admin/(main)/roles/actions';
 import ErrorBanner from '@/components/admin/error-banner';
@@ -18,7 +19,7 @@ export default function UserRolesPanel({ userId, userName, initialRoles, allRole
     const [assignedIds, setAssignedIds] = useState<number[]>(initialRoles.map(r => r.id));
     const [isPending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
-    const assignedNames = allRoles.filter(r => assignedIds.includes(r.id)).map(r => r.name).join('、');
+    const assignedNames = allRoles.filter(r => assignedIds.includes(r.id)).map(r => roleLabel(r.name)).join('、');
 
     function toggle(roleId: number) {
         const prev = assignedIds;
@@ -68,7 +69,7 @@ export default function UserRolesPanel({ userId, userName, initialRoles, allRole
                                         : 'bg-neutral-100 border-neutral-300 text-neutral-600 dark:bg-neutral-800 dark:border-neutral-600 dark:text-neutral-400'
                                 }`}
                             >
-                                {role.name}
+                                {roleLabel(role.name)}
                             </button>
                         );
                     })}

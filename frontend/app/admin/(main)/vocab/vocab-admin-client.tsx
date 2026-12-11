@@ -143,14 +143,16 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
                         <AdminTable className="text-sm admin-table-dense">
                             <thead>
                                 <AdminHeadRow>
-                                    <AdminTh className="whitespace-nowrap">語言</AdminTh>
+                                    {/* 手機（< md）只留 表記／釋義／操作：讀音與詞性收進表記下方，其餘欄位桌機才看；
+                                        以前 9 欄在手機要橫捲兩屏才摸得到編輯鈕。下架的列本來就半透明、按鈕也寫「上架」，狀態不會看不出來 */}
+                                    <AdminTh className="whitespace-nowrap hidden md:table-cell">語言</AdminTh>
                                     <AdminTh className="whitespace-nowrap">表記</AdminTh>
-                                    <AdminTh className="whitespace-nowrap">讀音</AdminTh>
+                                    <AdminTh className="whitespace-nowrap hidden md:table-cell">讀音</AdminTh>
                                     <AdminTh>釋義</AdminTh>
-                                    <AdminTh className="whitespace-nowrap">詞性</AdminTh>
-                                    <AdminTh className="whitespace-nowrap">難度</AdminTh>
-                                    <AdminTh className="whitespace-nowrap" title="全會員 答錯/答對 次數">✗/✓</AdminTh>
-                                    <AdminTh className="whitespace-nowrap">狀態</AdminTh>
+                                    <AdminTh className="whitespace-nowrap hidden md:table-cell">詞性</AdminTh>
+                                    <AdminTh className="whitespace-nowrap hidden md:table-cell">難度</AdminTh>
+                                    <AdminTh className="whitespace-nowrap hidden md:table-cell" title="全會員 答錯/答對 次數">✗/✓</AdminTh>
+                                    <AdminTh className="whitespace-nowrap hidden md:table-cell">狀態</AdminTh>
                                     {canUpdate && <AdminTh className="whitespace-nowrap">操作</AdminTh>}
                                 </AdminHeadRow>
                             </thead>
@@ -162,19 +164,24 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
                                 ) : (
                                     words.map(w => (
                                         <AdminRow key={w.id} className={w.enabled ? '' : 'opacity-50'}>
-                                            <AdminTd className="whitespace-nowrap text-xs">{w.language}</AdminTd>
+                                            <AdminTd className="whitespace-nowrap text-xs hidden md:table-cell">{w.language}</AdminTd>
                                             <AdminTd className="whitespace-nowrap font-semibold"
-                                                lang={w.language === 'ja' ? 'ja' : undefined}>{w.word}</AdminTd>
-                                            <AdminTd className="whitespace-nowrap text-neutral-500 dark:text-neutral-400"
+                                                lang={w.language === 'ja' ? 'ja' : undefined}>
+                                                {w.word}
+                                                <span className="md:hidden block text-xs font-normal text-neutral-500 dark:text-neutral-400">
+                                                    {[w.reading, w.part_of_speech].filter(Boolean).join(' · ')}
+                                                </span>
+                                            </AdminTd>
+                                            <AdminTd className="whitespace-nowrap text-neutral-500 dark:text-neutral-400 hidden md:table-cell"
                                                 lang={w.language === 'ja' ? 'ja' : undefined}>{w.reading ?? '—'}</AdminTd>
-                                            <AdminTd className="max-w-xs truncate">{w.meaning_zh}</AdminTd>
-                                            <AdminTd className="whitespace-nowrap text-xs">{w.part_of_speech}</AdminTd>
-                                            <AdminTd className="whitespace-nowrap text-center">{w.difficulty}</AdminTd>
-                                            <AdminTd className="whitespace-nowrap text-xs">
+                                            <AdminTd className="max-w-xs max-md:whitespace-normal max-md:wrap-break-word md:truncate">{w.meaning_zh}</AdminTd>
+                                            <AdminTd className="whitespace-nowrap text-xs hidden md:table-cell">{w.part_of_speech}</AdminTd>
+                                            <AdminTd className="whitespace-nowrap text-center hidden md:table-cell">{w.difficulty}</AdminTd>
+                                            <AdminTd className="whitespace-nowrap text-xs hidden md:table-cell">
                                                 <span className="text-red-600 dark:text-red-400">✗{w.wrong_total}</span>
                                                 <span className="ml-1 text-green-700 dark:text-green-400">✓{w.correct_total}</span>
                                             </AdminTd>
-                                            <AdminTd className="whitespace-nowrap text-xs">
+                                            <AdminTd className="whitespace-nowrap text-xs hidden md:table-cell">
                                                 {w.enabled
                                                     ? <span className="text-green-700 dark:text-green-400">上架</span>
                                                     : <span className="text-neutral-500 dark:text-neutral-400">下架</span>}

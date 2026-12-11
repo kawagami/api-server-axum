@@ -795,11 +795,12 @@ Docker build 是 `rust:bookworm`（glibc 動態連結）→ `gcr.io/distroless/c
 
 ## 操作稽核（admin_audit_logs）
 
-`middleware/audit.rs` 掛在 `with_auth` **內層**，對每個帶有效 admin 身分的請求記一筆（**不分讀寫，GET 也記**），180 天保留期由 `jobs/cleanup_observability.rs` 清。查詢走 `GET /admin/audit_logs`（需 `audit:read`）。
+`middleware/audit.rs` 掛在 `with_auth` **內層**，對每個帶有效 admin 身分的請求記一筆（**不分讀寫，GET 也記**；唯一例外 `GET /admin/auth/me`，見下），180 天保留期由 `jobs/cleanup_observability.rs` 清。查詢走 `GET /admin/audit_logs`（需 `audit:read`）。
 
 - **也記 member 的寫入**（2026-08-09）：`/member/portfolio` 改走 `routes.rs::with_member_auth`（= `authorize_member` + 同一支 audit middleware）。在那之前 `/member/*` 直接掛 `authorize_member`、完全跳過 audit，「會員改了什麼、刪了什麼」零紀錄。
   - `actor_type` 欄（`admin` / `member`，migration `20260809000000`，舊列 DEFAULT `admin`）區分身分；`actor` 欄對 admin 是顯示名、對 member 是 **`member#{id}`**（**2026-09-29 前欄名是 `user_email`**，migration `20260929000000` 改名，索引一併改成 `idx_admin_audit_logs_actor`；`GET /admin/audit_logs` 的篩選參數同步改叫 `actor`，`scripts/kawa-logs audit --user` 已跟著改） —— member 的名字要多打一次 DB，稽核不值得在請求路徑上加一次查詢。`GET /admin/audit_logs?actor_type=` 可篩。
   - **member 只記非 GET**：會員讀自己的資料是常態，全記等於用 180 天保留期的表存瀏覽軌跡。admin 維持不分讀寫（那邊「誰查了會員個資」本身就是要稽核的事）。
+  - **admin 唯一不記的讀取是 `GET /admin/auth/me`**（2026-12-11，`middleware/audit.rs::should_skip`）：後台每換一頁 proxy 與 layout 都會打它確認 session，不是使用者操作。本機逛一輪後台 250 筆稽核裡 117 筆是它，真正的操作被洗掉。要再加例外就加在同一個函式（有單元測試）。
   - **`vocab` 刻意不掛**：每答一題就是一個 `POST /runs/{id}/answer`，稽核價值近乎零而量最大。
 
 - **寫入路徑不碰 DB**：middleware 只組 `AuditEntry` 丟進 `state.get_audit_tx()`（`try_send`），由 `services/audit_logs.rs::audit_writer` 批次寫（UNNEST 一次 INSERT）。**攢批的節奏與 `logging.rs::log_writer` 共用 `batch_writer.rs`**（容量 1000 / 50 筆 / 500ms，常數只有一份）—— 2026-08-09 前是兩份同構的 `select!` 迴圈各帶三個常數，改一邊忘另一邊不會有任何提示。各自保留的只有 `flush`（寫什麼、寫失敗怎麼辦）：log 那邊的失敗**不能**用 `tracing` 回報，會遞迴回 `on_event`。2026-08-06 前是**每請求 spawn 一個 task 各自 INSERT**，尖峰時稽核寫入會跟真正的查詢搶那 20 條 PG 連線，而稽核完全不需要即時可見。

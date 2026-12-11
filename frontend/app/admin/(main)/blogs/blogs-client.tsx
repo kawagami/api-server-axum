@@ -138,7 +138,7 @@ export default function BlogsClient({
                     />
                 </div>
                 <div className="flex flex-col gap-1">
-                    <label htmlFor="blog-tag" className="text-xs text-neutral-500 dark:text-neutral-400">Tag</label>
+                    <label htmlFor="blog-tag" className="text-xs text-neutral-500 dark:text-neutral-400">標籤</label>
                     <select
                         id="blog-tag"
                         value={filters.tag}
@@ -197,7 +197,7 @@ export default function BlogsClient({
                         <thead>
                             <AdminHeadRow>
                                 <AdminTh>標題</AdminTh>
-                                <AdminTh className="w-[16em] hidden lg:table-cell">Tag</AdminTh>
+                                <AdminTh className="w-[16em] hidden lg:table-cell">標籤</AdminTh>
                                 <AdminTh className="w-[11em] hidden xl:table-cell">建立</AdminTh>
                                 <AdminTh className="w-[11em]">更新</AdminTh>
                                 <AdminTh className="w-[6em]">操作</AdminTh>

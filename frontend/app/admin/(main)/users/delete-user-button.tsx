@@ -60,9 +60,8 @@ export default function DeleteUserButton({ user, isSelf }: Props) {
                 onClick={() => setConfirming(true)}
                 disabled={isDeleting}
                 aria-label={`刪除管理員 ${user.name}`}
-                className={`inline-flex w-fit items-center gap-1 whitespace-nowrap px-3 py-2 text-xs font-medium rounded-lg text-white transition-colors ${
-                    isDeleting ? "bg-neutral-400 cursor-not-allowed" : "bg-red-600 hover:bg-red-700"
-                }`}
+                // 與其他清單（留言、訪客留言、文章…）的列內刪除鈕同款：紅字、hover 淡紅底；實心紅底只留給確認框
+                className="inline-flex w-fit items-center gap-1 whitespace-nowrap px-2 py-1 text-xs rounded-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
                 {isDeleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                 {isDeleting ? "刪除中…" : "刪除"}

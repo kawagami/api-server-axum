@@ -49,7 +49,7 @@ export default function TagManager({ tags, onChanged }: { tags: TagCount[]; onCh
         <details className="bg-white dark:bg-neutral-900 shadow-lg rounded-lg">
             <summary className="flex items-center gap-2 cursor-pointer select-none p-4 text-sm font-medium text-neutral-800 dark:text-neutral-100">
                 <Tags size={16} />
-                管理 Tag
+                管理標籤
                 <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400">
                     {tags.length} 個 — 可改名、合併或移除
                 </span>
@@ -100,7 +100,7 @@ export default function TagManager({ tags, onChanged }: { tags: TagCount[]; onCh
 
             {deleting && (
                 <ConfirmDialog
-                    title="移除這個 tag？"
+                    title="移除這個標籤？"
                     confirmLabel="移除"
                     busyLabel="移除中…"
                     busy={busy === deleting}

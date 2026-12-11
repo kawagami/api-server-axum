@@ -18,7 +18,7 @@ const GAME_LABELS: Record<string, { name: string; type: string }> = {
     western_chess: { name: "西洋棋", type: "2 人回合制" },
     go: { name: "圍棋", type: "2 人回合制" },
     avalon: { name: "阿瓦隆", type: "N 人社交推理" },
-    farm: { name: "農場經營", type: "N 人 worker-placement" },
+    farm: { name: "農場經營", type: "N 人工人放置" },
 };
 
 function isIdle(g: GameOverview): boolean {

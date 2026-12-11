@@ -8,7 +8,8 @@
 const cellBorder = "border border-neutral-300 dark:border-neutral-700 px-4 py-2 overflow-hidden";
 
 /**
- * 後台表格的統一外觀（有格線）。全後台表格一律用這組，不要自己手寫 cell class，
+ * 後台表格的統一外觀（有格線）。字級預設 `text-sm`：以前要呼叫端自己加，7 張沒加的表（管理員、會員、
+ * Passkey、torrents…）字比其他頁大一級（2026-12-11 巡檢）。全後台表格一律用這組，不要自己手寫 cell class，
  * 也不要另外做一套「只有底線」的表格 —— 兩套視覺語言會讓頁面之間看起來不像同一個後台。
  *
  * 文字顏色刻意掛在 <table> 而不是每個 <td>：靠繼承才讓個別 cell 的
@@ -18,7 +19,7 @@ const cellBorder = "border border-neutral-300 dark:border-neutral-700 px-4 py-2 
 export function AdminTable({ className = "", ...props }: React.ComponentProps<"table">) {
     return (
         <table
-            className={`w-full border-collapse border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 ${className}`}
+            className={`w-full border-collapse border border-neutral-200 dark:border-neutral-700 text-sm text-neutral-900 dark:text-neutral-100 ${className}`}
             {...props}
         />
     );

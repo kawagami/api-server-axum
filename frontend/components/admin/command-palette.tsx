@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { shouldBlockLeave } from "@/libs/leave-guard";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import useDialog from "@/hooks/useDialog";
@@ -79,8 +80,9 @@ export default function AdminCommandPalette({
             e.preventDefault();
             const target = results[active];
             if (target) {
-                router.push(target.href);
                 onClose();
+                // 編輯器有未存檔內容時由它接手（開確認框）；點滑鼠走 <Link>，由 useLeaveGuard 的點擊攔截處理
+                if (!shouldBlockLeave(target.href)) router.push(target.href);
             }
         }
     }

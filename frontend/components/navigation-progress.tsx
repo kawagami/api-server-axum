@@ -78,7 +78,8 @@ function Bar() {
 
     useEffect(() => {
         function onClick(e: MouseEvent) {
-            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            // defaultPrevented：導頁被攔下了（例如 hooks/useLeaveGuard 的「離開編輯器？」），不會換頁就不要跑進度條
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             const a = (e.target as Element | null)?.closest?.("a");
             if (!a || !a.href || a.hasAttribute("download")) return;
             if (a.target && a.target !== "_self") return;

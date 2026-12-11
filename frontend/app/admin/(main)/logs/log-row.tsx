@@ -71,7 +71,8 @@ export default function LogRow({ group, expanded: isExpanded, onToggle, onTrace,
                     title={log.target}
                     className="text-neutral-600 dark:text-neutral-400 font-mono text-xs align-top truncate hidden xl:table-cell"
                 >
-                    {log.target}
+                    {/* 幾乎每筆都是本 crate，前綴佔掉整欄、只剩 `api_server_axum::rout…`；完整名稱在 title */}
+                    {log.target.replace(/^api_server_axum::/, '')}
                 </AdminTd>
                 <AdminTd
                     title={`${log.file}:${log.line}`}

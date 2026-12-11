@@ -50,6 +50,14 @@ function toLocalInput(iso: string | null | undefined): string {
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+function MethodBadge({ method }: { method: string }) {
+    return (
+        <span className={`px-2 py-0.5 rounded-sm text-xs font-semibold ${METHOD_BADGE[method] ?? 'bg-neutral-100 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-400'}`}>
+            {method}
+        </span>
+    );
+}
+
 export default function AuditLogsClient() {
     const { items: logs, setItems: setLogs, total, hasMore, isPending, failed, load, loadMore } = usePagedList<AuditLog>();
     const { initial, write } = useFilterUrl(defaultFilters);
@@ -213,12 +221,14 @@ export default function AuditLogsClient() {
                         {/* table-fixed：auto layout 下路徑欄被 break 掉的字元拉到 1 字寬，
                             而 Query 的長字串不可斷、反過來把寬度全吃走，連狀態欄都被推出右邊。
                             固定配寬讓路徑吃剩餘空間，Query 截斷後靠 title 看全文。 */}
-                        <AdminTable className="text-sm table-fixed min-w-3xl">
+                        {/* 手機（< md）收掉時間與方法兩欄：方法 badge 併到路徑前、時間放路徑下方。
+                            以前 min-w-3xl 讓手機只看得到時間和方法 */}
+                        <AdminTable className="text-sm table-fixed md:min-w-3xl">
                             <thead>
                                 <AdminHeadRow>
-                                    <AdminTh className="col-datetime">時間</AdminTh>
+                                    <AdminTh className="col-datetime hidden md:table-cell">時間</AdminTh>
                                     <AdminTh className="w-[13em] hidden xl:table-cell">操作者</AdminTh>
-                                    <AdminTh className="col-badge">方法</AdminTh>
+                                    <AdminTh className="col-badge hidden md:table-cell">方法</AdminTh>
                                     <AdminTh>路徑</AdminTh>
                                     <AdminTh className="w-[18em] hidden 2xl:table-cell">Query</AdminTh>
                                     <AdminTh className="col-badge">狀態</AdminTh>
@@ -232,7 +242,7 @@ export default function AuditLogsClient() {
                                 ) : (
                                     logs.map(log => (
                                         <AdminRow key={log.id}>
-                                            <AdminTd className="text-neutral-500 dark:text-neutral-400 text-xs whitespace-nowrap">
+                                            <AdminTd className="text-neutral-500 dark:text-neutral-400 text-xs whitespace-nowrap hidden md:table-cell">
                                                 {formatDateTimeSeconds(log.created_at)}
                                             </AdminTd>
                                             <AdminTd className="text-xs font-mono truncate hidden xl:table-cell" title={log.actor}>
@@ -244,13 +254,15 @@ export default function AuditLogsClient() {
                                                 )}
                                                 {log.actor}
                                             </AdminTd>
-                                            <AdminTd>
-                                                <span className={`px-2 py-0.5 rounded-sm text-xs font-semibold ${METHOD_BADGE[log.method] ?? 'bg-neutral-100 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-400'}`}>
-                                                    {log.method}
-                                                </span>
+                                            <AdminTd className="hidden md:table-cell">
+                                                <MethodBadge method={log.method} />
                                             </AdminTd>
                                             <AdminTd className="font-mono text-xs wrap-break-word" title={log.path}>
+                                                <span className="md:hidden mr-1.5"><MethodBadge method={log.method} /></span>
                                                 {log.path}
+                                                <span className="md:hidden block font-sans text-neutral-500 dark:text-neutral-400">
+                                                    <span className="whitespace-nowrap">{formatDateTimeSeconds(log.created_at)}</span> · {log.actor}
+                                                </span>
                                             </AdminTd>
                                             <AdminTd
                                                 title={log.query ?? undefined}

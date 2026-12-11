@@ -9,13 +9,11 @@ import ConfirmDialog from '@/components/confirm-dialog';
 import PendingButton from '@/components/pending-button';
 import { cn } from '@/libs/cn';
 import { ADMIN_INPUT } from '@/libs/input-styles';
+import { BUILT_IN_ROLES, roleLabel } from '@/libs/role-labels';
 import type { Role, Permission } from '@/types';
 
-/**
- * 內建角色：後端不准刪、也不准改權限組（`backend/src/repositories/roles.rs` 的 `BUILT_IN_ROLES`，兩邊要同步）。
- * 以前照樣顯示垃圾桶與可點的權限晶片，點了才吃一句後端錯誤（2026-12-05 巡檢）
- */
-const BUILT_IN_ROLES = new Set(['guest', 'member', 'admin', 'super_admin']);
+// 內建角色（libs/role-labels.ts）：後端不准刪、也不准改權限組（`backend/src/repositories/roles.rs` 的 `BUILT_IN_ROLES`，兩邊要同步）。
+// 以前照樣顯示垃圾桶與可點的權限晶片，點了才吃一句後端錯誤（2026-12-05 巡檢）
 
 interface Props {
     initialRoles: Role[];
@@ -168,10 +166,17 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
                                     className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left"
                                 >
                                     {expanded ? <ChevronDown size={16} className="shrink-0" /> : <ChevronRight size={16} className="shrink-0" />}
-                                    <span className="font-medium break-all dark:text-white">{role.name}</span>
+                                    <span className="font-medium break-all dark:text-white">{roleLabel(role.name)}</span>
                                     {builtIn && (
-                                        <span className="rounded-sm bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">內建</span>
+                                        <>
+                                            <span className="font-mono text-xs text-neutral-500 dark:text-neutral-400">{role.name}</span>
+                                            <span className="rounded-sm bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">內建</span>
+                                        </>
                                     )}
+                                    {/* 收合時也看得到權限多寡：以前 admin 說明寫「後台全功能」，展開才發現只有 7 項 */}
+                                    <span className="rounded-sm bg-primary-50 px-1.5 py-0.5 text-xs text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">
+                                        {role.name === 'super_admin' ? '全部權限' : `${role.permissions?.length ?? 0} 項權限`}
+                                    </span>
                                     {role.description && (
                                         <span className="text-sm text-neutral-500 dark:text-neutral-400">— {role.description}</span>
                                     )}

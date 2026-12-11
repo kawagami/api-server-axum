@@ -44,7 +44,7 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
         const tag = raw.trim();
         if (!tag) return;
         if (isAdded(tag)) {
-            setHint(`「${tag}」已加入（tag 不分大小寫）`);
+            setHint(`「${tag}」已加入（標籤不分大小寫）`);
             return;
         }
         onTagsChange([...tags, tag]);
@@ -55,8 +55,8 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
     const removeTag = (tag: string) => onTagsChange(tags.filter(t => tagKey(t) !== tagKey(tag)));
 
     return (
-        <Modal label="編輯 Tag" onClose={onClose} size="md" className="p-6 max-h-[80vh] overflow-auto">
-            <h2 className="text-lg font-semibold mb-1">編輯 Tag</h2>
+        <Modal label="編輯標籤" onClose={onClose} size="md" className="p-6 max-h-[80vh] overflow-auto">
+            <h2 className="text-lg font-semibold mb-1">編輯標籤</h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-4">
                 變更會先存為本機草稿，按「存檔」後才寫入文章。
             </p>
@@ -90,7 +90,7 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
                     onChange={(e) => { setInput(e.target.value); setHint(null); }}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) addTag(input); }}
                     className="flex-1 min-w-0 p-2 border rounded-sm dark:bg-neutral-700 dark:border-neutral-600"
-                    placeholder="搜尋或輸入新 tag..."
+                    placeholder="搜尋或輸入新標籤…"
                 />
                 <button
                     onClick={() => addTag(input)}
@@ -103,7 +103,7 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
             {hint && <p className="text-xs text-red-600 dark:text-red-400 mb-1">{hint}</p>}
 
             <h3 className="text-sm font-medium mt-4 mb-2 text-neutral-600 dark:text-neutral-300">
-                所有 Tag（點擊加入或移除）
+                所有標籤（點擊加入或移除）
             </h3>
             <div className="flex flex-wrap gap-2 max-h-48 overflow-auto border-t border-neutral-200 dark:border-neutral-700 pt-3">
                 {filtered.length === 0 && (

@@ -13,6 +13,8 @@ import { compressAndUploadEach } from '@/libs/client-image';
 import { uploadImageFile } from '@/libs/upload-image';
 import { useMarkdownTextarea } from '@/hooks/useMarkdownTextarea';
 import { useBlogDraft } from './useBlogDraft';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
+import ConfirmDialog from '@/components/confirm-dialog';
 import TagEditorModal from './tag-editor-modal';
 import MarkdownImage from './markdown-image';
 import { extractHeadings, rehypeBlogTidy } from '@/libs/blog-markdown';
@@ -46,6 +48,9 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
     // 上一批失敗的原檔，給「重試」鈕重送（重送時會重新壓縮）
     const [failedFiles, setFailedFiles] = useState<File[]>([]);
     const [showTagModal, setShowTagModal] = useState(false);
+    // 有未存檔變更時被攔下的站內導頁目的地（開確認框）
+    const [leaveTo, setLeaveTo] = useState<string | null>(null);
+    useLeaveGuard(dirty, setLeaveTo);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const previewRef = useRef<HTMLDivElement>(null);
     const { ref: textareaRef, handlers: editorHandlers, insert: insertAtCursor, wrap, prefix } = useMarkdownTextarea(
@@ -81,7 +86,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
         }
     };
 
-    // Ctrl/⌘+S 存檔：掛在 window，焦點在預覽或 Tag 按鈕上也能存，且一律擋掉瀏覽器的「另存網頁」
+    // Ctrl/⌘+S 存檔：掛在 window，焦點在預覽或標籤按鈕上也能存，且一律擋掉瀏覽器的「另存網頁」
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
@@ -206,7 +211,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                         onClick={() => setShowTagModal(true)}
                         className="flex items-center gap-1 px-2.5 py-0.5 text-sm rounded-lg border border-dashed border-neutral-300 dark:border-neutral-600 text-neutral-500 dark:text-neutral-400 hover:border-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
                     >
-                        <Plus size={14} /> 編輯 Tag
+                        <Plus size={14} /> 編輯標籤
                     </button>
                 </div>
 
@@ -239,7 +244,13 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                             rehypePlugins={[rehypeHighlight, [rehypeBlogTidy, { title: previewTitle(markdown) }]]}
                             urlTransform={(url) => url.startsWith('blob:') || url.startsWith('https://') || url.startsWith('http://') || url.startsWith('/') ? url : ''}
                             components={{
-                                img: ({ src, alt }) => <MarkdownImage src={src} alt={alt} images={blog.images} />
+                                img: ({ src, alt }) => <MarkdownImage src={src} alt={alt} images={blog.images} />,
+                                // 頁面已有 h1「編輯文章」：預覽的文章標題外觀照舊，語意降一級，整頁才只有一個 h1
+                                h1: ({ children }) => (
+                                    <p role="heading" aria-level={2} className="text-[2.25em] font-extrabold leading-[1.11] mt-0 mb-[0.89em] text-neutral-900 dark:text-white">
+                                        {children}
+                                    </p>
+                                ),
                             }}
                         >
                             {markdown}
@@ -247,6 +258,22 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                     </div>
                 </div>
             </div>
+
+            {leaveTo && (
+                <ConfirmDialog
+                    title="離開編輯器？"
+                    confirmLabel="離開"
+                    onConfirm={() => {
+                        setLeaveTo(null);
+                        router.push(leaveTo);
+                    }}
+                    onClose={() => setLeaveTo(null)}
+                >
+                    {blog.markdown
+                        ? '還有未存檔的變更。離開後下次打開這篇會從本機草稿復原，但不會送到伺服器。'
+                        : '這篇新文章還沒存檔過，離開後內容會遺失。'}
+                </ConfirmDialog>
+            )}
 
             {showTagModal && (
                 <TagEditorModal

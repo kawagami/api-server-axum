@@ -97,12 +97,13 @@ export default function MessagesClient({ canDelete }: { canDelete: boolean }) {
                 <AdminTableContainer stickyHead fill>
                     {/* table-fixed：auto layout 下一則垃圾訊息就會把內容欄撐成整個視窗高，
                         時間／來自欄反而被壓到最窄。固定配寬讓內容吃剩下的寬度，行數由 line-clamp 控。 */}
-                    <AdminTable className="text-sm table-fixed min-w-4xl">
+                    {/* 手機（< md）收掉時間／來自兩欄、改在內容上方一行小字：以前 min-w-4xl 讓手機要橫捲才看得到內容 */}
+                    <AdminTable className="text-sm table-fixed md:min-w-4xl">
                         <thead>
                             <AdminHeadRow>
                                 {canDelete && <AdminTh className="col-check"><SelectAllCheckbox selection={selection} /></AdminTh>}
-                                <AdminTh className="col-datetime">時間</AdminTh>
-                                <AdminTh className="w-[15em]">來自</AdminTh>
+                                <AdminTh className="col-datetime hidden md:table-cell">時間</AdminTh>
+                                <AdminTh className="w-[15em] hidden md:table-cell">來自</AdminTh>
                                 <AdminTh>內容</AdminTh>
                                 {canDelete && <AdminTh className="col-badge"><span className="sr-only">操作</span></AdminTh>}
                             </AdminHeadRow>
@@ -124,10 +125,10 @@ export default function MessagesClient({ canDelete }: { canDelete: boolean }) {
                                                     <RowCheckbox selection={selection} id={m.id} label={`選取 ${m.name || '匿名'} 的留言`} />
                                                 </AdminTd>
                                             )}
-                                            <AdminTd className="whitespace-nowrap align-top text-xs text-neutral-500 dark:text-neutral-400">
+                                            <AdminTd className="whitespace-nowrap align-top text-xs text-neutral-500 dark:text-neutral-400 hidden md:table-cell">
                                                 {formatDateTime(m.created_at)}
                                             </AdminTd>
-                                            <AdminTd className="align-top text-xs wrap-break-word">
+                                            <AdminTd className="align-top text-xs wrap-break-word hidden md:table-cell">
                                                 <div className="text-neutral-800 dark:text-neutral-200">{m.name || '匿名'}</div>
                                                 {/* 不用 inline-flex：長 email 折行時那種盒子只有第一行參與行框，
                                                     其餘行會溢出疊到下面的元素（gov_tenders 標題就踩過） */}
@@ -139,6 +140,16 @@ export default function MessagesClient({ canDelete }: { canDelete: boolean }) {
                                                 )}
                                             </AdminTd>
                                             <AdminTd className="align-top text-neutral-800 dark:text-neutral-200">
+                                                <div className="md:hidden mb-1 pl-5 text-xs text-neutral-500 dark:text-neutral-400 wrap-break-word">
+                                                    <span className="text-neutral-800 dark:text-neutral-200">{m.name || '匿名'}</span>
+                                                    {' · '}{formatDateTime(m.created_at)}
+                                                    {m.email && (
+                                                        <a href={`mailto:${m.email}`} className="block text-primary-700 dark:text-primary-300 hover:underline">
+                                                            <Mail className="mr-1 inline-block h-3 w-3 align-[-1px]" />
+                                                            {m.email}
+                                                        </a>
+                                                    )}
+                                                </div>
                                                 {long ? (
                                                     // 內文不包在 <button> 裡：按鈕內的文字拖不出選取（Firefox 完全不行），
                                                     // 而且放開滑鼠就觸發 click 把整段收合，複製去翻譯會很痛苦。

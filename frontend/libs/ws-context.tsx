@@ -65,8 +65,9 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
                 try {
                     const res = await fetch('/api/auth/ws-ticket', { method: 'POST' });
                     if (res.ok) {
-                        const { ticket } = await res.json() as { ticket: string };
-                        url = `${wsUrl}/ws?ticket=${ticket}`;
+                        // ticket 為 null：已登入但沒有 ws:read（route 把後端 403 轉成這個），匿名連線
+                        const { ticket } = await res.json() as { ticket: string | null };
+                        if (ticket) url = `${wsUrl}/ws?ticket=${ticket}`;
                     }
                 } catch { /* 換票失敗，匿名連線 */ }
             }

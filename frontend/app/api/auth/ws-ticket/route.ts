@@ -13,6 +13,12 @@ export async function POST() {
         headers: { Authorization: `Bearer ${token}` },
     });
 
+    // 沒有 ws:read 的管理員：照舊匿名連線即可，回 200 + null 而不是轉發 403 ——
+    // 每次整頁載入都會換票，轉發 403 等於每頁在 console 留一筆紅字（2026-12-11 巡檢）
+    if (response.status === 403) {
+        return NextResponse.json({ ticket: null });
+    }
+
     if (!response.ok) {
         return NextResponse.json({ error: 'Ticket failed' }, { status: response.status });
     }

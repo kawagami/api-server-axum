@@ -98,7 +98,17 @@ function StatCard({ label, href, icon: Icon, load }: Stat) {
     );
 }
 
-export default async function AdminDashboardPage() {
+/** `?denied=` 的權限轉成頁名（同一權限可能對應多頁，例如 stock:read）；格式不對就不顯示，避免把任意字串印上頁面 */
+function deniedNotice(raw: string | string[] | undefined): string | null {
+    const permission = typeof raw === "string" ? raw : null;
+    if (!permission || !/^[a-z_]+:[a-z_]+$/.test(permission)) return null;
+    const pages = adminNavGroups.flatMap(g => g.items).filter(i => i.permission === permission).map(i => i.label);
+    const what = pages.length ? `「${pages.join("、")}」` : "剛才的頁面";
+    return `你沒有開啟${what}的權限（需要 ${permission}），已帶回儀表板。需要的話請超級管理員在「角色」頁設定。`;
+}
+
+export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ denied?: string | string[] }> }) {
+    const notice = deniedNotice((await searchParams).denied);
     // 兩者都有快取（getCurrentAdmin 走 React cache、layout 已打過；settings 60s cache），頁框立即出來
     const [permissions, publicSettings] = await Promise.all([
         getMyPermissions(),
@@ -115,6 +125,12 @@ export default async function AdminDashboardPage() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title="儀表板" />
+
+            {notice && (
+                <p role="status" className="-mt-4 rounded-sm border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+                    {notice}
+                </p>
+            )}
 
             {/* 即時統計快照 */}
             <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">

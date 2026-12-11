@@ -26,11 +26,6 @@ pub async fn audit_log(State(state): State<AppState>, req: Request, next: Next) 
                 .map(|m| ("member", format!("member#{}", m.member_id)))
         });
 
-    // member 只記寫入：會員讀自己的資料是常態，全記等於用 180 天保留期的稽核表存瀏覽軌跡。
-    // admin 維持不分讀寫 —— 那邊「誰查了會員個資」本身就是要稽核的事。
-    let is_read = req.method() == Method::GET || req.method() == Method::HEAD;
-    let skip = is_read && matches!(actor, Some(("member", _)));
-
     let method = req.method().to_string();
     // audit 掛在 nest 內層，req.uri() 前綴已被剝掉；用 OriginalUri 取完整原始路徑
     let uri = req
@@ -39,6 +34,9 @@ pub async fn audit_log(State(state): State<AppState>, req: Request, next: Next) 
         .map(|o| &o.0)
         .unwrap_or_else(|| req.uri());
     let path = uri.path().to_string();
+    let skip = actor
+        .as_ref()
+        .is_some_and(|(actor_type, _)| should_skip(actor_type, req.method(), &path));
     let query = uri.query().map(ToString::to_string);
     // 必須在這裡取：request_id 是 task-local，一旦離開請求的 task（例如以前的
     // 每筆一個 spawn）就讀不到，那正是稽核列長年沒有 request_id 的原因。
@@ -73,4 +71,36 @@ pub async fn audit_log(State(state): State<AppState>, req: Request, next: Next) 
     }
 
     response
+}
+
+/// 不寫稽核的請求。
+///
+/// - member 只記寫入：會員讀自己的資料是常態，全記等於用 180 天保留期的稽核表存瀏覽軌跡。
+/// - admin 不分讀寫 —— 那邊「誰查了會員個資」本身就是要稽核的事 —— **唯一例外是 `GET /admin/auth/me`**：
+///   後台每換一頁 proxy 與 layout 都會打它確認 session，不是使用者的操作。2026-12-11 本機逛一輪後台，
+///   250 筆稽核裡 117 筆是它，真正的操作被洗到翻不到。
+fn should_skip(actor_type: &str, method: &Method, path: &str) -> bool {
+    let is_read = method == Method::GET || method == Method::HEAD;
+    is_read && (actor_type == "member" || path == "/admin/auth/me")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn member_reads_are_skipped_writes_are_kept() {
+        assert!(should_skip("member", &Method::GET, "/member/portfolio"));
+        assert!(!should_skip("member", &Method::POST, "/member/portfolio"));
+    }
+
+    #[test]
+    fn admin_reads_are_kept_except_session_check() {
+        assert!(!should_skip("admin", &Method::GET, "/admin/members"));
+        assert!(should_skip("admin", &Method::GET, "/admin/auth/me"));
+        assert!(should_skip("admin", &Method::HEAD, "/admin/auth/me"));
+        // 只放過讀取：同路徑將來若有寫入方法仍要記
+        assert!(!should_skip("admin", &Method::PUT, "/admin/auth/me"));
+        assert!(!should_skip("admin", &Method::GET, "/admin/auth/me/extra"));
+    }
 }

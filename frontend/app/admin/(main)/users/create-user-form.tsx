@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { roleLabel } from "@/libs/role-labels";
 import { UserPlus } from "lucide-react";
 import { createUser } from "./actions";
 import PendingButton from "@/components/pending-button";
@@ -115,7 +116,7 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
                                         : "bg-neutral-100 border-neutral-300 text-neutral-600 dark:bg-neutral-800 dark:border-neutral-600 dark:text-neutral-400"
                                 }`}
                             >
-                                {role.name}
+                                {roleLabel(role.name)}
                             </button>
                         );
                     })}
