@@ -106,6 +106,8 @@ pub struct PublicBlogListItem {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub author_name: Option<String>,
+    /// 內文圖片數（含外部圖）。摘要為空的相簿文，前端改顯示「N 張照片」
+    pub image_count: i32,
     /// 列表卡片縮圖：內文第一張圖，**且是站內上傳**（`images` 表查得到版位）才有；
     /// 外部圖或沒有圖就是 null。只給站內圖是刻意的：前端用 next/image，網域白名單只有站內媒體網域
     pub cover: Option<BlogCover>,
@@ -169,18 +171,39 @@ pub struct PublicBlogRow {
     pub excerpt: Option<String>,
     /// 內文第一張圖的 URL；None = 沒有圖
     pub cover_url: Option<String>,
+    pub image_count: i32,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub author_name: Option<String>,
 }
 
-/// `GET /blogs/{id}` 的回應：文章本體（攤平）+ 內文站內圖片的版位與模糊預覽。
+/// 公開列表用的衍生值，存檔時從 markdown 算好寫進 `blogs`（`services::blogs::list_summary` 是唯一算法）
+pub struct ListSummary {
+    pub excerpt: String,
+    /// 內文第一張圖的 URL；None = 沒有圖
+    pub cover_url: Option<String>,
+    /// 內文圖片數（`![](…)` 個數，含外部圖）
+    pub image_count: i32,
+}
+
+/// `GET /blogs/{id}` 的回應：文章本體（攤平）+ 內文站內圖片的版位與模糊預覽 + 前後篇。
 /// `images` 的 key 是 markdown 裡的圖片 URL；外部圖不在其中，前端要能退回預設。
 #[derive(Serialize)]
 pub struct BlogDetail {
     #[serde(flatten)]
     pub blog: DbBlog,
     pub images: BTreeMap<String, ImagePlaceholder>,
+    /// 前一篇（較舊）；這篇是最舊的就是 null
+    pub prev: Option<BlogNeighbor>,
+    /// 下一篇（較新）；這篇是最新的就是 null
+    pub next: Option<BlogNeighbor>,
+}
+
+/// 文章底部前後篇導覽的一筆：id + 標題（`tocs[0]`，沒有標題時 null）
+#[derive(Serialize, FromRow)]
+pub struct BlogNeighbor {
+    pub id: Uuid,
+    pub title: Option<String>,
 }
 
 #[cfg(test)]

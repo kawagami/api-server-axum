@@ -64,7 +64,8 @@ export default function BlogSearchBar({ q, sort }: Props) {
                     onChange={(e) => setValue(e.target.value)}
                     placeholder={t('searchPlaceholder')}
                     aria-label={t('searchPlaceholder')}
-                    className="w-full rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 pl-9 pr-9 py-2 text-sm text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-400"
+                    // 藏掉瀏覽器內建的清除鈕：右邊已有自己的 ×，兩顆並排（2026-12-11 巡檢）
+                    className="[&::-webkit-search-cancel-button]:appearance-none w-full rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 pl-9 pr-9 py-2 text-sm text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-400"
                 />
                 {value && (
                     <button

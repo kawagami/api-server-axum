@@ -251,7 +251,10 @@
     "sortLabel": "排序",
     "sortNewest": "最新",
     "sortOldest": "最舊",
-    "clearFilters": "清除篩選條件"
+    "clearFilters": "清除篩選條件",
+    "resultsSearch": "搜尋「{q}」共 {count} 篇",
+    "resultsTag": "標籤「{tag}」共 {count} 篇",
+    "resultsBoth": "標籤「{tag}」中搜尋「{q}」共 {count} 篇"
   },
   "Pagination": {
     "prev": "上一頁",
@@ -259,11 +262,26 @@
   },
   "BlogListCard": {
     "updated": "更新",
-    "author": "作者"
+    "author": "作者",
+    "photos": "{count} 張照片"
   },
   "BlogArticle": {
     "updated": "更新於",
-    "toc": "目錄"
+    "toc": "目錄",
+    "readingTime": "約 {minutes} 分鐘",
+    "photos": "{count} 張照片",
+    "prevPost": "上一篇",
+    "nextPost": "下一篇",
+    "postNav": "前後篇文章",
+    "backToList": "回文章列表",
+    "zoomImage": "放大圖片：{alt}",
+    "lightbox": "圖片檢視",
+    "lightboxClose": "關閉",
+    "lightboxPrev": "上一張",
+    "lightboxNext": "下一張",
+    "lightboxCounter": "第 {current} / {total} 張",
+    "lightboxOriginal": "開啟原圖",
+    "untitled": "未命名文章"
   },
   "BlogComments": {
     "loadFailed": "載入失敗，請稍後再試",

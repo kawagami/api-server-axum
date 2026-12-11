@@ -3,8 +3,8 @@ use crate::{
     repositories::{blogs as blogs_repo, images as images_repo},
     structs::auth::AuthenticatedUser,
     structs::blogs::{
-        AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogCover, BlogDetail, PublicBlogListItem,
-        PutBlog, TagCount,
+        AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogCover, BlogDetail, ListSummary,
+        PublicBlogListItem, PutBlog, TagCount,
     },
     structs::pagination::{PageQuery, Paginated}
 };
@@ -88,16 +88,31 @@ fn markdown_to_plain_text(markdown: &str) -> String {
     text.trim().to_string()
 }
 
-/// 列表卡片摘要：純文字化後跳過與標題重複的開頭（卡片已單獨顯示標題），
+static EXCERPT_SKIP_LINE_RE: OnceLock<Regex> = OnceLock::new();
+
+/// 摘要不收的行：標題行（`## 起因` 進了摘要讀起來像句子被截斷），以及整行只有一個連結的行
+/// （相簿文開頭的 `* [google map](…)`）。2026-12-11 前台巡檢：18 篇食記的摘要全是
+/// 「google map 圖片紀錄」，卡片上一模一樣、毫無資訊量。
+fn excerpt_skip_line_re() -> &'static Regex {
+    EXCERPT_SKIP_LINE_RE.get_or_init(|| {
+        Regex::new(r"(?m)^(?:\s{0,3}#{1,6}[ \t].*|\s*(?:[-*+]|\d+\.)?\s*\[[^\]]*\]\([^)]*\)\s*)$")
+            .expect("static regex is always valid")
+    })
+}
+
+/// 列表卡片摘要：剝掉標題行與整行連結（見 `excerpt_skip_line_re`）後純文字化，
 /// 超過 `EXCERPT_MAX_CHARS` 截斷並補「…」。以字元計，中文不會被切在半個字上。
-pub fn make_excerpt(markdown: &str, title: &str) -> String {
-    let mut text = markdown_to_plain_text(markdown);
-    let plain_title = markdown_to_plain_text(title);
-    if !plain_title.is_empty() {
-        if let Some(rest) = text.strip_prefix(plain_title.as_str()) {
-            text = rest.trim().to_string();
-        }
-    }
+/// 只有圖片的相簿文會得到空字串 —— 前端改顯示照片張數（`image_count`）。
+///
+/// 以前另收 `title` 參數、從開頭剝掉與標題相同的文字；標題行現在整行不收，那一步就多餘了，
+/// 留著反而會誤剝內文剛好以標題字開頭的第一句。
+pub fn make_excerpt(markdown: &str) -> String {
+    // code block 要先剝：裡面的 `# 註解` 不是標題，不能讓下面那條把它當標題刪掉後留下殘缺的程式碼
+    let without_code = MD_FENCE_RE
+        .get_or_init(|| Regex::new(r"(?s)```.*?```").expect("static regex is always valid"))
+        .replace_all(markdown, " ");
+    let body = excerpt_skip_line_re().replace_all(&without_code, "");
+    let text = markdown_to_plain_text(&body);
     if text.chars().count() <= EXCERPT_MAX_CHARS {
         return text;
     }
@@ -105,12 +120,13 @@ pub fn make_excerpt(markdown: &str, title: &str) -> String {
     format!("{}…", cut.trim_end())
 }
 
-/// 公開列表用的衍生值 (excerpt, cover_url)：存檔與回填共用這一支，兩邊算法不會分岔。
-fn list_summary(markdown: &str, tocs: &[String]) -> (String, Option<String>) {
-    (
-        make_excerpt(markdown, tocs.first().map_or("", String::as_str)),
-        first_image_url(markdown),
-    )
+/// 公開列表用的衍生值：存檔與回填共用這一支，兩邊算法不會分岔。
+fn list_summary(markdown: &str) -> ListSummary {
+    ListSummary {
+        excerpt: make_excerpt(markdown),
+        cover_url: first_image_url(markdown),
+        image_count: i32::try_from(md_image_re().find_iter(markdown).count()).unwrap_or(i32::MAX),
+    }
 }
 
 /// 回填尚未算過摘要的文章（`excerpt IS NULL`）。啟動時跑一次（`routes.rs`），
@@ -131,9 +147,9 @@ pub async fn backfill_summaries(pool: &Pool<Postgres>) {
     }
     let total = rows.len();
     let mut failed = 0usize;
-    for (id, markdown, tocs) in rows {
-        let (excerpt, cover_url) = list_summary(&markdown, &tocs);
-        if let Err(e) = blogs_repo::set_summary_if_missing(pool, id, &excerpt, cover_url.as_deref()).await {
+    for (id, markdown) in rows {
+        let summary = list_summary(&markdown);
+        if let Err(e) = blogs_repo::set_summary_if_missing(pool, id, &summary).await {
             failed += 1;
             tracing::warn!("blog 摘要回填失敗 id={id}: {e:?}");
         }
@@ -236,6 +252,7 @@ pub async fn get_blogs(
         .into_iter()
         .map(|b| PublicBlogListItem {
             excerpt: b.excerpt.unwrap_or_default(),
+            image_count: b.image_count,
             cover: b.cover_url.and_then(|url| {
                 let placeholder = placeholders.get(&url)?.clone();
                 Some(BlogCover { url, placeholder })
@@ -252,8 +269,13 @@ pub async fn get_blogs(
 }
 
 /// 單篇公開內文，附上內文站內圖片的寬高 + 模糊預覽（前端 next/image 的 placeholder="blur"）。
+/// 另附前後篇（`prev` 較舊、`next` 較新，全站依 `created_at`），給文章底部的導覽。
 pub async fn get_blog(pool: &Pool<Postgres>, id: Uuid) -> Result<BlogDetail, AppError> {
-    let blog = blogs_repo::get_blog_by_id(pool, id).await?;
+    let (blog, prev, next) = tokio::try_join!(
+        blogs_repo::get_blog_by_id(pool, id),
+        blogs_repo::get_neighbor(pool, id, false),
+        blogs_repo::get_neighbor(pool, id, true),
+    )?;
     let urls = extract_image_urls(&blog.markdown);
     let images = if urls.is_empty() {
         Default::default()
@@ -264,7 +286,7 @@ pub async fn get_blog(pool: &Pool<Postgres>, id: Uuid) -> Result<BlogDetail, App
             .map(|row| (row.url, row.placeholder))
             .collect()
     };
-    Ok(BlogDetail { blog, images })
+    Ok(BlogDetail { blog, images, prev, next })
 }
 
 /// 後台管理列表（依擁有者過濾；super_admin 傳 None 看全部）。公開列表仍走 get_blogs。
@@ -369,7 +391,7 @@ async fn upsert_blog_inner(pool: &Pool<Postgres>, id: Uuid, blog: PutBlog, autho
 
     let tags = normalize_tags(blog.tags);
 
-    let summary = list_summary(&blog.markdown, &tocs);
+    let summary = list_summary(&blog.markdown);
 
     let mut tx = pool.begin().await?;
     blogs_repo::upsert_blog_in_tx(&mut tx, id, blog.markdown, tocs, tags, summary, author_id).await?;
@@ -424,8 +446,8 @@ async fn delete_blog_with_images_inner(pool: &Pool<Postgres>, id: Uuid) -> Resul
 #[cfg(test)]
 mod tests {
     use super::{
-        extract_toc_texts, first_image_url, make_excerpt, normalize_tags, validate_search, EXCERPT_MAX_CHARS,
-        MAX_SEARCH_LEN,
+        extract_toc_texts, first_image_url, list_summary, make_excerpt, normalize_tags, validate_search,
+        EXCERPT_MAX_CHARS, MAX_SEARCH_LEN,
     };
 
     #[test]
@@ -436,24 +458,50 @@ mod tests {
     }
 
     #[test]
-    fn excerpt_strips_markdown_and_leading_title() {
+    fn excerpt_strips_markdown_and_headings() {
         let md = "# 標題\n\n**粗體**與[連結](https://x.y)\n\n![圖](a.png)\n\n```rs\n# 不是標題\n```\n- 清單";
-        assert_eq!(make_excerpt(md, "標題"), "粗體與連結 清單");
+        assert_eq!(make_excerpt(md), "粗體與連結 清單");
+    }
+
+    /// 小節標題不進摘要：以前 CF 那篇的摘要是「起因：網站怎麼有點慢 本站的主機…」
+    #[test]
+    fn excerpt_skips_section_headings() {
+        let md = "# 標題\n\n## 起因：網站怎麼有點慢\n\n本站的主機放在東京。\n\n## 調查\n\n先問 Cloudflare。";
+        assert_eq!(make_excerpt(md), "本站的主機放在東京。 先問 Cloudflare。");
+    }
+
+    /// 相簿文：只有一行連結 + 標題 + 圖片 → 空摘要（前端改顯示照片張數）；
+    /// 句子裡的連結照樣保留文字
+    #[test]
+    fn excerpt_skips_link_only_lines() {
+        let md = "# 咖啡店\n* [google map](https://maps.app.goo.gl/x)\n\n# 圖片紀錄\n![image](https://m/a.webp)\n![image](https://m/b.webp)";
+        assert_eq!(make_excerpt(md), "");
+        assert_eq!(make_excerpt("[單獨連結](https://a)\n\n1. [清單連結](https://b)"), "");
+        assert_eq!(make_excerpt("詳見[這裡](https://a)的說明"), "詳見這裡的說明");
+    }
+
+    #[test]
+    fn list_summary_counts_images() {
+        let md = "# 標題\n![a](https://m/a.webp)\n文字 ![b](https://x/b.png)";
+        let s = list_summary(md);
+        assert_eq!(s.image_count, 2);
+        assert_eq!(s.cover_url.as_deref(), Some("https://m/a.webp"));
+        assert_eq!(list_summary("沒有圖").image_count, 0);
     }
 
     #[test]
     fn excerpt_truncates_by_chars_not_bytes() {
         let md = "字".repeat(EXCERPT_MAX_CHARS + 5);
-        let out = make_excerpt(&md, "");
+        let out = make_excerpt(&md);
         assert_eq!(out.chars().count(), EXCERPT_MAX_CHARS + 1);
         assert!(out.ends_with('…'));
         // 剛好上限不加省略號
-        assert_eq!(make_excerpt(&"字".repeat(EXCERPT_MAX_CHARS), ""), "字".repeat(EXCERPT_MAX_CHARS));
+        assert_eq!(make_excerpt(&"字".repeat(EXCERPT_MAX_CHARS)), "字".repeat(EXCERPT_MAX_CHARS));
     }
 
     #[test]
     fn excerpt_drops_table_separator() {
-        assert_eq!(make_excerpt("| a | b |\n|---|:-:|\n| 1 | 2 |", ""), "| a | b | | 1 | 2 |");
+        assert_eq!(make_excerpt("| a | b |\n|---|:-:|\n| 1 | 2 |"), "| a | b | | 1 | 2 |");
     }
 
     fn v(items: &[&str]) -> Vec<String> {

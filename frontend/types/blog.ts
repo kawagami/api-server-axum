@@ -12,6 +12,15 @@ export interface Blog {
   /** 內文站內圖片的版位與模糊預覽（後端 BlogDetail.images，key = markdown 裡的圖片 URL）。
    *  外部圖不在其中；只有 `GET /blogs/{id}` 會帶 */
   images?: Record<string, ImagePlaceholder>;
+  /** 前一篇（較舊）／下一篇（較新），全站依建立時間；只有 `GET /blogs/{id}` 會帶（後端 BlogDetail，2026-12-11 起） */
+  prev?: BlogNeighbor | null;
+  next?: BlogNeighbor | null;
+}
+
+/** 文章底部前後篇導覽的一筆（後端 BlogNeighbor）。title = 文章標題（tocs[0]），沒標題時 null */
+export interface BlogNeighbor {
+  id: string;
+  title: string | null;
 }
 
 /** 後端 ImagePlaceholder：原圖寬高 + 極小 WebP 的 data URL（給 next/image placeholder="blur"） */
@@ -22,7 +31,7 @@ export interface ImagePlaceholder {
 }
 
 // 公開列表的一列（`GET /blogs`，後端 PublicBlogListItem）。**沒有 markdown**，
-// 改帶後端算好的 `excerpt`（純文字、已去掉與標題重複的開頭、上限 120 字）
+// 改帶後端算好的 `excerpt`（純文字、不含標題行與整行連結、上限 120 字；只有圖片的相簿文是空字串）
 export interface PublicBlogListItem {
   id: string;
   tocs: string[];
@@ -31,6 +40,8 @@ export interface PublicBlogListItem {
   created_at: string;
   updated_at: string;
   author_name: string | null;
+  /** 內文圖片數（含外部圖）。摘要為空的相簿文，卡片改顯示「N 張照片」（2026-12-11 起） */
+  image_count: number;
   /** 列表縮圖：內文第一張圖且是站內上傳才有（後端 BlogCover，2026-12-01 起） */
   cover?: BlogCover | null;
 }

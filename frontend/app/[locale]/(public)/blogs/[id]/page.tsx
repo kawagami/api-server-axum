@@ -98,6 +98,8 @@ export default async function BlogPage({ params }: { params: Params }) {
                 createdAt={blog.created_at}
                 updatedAt={blog.updated_at}
                 tags={blog.tags}
+                prev={blog.prev}
+                next={blog.next}
                 comments={<CommentSection blogId={id} isMember={isMember} />}
             />
         </>

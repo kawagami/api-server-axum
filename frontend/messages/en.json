@@ -251,7 +251,10 @@
     "sortLabel": "Sort",
     "sortNewest": "Newest",
     "sortOldest": "Oldest",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear filters",
+    "resultsSearch": "{count, plural, one {# post} other {# posts}} matching “{q}”",
+    "resultsTag": "{count, plural, one {# post} other {# posts}} tagged “{tag}”",
+    "resultsBoth": "{count, plural, one {# post} other {# posts}} tagged “{tag}” matching “{q}”"
   },
   "Pagination": {
     "prev": "Previous page",
@@ -259,11 +262,26 @@
   },
   "BlogListCard": {
     "updated": "Updated",
-    "author": "Author"
+    "author": "Author",
+    "photos": "{count, plural, one {# photo} other {# photos}}"
   },
   "BlogArticle": {
     "updated": "Updated",
-    "toc": "Contents"
+    "toc": "Contents",
+    "readingTime": "{minutes} min read",
+    "photos": "{count, plural, one {# photo} other {# photos}}",
+    "prevPost": "Previous",
+    "nextPost": "Next",
+    "postNav": "More posts",
+    "backToList": "Back to all posts",
+    "zoomImage": "Enlarge image: {alt}",
+    "lightbox": "Image viewer",
+    "lightboxClose": "Close",
+    "lightboxPrev": "Previous image",
+    "lightboxNext": "Next image",
+    "lightboxCounter": "{current} / {total}",
+    "lightboxOriginal": "Open original",
+    "untitled": "Untitled post"
   },
   "BlogComments": {
     "loadFailed": "Failed to load. Please try again later.",

@@ -1,22 +1,29 @@
 use crate::{
     errors::AppError,
-    structs::blogs::{AdminBlogListItem, AdminBlogSort, DbBlog, PublicBlogRow, TagCount},
+    structs::blogs::{AdminBlogListItem, AdminBlogSort, BlogNeighbor, DbBlog, ListSummary, PublicBlogRow, TagCount},
 };
 use sqlx::{PgConnection, Pool, Postgres};
 
 /// 公開列表的篩選條件（$1..$3，依賴 `blogs b` / `users u` 兩個 alias）。
 /// 被 `get_blogs_with_pagination` 與 `count_blogs` 共用 —— **兩邊 bind 順序必須一致**，
 /// 加參數要同時改；條件寫兩份就是 `total` 與 `data` 對不上的來源。
+///
+/// 關鍵字（$3）比對內文**與標籤**（2026-12-11：搜「VPS」找不到掛著 VPS 標籤、內文卻沒寫這個字的文章）。
+/// 標籤那半吃不到 `blogs.markdown` 的 trgm 索引，整個 OR 會退成循序掃描；文章數百篇等級沒有感覺，
+/// 成本模型見 `services::blogs::MAX_SEARCH_LEN` 的說明。
 const PUBLIC_FILTER: &str = "($1::text IS NULL OR b.tags @> ARRAY[$1])
               AND ($2::text IS NULL OR u.name = $2)
-              AND ($3::text IS NULL OR b.markdown ILIKE '%' || $3 || '%')";
+              AND ($3::text IS NULL OR b.markdown ILIKE '%' || $3 || '%'
+                   OR EXISTS (SELECT 1 FROM unnest(b.tags) AS t WHERE t ILIKE '%' || $3 || '%'))";
 
 /// 後台列表的篩選條件（$1..$3）。被 `list_for_owner` 與 `count_for_owner` 共用 ——
 /// **兩邊 bind 順序必須一致**（理由同 `PUBLIC_FILTER`：條件寫兩份就是 `total` 與 `data` 對不上的來源）。
 /// 沒有 users JOIN，故不帶 alias。
+/// 關鍵字同樣比對內文與標籤（同 `PUBLIC_FILTER`）。
 const OWNER_FILTER: &str = "($1::bigint IS NULL OR author_id = $1)
               AND ($2::text IS NULL OR tags @> ARRAY[$2])
-              AND ($3::text IS NULL OR markdown ILIKE '%' || $3 || '%')";
+              AND ($3::text IS NULL OR markdown ILIKE '%' || $3 || '%'
+                   OR EXISTS (SELECT 1 FROM unnest(tags) AS t WHERE t ILIKE '%' || $3 || '%'))";
 
 pub async fn get_blogs_with_pagination(
     pool: &Pool<Postgres>,
@@ -31,7 +38,7 @@ pub async fn get_blogs_with_pagination(
     let order = if ascending { "ASC" } else { "DESC" };
     let sql = format!(
         r#"
-            SELECT b.id, b.tocs, b.tags, b.excerpt, b.cover_url, b.created_at, b.updated_at,
+            SELECT b.id, b.tocs, b.tags, b.excerpt, b.cover_url, b.image_count, b.created_at, b.updated_at,
                    u.name AS author_name
             FROM blogs b
             LEFT JOIN users u ON u.id = b.author_id
@@ -125,6 +132,33 @@ pub async fn get_blog_by_id(pool: &Pool<Postgres>, id: uuid::Uuid) -> Result<DbB
     .fetch_one(pool)
     .await
     .map_err(AppError::from)
+}
+
+/// 文章的相鄰篇（全站、依 `created_at`，同時間再比 id 讓順序穩定）。
+/// `newer = true` 取下一篇較新的，`false` 取較舊的；沒有就是 None。
+/// 文章本身不存在時兩邊都回 None（呼叫端先查過本體，這裡不再分辨）。
+pub async fn get_neighbor(
+    pool: &Pool<Postgres>,
+    id: uuid::Uuid,
+    newer: bool,
+) -> Result<Option<BlogNeighbor>, AppError> {
+    // 比較方向與排序白名單化後內插（不可 bind）；id 仍走 bind
+    let (cmp, order) = if newer { (">", "ASC") } else { ("<", "DESC") };
+    let sql = format!(
+        r#"
+            SELECT n.id, n.tocs[1] AS title
+            FROM blogs cur
+            JOIN blogs n ON (n.created_at, n.id) {cmp} (cur.created_at, cur.id)
+            WHERE cur.id = $1
+            ORDER BY n.created_at {order}, n.id {order}
+            LIMIT 1
+            "#,
+    );
+    sqlx::query_as(&sql)
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+        .map_err(AppError::from)
 }
 
 pub async fn count_blogs(
@@ -236,7 +270,7 @@ pub async fn delete_blog_in_tx(conn: &mut PgConnection, id: uuid::Uuid) -> Resul
     Ok(())
 }
 
-/// 寫入一篇文章。`summary` = (excerpt, cover_url)，由 service 從 markdown 算好一併寫入 ——
+/// 寫入一篇文章。`summary`（摘要／封面／圖片數）由 service 從 markdown 算好一併寫入 ——
 /// 它們是 markdown 的衍生值，必須跟 markdown 同一條 SQL 寫，否則列表會顯示舊摘要。
 pub async fn upsert_blog_in_tx(
     conn: &mut PgConnection,
@@ -244,13 +278,13 @@ pub async fn upsert_blog_in_tx(
     markdown: String,
     tocs: Vec<String>,
     tags: Vec<String>,
-    summary: (String, Option<String>),
+    summary: ListSummary,
     author_id: i64,
 ) -> Result<(), AppError> {
     // author_id 只在 INSERT 生效；ON CONFLICT 的 UPDATE 不動它 → 保留原始擁有者
     let query = r#"
-            INSERT INTO blogs (id, markdown, tocs, tags, excerpt, cover_url, author_id, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+            INSERT INTO blogs (id, markdown, tocs, tags, excerpt, cover_url, image_count, author_id, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
             ON CONFLICT (id)
             DO UPDATE SET
                 markdown = EXCLUDED.markdown,
@@ -258,17 +292,18 @@ pub async fn upsert_blog_in_tx(
                 tags = EXCLUDED.tags,
                 excerpt = EXCLUDED.excerpt,
                 cover_url = EXCLUDED.cover_url,
+                image_count = EXCLUDED.image_count,
                 updated_at = NOW();
         "#;
 
-    let (excerpt, cover_url) = summary;
     sqlx::query(query)
         .bind(id)
         .bind(markdown)
         .bind(tocs)
         .bind(tags)
-        .bind(excerpt)
-        .bind(cover_url)
+        .bind(summary.excerpt)
+        .bind(summary.cover_url)
+        .bind(summary.image_count)
         .bind(author_id)
         .execute(&mut *conn)
         .await?;
@@ -276,11 +311,11 @@ pub async fn upsert_blog_in_tx(
     Ok(())
 }
 
-/// 尚未算過摘要的文章（`excerpt IS NULL`）：(id, markdown, tocs)。給啟動時的回填用。
+/// 尚未算過摘要的文章（`excerpt IS NULL`）：(id, markdown)。給啟動時的回填用。
 pub async fn list_missing_summary(
     pool: &Pool<Postgres>,
-) -> Result<Vec<(uuid::Uuid, String, Vec<String>)>, AppError> {
-    Ok(sqlx::query_as("SELECT id, markdown, tocs FROM blogs WHERE excerpt IS NULL")
+) -> Result<Vec<(uuid::Uuid, String)>, AppError> {
+    Ok(sqlx::query_as("SELECT id, markdown FROM blogs WHERE excerpt IS NULL")
         .fetch_all(pool)
         .await?)
 }
@@ -289,13 +324,15 @@ pub async fn list_missing_summary(
 pub async fn set_summary_if_missing(
     pool: &Pool<Postgres>,
     id: uuid::Uuid,
-    excerpt: &str,
-    cover_url: Option<&str>,
+    summary: &ListSummary,
 ) -> Result<(), AppError> {
-    sqlx::query("UPDATE blogs SET excerpt = $2, cover_url = $3 WHERE id = $1 AND excerpt IS NULL")
+    sqlx::query(
+        "UPDATE blogs SET excerpt = $2, cover_url = $3, image_count = $4 WHERE id = $1 AND excerpt IS NULL",
+    )
         .bind(id)
-        .bind(excerpt)
-        .bind(cover_url)
+        .bind(&summary.excerpt)
+        .bind(summary.cover_url.as_deref())
+        .bind(summary.image_count)
         .execute(pool)
         .await?;
     Ok(())

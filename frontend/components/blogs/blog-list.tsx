@@ -37,6 +37,17 @@ export default async function BlogList({ selectedTag = null, page: rawPage = 1, 
         getTranslations('BlogList'),
     ]);
     const allCount = filtered ? scopeTotal : total;
+    // 側欄依篇數排（多的在前），同篇數再依名稱。後端回的是字母序：英文標籤全排在前面，
+    // 篇數最多的「食記」反而沉到最底（2026-12-11 巡檢）
+    const sortedTags = [...tags].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+    // 篩選中要講清楚「現在看的是什麼」：以前搜尋後側欄「全部」照亮、也沒有筆數，看不出有在篩選
+    const resultsText = selectedTag && q
+        ? t('resultsBoth', { tag: selectedTag, q, count: total })
+        : selectedTag
+            ? t('resultsTag', { tag: selectedTag, count: total })
+            : q
+                ? t('resultsSearch', { q, count: total })
+                : null;
 
     const totalPages = Math.ceil(total / PER_PAGE);
     // 單一作者的站每張卡都寫「作者: kawa」只是雜訊；這頁出現兩位以上作者才顯示（作者頁本身不顯示）
@@ -56,10 +67,16 @@ export default async function BlogList({ selectedTag = null, page: rawPage = 1, 
                 <BlogSearchBar q={q ?? ''} sort={sort ?? ''} />
             </Suspense>
             <div className="flex gap-6">
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-0 flex flex-col gap-4">
                     {tags.length > 0 && (
                         <div className="sm:hidden">
-                            <TagFilterBar tags={tags} selectedTag={selectedTag} variant="bar" />
+                            <TagFilterBar tags={sortedTags} selectedTag={selectedTag} variant="bar" />
+                        </div>
+                    )}
+                    {resultsText && blogs.length > 0 && (
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
+                            <p role="status" className="text-sm text-neutral-600 dark:text-neutral-300">{resultsText}</p>
+                            <BlogEmptyReset className="" />
                         </div>
                     )}
                     {blogs.length === 0 ? (
@@ -79,6 +96,7 @@ export default async function BlogList({ selectedTag = null, page: rawPage = 1, 
                                 updated_at={blog.updated_at ?? ''}
                                 author_name={showAuthor ? (blog.author_name ?? null) : null}
                                 cover={blog.cover ?? null}
+                                image_count={blog.image_count ?? 0}
                             />
                         ))
                     )}
@@ -89,7 +107,7 @@ export default async function BlogList({ selectedTag = null, page: rawPage = 1, 
                 {/* body 捲動 + header sticky 之後，標籤欄才能真的黏住（top = header 50px + 呼吸 16px） */}
                 <aside className="hidden sm:block w-44 shrink-0 self-start sticky top-16.5 max-h-[calc(100svh-(--spacing(20.5)))] overflow-y-auto">
                     <Suspense>
-                        <TagFilterBar tags={tags} selectedTag={selectedTag} totalCount={allCount} />
+                        <TagFilterBar tags={sortedTags} selectedTag={selectedTag} totalCount={allCount} />
                     </Suspense>
                 </aside>
             </div>

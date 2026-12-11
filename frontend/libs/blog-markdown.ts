@@ -28,6 +28,33 @@ export function extractExcerpt(markdown: string, maxLen = 155): string {
     return text.slice(0, maxLen).trimEnd() + '…';
 }
 
+/** 中日韓文字（含標點）一字算一個單位；閱讀速度以字計 */
+const CJK_RE = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/g;
+/** 每分鐘讀幾個中日文字 / 幾個英文單字（常見的估法，只求量級正確） */
+const CJK_PER_MIN = 400;
+const WORDS_PER_MIN = 200;
+
+/**
+ * 預估閱讀分鐘數（無條件進位、至少 1）。內文字數太少（相簿文只有一行連結）回 null ——
+ * 「約 1 分鐘」放在一篇 29 張照片的文章上沒有意義，那種文章改顯示照片張數。
+ * code block 照算（讀者也要看），圖片與連結網址不算。
+ */
+export function readingMinutes(markdown: string): number | null {
+    const text = markdown
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/[#>*_`~|-]/g, ' ');
+    const cjk = text.match(CJK_RE)?.length ?? 0;
+    const words = text.replace(CJK_RE, ' ').match(/[A-Za-z0-9]+(?:['.][A-Za-z0-9]+)*/g)?.length ?? 0;
+    if (cjk + words * 2 < 200) return null;
+    return Math.max(1, Math.ceil(cjk / CJK_PER_MIN + words / WORDS_PER_MIN));
+}
+
+/** markdown 圖片數（`![](…)`，含外部圖），與後端 `list_summary` 的 image_count 同規則 */
+export function countImages(markdown: string): number {
+    return markdown.match(/!\[[^\]]*\]\([^)]*\)/g)?.length ?? 0;
+}
+
 // 抽出標題清單；slug 用 github-slugger，與 rehype-slug 產生的 heading id 一致（含重複去重）
 export function extractHeadings(markdown: string): Heading[] {
     const slugger = new GithubSlugger();

@@ -53,8 +53,16 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar', t
         : 'sticky top-2 flex flex-col gap-1.5'
 
     const btnBase = `text-xs font-semibold px-2.5 py-1 rounded transition-colors ${
-        isBar ? 'whitespace-nowrap shrink-0' : 'flex items-center justify-between gap-2 text-left'
+        isBar ? 'whitespace-nowrap shrink-0 border' : 'flex items-center justify-between gap-2 text-left'
     }`
+    // 選中＝實心主色；沒選中＝不填色（側欄）／中性外框（手機橫條）。以前兩者都是紫底，
+    // 深色模式只差 primary-900 → 700，一整排看不出選了哪個（2026-12-11 巡檢）
+    const selectedCls = isBar ? 'border-primary-700 bg-primary-700 text-white' : 'bg-primary-700 text-white'
+    const idleCls = isBar
+        ? 'border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:border-primary-500 dark:hover:border-primary-400'
+        : 'text-neutral-700 dark:text-neutral-200 hover:bg-primary-100 dark:hover:bg-primary-900/60'
+    const countCls = (selected: boolean) =>
+        `tabular-nums font-normal shrink-0 ${selected ? '' : 'text-neutral-500 dark:text-neutral-400'}`
 
 
     return (
@@ -62,28 +70,20 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar', t
             <button
                 onClick={clearTag}
                 aria-pressed={selectedTag === null}
-                className={`${btnBase} ${
-                    selectedTag === null
-                        ? 'bg-primary-700 text-white'
-                        : 'bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 hover:bg-primary-200 dark:hover:bg-primary-800'
-                }`}
+                className={`${btnBase} ${selectedTag === null ? selectedCls : idleCls}`}
             >
                 <span>{t('all')}</span>
-                {!isBar && totalCount !== null && <span className="tabular-nums font-normal">{totalCount}</span>}
+                {!isBar && totalCount !== null && <span className={countCls(selectedTag === null)}>{totalCount}</span>}
             </button>
             {tags.map(({ tag, count }) => (
                 <button
                     key={tag}
                     onClick={() => selectTag(tag)}
                     aria-pressed={selectedTag === tag}
-                    className={`${btnBase} ${
-                        selectedTag === tag
-                            ? 'bg-primary-700 text-white'
-                            : 'bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 hover:bg-primary-200 dark:hover:bg-primary-800'
-                    }`}
+                    className={`${btnBase} ${selectedTag === tag ? selectedCls : idleCls}`}
                 >
                     <span className={isBar ? '' : 'truncate'}>{tag}</span>
-                    {!isBar && <span className="tabular-nums font-normal shrink-0">{count}</span>}
+                    {!isBar && <span className={countCls(selectedTag === tag)}>{count}</span>}
                 </button>
             ))}
         </div>

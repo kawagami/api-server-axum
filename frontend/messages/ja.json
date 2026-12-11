@@ -251,7 +251,10 @@
     "sortLabel": "並べ替え",
     "sortNewest": "新しい順",
     "sortOldest": "古い順",
-    "clearFilters": "絞り込みをクリア"
+    "clearFilters": "絞り込みをクリア",
+    "resultsSearch": "「{q}」の検索結果：{count} 件",
+    "resultsTag": "タグ「{tag}」：{count} 件",
+    "resultsBoth": "タグ「{tag}」で「{q}」の検索結果：{count} 件"
   },
   "Pagination": {
     "prev": "前のページ",
@@ -259,11 +262,26 @@
   },
   "BlogListCard": {
     "updated": "更新",
-    "author": "著者"
+    "author": "著者",
+    "photos": "写真 {count} 枚"
   },
   "BlogArticle": {
     "updated": "更新",
-    "toc": "目次"
+    "toc": "目次",
+    "readingTime": "約 {minutes} 分で読めます",
+    "photos": "写真 {count} 枚",
+    "prevPost": "前の記事",
+    "nextPost": "次の記事",
+    "postNav": "前後の記事",
+    "backToList": "記事一覧へ",
+    "zoomImage": "画像を拡大：{alt}",
+    "lightbox": "画像ビューア",
+    "lightboxClose": "閉じる",
+    "lightboxPrev": "前の画像",
+    "lightboxNext": "次の画像",
+    "lightboxCounter": "{current} / {total} 枚目",
+    "lightboxOriginal": "元の画像を開く",
+    "untitled": "無題の記事"
   },
   "BlogComments": {
     "loadFailed": "読み込みに失敗しました。しばらくしてからお試しください",
