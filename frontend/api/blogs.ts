@@ -1,8 +1,7 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { fetchApi } from "@/libs/fetchApi";
-import adminRequest from "@/libs/adminRequest";
+import { adminApi, path, publicApi } from "@/libs/backend";
 import type { AdminBlogPaginatedResponse, Blog, BlogInput, BlogPaginatedResponse, TagCount } from "@/types";
 
 interface GetBlogsParams {
@@ -24,12 +23,10 @@ interface GetBlogsParams {
 //    （避免 server action 讀到自己的寫入），連帶**不會失效瀏覽器的 Router Cache**，
 //    結果存檔後再點編輯會拿到 client 端快取的舊 RSC payload，非 hard reload 不會更新。
 export async function getBlogs({ page = 1, per_page = 10, tag, author, q, sort }: GetBlogsParams = {}): Promise<BlogPaginatedResponse> {
-    const params = new URLSearchParams({ page: String(page), per_page: String(per_page) });
-    if (tag) params.set('tag', tag);
-    if (author) params.set('author', author);
-    if (q) params.set('q', q);
-    if (sort) params.set('sort', sort);
-    return fetchApi(`${process.env.API_URL}/blogs?${params}`, { next: { revalidate: 60, tags: ['blogs'] } });
+    return publicApi.get("/blogs", {
+        query: { page, per_page, tag, author, q, sort },
+        next: { revalidate: 60, tags: ['blogs'] },
+    });
 }
 
 interface GetAdminBlogsParams {
@@ -42,69 +39,47 @@ interface GetAdminBlogsParams {
     sort?: string | null;
 }
 
-// 後台管理列表：一般 admin 只拿自己的文章、super_admin 全拿（走 adminRequest 認證，不快取跨使用者）。
+// 後台管理列表：一般 admin 只拿自己的文章、super_admin 全拿（走 adminApi 認證，不快取跨使用者）。
 // 回的列不含 markdown（見 AdminBlogListItem）；擁有者由 session 決定，不吃 author 參數。
 export async function getAdminBlogs({ page = 1, per_page = 50, tag, q, sort }: GetAdminBlogsParams = {}): Promise<AdminBlogPaginatedResponse> {
-    const params = new URLSearchParams({ page: String(page), per_page: String(per_page) });
-    if (tag) params.set('tag', tag);
-    if (q) params.set('q', q);
-    if (sort) params.set('sort', sort);
-    const res = await adminRequest<AdminBlogPaginatedResponse>({ url: `${process.env.API_URL}/admin/blogs?${params}` });
-    return res ?? { data: [], total: 0 };
+    return adminApi.get("/admin/blogs", { query: { page, per_page, tag, q, sort } });
 }
 
 export async function getBlog(id: string): Promise<Blog> {
-    return fetchApi(`${process.env.API_URL}/blogs/${id}`, { next: { revalidate: 300, tags: ['blogs', `blog:${id}`] } });
+    return publicApi.get(path`/blogs/${id}`, { next: { revalidate: 300, tags: ['blogs', `blog:${id}`] } });
 }
 
 export async function getBlogTags(): Promise<string[]> {
-    return fetchApi(`${process.env.API_URL}/blogs/tags`, { next: { tags: ['blogs'] } });
+    return publicApi.get("/blogs/tags", { next: { tags: ['blogs'] } });
 }
 
 // 公開列表側欄用：每個 tag 附文章數。author＝作者頁，只算該作者的文章
 export async function getBlogTagCounts(author?: string | null): Promise<TagCount[]> {
-    const query = author ? `?author=${encodeURIComponent(author)}` : '';
-    return fetchApi(`${process.env.API_URL}/blogs/tags/counts${query}`, { next: { tags: ['blogs'] } });
+    return publicApi.get("/blogs/tags/counts", { query: { author }, next: { tags: ['blogs'] } });
 }
 
 export async function putBlog(id: string, blog: BlogInput): Promise<void> {
-    await adminRequest({
-        url: `${process.env.API_URL}/admin/blogs/${id}`,
-        headers: { 'Content-Type': 'application/json' },
-        method: 'PUT',
-        body: JSON.stringify(blog),
-    });
+    await adminApi.send("PUT", path`/admin/blogs/${id}`, { json: blog });
     updateTag('blogs');
     updateTag(`blog:${id}`);
 }
 
 export async function deleteBlog(id: string): Promise<void> {
-    await adminRequest({
-        url: `${process.env.API_URL}/admin/blogs/${id}`,
-        method: 'DELETE',
-    });
+    await adminApi.send("DELETE", path`/admin/blogs/${id}`);
     updateTag('blogs');
     updateTag(`blog:${id}`);
 }
 
 // 全站改名/合併 tag（一般 admin 只影響自己的文章，super_admin 全站）。回受影響文章數。
 export async function renameBlogTag(from: string, to: string): Promise<number> {
-    const res = await adminRequest<{ affected: number }>({
-        url: `${process.env.API_URL}/admin/blogs/tags`,
-        headers: { 'Content-Type': 'application/json' },
-        method: 'PATCH',
-        body: JSON.stringify({ from, to }),
-    });
+    const { affected } = await adminApi.patch<{ affected: number }>("/admin/blogs/tags", { json: { from, to } });
     updateTag('blogs');
-    return res?.affected ?? 0;
+    return affected;
 }
 
 // 全站移除某 tag。回受影響文章數。
 export async function deleteBlogTag(tag: string): Promise<number> {
-    const res = await adminRequest<{ affected: number }>({
-        url: `${process.env.API_URL}/admin/blogs/tags?tag=${encodeURIComponent(tag)}`,
-        method: 'DELETE',
-    });
+    const { affected } = await adminApi.delete<{ affected: number }>("/admin/blogs/tags", { query: { tag } });
     updateTag('blogs');
-    return res?.affected ?? 0;
+    return affected;
 }

@@ -66,7 +66,7 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
             await updateAdminVocabWord(w.id, { ...pickUpdate(w), enabled: !w.enabled });
             applyLocal({ ...w, enabled: !w.enabled });
         } catch {
-            // adminRequest 已處理 401;其餘錯誤維持原狀即可看出未生效
+            // adminApi 已處理 401;其餘錯誤維持原狀即可看出未生效
         } finally {
             setSavingId(null);
         }

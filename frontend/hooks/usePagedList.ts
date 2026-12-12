@@ -5,7 +5,7 @@ import type { PaginatedResponse } from "@/types";
 
 type Fetcher<T> = (page: number) => Promise<PaginatedResponse<T>>;
 
-/** 401 已由 adminRequest / memberRequest 導向登入頁,不算載入失敗 */
+/** 401 已由 adminApi / memberApi 導向登入頁,不算載入失敗 */
 function isNavigationError(e: unknown): boolean {
     const digest = (e as { digest?: unknown } | null)?.digest;
     return typeof digest === 'string' && (digest.startsWith('NEXT_REDIRECT') || digest === 'NEXT_NOT_FOUND');

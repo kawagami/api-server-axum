@@ -34,7 +34,7 @@ const ADMIN_SESSION_CHECK_TIMEOUT_MS = 1500;
 /**
  * 管理員 session 是否真的還有效（給「已登入打開 /admin/login」導走用）。
  * **不能只驗 JWT 簽章**：後端撤銷的 session（別處登出、改密碼、帳號被刪）JWT 仍有效，
- * 導去 /admin 後 adminRequest 遇到 401 又導回 /admin/login → 兩頁無限互跳。
+ * 導去 /admin 後 adminApi 遇到 401 又導回 /admin/login → 兩頁無限互跳。
  * 所以簽章過了還要打一次 /admin/auth/me；後端錯誤 / 逾時一律當無效（顯示登入頁，最差就是多登一次）。
  * 只在打開登入頁時才打，不影響其他後台頁。
  */
@@ -207,7 +207,7 @@ const REQUEST_HEADER_PREFIX = 'x-middleware-request-';
  * 讓**這一次**請求的 Server Component / Server Action 就讀到新 token。
  *
  * `cookies()` 讀的是 request header；只寫 Set-Cookie 的話要等瀏覽器下一個請求才生效，
- * 這次 render 會以未登入身分跑（會員頁被 memberRequest 的 401 導去登入頁）。
+ * 這次 render 會以未登入身分跑（會員頁被 memberApi 的 401 導去登入頁）。
  * 官方做法是 `NextResponse.next({ request: { headers } })`，但 response 由 intl middleware
  * 產生，所以把那組覆寫 header 算出來併進去 —— 與 intl 自己設的覆寫取聯集，不蓋掉它的。
  *

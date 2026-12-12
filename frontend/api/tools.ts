@@ -1,18 +1,13 @@
 "use server";
 
-import { fetchApi } from "@/libs/fetchApi";
-import { clientIpHeaders } from "@/libs/client-ip";
+import { publicApi } from "@/libs/backend";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { ConversionDirection } from "@/libs/convert-text";
 import type { RosterEntry, RosterPlan, RosterRule, RosterWarning } from "@/libs/roster";
 
 /** 後端只回 `converted_text`（原文是呼叫端自己傳的，回傳只會讓 response 體積翻倍） */
 export async function postConvertText(text: string, direction: ConversionDirection): Promise<{ converted_text: string }> {
-    return fetchApi(`${process.env.API_URL}/tools/convert_text`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await clientIpHeaders()) },
-        body: JSON.stringify({ text, direction }),
-    });
+    return publicApi.post("/tools/convert_text", { json: { text, direction } });
 }
 
 /**
@@ -41,10 +36,5 @@ export interface RosterResponse {
  * 429（限流）/ 422（參數不合法），throw 的話 production 會把 status 剝掉。
  */
 export async function postRoster(params: RosterParams): Promise<ActionResult<RosterResponse>> {
-    return runAction(async () => fetchApi<RosterResponse>(`${process.env.API_URL}/roster`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await clientIpHeaders()) },
-        body: JSON.stringify(params),
-        cache: 'no-store',
-    }));
+    return runAction(() => publicApi.post<RosterResponse>("/roster", { json: params, cache: "no-store" }));
 }

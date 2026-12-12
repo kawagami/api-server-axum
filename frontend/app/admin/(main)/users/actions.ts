@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import adminRequest from "@/libs/adminRequest";
+import { adminApi, path } from "@/libs/backend";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { User } from "@/types";
 
@@ -23,12 +23,7 @@ export async function createUser(input: {
         ...(input.email ? { email: input.email } : {}),
     };
     return runAction(async () => {
-        const user = await adminRequest<User>({
-            url: `${process.env.API_URL}/admin/users`,
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-        });
+        const user = await adminApi.post<User>("/admin/users", { json: body });
         revalidatePath("/admin/users");
         return user;
     });
@@ -36,10 +31,7 @@ export async function createUser(input: {
 
 export async function deleteUser(id: number): Promise<ActionResult> {
     return runAction(async () => {
-        await adminRequest<void>({
-            url: `${process.env.API_URL}/admin/users/${id}`,
-            method: "DELETE",
-        });
+        await adminApi.send("DELETE", path`/admin/users/${id}`);
         revalidatePath("/admin/users");
     });
 }

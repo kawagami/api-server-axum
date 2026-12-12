@@ -1,16 +1,12 @@
 "use server";
 
-import adminRequest from "@/libs/adminRequest";
+import { unstable_rethrow } from "next/navigation";
+import { adminApi } from "@/libs/backend";
+import { apiErrorMessage, apiErrorStatus } from "@/libs/api-error";
 
 export interface SaySomethingResult {
     ok: boolean;
     message?: string;
-}
-
-// createAuthRequest 失敗時丟的 Error 會掛上 status 與後端 ErrorResponse body
-interface ApiError extends Error {
-    status?: number;
-    errorData?: { message?: string } | null;
 }
 
 export async function saySomethingToSomeone(
@@ -28,20 +24,16 @@ export async function saySomethingToSomeone(
     }
 
     try {
-        await adminRequest({
-            url: `${process.env.API_URL}/ws/messages`,
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ addr, message }),
-        });
+        await adminApi.send("POST", "/ws/messages", { json: { addr, message } });
         return { ok: true, message: "已送出" };
     } catch (err) {
+        // 401 時 adminApi 丟的是 Next 的 redirect，要重丟才會導去登入頁（以前這裡吞掉，畫面顯示 NEXT_REDIRECT）
+        unstable_rethrow(err);
         // 後端對「位址格式錯 400 / 連線不存在 404 / 送出失敗 500」都回非 2xx，
         // 這裡才不會把失敗顯示成成功
-        const e = err as ApiError;
-        if (e.status === 404) {
+        if (apiErrorStatus(err) === 404) {
             return { ok: false, message: "該連線已不存在（可能剛斷線），請重新整理列表" };
         }
-        return { ok: false, message: e.errorData?.message ?? e.message };
+        return { ok: false, message: apiErrorMessage(err, "送出失敗") };
     }
 }

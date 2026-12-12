@@ -3,8 +3,9 @@ import { unstable_rethrow } from "next/navigation";
 /**
  * 後端錯誤回應在前端的形狀。
  *
- * `createAuthRequest`（adminRequest / memberRequest）與 `fetchApi` 失敗時都丟這個：
+ * `libs/backend.ts`（publicApi / adminApi / memberApi）與 `libs/admin-queries.ts` 失敗時都丟這個：
  * message 是 `API {status}: {statusText}`，另掛 `status`（number）與 `errorData`（parse 過的 body）。
+ * 一律用 `createApiError` 建，不要各自 `Object.assign`。
  *
  * 存在的理由：型別沒匯出時，每個 catch 區塊都得自己 inline cast
  * `err as Error & { status?: number; ... }`，而漏掉的地方只好退化成比對訊息字串
@@ -13,6 +14,15 @@ import { unstable_rethrow } from "next/navigation";
 export interface ApiError extends Error {
     status?: number;
     errorData?: { message?: string; code?: string } | null;
+}
+
+/** 建一個 `ApiError`。`status` 省略 = 不是 HTTP 錯誤（例如 2xx 卻沒有 JSON body） */
+export function createApiError(
+    message: string,
+    status?: number,
+    errorData: ApiError["errorData"] = null,
+): ApiError {
+    return Object.assign(new Error(message), { status, errorData });
 }
 
 /** HTTP 狀態碼；不是 API 錯誤（網路中斷、逾時）回 undefined */
@@ -44,7 +54,7 @@ export type ActionResult<T = void> = { ok: true; data: T } | ActionFailure;
 
 /**
  * 把 catch 到的錯誤轉成 `ActionFailure`。只能在 server 端（Server Action 內）呼叫。
- * `adminRequest` / `memberRequest` 在 401 丟的是 Next 的 redirect，必須重丟，吞掉導頁就失效。
+ * `adminApi` / `memberApi` 在 401 丟的是 Next 的 redirect，必須重丟，吞掉導頁就失效。
  */
 export function toActionFailure(e: unknown): ActionFailure {
     unstable_rethrow(e);

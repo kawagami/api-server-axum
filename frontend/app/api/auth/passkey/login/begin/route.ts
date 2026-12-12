@@ -1,12 +1,9 @@
 import { NextResponse } from 'next/server';
-import { clientIpHeaders } from '@/libs/client-ip';
+import { backendFetch } from '@/libs/backend';
 
 // 登入前無 session，同源代理後端 passkey 挑戰（瀏覽器不直打後端）
 export async function POST() {
-    const response = await fetch(`${process.env.API_URL}/admin/auth/passkeys/login/begin`, {
-        method: 'POST',
-        headers: await clientIpHeaders(),
-    });
+    const response = await backendFetch('POST', '/admin/auth/passkeys/login/begin', { forwardIp: true });
 
     if (!response.ok) {
         const status = response.status === 429 ? 429 : 500;

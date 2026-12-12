@@ -1,5 +1,6 @@
 import "client-only";
 
+import { createApiError } from "@/libs/api-error";
 import type { GetAuditLogsParams, GetLogsParams } from "@/api/logs";
 import type {
     AuditLog,
@@ -34,7 +35,7 @@ async function adminGet<T>(path: string, params: Params = {}): Promise<T> {
     const url = qs.size ? `${path}?${qs}` : path;
 
     // manual：登入失效時 route 回 307 → /admin/login。跟隨它只會白抓一份登入頁 HTML，
-    // 這裡改成自己導頁（與 adminRequest 的 401 行為一致：帶 redirect 回原頁）。
+    // 這裡改成自己導頁（與 adminApi 的 401 行為一致：帶 redirect 回原頁）。
     const res = await fetch(url, { cache: "no-store", redirect: "manual" });
     if (res.type === "opaqueredirect") {
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- session 已失效，刻意整頁重載清掉 client 端狀態
@@ -46,10 +47,7 @@ async function adminGet<T>(path: string, params: Params = {}): Promise<T> {
     const body = await res.json().catch(() => null);
     if (!res.ok) {
         // 還原成 libs/api-error.ts 的 ApiError 形狀，呼叫端的 apiErrorStatus / apiErrorMessage 照常可用
-        throw Object.assign(new Error(`API ${res.status}: ${res.statusText}`), {
-            status: res.status,
-            errorData: body?.errorData ?? null,
-        });
+        throw createApiError(`API ${res.status}: ${res.statusText}`, res.status, body?.errorData ?? null);
     }
     return body as T;
 }
@@ -70,12 +68,12 @@ export function getVisitorStats(days: number): Promise<VisitorStats> {
     return adminGet("/api/admin/stats/visitors", { days });
 }
 
-export async function getLogs(params: GetLogsParams = {}): Promise<PaginatedResponse<Log>> {
-    return (await adminGet<PaginatedResponse<Log> | null>("/api/admin/logs", { ...params })) ?? { data: [], total: 0 };
+export function getLogs(params: GetLogsParams = {}): Promise<PaginatedResponse<Log>> {
+    return adminGet("/api/admin/logs", { ...params });
 }
 
-export async function getAuditLogs(params: GetAuditLogsParams = {}): Promise<PaginatedResponse<AuditLog>> {
-    return (await adminGet<PaginatedResponse<AuditLog> | null>("/api/admin/audit-logs", { ...params })) ?? { data: [], total: 0 };
+export function getAuditLogs(params: GetAuditLogsParams = {}): Promise<PaginatedResponse<AuditLog>> {
+    return adminGet("/api/admin/audit-logs", { ...params });
 }
 
 export function getTorrents(status: string | null = null, page = 1, perPage = 50): Promise<TorrentPaginatedResponse> {

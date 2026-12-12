@@ -1,6 +1,6 @@
 "use server";
 
-import adminRequest from "@/libs/adminRequest";
+import { adminApi, path } from "@/libs/backend";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { Torrent, TorrentPaginatedResponse, TorrentDownloadLink, TorrentSearchParams, TorrentSearchResult, TorrentStorage } from "@/types";
 
@@ -9,53 +9,36 @@ export async function getTorrents(
     page = 1,
     perPage = 50,
 ): Promise<TorrentPaginatedResponse> {
-    const params = new URLSearchParams();
-    if (status) params.append("status", status);
-    params.append("page", String(page));
-    params.append("per_page", String(perPage));
-
-    return adminRequest<TorrentPaginatedResponse>({
-        url: `${process.env.API_URL}/admin/torrents?${params}`,
-    });
+    return adminApi.get("/admin/torrents", { query: { status, page, per_page: perPage } });
 }
 
 export async function getTorrentStorage(): Promise<TorrentStorage> {
-    return adminRequest<TorrentStorage>({ url: `${process.env.API_URL}/admin/torrents/storage` });
+    return adminApi.get("/admin/torrents/storage");
 }
 
 // 詳情：進行中任務帶 live 即時進度（列表 API 不帶），頁面掛載時用來補回進度
 export async function getTorrent(id: number): Promise<Torrent> {
-    return adminRequest<Torrent>({ url: `${process.env.API_URL}/admin/torrents/${id}` });
+    return adminApi.get(path`/admin/torrents/${id}`);
 }
 
 // 代查 sukebei RSS（後端驗參數）；client 端經 app/api/admin/torrents/search 呼叫，不直接走 Server Action
 export async function searchTorrents({ q, c, f }: TorrentSearchParams): Promise<TorrentSearchResult[]> {
-    const params = new URLSearchParams({ q });
-    if (c) params.append("c", c);
-    if (f !== undefined) params.append("f", String(f));
-    return adminRequest<TorrentSearchResult[]>({ url: `${process.env.API_URL}/admin/torrents/search?${params}` });
+    // 後端 q 必填；query 組裝會略過空字串，空查詢直接當沒結果（client 本來就不會送空查詢）
+    if (!q) return [];
+    return adminApi.get("/admin/torrents/search", { query: { q, c, f } });
 }
 
 // 以下寫入由 client 元件直接呼叫：回 ActionResult 不 throw —— 後端錯誤帶 status（409 / 422 / 507 等），
 // throw 出去在 production 會被 Next 剝掉（見 libs/api-error.ts 的 ActionFailure）
 
 export async function postTorrent(magnetUri: string): Promise<ActionResult> {
-    return runAction(async () => {
-        await adminRequest({
-            url: `${process.env.API_URL}/admin/torrents`,
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ magnet_uri: magnetUri }),
-        });
-    });
+    // 後端回 201 + 新任務；client 只看成敗、列表靠 WS 事件刷新，不讀 body
+    return runAction(() => adminApi.send("POST", "/admin/torrents", { json: { magnet_uri: magnetUri } }));
 }
 
 export async function createTorrentDownloadLinks(id: number): Promise<ActionResult<TorrentDownloadLink[]>> {
     return runAction(async () => {
-        const links = await adminRequest<TorrentDownloadLink[]>({
-            url: `${process.env.API_URL}/admin/torrents/${id}/download_links`,
-            method: "POST",
-        });
+        const links = await adminApi.post<TorrentDownloadLink[]>(path`/admin/torrents/${id}/download_links`);
         // 後端回相對路徑，補上 base 給瀏覽器直接下載 — 必須用公開位址，
         // production 的 API_URL 是 docker 內網 hostname，瀏覽器解析不了
         const base = process.env.API_PUBLIC_URL || process.env.API_URL;
@@ -64,19 +47,9 @@ export async function createTorrentDownloadLinks(id: number): Promise<ActionResu
 }
 
 export async function retryTorrent(id: number): Promise<ActionResult> {
-    return runAction(async () => {
-        await adminRequest({
-            url: `${process.env.API_URL}/admin/torrents/${id}/pending`,
-            method: "PATCH",
-        });
-    });
+    return runAction(() => adminApi.send("PATCH", path`/admin/torrents/${id}/pending`));
 }
 
 export async function deleteTorrent(id: number): Promise<ActionResult> {
-    return runAction(async () => {
-        await adminRequest({
-            url: `${process.env.API_URL}/admin/torrents/${id}`,
-            method: "DELETE",
-        });
-    });
+    return runAction(() => adminApi.send("DELETE", path`/admin/torrents/${id}`));
 }

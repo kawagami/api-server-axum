@@ -1,6 +1,6 @@
 "use server";
 
-import adminRequest from "@/libs/adminRequest";
+import { adminApi, path } from "@/libs/backend";
 import type { Log, LogLevel, AuditLog, AuditActorType, HttpMethod, PaginatedResponse } from "@/types";
 
 export interface GetLogsParams {
@@ -18,16 +18,7 @@ export async function getLogs({
     page = 1,
     per_page = 100,
 }: GetLogsParams = {}): Promise<PaginatedResponse<Log>> {
-    const params = new URLSearchParams();
-    if (level) params.set('level', level);
-    if (q) params.set('q', q);
-    params.set('page', String(page));
-    params.set('per_page', String(per_page));
-
-    const res = await adminRequest<PaginatedResponse<Log>>({
-        url: `${process.env.API_URL}/logs?${params}`,
-    });
-    return res ?? { data: [], total: 0 };
+    return adminApi.get("/logs", { query: { level, q, page, per_page } });
 }
 
 /**
@@ -38,10 +29,7 @@ export async function getLogs({
  * tower_http 的 `response failed`。
  */
 export async function getLogTrace(requestId: string): Promise<Log[]> {
-    const res = await adminRequest<Log[]>({
-        url: `${process.env.API_URL}/logs/request/${encodeURIComponent(requestId)}`,
-    });
-    return res ?? [];
+    return adminApi.get(path`/logs/request/${requestId}`);
 }
 
 export interface GetAuditLogsParams {
@@ -67,18 +55,7 @@ export async function getAuditLogs({
     page = 1,
     per_page = 100,
 }: GetAuditLogsParams = {}): Promise<PaginatedResponse<AuditLog>> {
-    const params = new URLSearchParams();
-    if (actor) params.set('actor', actor);
-    if (method) params.set('method', method);
-    if (path) params.set('path', path);
-    if (actor_type) params.set('actor_type', actor_type);
-    if (from) params.set('from', from);
-    if (to) params.set('to', to);
-    params.set('page', String(page));
-    params.set('per_page', String(per_page));
-
-    const res = await adminRequest<PaginatedResponse<AuditLog>>({
-        url: `${process.env.API_URL}/admin/audit_logs?${params}`,
+    return adminApi.get("/admin/audit_logs", {
+        query: { actor, method, path, actor_type, from, to, page, per_page },
     });
-    return res ?? { data: [], total: 0 };
 }

@@ -1,12 +1,12 @@
 "use server";
 
-import adminRequest from "@/libs/adminRequest";
+import { adminApi } from "@/libs/backend";
 import type { Role, Permission } from "@/types";
 
 export async function getRoles(): Promise<Role[]> {
-    return adminRequest<Role[]>({ url: `${process.env.API_URL}/admin/roles` });
+    return adminApi.get("/admin/roles");
 }
 
 export async function getPermissions(): Promise<Permission[]> {
-    return adminRequest<Permission[]>({ url: `${process.env.API_URL}/admin/permissions` });
+    return adminApi.get("/admin/permissions");
 }

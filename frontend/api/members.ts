@@ -1,22 +1,16 @@
 "use server";
 
-import adminRequest from "@/libs/adminRequest";
-import memberRequest from "@/libs/memberRequest";
+import { adminApi, memberApi, path } from "@/libs/backend";
 import type { Member, MemberDetail, PaginatedResponse } from "@/types";
 
 export async function getMembers(): Promise<PaginatedResponse<Member>> {
-    const res = await adminRequest<PaginatedResponse<Member>>({
-        url: `${process.env.API_URL}/members`,
-    });
-    return res ?? { data: [], total: 0 };
+    return adminApi.get("/members");
 }
 
 export async function getMember(id: number): Promise<MemberDetail> {
-    return adminRequest<MemberDetail>({
-        url: `${process.env.API_URL}/members/${id}`,
-    });
+    return adminApi.get(path`/members/${id}`);
 }
 
 export async function getCurrentMember(): Promise<MemberDetail> {
-    return memberRequest<MemberDetail>({ url: `${process.env.API_URL}/members/me` });
+    return memberApi.get("/members/me");
 }

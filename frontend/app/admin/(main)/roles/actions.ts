@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from 'next/cache';
-import adminRequest from "@/libs/adminRequest";
+import { adminApi, path } from "@/libs/backend";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { Role } from "@/types";
 
@@ -11,14 +11,11 @@ import type { Role } from "@/types";
 
 export async function createRole(formData: FormData): Promise<ActionResult<Role>> {
     return runAction(async () => {
-        const role = await adminRequest<Role>({
-            url: `${process.env.API_URL}/admin/roles`,
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+        const role = await adminApi.post<Role>('/admin/roles', {
+            json: {
                 name: formData.get('name'),
                 description: formData.get('description') || undefined,
-            }),
+            },
         });
         revalidatePath('/admin/roles');
         return role;
@@ -27,34 +24,21 @@ export async function createRole(formData: FormData): Promise<ActionResult<Role>
 
 export async function deleteRole(id: number): Promise<ActionResult> {
     return runAction(async () => {
-        await adminRequest<void>({
-            url: `${process.env.API_URL}/admin/roles/${id}`,
-            method: 'DELETE',
-        });
+        await adminApi.send('DELETE', path`/admin/roles/${id}`);
         revalidatePath('/admin/roles');
     });
 }
 
 export async function setRolePermissions(roleId: number, permissionIds: number[]): Promise<ActionResult> {
     return runAction(async () => {
-        await adminRequest<void>({
-            url: `${process.env.API_URL}/admin/roles/${roleId}/permissions`,
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ permission_ids: permissionIds }),
-        });
+        await adminApi.send('PUT', path`/admin/roles/${roleId}/permissions`, { json: { permission_ids: permissionIds } });
         revalidatePath('/admin/roles');
     });
 }
 
 export async function setUserRoles(userId: number, roleIds: number[]): Promise<ActionResult> {
     return runAction(async () => {
-        await adminRequest<void>({
-            url: `${process.env.API_URL}/admin/users/${userId}/roles`,
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ role_ids: roleIds }),
-        });
+        await adminApi.send('PUT', path`/admin/users/${userId}/roles`, { json: { role_ids: roleIds } });
         revalidatePath('/admin/users');
     });
 }

@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { NextRequest } from 'next/server'
-import { clientIpHeaders } from '@/libs/client-ip'
+import { backendFetch, path } from '@/libs/backend'
 import { setMemberSessionCookies, type MemberTokens } from '@/libs/member-session'
 import { safeRedirectPath } from '@/libs/safe-redirect'
 
@@ -36,10 +36,9 @@ export async function GET(
         redirect('/login?error=oauth_denied')
     }
 
-    const res = await fetch(`${process.env.API_URL}/oauth/${provider}/exchange`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await clientIpHeaders()) },
-        body: JSON.stringify({ code, state }),
+    const res = await backendFetch('POST', path`/oauth/${provider}/exchange`, {
+        json: { code, state },
+        forwardIp: true,
     })
 
     if (!res.ok) {

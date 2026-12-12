@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import adminRequest from "@/libs/adminRequest";
+import { adminApi, path } from "@/libs/backend";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import { SETTINGS_TAG } from "@/libs/cache-tags";
 import type { Setting } from "@/types";
@@ -12,12 +12,7 @@ import type { Setting } from "@/types";
 
 export async function updateSetting(key: string, value: string): Promise<ActionResult<Setting>> {
     return runAction(async () => {
-        const response = await adminRequest<Setting>({
-            url: `${process.env.API_URL}/admin/settings/${key}`,
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ value }),
-        });
+        const response = await adminApi.patch<Setting>(path`/admin/settings/${key}`, { json: { value } });
         // 公開設定（getPublicSettings）快取也一起失效；不分 key —— 判斷「哪些 key 是公開的」得再維護一份 PUBLIC_KEYS
         updateTag(SETTINGS_TAG);
         revalidatePath("/admin/settings");
@@ -32,12 +27,7 @@ export async function updateSetting(key: string, value: string): Promise<ActionR
  */
 export async function updateSettings(values: Record<string, string>): Promise<ActionResult<Setting[]>> {
     return runAction(async () => {
-        const response = await adminRequest<Setting[]>({
-            url: `${process.env.API_URL}/admin/settings`,
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ values }),
-        });
+        const response = await adminApi.patch<Setting[]>("/admin/settings", { json: { values } });
         // 公開設定（getPublicSettings）快取也一起失效；不分 key —— 判斷「哪些 key 是公開的」得再維護一份 PUBLIC_KEYS
         updateTag(SETTINGS_TAG);
         revalidatePath("/admin/settings");

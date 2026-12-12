@@ -1,16 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { clientIpHeaders } from '@/libs/client-ip';
+import { backendFetch } from '@/libs/backend';
 import { loginFailure, setAdminSessionCookie, type AdminTokens } from '@/libs/admin-session';
 
 export async function POST(req: NextRequest) {
     const body = await req.json();
 
-    const response = await fetch(`${process.env.API_URL}/admin/auth`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await clientIpHeaders()) },
-        body: JSON.stringify(body),
-    });
+    const response = await backendFetch('POST', '/admin/auth', { json: body, forwardIp: true });
 
     if (!response.ok) {
         const { error, status } = await loginFailure(response, '帳號或密碼錯誤');

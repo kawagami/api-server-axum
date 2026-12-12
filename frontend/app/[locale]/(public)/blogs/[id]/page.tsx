@@ -11,7 +11,7 @@ import { DEFAULT_OG_IMAGES, localeAlternates } from "@/libs/seo";
 
 /**
  * 找不到的文章回 `null` 而不是丟例外 —— 網址列的 id 是使用者可以亂打的，而後端對
- * 非 UUID 的 id 回 **400**（不是 404）。不接的話 `fetchApi` 會把它丟成未處理例外，
+ * 非 UUID 的 id 回 **400**（不是 404）。不接的話 `publicApi` 會把它丟成未處理例外，
  * 訪客拿到的是 500 錯誤頁而不是 404 頁（`notFound()` 在這層仍是 soft 404 ——
  * HTTP 200 + 404 內容，見 frontend CLAUDE.md，但至少不是錯誤頁）。
  * 其餘狀態（後端掛掉的 5xx、逾時）照樣丟，那是真的該亮紅燈。

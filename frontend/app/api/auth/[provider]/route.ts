@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
-import { clientIpHeaders } from '@/libs/client-ip'
+import { backendFetch, path } from '@/libs/backend'
 import { safeRedirectPath } from '@/libs/safe-redirect'
 
 // 後端 /oauth/{provider} 自己會驗 provider，但這支是用字串插值組 URL：
@@ -17,9 +17,7 @@ export async function GET(
     if (!PROVIDERS.includes(provider as (typeof PROVIDERS)[number])) {
         return NextResponse.json({ error: 'unknown provider' }, { status: 404 })
     }
-    const res = await fetch(`${process.env.API_URL}/oauth/${provider}`, {
-        headers: await clientIpHeaders(),
-    })
+    const res = await backendFetch('GET', path`/oauth/${provider}`, { forwardIp: true })
 
     if (!res.ok) {
         return NextResponse.json({ error: 'failed to get auth url' }, { status: res.status })

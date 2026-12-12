@@ -57,7 +57,7 @@ async function StatValue({ load }: { load: Stat["load"] }) {
     try {
         value = await load();
     } catch (e) {
-        // adminRequest 401 丟的是 Next redirect，吞掉就不會導回登入頁
+        // adminApi 401 丟的是 Next redirect，吞掉就不會導回登入頁
         unstable_rethrow(e);
     }
     return (

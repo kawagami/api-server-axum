@@ -13,10 +13,10 @@ import { headers } from "next/headers";
  * `proxy_set_header CF-Connecting-IP $remote_addr`，而 $remote_addr 只對 Cloudflare
  * 網段被還原），所以這裡讀到的值不可由客戶端偽造。
  *
- * ⚠️ **不要把這個放進 `libs/fetchApi.ts` 內部**：`api/blogs.ts` 與 `api/settings.ts`
+ * ⚠️ **不要對公開端的 GET 轉發**：`api/blogs.ts` 與 `api/settings.ts`
  * 走 `next: { revalidate, tags }` 的 Data Cache，加上逐訪客變動的 header 會讓快取
- * 按 IP 分裂（等於沒有快取）。所以設計成 opt-in，只用在實際受限流、且本來就
- * `cache: 'no-store'` 的呼叫點。
+ * 按 IP 分裂（等於沒有快取）。所以由 `libs/backend.ts` 依 client 決定：adminApi / memberApi
+ * （本來就 no-store）一律轉發、publicApi 只在非 GET 轉發、`backendFetch` 要明講 `forwardIp: true`。
  *
  * header 缺失時回空物件 —— 行為與修正前相同（後端 fallback socket IP），不會更糟。
  */

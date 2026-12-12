@@ -1,6 +1,6 @@
 "use server";
 
-import adminRequest from "@/libs/adminRequest";
+import { adminApi, path } from "@/libs/backend";
 import type { AdminVocabWord, PaginatedResponse, UpdateVocabWordInput } from "@/types";
 
 export interface GetAdminVocabWordsParams {
@@ -24,26 +24,11 @@ export async function getAdminVocabWords({
     page = 1,
     per_page = 50,
 }: GetAdminVocabWordsParams = {}): Promise<AdminVocabWordsResponse> {
-    const params = new URLSearchParams();
-    if (language) params.set('language', language);
-    if (difficulty != null) params.set('difficulty', String(difficulty));
-    if (enabled != null) params.set('enabled', String(enabled));
-    if (q) params.set('q', q);
-    if (sort) params.set('sort', sort);
-    params.set('page', String(page));
-    params.set('per_page', String(per_page));
-
-    const res = await adminRequest<AdminVocabWordsResponse>({
-        url: `${process.env.API_URL}/admin/vocab/words?${params}`,
+    return adminApi.get("/admin/vocab/words", {
+        query: { language, difficulty, enabled, q, sort, page, per_page },
     });
-    return res ?? { data: [], total: 0 };
 }
 
 export async function updateAdminVocabWord(id: number, input: UpdateVocabWordInput): Promise<void> {
-    await adminRequest<null>({
-        url: `${process.env.API_URL}/admin/vocab/words/${id}`,
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-    });
+    await adminApi.send("PUT", path`/admin/vocab/words/${id}`, { json: input });
 }

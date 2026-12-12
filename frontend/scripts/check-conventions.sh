@@ -21,14 +21,18 @@ forbid() {
 
 # --- 安全 ---
 # `"use server"` 會把每個 export 登記成可從外部呼叫的 Server Action。helper（尤其收完整 URL 並自動
-# 帶 token 的 adminRequest / memberRequest）若帶這個 directive，被 client 誤 import 一次就是 SSRF。
+# 帶 token 的 libs/backend.ts）若帶這個 directive，被 client 誤 import 一次就是帶著 session 的代理。
 forbid 'libs/ components/ hooks/ 不得標 "use server"（helper 改用 import "server-only"）' \
     "^[\"']use server[\"']" '^(app|api|actions)/'
 
 # --- 資料層 ---
-# 例外：fetch 封裝本身，以及要自己讀回應寫 cookie 的認證 Route Handler（app/api/auth、app/auth/callback）
-forbid '打後端一律走 api/*.ts（fetchApi / adminRequest / memberRequest），不要直接 fetch(API_URL)' \
-    '\bfetch\(`?\$\{?(process\.env\.)?API_URL' '^(libs/(fetchApi|createAuthRequest)\.ts|app/(api/auth|auth)/.*route\.ts):'
+# base URL 只在 libs/backend.ts 拼：其餘一律傳 `/` 開頭的路徑給 publicApi / adminApi / memberApi / backendFetch。
+# 例外：api/torrents.ts 拿 API_URL 當 API_PUBLIC_URL 的 fallback 組「給瀏覽器的」下載連結，不是拿來打後端
+forbid '打後端一律走 libs/backend.ts（publicApi / adminApi / memberApi / backendFetch），不要自己拼 API_URL' \
+    'process\.env\.API_URL\b' '^(libs/backend\.ts|api/torrents\.ts):'
+# 路徑帶變數一律用 path`` 標籤（自動 encodeURIComponent、拒絕 . / ..）；沒有變數就用一般字串
+forbid '後端路徑帶變數要用 path`...`，不要直接傳樣板字串' \
+    '(Api\.(get|post|put|patch|delete)(<[^(]*>)?\(|Api\.send\([^,]+,|backendFetch\([^,]+,)\s*`'
 forbid 'types/ 一律從 barrel `@/types` 引入' "from ['\"]@/types/"
 
 # client 元件直接呼叫 api/*.ts 的讀取（get*）＝讀取走 Server Action：client 端一次只送一個，

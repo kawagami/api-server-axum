@@ -1,12 +1,10 @@
 "use server";
 
-import memberRequest from "@/libs/memberRequest";
+import { memberApi, path } from "@/libs/backend";
 import type { VocabAnswer, VocabAnswerInput, VocabAssist, VocabAssistKind, VocabDaily, VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakeSort, VocabMistakesPage, VocabRunMode, VocabStartRun } from "@/types";
 
 export async function getVocabMe(language: VocabLanguage = 'en'): Promise<VocabMe> {
-    return memberRequest<VocabMe>({
-        url: `${process.env.API_URL}/member/vocab/me?language=${language}`,
-    });
+    return memberApi.get("/member/vocab/me", { query: { language } });
 }
 
 export interface VocabMistakeQuery {
@@ -24,14 +22,15 @@ export interface VocabMistakeQuery {
 
 /** 錯題本一頁;後端強制分頁,不要期待一次拿完 */
 export async function getVocabMistakes(query: VocabMistakeQuery = {}): Promise<VocabMistakesPage> {
-    const params = new URLSearchParams({ language: query.language ?? 'en' });
-    if (query.q?.trim()) params.set('q', query.q.trim());
-    if (query.sort) params.set('sort', query.sort);
-    if (query.unmastered) params.set('unmastered', 'true');
-    if (query.page != null) params.set('page', String(query.page));
-    if (query.per_page != null) params.set('per_page', String(query.per_page));
-    return memberRequest<VocabMistakesPage>({
-        url: `${process.env.API_URL}/member/vocab/mistakes?${params}`,
+    return memberApi.get("/member/vocab/mistakes", {
+        query: {
+            language: query.language ?? 'en',
+            q: query.q?.trim(),
+            sort: query.sort,
+            unmastered: query.unmastered || undefined,
+            page: query.page,
+            per_page: query.per_page,
+        },
     });
 }
 
@@ -40,9 +39,7 @@ export async function getVocabLeaderboard(
     language: VocabLanguage = 'en',
     period: VocabLeaderboardPeriod = 'weekly',
 ): Promise<VocabLeaderboard> {
-    return memberRequest<VocabLeaderboard>({
-        url: `${process.env.API_URL}/member/vocab/leaderboard?language=${language}&period=${period}`,
-    });
+    return memberApi.get("/member/vocab/leaderboard", { query: { language, period } });
 }
 
 export async function startVocabRun(
@@ -50,43 +47,25 @@ export async function startVocabRun(
     durationMinutes?: number,
     language: VocabLanguage = 'en',
 ): Promise<VocabStartRun> {
-    return memberRequest<VocabStartRun>({
-        url: `${process.env.API_URL}/member/vocab/runs`,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode, duration_minutes: durationMinutes, language }),
+    return memberApi.post("/member/vocab/runs", {
+        json: { mode, duration_minutes: durationMinutes, language },
     });
 }
 
 export async function finishVocabRun(runId: string): Promise<VocabAnswer> {
-    return memberRequest<VocabAnswer>({
-        url: `${process.env.API_URL}/member/vocab/runs/${runId}/finish`,
-        method: 'POST',
-    });
+    return memberApi.post(path`/member/vocab/runs/${runId}/finish`);
 }
 
 export async function answerVocabRun(runId: string, input: VocabAnswerInput): Promise<VocabAnswer> {
-    return memberRequest<VocabAnswer>({
-        url: `${process.env.API_URL}/member/vocab/runs/${runId}/answer`,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-    });
+    return memberApi.post(path`/member/vocab/runs/${runId}/answer`, { json: input });
 }
 
 /** 用道具;只有生存 / 限時 / 限時生存可用 */
 export async function assistVocabRun(runId: string, kind: VocabAssistKind): Promise<VocabAssist> {
-    return memberRequest<VocabAssist>({
-        url: `${process.env.API_URL}/member/vocab/runs/${runId}/assist`,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind }),
-    });
+    return memberApi.post(path`/member/vocab/runs/${runId}/assist`, { json: { kind } });
 }
 
 // 訪客也能看今天的每日挑戰榜;登入時多回自己的名次與是否玩過
 export async function getVocabDaily(language: VocabLanguage = 'en'): Promise<VocabDaily> {
-    return memberRequest<VocabDaily>({
-        url: `${process.env.API_URL}/member/vocab/daily?language=${language}`,
-    });
+    return memberApi.get("/member/vocab/daily", { query: { language } });
 }

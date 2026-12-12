@@ -38,7 +38,7 @@ export async function convertTextAction(prevState: ConvertTextState, formData: F
     } catch (e) {
         // 依狀態碼分流：422 = 超上限、429 = tools rate limit（每分鐘 20 發）。
         // 全部收斂成一句「請稍後再試」時，使用者對「貼太長」與「按太快」都拿不到可行動資訊；
-        // status 為 undefined（網路中斷 / fetchApi 的 10s 逾時）才落到 failed。
+        // status 為 undefined（網路中斷 / publicApi 的 10s 逾時）才落到 failed。
         const status = apiErrorStatus(e);
         const messageKey: ConvertTextMessageKey =
             status === 422 ? 'tooLong' : status === 429 ? 'rateLimited' : 'failed';
