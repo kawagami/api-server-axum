@@ -203,7 +203,7 @@ sleep 2; kill -TERM <pid>   # 預期約 5.7 秒退出，log 有 WARN 與 "server
 1. 取一筆 `status = pending` 且 `end_date <= 今日` 的資料
 2. 從 `stock_closing_prices`（DB cache）取起始/結束收盤價；cache miss 才打 TWSE
 3. 股票名稱從 `stock_day_all` 取，不額外打 TWSE
-4. upsert 結果，status 改為 `completed`；失敗則改為 `failed`，廣播 `WsEvent::StockFailed`
+4. upsert 結果，status 改為 `completed`；**資料錯誤**（`InvalidContent`：TWSE stat 非 OK、查無資料）改為 `failed`、廣播 `WsEvent::StockFailed`；**上游傳輸失敗**（`UpstreamError`：5xx、被擋回 HTML、連不上）只記 ERROR、留在 pending 下一分鐘重試（2026-12-13 前這類也被標 failed）
 5. 成功廣播 `WsEvent::StockCompleted`
 
 - **只接 TWSE，上櫃股算不出來**：STOCK_DAY_AVG 查無資料時只回 `{"stat":"很抱歉，沒有符合條件的資料!"}`。`get_stock_day_avg` 檢查 stat，非 OK 一律回 `InvalidContent`，訊息帶股號與月份 → 判 failed、WARN。上櫃股，或期間跨到轉上市前的股票（實例：8908 欣雄 2026-10-16 轉上市，log 3651）都會走這條。2026-10-20 之前 `StockDayAvgResponse` 欄位都是必填，同一情況只會留下一句 `error decoding response body`，看起來像 TWSE 改版。`FetchHistoricalClosingPrices`（補庫藏股起始日價格）遇到同樣情況則標記該期間 `start_price_unavailable_at`、不再回補（見技術債「其他觀察」）。要支援上櫃得另外接 TPEx。
@@ -830,24 +830,35 @@ Docker build 是 `rust:bookworm`（glibc 動態連結）→ `gcr.io/distroless/c
 
 後端這側：
 
-- `utils/reqwest.rs::send_retrying` —— 對 `is_connect()` / `is_timeout()` 重試 **4 次（250/500/1000ms，合計 1.75 秒）**。
+- `utils/reqwest.rs::send_retrying` —— 只對 `is_connect()` 重試 **4 次（250/500/1000ms，合計 1.75 秒）**。
+  **2026-12-13 起不再重試 `is_timeout()`**：client 的 30 秒是整個請求的逾時，逾時時請求可能早已送達 ——
+  OAuth 的 code 只能換一次（重送必失敗）、TWSE TWT49U 本來就要 ~25 秒（重送只是再佔 semaphore）。
+  connect 階段另設 `connect_timeout(5s)`（`state.rs`），它的逾時算 `is_connect()`，照樣重試
+  （reqwest 0.12 的 connect 逾時產生在 connector 內，被 hyper_util 包成 connect 錯誤，已讀原始碼確認）。
   2026-08-12 從 3 次 / 600ms 放寬：抖動撐過 600ms 就整批失敗、掉到 job 層退避 1800／3600 秒
   （08-11 23:00 的 `fetch_gov_tenders` 就是這樣退避半小時）。
   ⚠️ **呼叫端不只排程 job**（08-13 修掉的錯誤註解）：`services/oauth.rs` 有 5 支在 member
   登入路徑上，抖動時退避會疊加（Google 序列 2 支 → 最壞多 3.5 秒、GitHub 3 支 → 5.25 秒），
-  仍在 60 秒 request timeout 內。要再放寬預算前先確認登入路徑吃得下。
+  仍在 60 秒 request timeout 內（加上每次 connect 最多 5 秒：最壞 4×5 + 1.75 秒）。要再放寬預算前先確認登入路徑吃得下。
   同日另一半修法是 `deploy/docker-compose.yml` backend 的 `dns_opt: [single-request-reopen,
   timeout:2, attempts:3]` —— 三種 errno 的共同根因是內嵌 DNS 把一次解析拆成並行的 A/AAAA 兩問，
   序列化那兩問即可降低發生率；**序列化只在單一 getaddrinfo 內部，不影響併發與承載量**。
   統計與推導見 `deploy/INCIDENTS.md`「三種失敗的共同根因與修法」。
   **只重試「請求還沒送達對方」的失敗**：對方已回狀態碼的不重試，那不是抖動。
   對成因 2、3 這是**對症的解**（重試會重新 resolve），不是將就。
-  - 呼叫端：`services/oauth.rs`（token 交換 / Google userinfo / GitHub user+emails / LINE profile）
-    ＋ **同檔的 `get_raw_html_string` / `get_json_data`**（2026-08-11 起）—— 後者一補，
-    走這兩支的所有排程抓取（TWSE 全部）就一起涵蓋了。
-    `services/gov_tenders.rs` 沒走那兩支，同日直接改呼叫 `send_retrying`。
-  - **新的對外呼叫一律走 `get_raw_html_string` / `get_json_data` 或 `send_retrying`，不要自己 `.send()`。**
-    2026-08-11 起 `src/**` 只剩 `send_retrying` 內部有裸 `.send()`；2026-09-24 起 `clippy.toml` 禁用 `reqwest::RequestBuilder::send`，`send_retrying` 以函式層級 `#[allow]` 豁免。
+  - **對外呼叫的唯一入口是 `utils::reqwest::send_checked(builder)`**（2026-12-13 收斂；`send_retrying` 已改私有）：
+    呼叫端自己用 `RequestBuilder` 組請求（header / form / query），`send_checked` 負責重試 + 非 2xx 轉
+    `AppError::UpstreamError`；要 JSON 再過 `read_json`（解析失敗同樣是 `UpstreamError` 並附回應開頭）。
+    自己解析回應的（採購網、sukebei RSS）失敗時用 `upstream_error(摘要, body)`。
+    在此之前有三套寫法：6 個位置參數的 `get_raw_html_string` / `get_json_data`（headers 是每次重建的
+    `HashMap<String,String>`）、`gov_tenders` 自己檢查狀態碼附 body、`oauth` 自己檢查但丟掉 body。
+    `clippy.toml` 禁用 `reqwest::RequestBuilder::send`，`send_retrying` 以函式層級 `#[allow]` 豁免。
+  - **上游失敗一律 `UpstreamError`（502）**，Display 只有 `host/path 回 503` 這種摘要（不含 query、不含 body，會出站），
+    回應開頭 200 字在 source 裡只隨 `{:?}` 進 log —— 所以 job 印錯誤要用 `{:?}`（`run_with_retries` 已改）。
+    ⚠️ 2026-12-13 前上游非 2xx / decode 失敗是 `RequestError::InvalidContent`（400）：`consume_pending_stock_change`
+    把 TWSE 暫時掛掉當成資料錯誤**永久標 failed**，持股頁在 TWSE 掛掉時也對 member 回 400。
+    **`InvalidContent` 現在只代表「請求內容不對」或「上游明確給了不可用的資料」**（TWSE stat 非 OK、查無資料），
+    排程據此分辨永久 / 暫時，別再把上游傳輸層的失敗塞進去。
   - 為什麼要補：TWSE 那條路徑上，一次單發的 DNS 失敗代價不對稱 —— `fetch_stock_day_all`
     的重試在 job 層（`run_with_retries`，退避 **3600 秒**），重新 resolve 其實只要 250ms。
 - `services/email.rs` —— 同樣的形狀，但判斷條件是往 source chain 找 `io::Error` 的 kind
@@ -941,7 +952,7 @@ Method：GET、POST、PUT、DELETE、PATCH。Header：Authorization、Content-Ty
 - ~~`services/portfolio/pricing.rs` 兩個 ~80 行的快取管線（Redis→DB→上游→寫回）骨架同構~~（2026-11-14 查證：**流程本身不該合併**。`fetch_closing_month` 是「Redis → DB（只查過去月份）→ 上游單發 → 寫 DB → 寫 Redis」，`fetch_ex_events` 後來改成「Redis → DB 涵蓋進度 → 上游**分段迴圈**＋逐段寫 checked → 結果一律從 DB 讀 → 完整才寫 Redis」，兩者的停止條件、預算位置、寫回時機都不同，硬抽泛型只會換來一堆 closure。真正重複的是 Redis 那段手寫的 tuple 編解碼，已收成 `cache_get_json` / `cache_set_json`，`DayClose` / `ExEvent` 改 derive serde。快取格式從 tuple 陣列變成物件，但 serde derive 的 struct 也吃陣列形式，**存量 key 不必換版本**，代價是那兩個 struct 的欄位順序不能改，有測試 `cache_codec_round_trips` 守著）；~~`normalize_optional` 兩份~~（2026-08-09 收進 `utils/text.rs`，附 3 測）；~~`unprocessable` 3 份~~（收進 `errors.rs`，簽名統一成 `impl Into<String>`）；~~權限載入的 Redis→DB fallback 兩份~~（收成一份，現為 `services/auth.rs` 私有的 `identity_or_load`，見「身分快取」）。
 - ~~`services/stocks.rs` 手刻民國年解析、西元→民國散在 `jobs/fetch_buyback_periods.rs`、`1911` 散在 3 個檔案~~（2026-11-14：`parse_stock_day_avg_response` 改用 `parse_roc_date`；`utils/date.rs` 補 `to_roc_compact()`（`parse_roc_compact_date` 的反向，附來回測試），`1911` 收成同檔私有常數 `ROC_YEAR_OFFSET`，全 repo 只剩那一處）。
 - ~~「今天」有三套定義~~（2026-08-06 收斂進 `utils/date.rs` 的 `taipei_offset` / `taipei_now` / `taipei_today`，附 2 測）。**新程式碼一律用這三個，不要用 `Local::now()`**（2026-09-24 起 `clippy.toml` 的 `disallowed-methods` 禁用，CI 紅燈）：`Local` 的結果取決於行程的 `TZ`。生產 image **現在**有設（`Dockerfile` 的 `ENV TZ=Asia/Taipei`，2026-07 併 monorepo 時加的），但那是部署層的規則，拿掉或換掉沒有 tzdata 的基底就悄悄退回 UTC，台北 00:00–08:00 那八小時的「今天」全變昨天，且無任何徵兆。導入這幾支時 image 確實沒設 `TZ`，`services/portfolio.rs` ×3、`services/stocks.rs`、`jobs/fetch_buyback_periods.rs` 都中過。`repositories/visitors.rs::taipei_today` 已移除，改由 utils 提供。
-- ~~`services/gov_tenders.rs` 繞過 `utils/reqwest` 的 `get_raw_html_string` / `get_json_data`，沒有狀態碼檢查~~（2026-11-14 補上）。仍刻意不走那兩支：它們的錯誤訊息不帶回應內容。現在非 2xx 與 JSON 解析失敗都回 `SystemError::Internal`，訊息含狀態碼或 serde 原因 + 回應開頭 200 字（`body_snippet`），`run_with_retries` 的 `{}` 印得出來。起因：2026-11-10 23:00 UTC 連三次只留「JSON 處理錯誤」，分不出對方暫時掛掉還是格式永久改了。
+- ~~`services/gov_tenders.rs` 繞過 `utils/reqwest` 的 `get_raw_html_string` / `get_json_data`，沒有狀態碼檢查~~（2026-11-14 補上；2026-12-13 隨對外呼叫收斂改走 `send_checked`，`body_snippet` 搬進 `utils/reqwest.rs`，錯誤改 `UpstreamError`）。起因：2026-11-10 23:00 UTC 連三次只留「JSON 處理錯誤」，分不出對方暫時掛掉還是格式永久改了。
 - ~~`structs/images.rs` 的 `ImageRecord` 沒 derive `sqlx::FromRow`，`repositories/images.rs` 手動 `row.get(...)` 映射貼 4 次~~（2026-09-30 隨模糊預覽加欄位一併補 derive，欄位清單收成 `RECORD_COLUMNS` const）。
 
 **分層**

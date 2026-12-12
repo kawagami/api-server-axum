@@ -8,7 +8,7 @@ use crate::{
     errors::{AppError, RequestError},
     state::AppState,
     structs::torrents::{TorrentSearchQuery, TorrentSearchResult},
-    utils::reqwest::send_retrying,
+    utils::reqwest::{send_checked, upstream_error},
 };
 use chrono::{DateTime, Utc};
 use quick_xml::{escape::resolve_predefined_entity, events::Event, Reader};
@@ -38,14 +38,9 @@ const UPSTREAM_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub async fn search(state: &AppState, query: &TorrentSearchQuery) -> Result<Vec<TorrentSearchResult>, AppError> {
     let url = build_url(query)?;
-    let response = send_retrying(state.get_http_client().get(url).timeout(UPSTREAM_TIMEOUT)).await?;
-    let status = response.status();
-    if !status.is_success() {
-        return Err(AppError::ConnectionError(anyhow::anyhow!("sukebei RSS 回應 {status}")));
-    }
-    let body = response.text().await?;
-    parse_rss(&body)
-        .map_err(|e| AppError::ConnectionError(anyhow::anyhow!("sukebei RSS 解析失敗: {e}")))
+    let request = state.get_http_client().get(url).timeout(UPSTREAM_TIMEOUT);
+    let body = send_checked(request).await?.text().await?;
+    parse_rss(&body).map_err(|e| upstream_error(format!("sukebei RSS 解析失敗: {e}"), &body))
 }
 
 fn build_url(query: &TorrentSearchQuery) -> Result<reqwest::Url, AppError> {

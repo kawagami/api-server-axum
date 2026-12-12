@@ -4,7 +4,7 @@ use crate::{
     state::Settings,
     structs::auth::{Claims, RefreshClaims},
     structs::config::AppConfig,
-    utils::reqwest::send_retrying,
+    utils::reqwest::{read_json, send_checked, upstream_error},
 };
 use bb8::Pool as RedisPool;
 use bb8_redis::RedisConnectionManager;
@@ -285,24 +285,17 @@ async fn exchange_code_for_token(
         ("grant_type", "authorization_code"),
     ];
 
-    let res = send_retrying(
-        client
-            .post(cfg.token_url)
-            .header("Accept", "application/json")
-            .form(&params),
-    )
-    .await?;
+    let request = client
+        .post(cfg.token_url)
+        .header("Accept", "application/json")
+        .form(&params);
+    let body: serde_json::Value = read_json(send_checked(request).await?).await?;
 
-    if !res.status().is_success() {
-        return Err(AppError::SystemError(SystemError::Internal(
-            "OAuth token exchange failed".to_string(),
-        )));
-    }
-
-    let body: serde_json::Value = res.json().await?;
+    // GitHub 換 token 失敗時回 **200** + `{"error": "bad_verification_code", …}`，
+    // 狀態碼擋不到，只能從缺 access_token 判斷；body 進 log 才看得出是哪種錯
     let access_token = body["access_token"]
         .as_str()
-        .ok_or_else(|| AppError::SystemError(SystemError::Internal("missing access_token".to_string())))?
+        .ok_or_else(|| upstream_error("OAuth token 回應缺 access_token", &body.to_string()))?
         .to_string();
 
     Ok(ProviderTokenResponse { access_token })
@@ -329,13 +322,14 @@ async fn fetch_google_user(client: &reqwest::Client, access_token: &str) -> Resu
         picture: Option<String>,
     }
 
-    let user: GoogleUser = send_retrying(
-        client
-            .get("https://www.googleapis.com/oauth2/v3/userinfo")
-            .bearer_auth(access_token),
+    let user: GoogleUser = read_json(
+        send_checked(
+            client
+                .get("https://www.googleapis.com/oauth2/v3/userinfo")
+                .bearer_auth(access_token),
+        )
+        .await?,
     )
-    .await?
-    .json()
     .await?;
 
     Ok(OAuthUserInfo {
@@ -356,14 +350,15 @@ async fn fetch_github_user(client: &reqwest::Client, access_token: &str) -> Resu
         login: String,
     }
 
-    let user: GitHubUser = send_retrying(
-        client
-            .get("https://api.github.com/user")
-            .bearer_auth(access_token)
-            .header("User-Agent", "template-axum"),
+    let user: GitHubUser = read_json(
+        send_checked(
+            client
+                .get("https://api.github.com/user")
+                .bearer_auth(access_token)
+                .header("User-Agent", "template-axum"),
+        )
+        .await?,
     )
-    .await?
-    .json()
     .await?;
 
     let email = if user.email.is_some() {
@@ -391,14 +386,15 @@ async fn fetch_github_primary_email(
         verified: bool,
     }
 
-    let emails: Vec<GitHubEmail> = send_retrying(
-        client
-            .get("https://api.github.com/user/emails")
-            .bearer_auth(access_token)
-            .header("User-Agent", "template-axum"),
+    let emails: Vec<GitHubEmail> = read_json(
+        send_checked(
+            client
+                .get("https://api.github.com/user/emails")
+                .bearer_auth(access_token)
+                .header("User-Agent", "template-axum"),
+        )
+        .await?,
     )
-    .await?
-    .json()
     .await?;
 
     Ok(emails.into_iter().find(|e| e.primary && e.verified).map(|e| e.email))
@@ -415,13 +411,14 @@ async fn fetch_line_user(client: &reqwest::Client, access_token: &str) -> Result
         picture_url: Option<String>,
     }
 
-    let profile: LineProfile = send_retrying(
-        client
-            .get("https://api.line.me/v2/profile")
-            .bearer_auth(access_token),
+    let profile: LineProfile = read_json(
+        send_checked(
+            client
+                .get("https://api.line.me/v2/profile")
+                .bearer_auth(access_token),
+        )
+        .await?,
     )
-    .await?
-    .json()
     .await?;
 
     Ok(OAuthUserInfo {

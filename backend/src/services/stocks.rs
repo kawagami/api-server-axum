@@ -13,7 +13,7 @@ use crate::{
         BuybackRecord
     },
     utils::date::{parse_roc_compact_date, parse_roc_date},
-    utils::reqwest::get_raw_html_string
+    utils::reqwest::send_checked
 };
 use chrono::{Duration, NaiveDate};
 use regex::Regex;
@@ -124,7 +124,7 @@ pub async fn get_buyback_stock_raw_html_string(
     start_date: &str,
     end_date: &str,
 ) -> Result<String, AppError> {
-    let form_data_pairs = vec![
+    let form = [
         ("encodeURIComponent", "1"),
         ("step", "1"),
         ("firstin", "1"),
@@ -135,14 +135,10 @@ pub async fn get_buyback_stock_raw_html_string(
         ("RD", "1"),
     ];
 
-    get_raw_html_string(
-        reqwest_client,
-        "https://mopsov.twse.com.tw/mops/web/ajax_t35sc09",
-        reqwest::Method::POST,
-        None,
-        Some(form_data_pairs),
-    )
-    .await
+    let request = reqwest_client
+        .post("https://mopsov.twse.com.tw/mops/web/ajax_t35sc09")
+        .form(&form);
+    Ok(send_checked(request).await?.text().await?)
 }
 
 /// 查無資料也算錯（`InvalidContent`）的版本，給「要的就是那天的價格」的呼叫端：
@@ -164,8 +160,8 @@ pub async fn get_stock_day_avg(
 }
 
 /// `Ok(None)` = TWSE 明確回「查無資料」—— 只有這個代表「確認過這個月沒有」，可以記下來不再問。
-/// `Err` 的 `InvalidContent` 還包含狀態碼錯誤、decode 失敗（如被擋時回的 HTML）與其他 stat，
-/// 那些都可能是暫時的，**不能**拿 `InvalidContent` 當「查無資料」。
+/// `Err` 有兩種：狀態碼錯誤、decode 失敗（如被擋時回的 HTML）是 `UpstreamError`；
+/// 其他非 OK 的 stat 是 `InvalidContent`。兩者都**不能**當「查無資料」。
 ///
 /// 查無資料最常見的是上櫃股、或轉上市前的月份（如 8908 欣雄 2026-10-16 才轉上市，
 /// 起始日在 9 月的庫藏股期間就會打到這裡）。系統只接 TWSE，這類股票目前算不出來。

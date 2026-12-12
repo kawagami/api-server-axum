@@ -65,7 +65,10 @@ impl AppStateInner {
             .await
             .expect("Failed to build Redis connection pool");
 
+        // connect_timeout 要明顯短於整體 timeout：connect 階段的逾時屬 `is_connect()`，
+        // `utils::reqwest::send_retrying` 會重試；整體 30 秒逾時則可能已送達，不重試。
         let http_client = Client::builder()
+            .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(30))
             .build()
             .expect("Failed to build HTTP client");

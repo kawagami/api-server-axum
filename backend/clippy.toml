@@ -22,9 +22,9 @@ disallowed-types = [
 #   的基底就悄悄退回 UTC，台北 00:00–08:00 的「今天」全變昨天。一律用 `utils::date` 的
 #   `taipei_now` / `taipei_today`。
 # - `RequestBuilder::send()`：對外連線的 connect / DNS 抖動要重新 resolve 才救得回來，
-#   一律走 `utils::reqwest` 的 `send_retrying`（或包好的 `get_raw_html_string` /
-#   `get_json_data`）。唯一例外是 `send_retrying` 本身，以函式層級 allow 標註。
+#   一律走 `utils::reqwest::send_checked`（重試 + 狀態碼檢查）。唯一例外是同檔私有的
+#   `send_retrying`，以函式層級 allow 標註。
 disallowed-methods = [
     { path = "chrono::offset::Local::now", reason = "改用 crate::utils::date::taipei_now / taipei_today" },
-    { path = "reqwest::RequestBuilder::send", reason = "改用 crate::utils::reqwest::send_retrying" },
+    { path = "reqwest::RequestBuilder::send", reason = "改用 crate::utils::reqwest::send_checked" },
 ]

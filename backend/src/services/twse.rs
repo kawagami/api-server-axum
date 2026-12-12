@@ -4,12 +4,11 @@
 use crate::{
     errors::AppError,
     structs::stocks::StockDayAvgResponse,
-    utils::reqwest::{get_json_data, get_raw_html_string},
+    utils::reqwest::{read_json, send_checked},
 };
 use chrono::NaiveDate;
-use reqwest::{Client, Method};
+use reqwest::{header, Client, RequestBuilder};
 use serde::Deserialize;
-use std::collections::HashMap;
 use std::sync::LazyLock;
 use tokio::sync::Semaphore;
 
@@ -41,13 +40,14 @@ impl TwseResponse {
     }
 }
 
-fn headers() -> HashMap<String, String> {
-    let mut h = HashMap::new();
-    h.insert("User-Agent".into(), "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36".into());
-    h.insert("Accept".into(), "application/json, text/javascript, */*; q=0.01".into());
-    h.insert("Accept-Language".into(), "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7".into());
-    h.insert("Referer".into(), "https://www.twse.com.tw/".into());
-    h
+/// 帶瀏覽器 headers 的 GET（TWSE 對沒有 UA / Referer 的請求不友善）
+fn get(client: &Client, url: &str) -> RequestBuilder {
+    client
+        .get(url)
+        .header(header::USER_AGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
+        .header(header::ACCEPT, "application/json, text/javascript, */*; q=0.01")
+        .header(header::ACCEPT_LANGUAGE, "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7")
+        .header(header::REFERER, "https://www.twse.com.tw/")
 }
 
 /// TWSE 數值欄位解析 — 處理千分位逗號與 "--"/"-" 空值
@@ -64,13 +64,13 @@ pub async fn fetch_json<T: serde::de::DeserializeOwned>(
     url: &str,
 ) -> Result<T, AppError> {
     let _permit = TWSE_SEMAPHORE.acquire().await.expect("semaphore closed");
-    get_json_data(client, url, Method::GET, Some(headers()), None, None).await
+    read_json(send_checked(get(client, url)).await?).await
 }
 
 /// 取得 CSV / 純文字回應（沿用 TWSE headers + 全域 semaphore）
 pub async fn fetch_text(client: &Client, url: &str) -> Result<String, AppError> {
     let _permit = TWSE_SEMAPHORE.acquire().await.expect("semaphore closed");
-    get_raw_html_string(client, url, Method::GET, Some(headers()), None).await
+    Ok(send_checked(get(client, url)).await?.text().await?)
 }
 
 /// 月成交資訊（STOCK_DAY）— month 取該月任一日

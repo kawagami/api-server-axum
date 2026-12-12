@@ -26,9 +26,17 @@ struct ErrorResponse {
 #[allow(clippy::enum_variant_names)]
 #[derive(Error, Debug)]
 pub enum AppError {
-    // HTTP 相關錯誤
-    #[error("服務連接失敗: {0}")]
-    ConnectionError(#[source] anyhow::Error),
+    /// 外部服務失敗（TWSE、OAuth provider、採購網、sukebei…）→ **502**：連不上、回非 2xx、
+    /// 回應解析不了，全部歸這裡。錯的不是呼叫我們的人，也不是我們的程式。
+    ///
+    /// Display 只有摘要（`www.twse.com.tw/rwd/... 回 503`），回應開頭那段放在 source 裡，
+    /// 只隨 `{:?}` 進 log、不出站 —— 建構一律走 `utils::reqwest::upstream_error`。
+    ///
+    /// 2026-12-13 前上游非 2xx / decode 失敗被歸成 `RequestError::InvalidContent`（400），
+    /// 於是 `consume_pending_stock_change` 把 TWSE 暫時掛掉當「資料錯誤」永久標 failed，
+    /// 持股頁在 TWSE 掛掉時也對 member 回 400。**排程據此分辨暫時 / 永久，別再混用。**
+    #[error("外部服務失敗: {0}")]
+    UpstreamError(#[source] anyhow::Error),
 
     // 請求處理錯誤
     #[error("請求處理失敗: {0}")]
@@ -171,7 +179,7 @@ impl AppError {
 
     fn status_code(&self) -> StatusCode {
         match self {
-            Self::ConnectionError(_) => StatusCode::BAD_GATEWAY,
+            Self::UpstreamError(_) => StatusCode::BAD_GATEWAY,
             Self::RequestError(err) => match err {
                 RequestError::MultipartError(_) => StatusCode::BAD_REQUEST,
                 RequestError::InvalidContent(_) => StatusCode::BAD_REQUEST,
@@ -272,8 +280,8 @@ impl IntoResponse for AppError {
             AppError::SystemError(_) => {
                 tracing::error!(?self, "System error occurred");
             }
-            AppError::ConnectionError(_) => {
-                tracing::error!(?self, "Connection error occurred");
+            AppError::UpstreamError(_) => {
+                tracing::error!(?self, "Upstream error occurred");
             }
             // 憑證過期 / 沒帶 token 是客戶端的**常態**（前端 token 只有 1 小時、
             // kawa-logs CLI 也是 401 才續期），全部記 WARN 的話它們會淹掉真正的
@@ -364,14 +372,14 @@ impl From<serde_json::Error> for AppError {
     }
 }
 
+/// reqwest 只用在對外呼叫，所以它的錯誤幾乎都是上游的事（連不上、逾時、body 讀到一半斷、
+/// decode 失敗）。唯一例外是 builder 錯誤 —— URL / header 是我們組壞的，那是 bug。
 impl From<reqwest::Error> for AppError {
     fn from(err: reqwest::Error) -> Self {
-        if err.is_timeout() || err.is_connect() {
-            Self::ConnectionError(err.into())
-        } else if err.is_decode() {
-            RequestError::InvalidContent(err.to_string()).into()
-        } else {
+        if err.is_builder() {
             Self::SystemError(SystemError::Internal(err.to_string()))
+        } else {
+            Self::UpstreamError(err.into())
         }
     }
 }
