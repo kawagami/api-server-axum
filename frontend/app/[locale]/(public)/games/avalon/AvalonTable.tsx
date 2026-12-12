@@ -59,7 +59,7 @@ export function AvalonTable({
                             const done = i < results.length;
                             const success = done ? results[i] : null;
                             const current = !done && i === round && phase !== 'game_over';
-                            const twoFails = (failsRequired[i] ?? 1) >= 2;
+                            const twoFails = failsRequired[i] >= 2;
                             return (
                                 <div key={i} title={twoFails ? t('twoFails') : undefined}
                                     aria-label={`${t('questN', { n: i + 1 })}：${sz}${success === true ? ` ${t('questSuccess')}` : success === false ? ` ${t('questFail')}` : ''}${twoFails ? `（${t('twoFails')}）` : ''}`}

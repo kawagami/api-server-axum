@@ -1,5 +1,14 @@
-use serde::{Deserialize, Serialize};
+use serde::{ser::SerializeStruct, Deserialize, Serialize, Serializer};
 use sqlx::FromRow;
+
+/// 內建角色：不可刪除、也不可改權限組（`repositories::roles::ensure_not_built_in` 擋）。
+/// 允許改的話，任何有 `role:update` 的人都能把自己所屬的角色補滿權限來自我提權。
+/// 前端不另存清單，靠回應裡的 `built_in` 欄位判斷。
+const BUILT_IN_ROLES: [&str; 4] = ["guest", "member", "admin", "super_admin"];
+
+pub fn is_built_in_role(name: &str) -> bool {
+    BUILT_IN_ROLES.contains(&name)
+}
 
 pub enum Perm {
     RoleRead,
@@ -85,11 +94,23 @@ impl Perm {
     }
 }
 
-#[derive(Serialize, Deserialize, FromRow, Clone)]
+/// 序列化時多帶 `built_in`（由 `name` 推得，不存 DB），所以 Serialize 手寫。
+#[derive(Deserialize, FromRow, Clone)]
 pub struct Role {
     pub id: i32,
     pub name: String,
     pub description: Option<String>,
+}
+
+impl Serialize for Role {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("Role", 4)?;
+        s.serialize_field("id", &self.id)?;
+        s.serialize_field("name", &self.name)?;
+        s.serialize_field("description", &self.description)?;
+        s.serialize_field("built_in", &is_built_in_role(&self.name))?;
+        s.end()
+    }
 }
 
 #[derive(Serialize, Deserialize, FromRow, Clone)]
@@ -105,6 +126,7 @@ pub struct RoleWithPermissions {
     pub id: i32,
     pub name: String,
     pub description: Option<String>,
+    pub built_in: bool,
     pub permissions: Vec<Permission>,
 }
 
@@ -122,4 +144,19 @@ pub struct SetRolePermissions {
 #[derive(Deserialize)]
 pub struct SetUserRoles {
     pub role_ids: Vec<i32>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Role;
+
+    /// 前端靠這欄藏刪除鈕、把權限晶片設成唯讀；少了它內建角色會顯示成可改
+    #[test]
+    fn role_serializes_built_in_flag() {
+        let role = |name: &str| Role { id: 1, name: name.into(), description: None };
+        let json = |r: Role| serde_json::to_value(r).expect("序列化");
+        assert_eq!(json(role("super_admin"))["built_in"], true);
+        assert_eq!(json(role("editor"))["built_in"], false);
+        assert_eq!(json(role("editor"))["name"], "editor");
+    }
 }

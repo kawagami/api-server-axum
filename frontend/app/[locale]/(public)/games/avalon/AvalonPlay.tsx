@@ -115,7 +115,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
                         players={role.players} mySeat={mySeat} leader={gamePhase?.leader ?? null}
                         team={phase === 'team_building' ? [] : team} picked={picked} target={target} votes={voteResult}
                         phase={phase} round={gamePhase?.round ?? 0} results={gamePhase?.results ?? []}
-                        sizes={role.sizes} failsRequired={role.fails_required ?? []} rejects={gamePhase?.rejects ?? 0}
+                        sizes={role.sizes} failsRequired={role.fails_required} rejects={gamePhase?.rejects ?? 0}
                         mode={mode} seatName={seatName} onSeat={onSeat} />
                     {/* 階段轉場：key 換了就重播一次淡入淡出 */}
                     {banner && (

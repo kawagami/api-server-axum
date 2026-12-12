@@ -1,15 +1,27 @@
 // Image (server storage)
+/** 上傳預設 `unused`，被內容引用後轉 `active`；`unused` 會由排程清除 */
+export type ImageStatus = 'active' | 'unused';
+
 export interface Image {
   id: number;
   storage_key: string;
   url: string;
-  status: string;
+  status: ImageStatus;
   /** 以下三個為模糊預覽用；寬高上傳時一定有，`blur_data_url` 在小圖編碼失敗時為 null */
   width: number | null;
   height: number | null;
   blur_data_url: string | null;
   /** 實際落地的檔案大小；只有檔案已遺失的舊圖為 null */
   size_bytes: number | null;
+}
+
+/** `GET /admin/images/summary`：整張表（套擁有者過濾）的張數與容量，列表分頁後頂端統計靠它 */
+export interface ImageSummary {
+  total: number;
+  total_bytes: number;
+  active: number;
+  unused: number;
+  unused_bytes: number;
 }
 
 // Setting

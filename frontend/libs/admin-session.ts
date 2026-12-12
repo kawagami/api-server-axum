@@ -37,6 +37,10 @@ export async function loginFailure(response: Response, unauthorizedMessage: stri
     if (status === 401 || status === 403 || status === 404) {
         return { error: unauthorizedMessage, status: 401 };
     }
+    // passkey 挑戰過期 / 已用過（後端 `WebauthnChallengeExpired`）：照原狀態碼回，登入頁靠它重拿挑戰
+    if (status === 410) {
+        return { error: "Passkey 驗證逾時，請再試一次", status: 410 };
+    }
     if (status === 429) {
         const body = await response.json().catch(() => null) as { message?: string } | null;
         return { error: body?.message || "嘗試次數過多，請稍後再試", status: 429 };

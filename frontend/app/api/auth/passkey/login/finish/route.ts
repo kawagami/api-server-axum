@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
     const response = await backendFetch('POST', '/admin/auth/passkeys/login/finish', { json: body, forwardIp: true });
 
     if (!response.ok) {
-        // 401 = 挑戰過期/驗證失敗（後端不分原因）—— 前端看挑戰已發出多久決定重試還是顯示錯誤
+        // 410 = 挑戰過期（登入頁重拿一輪）；401 = 驗證不過 / 憑證不存在
         const { error, status } = await loginFailure(response, 'Passkey 驗證失敗');
         return NextResponse.json({ error }, { status });
     }

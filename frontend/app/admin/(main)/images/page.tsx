@@ -1,4 +1,4 @@
-import { getImages } from "@/api/images";
+import { getImageSummary, getImages } from "@/api/images";
 import { getPublicSettings } from "@/api/settings";
 import ImageManager from "@/components/images/image-manager";
 import { requirePermission } from "@/libs/admin-permissions";
@@ -12,11 +12,11 @@ export const metadata: Metadata = {
 
 export default async function Images() {
     await requirePermission("image:read");
-    const [images, publicSettings] = await Promise.all([getImages(), getPublicSettings()]);
+    const [firstPage, summary, publicSettings] = await Promise.all([getImages(), getImageSummary(), getPublicSettings()]);
 
     return (
         <div className="w-full">
-            <ImageManager initialImages={images} compressConfig={resolveImageCompressConfig(publicSettings)} />
+            <ImageManager initialPage={firstPage} initialSummary={summary} compressConfig={resolveImageCompressConfig(publicSettings)} />
         </div>
     );
 }

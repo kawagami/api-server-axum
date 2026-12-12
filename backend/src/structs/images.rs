@@ -1,7 +1,7 @@
 use serde::Serialize;
 use sqlx::FromRow;
 
-/// `images` 表的一列，同時是 `GET /admin/images` 的回應型別。
+/// `images` 表的一列，同時是 `GET /admin/images` 分頁裡的一筆。
 /// `width` / `height` / `blur_data_url` 為模糊預覽用。`blur_data_url` 在小圖編碼失敗時為 None。
 /// `size_bytes` 是實際落地的檔案大小。寬高與 `size_bytes` 上傳一定寫入、舊列已回填，
 /// 欄位 nullable 只因後加。
@@ -15,6 +15,19 @@ pub struct ImageRecord {
     pub height: Option<i32>,
     pub blur_data_url: Option<String>,
     pub size_bytes: Option<i64>,
+}
+
+/// `GET /admin/images/summary`：圖片頁頂端的張數與容量。
+///
+/// 列表分頁後前端只有一頁資料，統計要由後端整張表算（同樣套擁有者過濾）。
+/// `size_bytes` 為 NULL 的列（檔案遺失的舊圖）只算張數不算容量。
+#[derive(Serialize, FromRow)]
+pub struct ImageSummary {
+    pub total: i64,
+    pub total_bytes: i64,
+    pub active: i64,
+    pub unused: i64,
+    pub unused_bytes: i64,
 }
 
 /// 單張圖的版位與模糊預覽，隨 `GET /blogs/{id}` 以 `images: { url → 此結構 }` 下發。

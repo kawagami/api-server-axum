@@ -10,11 +10,11 @@ import ConfirmDialog from '@/components/confirm-dialog';
 import PendingButton from '@/components/pending-button';
 import { cn } from '@/libs/cn';
 import { ADMIN_INPUT } from '@/libs/input-styles';
-import { BUILT_IN_ROLES, roleLabel } from '@/libs/role-labels';
+import { roleLabel } from '@/libs/role-labels';
 import type { Role, Permission } from '@/types';
 
-// 內建角色（libs/role-labels.ts）：後端不准刪、也不准改權限組（`backend/src/repositories/roles.rs` 的 `BUILT_IN_ROLES`，兩邊要同步）。
-// 以前照樣顯示垃圾桶與可點的權限晶片，點了才吃一句後端錯誤（2026-12-05 巡檢）
+// 內建角色（`role.built_in`，清單只在後端）不准刪、也不准改權限組：不顯示垃圾桶、權限晶片唯讀，
+// 免得點了才吃一句後端錯誤
 
 interface Props {
     initialRoles: Role[];
@@ -156,7 +156,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
             {/* Role list */}
             <div className="space-y-2">
                 {roles.map(role => {
-                    const builtIn = BUILT_IN_ROLES.has(role.name);
+                    const builtIn = role.built_in;
                     const expanded = expandedId === role.id;
                     return (
                         <div key={role.id} className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">

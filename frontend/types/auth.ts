@@ -18,6 +18,8 @@ export interface Role {
   id: number;
   name: string;
   description?: string;
+  /** 內建角色（後端 `is_built_in_role`）：不可刪、權限組唯讀。清單只在後端 */
+  built_in: boolean;
   permissions?: Permission[];
 }
 

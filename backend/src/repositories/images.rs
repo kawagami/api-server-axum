@@ -1,21 +1,56 @@
 use crate::errors::{AppError, RequestError};
-use crate::structs::images::{ImageRecord, UrlPlaceholder};
+use crate::structs::images::{ImageRecord, ImageSummary, UrlPlaceholder};
+use crate::structs::pagination::Paginated;
 use sqlx::{PgConnection, Pool, Postgres};
 
 const RECORD_COLUMNS: &str = "id, storage_key, url, status, width, height, blur_data_url, size_bytes";
 
+/// `list` 內 data 與 total 兩個查詢共用的篩選條件（$1..$2）。**兩邊 bind 順序必須一致**。
+const LIST_FILTER: &str = "($1::text IS NULL OR status = $1)
+           AND ($2::bigint IS NULL OR owner_id = $2)";
+
 /// `owner_id = None` → 不過濾（super_admin 看全部）；`Some(id)` → 只列該擁有者。
-pub async fn get_all_images(
+pub async fn list(
     pool: &Pool<Postgres>,
+    status: Option<&str>,
     owner_id: Option<i64>,
-) -> Result<Vec<ImageRecord>, AppError> {
-    Ok(sqlx::query_as(&format!(
+    limit: i64,
+    offset: i64,
+) -> Result<Paginated<ImageRecord>, AppError> {
+    let data = sqlx::query_as(&format!(
         "SELECT {RECORD_COLUMNS} FROM images
-         WHERE ($1::bigint IS NULL OR owner_id = $1)
-         ORDER BY id DESC"
+         WHERE {LIST_FILTER}
+         ORDER BY id DESC LIMIT $3 OFFSET $4"
     ))
+    .bind(status)
     .bind(owner_id)
+    .bind(limit)
+    .bind(offset)
     .fetch_all(pool)
+    .await?;
+
+    let total: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM images WHERE {LIST_FILTER}"))
+        .bind(status)
+        .bind(owner_id)
+        .fetch_one(pool)
+        .await?;
+
+    Ok(Paginated::new(data, total))
+}
+
+/// 張數與容量一次掃完（擁有者過濾同 [`list`]）。
+pub async fn summary(pool: &Pool<Postgres>, owner_id: Option<i64>) -> Result<ImageSummary, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT COUNT(*) AS total,
+                COALESCE(SUM(size_bytes), 0)::bigint AS total_bytes,
+                COUNT(*) FILTER (WHERE status = 'active') AS active,
+                COUNT(*) FILTER (WHERE status = 'unused') AS unused,
+                COALESCE(SUM(size_bytes) FILTER (WHERE status = 'unused'), 0)::bigint AS unused_bytes
+         FROM images
+         WHERE ($1::bigint IS NULL OR owner_id = $1)",
+    )
+    .bind(owner_id)
+    .fetch_one(pool)
     .await?)
 }
 

@@ -1,42 +1,64 @@
 "use client";
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useImageManager, type ManagedImage } from '@/hooks/useImageManager';
+import usePagedList from '@/hooks/usePagedList';
 import UploadSection from '@/components/images/upload-section';
 import ImageGrid from '@/components/images/image-grid';
 import DeleteConfirmModal from '@/components/images/delete-confirm-modal';
 import PageHeader from '@/components/admin/page-header';
+import ErrorBanner, { LOAD_FAILED } from '@/components/admin/error-banner';
+import PendingButton from '@/components/pending-button';
+import { getImages } from '@/libs/admin-queries';
 import type { ImageCompressConfig } from '@/libs/image-config';
+import { applyImageToSummary } from '@/libs/image-summary';
 import { formatBytes } from '@/libs/format-bytes';
-import type { Image } from '@/types';
+import type { Image, ImageStatus, ImageSummary, PaginatedResponse } from '@/types';
 
-type Filter = 'all' | 'active' | 'unused';
+type Filter = 'all' | ImageStatus;
 
-export default function ImageManager({ initialImages, compressConfig }: { initialImages: Image[]; compressConfig: ImageCompressConfig }) {
-    const {
-        images, deletingImage, selectedFiles, isUploading, uploadProgress, uploadError, uploadNotice, canUpload, copiedImage,
-        fileInputRef, addFiles, imageChange, removeSelectedAt, removeSelectedImage, handleUpload, handleDelete, handleCopy,
-    } = useImageManager(initialImages, compressConfig);
+const fetcherFor = (filter: Filter) => (page: number) =>
+    getImages({ status: filter === 'all' ? undefined : filter, page });
 
+interface Props {
+    initialPage: PaginatedResponse<Image>;
+    initialSummary: ImageSummary;
+    compressConfig: ImageCompressConfig;
+}
+
+// 列表分頁（新到舊），頂端張數 / 容量來自後端 summary，上傳 / 刪除後就地增減
+export default function ImageManager({ initialPage, initialSummary, compressConfig }: Props) {
     const [filter, setFilter] = useState<Filter>('all');
+    const [summary, setSummary] = useState(initialSummary);
     const [pendingDelete, setPendingDelete] = useState<ManagedImage | null>(null);
-
-    const counts = useMemo(() => ({
-        all: images.length,
-        active: images.filter(i => i.status === 'active').length,
-        unused: images.filter(i => i.status === 'unused').length,
-    }), [images]);
-
-    // 只加總已知大小（size_bytes 為 null 的只有檔案遺失的舊圖）
-    const totalBytes = useMemo(() => {
-        const sum = (list: ManagedImage[]) => list.reduce((acc, i) => acc + (i.size_bytes ?? 0), 0);
-        return { all: sum(images), unused: sum(images.filter(i => i.status === 'unused')) };
-    }, [images]);
-
-    const visibleImages = useMemo(
-        () => (filter === 'all' ? images : images.filter(i => i.status === filter)),
-        [images, filter],
+    const { items: images, prependItems, removeItems, hasMore, isPending, failed, load, loadMore } = usePagedList<Image>(
+        { items: initialPage.data, total: initialPage.total, fetcher: fetcherFor('all') },
+        { keyOf: i => i.id },
     );
+
+    const {
+        deletingImage, selectedFiles, isUploading, uploadProgress, uploadError, uploadNotice, canUpload, copiedImage,
+        fileInputRef, addFiles, imageChange, removeSelectedAt, removeSelectedImage, handleUpload, handleDelete, handleCopy,
+    } = useImageManager({
+        compressConfig,
+        onUploaded: image => {
+            setSummary(s => applyImageToSummary(s, image, 1));
+            // 篩選中的分類收不到這張就不插（新圖一律 unused）
+            if (filter === 'all' || filter === image.status) prependItems([image]);
+        },
+        onDeleted: image => {
+            setSummary(s => applyImageToSummary(s, image, -1));
+            removeItems(i => i.id === image.id, 1);
+        },
+    });
+
+    const changeFilter = (next: Filter) => {
+        if (next === filter) return;
+        setFilter(next);
+        load(fetcherFor(next));
+    };
+
+    const counts: Record<Filter, number> = { all: summary.total, active: summary.active, unused: summary.unused };
 
     const tabs: { key: Filter; label: string }[] = [
         { key: 'all', label: '全部' },
@@ -46,7 +68,7 @@ export default function ImageManager({ initialImages, compressConfig }: { initia
 
     const confirmDelete = async () => {
         if (!pendingDelete) return;
-        await handleDelete(pendingDelete.id);
+        await handleDelete(pendingDelete);
         setPendingDelete(null);
     };
 
@@ -57,8 +79,8 @@ export default function ImageManager({ initialImages, compressConfig }: { initia
                 description="上傳後複製網址貼進文章；未被引用的圖片會由排程清除"
                 actions={
                     <span className="text-sm text-neutral-500 dark:text-neutral-400 tabular-nums">
-                        共 {counts.all} 張 · {formatBytes(totalBytes.all)}
-                        {totalBytes.unused > 0 && `（未使用 ${formatBytes(totalBytes.unused)}）`}
+                        共 {summary.total} 張 · {formatBytes(summary.total_bytes)}
+                        {summary.unused_bytes > 0 && `（未使用 ${formatBytes(summary.unused_bytes)}）`}
                     </span>
                 }
             />
@@ -82,7 +104,7 @@ export default function ImageManager({ initialImages, compressConfig }: { initia
                 {tabs.map(tab => (
                     <button
                         key={tab.key}
-                        onClick={() => setFilter(tab.key)}
+                        onClick={() => changeFilter(tab.key)}
                         className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
                             filter === tab.key
                                 ? 'bg-primary-700 text-white'
@@ -95,13 +117,24 @@ export default function ImageManager({ initialImages, compressConfig }: { initia
                 <span className="ml-auto text-xs text-neutral-500 dark:text-neutral-400">「未使用」未被任何內容引用，會由排程自動清除</span>
             </div>
 
-            <ImageGrid
-                images={visibleImages}
-                copiedImage={copiedImage}
-                onRequestDelete={setPendingDelete}
-                onCopy={handleCopy}
-                emptyHint={filter === 'all' ? '尚無圖片，拖放或點選上方區塊上傳' : '此分類沒有圖片'}
-            />
+            <ErrorBanner message={failed ? LOAD_FAILED : null} />
+
+            <div className={isPending ? 'opacity-60 transition-opacity' : undefined}>
+                <ImageGrid
+                    images={images}
+                    copiedImage={copiedImage}
+                    onRequestDelete={setPendingDelete}
+                    onCopy={handleCopy}
+                    emptyHint={filter === 'all' ? '尚無圖片，拖放或點選上方區塊上傳' : '此分類沒有圖片'}
+                />
+            </div>
+
+            {hasMore && (
+                <PendingButton onClick={loadMore} pending={isPending} pendingLabel="載入中…"
+                    className="inline-flex items-center gap-1.5 shrink-0 self-center px-6 py-2 text-sm font-medium rounded-sm bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors">
+                    載入更多
+                </PendingButton>
+            )}
 
             {pendingDelete && (
                 <DeleteConfirmModal

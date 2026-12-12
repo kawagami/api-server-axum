@@ -1,10 +1,12 @@
 import "client-only";
 
 import { createApiError } from "@/libs/api-error";
+import type { GetImagesParams } from "@/api/images";
 import type { GetAuditLogsParams, GetLogsParams } from "@/api/logs";
 import type {
     AuditLog,
     GameOverview,
+    Image,
     Log,
     PaginatedResponse,
     SystemMetric,
@@ -74,6 +76,10 @@ export function getLogs(params: GetLogsParams = {}): Promise<PaginatedResponse<L
 
 export function getAuditLogs(params: GetAuditLogsParams = {}): Promise<PaginatedResponse<AuditLog>> {
     return adminGet("/api/admin/audit-logs", { ...params });
+}
+
+export function getImages(params: GetImagesParams = {}): Promise<PaginatedResponse<Image>> {
+    return adminGet("/api/admin/images", { ...params });
 }
 
 export function getTorrents(status: string | null = null, page = 1, perPage = 50): Promise<TorrentPaginatedResponse> {

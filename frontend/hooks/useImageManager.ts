@@ -9,15 +9,19 @@ import type { Image } from '@/types';
 
 export type ManagedImage = Pick<Image, 'id' | 'url' | 'status' | 'blur_data_url' | 'width' | 'height' | 'size_bytes'>;
 
-// 初始列表與上傳回應共用，欄位只在這裡挑一次
-const toManagedImage = ({ id, url, status, blur_data_url, width, height, size_bytes }: Image): ManagedImage =>
-    ({ id, url, status, blur_data_url, width, height, size_bytes });
-
-export const useImageManager = (
-    initialImages: Image[],
-    compressConfig: ImageCompressConfig = DEFAULT_IMAGE_COMPRESS,
-) => {
-    const [images, setImages] = useState<ManagedImage[]>(() => initialImages.map(toManagedImage));
+/**
+ * 上傳 / 刪除 / 複製的流程狀態。列表本身不在這裡：分頁清單與頂端統計由呼叫端持有，
+ * 成功時經 `onUploaded` / `onDeleted` 通知它就地更新。
+ */
+export const useImageManager = ({
+    compressConfig = DEFAULT_IMAGE_COMPRESS,
+    onUploaded,
+    onDeleted,
+}: {
+    compressConfig?: ImageCompressConfig;
+    onUploaded: (image: Image) => void;
+    onDeleted: (image: ManagedImage) => void;
+}) => {
     const [deletingImage, setDeletingImage] = useState<number | null>(null);
     const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
     const [isUploading, setIsUploading] = useState(false);
@@ -72,7 +76,7 @@ export const useImageManager = (
                 upload: uploadImageFile,
                 onProgress: setUploadProgress,
                 onUploaded: (image, i) => {
-                    setImages((prev) => [...prev, toManagedImage(image)]);
+                    onUploaded(image);
                     const original = selectedFiles[i];
                     setSelectedFiles((prev) => prev.filter(f => f !== original));
                 },
@@ -89,16 +93,16 @@ export const useImageManager = (
         }
     };
 
-    const handleDelete = async (id: number) => {
-        setDeletingImage(id);
-        const res = await callAction(() => deleteImage(id));
+    const handleDelete = async (image: ManagedImage) => {
+        setDeletingImage(image.id);
+        const res = await callAction(() => deleteImage(image.id));
         setDeletingImage(null);
         if (!res.ok) {
             // 失敗就留在列表上（例如非擁有者的 404），不要讓畫面以為已刪除
             console.error('Delete error:', res.status, res.message);
             return;
         }
-        setImages((prev) => prev.filter((img) => img.id !== id));
+        onDeleted(image);
     };
 
     const handleCopy = async (url: string) => {
@@ -112,7 +116,6 @@ export const useImageManager = (
     };
 
     return {
-        images,
         deletingImage,
         selectedFiles,
         isUploading,

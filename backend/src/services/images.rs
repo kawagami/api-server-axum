@@ -2,7 +2,11 @@ use crate::{
     errors::{AppError, RequestError, SystemError},
     repositories::images::{self as images_repo, NewImage},
     state::AppState,
-    structs::{auth::AuthenticatedUser, images::{ImagePlaceholder, ImageRecord}},
+    structs::{
+        auth::AuthenticatedUser,
+        images::{ImagePlaceholder, ImageRecord, ImageSummary},
+        pagination::Paginated,
+    },
 };
 use axum::extract::Multipart;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
@@ -170,8 +174,27 @@ pub fn process_image(data: &[u8], quality: f32, passthrough_max_edge: u32) -> Re
     Ok(ProcessedImage { bytes: webp.to_vec(), ext: "webp", placeholder })
 }
 
-pub async fn get_images(pool: &Pool<Postgres>, owner_id: Option<i64>) -> Result<Vec<ImageRecord>, AppError> {
-    images_repo::get_all_images(pool, owner_id).await
+/// 圖片只有這兩種狀態（上傳預設 `unused`，被內容引用後轉 `active`）。
+const STATUSES: [&str; 2] = ["active", "unused"];
+
+/// 分頁列表。`status` 不給 = 全部；給了不認得的值回 422，不靜默回空清單。
+pub async fn list(
+    pool: &Pool<Postgres>,
+    owner_id: Option<i64>,
+    status: Option<&str>,
+    limit: i64,
+    offset: i64,
+) -> Result<Paginated<ImageRecord>, AppError> {
+    if let Some(s) = status {
+        if !STATUSES.contains(&s) {
+            return Err(crate::errors::unprocessable(format!("未知的圖片狀態: {s}")));
+        }
+    }
+    images_repo::list(pool, status, owner_id, limit, offset).await
+}
+
+pub async fn summary(pool: &Pool<Postgres>, owner_id: Option<i64>) -> Result<ImageSummary, AppError> {
+    images_repo::summary(pool, owner_id).await
 }
 
 pub async fn cleanup_unused_images(

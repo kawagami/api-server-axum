@@ -38,7 +38,7 @@ fn auth_key(auth_id: &str) -> String {
     format!("webauthn:auth:{}", auth_id)
 }
 
-// 失敗細節只進 log，對外統一 401 不外洩
+// 失敗細節只進 log，對外統一 401 不外洩（挑戰過期另回 410，見 `WebauthnChallengeExpired`）
 fn webauthn_err(e: WebauthnError) -> AppError {
     tracing::warn!("webauthn ceremony failed: {:?}", e);
     AppError::AuthError(AuthError::WebauthnFailed)
@@ -130,7 +130,7 @@ pub async fn finish_registration(
     // GETDEL 一次性消費，挑戰不存在 = 過期或重放
     let state_json = redis::cache_getdel(state.get_redis_pool(), &reg_key(user_id))
         .await?
-        .ok_or(AppError::AuthError(AuthError::WebauthnFailed))?;
+        .ok_or(AppError::AuthError(AuthError::WebauthnChallengeExpired))?;
     let reg_state: PasskeyRegistration = serde_json::from_str(&state_json)?;
 
     let passkey = get_webauthn(state)?
@@ -179,7 +179,7 @@ pub async fn finish_login(
     let webauthn = get_webauthn(state)?;
     let state_json = redis::cache_getdel(state.get_redis_pool(), &auth_key(auth_id))
         .await?
-        .ok_or(AppError::AuthError(AuthError::WebauthnFailed))?;
+        .ok_or(AppError::AuthError(AuthError::WebauthnChallengeExpired))?;
     let auth_state: DiscoverableAuthentication = serde_json::from_str(&state_json)?;
 
     // discoverable credential 的 userHandle 反查 user，免輸帳號

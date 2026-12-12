@@ -307,7 +307,7 @@ Server-authoritative，匿名可玩。回合制 2 人：象棋 chess / 五子棋
 
 - `services/webauthn.rs` + `repositories/passkeys.rs`（`user_passkeys`，一 user 多把，整包 `Passkey` 存 jsonb）；user handle 是 `users.webauthn_user_handle`（隨機 uuid）。
 - 端點在 `/admin/auth` 下：`POST /passkeys/register/begin|finish`（保護）、`POST /passkeys/login/begin|finish`（公開，限流 `webauthn` 10/60s）、`GET /passkeys`、`DELETE /passkeys/{id}`（只能動自己的）。
-- 挑戰狀態存 Redis（`webauthn:reg:{user_id}` / `webauthn:auth:{auth_id}`，TTL 300s），finish 時 GETDEL 防重放。
+- 挑戰狀態存 Redis（`webauthn:reg:{user_id}` / `webauthn:auth:{auth_id}`，TTL 300s），finish 時 GETDEL 防重放。取不到 = 過期或已用過 → **410**（`WebauthnChallengeExpired`），驗證失敗 / 憑證不存在 → 401，前端靠狀態碼分辨要重拿挑戰還是報錯。
 - RP ID / origin 走 app_settings 平台保留 key（不吃 env）；reload 時重建 `Webauthn`，缺漏或無效 = None，passkey 端點回 500，密碼登入不受影響。**有人建 passkey 後 RP ID 不可改**（改 = 全部作廢）。
 - ⚠️ `begin_registration` 必須把 challenge 的 `resident_key` 改成 `Required`，否則註冊成功但登入頁 autofill（Conditional UI）永遠不出現（有測試守著）。
 
@@ -332,6 +332,10 @@ SELECT p.resource||':'||p.action FROM role_permissions rp
 
 - 自動擁有所有 permissions（`repositories/roles.rs::get_user_permission_strings_by_id` 偵測到 super_admin 直接回整張 `permissions` 表）。
 - **不能透過 API 指派**（`services/roles.rs::ensure_assignable`：建立使用者、`PUT /admin/users/{id}/roles`、`new_user_default_roles` 三條路都擋），連 super_admin 自己也不行，回 403 `ForbiddenAction`。要多一位只能改 DB。
+
+### 內建角色
+
+guest / member / admin / super_admin 不可刪、不可改權限組（`repositories/roles.rs::ensure_not_built_in`；允許改就能把自己所屬角色補滿權限來提權）。清單只在 `structs/roles.rs::is_built_in_role`，角色回應帶 `built_in` 給前端藏按鈕，前端不另存清單。
 
 ### 新增 permission
 
@@ -449,7 +453,7 @@ docker rm -f verify-pg verify-valkey   # 用完
 ### 分級判準：只有「要人看一眼」的才配 WARN
 
 - **WS 收送失敗 → debug**：幾乎全是 `Connection reset without closing handshake`（關分頁、睡眠、NAT），清理照常走完。
-- **`AuthError`**（`errors.rs::is_routine_auth`）：`MissingToken` / `TokenExpired` / `InvalidToken` / `InvalidHeader` / `Unauthorized` → debug（token 只有 1 小時，客戶端常態）；`Forbidden` / `ForbiddenAction` / `InvalidCredentials` / `WebauthnFailed` / `UserNotFound` → WARN（帶著身分卻被擋，每筆都值得看，可用 `request_id` 對稽核）。
+- **`AuthError`**（`errors.rs::is_routine_auth`）：`MissingToken` / `TokenExpired` / `InvalidToken` / `InvalidHeader` / `Unauthorized` / `WebauthnChallengeExpired` → debug（token 只有 1 小時，客戶端常態）；`Forbidden` / `ForbiddenAction` / `InvalidCredentials` / `WebauthnFailed` / `UserNotFound` → WARN（帶著身分卻被擋，每筆都值得看，可用 `request_id` 對稽核）。
 - **`RequestError`**（`is_routine_request`）：422 / 409 / 507 / 400 / `Rejection` → WARN（使用者回報最多的「存不進去」正是這些）；`NotFound`（掃站、功能關閉）、`PathRejection`（壞連結）、`TooManyRequests` → debug。⚠️ 429 刻意不逐筆記：被擋的請求是連續一整串，逐筆記等於讓攻擊者決定寫入量；`middleware/rate_limit.rs` 只在剛超過（`count == max + 1`）時記一筆 WARN。
 - `UpstreamError` / `SystemError` → ERROR。
 - **`logs` 表自己的落地失敗走 `eprintln!`**（`report_dropped` / `flush`）：用 tracing 會遞迴回 `on_event`，而壞掉的正是那條路。

@@ -126,9 +126,15 @@ pub enum AuthError {
     #[error("帳號或密碼錯誤")]
     InvalidCredentials,
 
-    // WebAuthn 挑戰過期/驗證失敗/憑證不存在統一回此訊息，不外洩細節
+    // WebAuthn 驗證失敗/憑證不存在統一回此訊息，不外洩細節
     #[error("Passkey 驗證失敗")]
     WebauthnFailed,
+
+    /// 挑戰已過期或已用過（Redis 裡沒有了）。回 410 與 `WebauthnFailed` 分開：
+    /// 前端遇到它就重拿一次挑戰，遇到 401 才告訴使用者驗不過。不洩漏資訊 ——
+    /// `auth_id` 是 client 自己剛拿到的。
+    #[error("Passkey 驗證逾時，請再試一次")]
+    WebauthnChallengeExpired,
 }
 
 #[derive(Error, Debug)]
@@ -201,6 +207,7 @@ impl AppError {
                 AuthError::UserNotFound => StatusCode::UNAUTHORIZED,
                 AuthError::InvalidCredentials => StatusCode::UNAUTHORIZED,
                 AuthError::WebauthnFailed => StatusCode::UNAUTHORIZED,
+                AuthError::WebauthnChallengeExpired => StatusCode::GONE,
             },
             Self::SystemError(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -223,7 +230,7 @@ pub fn unprocessable(msg: impl Into<String>) -> AppError {
     AppError::RequestError(RequestError::UnprocessableContent(msg.into()))
 }
 
-/// 「沒帶票 / 票過期」這類日常 401 —— 記 debug。
+/// 「沒帶票 / 票過期 / passkey 挑戰過期」這類日常 401 / 410 —— 記 debug。
 ///
 /// 反過來說，留在 WARN 的是**帶著身分卻被擋下**的那些：`Forbidden`（權限不足）、
 /// `ForbiddenAction`（業務規則擋下：改自己的角色、刪自己、指派 super_admin）、
@@ -238,6 +245,7 @@ fn is_routine_auth(err: &AuthError) -> bool {
             | AuthError::InvalidToken
             | AuthError::InvalidHeader
             | AuthError::Unauthorized
+            | AuthError::WebauthnChallengeExpired
     )
 }
 

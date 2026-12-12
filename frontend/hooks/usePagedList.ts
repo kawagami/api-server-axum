@@ -132,10 +132,21 @@ export default function usePagedList<T>(
         if (allLoaded) setLoaded(prev => prev + newItems.length);
     }, [loaded, total]);
 
+    /**
+     * 把剛新增的資料插到最前面（清單是新到舊、新資料在 server 的第 1 頁）：total 與「已拉筆數」一起加。
+     * 那筆占掉已拉過的第一個位置，後面每筆的 offset 都往後推一格，所以已拉筆數要跟著加，
+     * 否則最後一頁算不到、按鈕收不掉。被推出已拉範圍的那筆會在下一頁重複出現，**要傳 `keyOf`** 去重。
+     */
+    const prependItems = useCallback((newItems: T[]) => {
+        setItems(prev => [...newItems, ...prev]);
+        setTotal(prev => prev + newItems.length);
+        setLoaded(prev => prev + newItems.length);
+    }, []);
+
     // 「已從 server 拉了幾筆」對比總筆數。刻意不看 items.length ——
     // 呼叫端會用 setItems 就地增刪（刪一列、插一則新留言、輪詢補新紀錄），
     // 那些不代表分頁進度，混進來會讓按鈕早消失或多出來
     const hasMore = loaded < total;
 
-    return { items, setItems, appendItems, removeItems, total, hasMore, isPending, failed, load, loadMore };
+    return { items, setItems, appendItems, prependItems, removeItems, total, hasMore, isPending, failed, load, loadMore };
 }
