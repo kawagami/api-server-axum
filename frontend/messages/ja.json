@@ -1877,7 +1877,7 @@
     "turn": "{n}ターン目",
     "np": "宝具",
     "npOrder": "{n}発目",
-    "targetAlly": "スキルの対象を選択：",
+    "targetAlly": "{skill}：対象を選択",
     "allyTargetHint": "サーヴァントの顔をタップすると味方の対象を先に指定でき、以降の単体スキルはその対象に直接使います（もう一度タップで解除）",
     "cancel": "キャンセル",
     "actions": "使用順",
@@ -1895,9 +1895,9 @@
     "npAfter": "ターン終了時NP",
     "warnWithUnit": "{name}：{message}",
     "warn": {
-      "unsupportedFunc": "未対応の効果 {type}",
-      "unsupportedBuff": "未対応の状態 {type}",
-      "unsupportedTarget": "未対応の効果対象 {type}",
+      "unsupportedFunc": "未対応の効果があり、結果がずれる可能性があります（{type}）",
+      "unsupportedBuff": "未対応の状態があり、結果がずれる可能性があります（{type}）",
+      "unsupportedTarget": "未対応の効果対象があり、結果がずれる可能性があります（{type}）",
       "chance": "確率効果 {type}（{rate}%）は必ず成功として計算",
       "skillOnCooldown": "スキルはチャージ中",
       "npNotReady": "{name}のNPが100%未満のため、宝具は発動しません",
@@ -1979,7 +1979,8 @@
     "teamCurrent": "使用中",
     "teamApplied": "「{name}」を適用しました",
     "teamStorageFailed": "ブラウザのストレージに保存できません（プライベートブラウズまたは容量不足）",
-    "fieldChangeLeft": "{name}（残り {n} ターン）"
+    "fieldChangeLeft": "{name}（残り {n} ターン）",
+    "appendSkills": "アペンドスキル"
   },
   "Error": {
     "title": "エラーが発生しました",

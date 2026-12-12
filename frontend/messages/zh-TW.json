@@ -1877,7 +1877,7 @@
     "turn": "第 {n} 回合",
     "np": "寶具",
     "npOrder": "第 {n} 發",
-    "targetAlly": "選擇技能對象：",
+    "targetAlly": "{skill}：選擇技能對象",
     "allyTargetHint": "點從者頭像可預先指定我方目標，之後的單體技能直接套用在他身上（再點一次取消）",
     "cancel": "取消",
     "actions": "施放順序",
@@ -1895,9 +1895,9 @@
     "npAfter": "回合結束 NP",
     "warnWithUnit": "{name}：{message}",
     "warn": {
-      "unsupportedFunc": "未模擬的效果 {type}",
-      "unsupportedBuff": "未模擬的狀態 {type}",
-      "unsupportedTarget": "未支援的效果對象 {type}",
+      "unsupportedFunc": "有效果尚未模擬，結果可能有落差（{type}）",
+      "unsupportedBuff": "有狀態尚未模擬，結果可能有落差（{type}）",
+      "unsupportedTarget": "有效果的對象尚未支援，結果可能有落差（{type}）",
       "chance": "機率型效果 {type}（{rate}%）視為必定成功",
       "skillOnCooldown": "技能冷卻中",
       "npNotReady": "{name} 的 NP 不足 100%，寶具未施放",
@@ -1979,7 +1979,8 @@
     "teamCurrent": "使用中",
     "teamApplied": "已套用「{name}」",
     "teamStorageFailed": "無法寫入瀏覽器儲存空間（私密瀏覽或空間已滿）",
-    "fieldChangeLeft": "{name}（剩 {n} 回合）"
+    "fieldChangeLeft": "{name}（剩 {n} 回合）",
+    "appendSkills": "附加技能"
   },
   "Error": {
     "title": "發生錯誤",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyPlanner, npPercent, parsePlanner, questToWaves, runPlanner, toEnemySpec } from "./planner-model";
+import { duplicateTags, emptyPlanner, npPercent, slotLabels, parsePlanner, questToWaves, runPlanner, toEnemySpec } from "./planner-model";
 import { enemy, func, TABLES, unit } from "./_engine/test-fixtures";
 
 const charged = (name: string) => unit({ name, passives: [{ func: func("gainNp", "self"), vals: { Value: 10000 } }] });
@@ -149,5 +149,21 @@ describe("換人與 6 格", () => {
             { kind: "mc", skill: 1, ally: undefined, enemy: undefined },
         ]);
         expect(p.turns[0].nps).toEqual([3]);
+    });
+});
+
+describe("duplicateTags / slotLabels", () => {
+    it("只有同名的格子加 #格子號", () => {
+        const names = ["斯卡蒂", "斯卡蒂", "阿周那", null, undefined, null];
+        expect(duplicateTags(names)).toEqual(["#1", "#2", null, null, null, null]);
+        expect(slotLabels(names)).toEqual(["斯卡蒂 #1", "斯卡蒂 #2", "阿周那", "", "", ""]);
+    });
+
+    it("後排同名也算，號碼是格子號", () => {
+        expect(duplicateTags(["A", null, null, "A", null, null])).toEqual(["#1", null, null, "#4", null, null]);
+    });
+
+    it("沒有同名就都是 null", () => {
+        expect(duplicateTags(["A", "B", "C"])).toEqual([null, null, null]);
     });
 });

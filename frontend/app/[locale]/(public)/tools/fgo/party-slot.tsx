@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { AlertTriangle, Loader2, Plus, X } from "lucide-react";
 import { cn } from "@/libs/cn";
@@ -47,12 +48,37 @@ function NumInput({ label, value, min, max, onChange }: { label: string; value: 
     );
 }
 
+/**
+ * 附加技能收進折疊：三格常駐讓手機上一位從者佔一個半螢幕（2026-12-12 巡檢）。
+ * 掛載時有開任何一項就預設展開；之後由使用者自己開關 —— 不能把 open 直接綁在數值上，
+ * 否則把最後一項改回「未開」的瞬間整塊會在手上收起來。
+ */
+function AppendSkills({ cfg, set }: { cfg: SlotConfig; set: (patch: Partial<SlotConfig>) => void }) {
+    const t = useTranslations("FgoPlanner");
+    const on = [cfg.appendNp, cfg.appendAntiClass, cfg.appendCd].filter((v) => v > 0).length;
+    const [open, setOpen] = useState(on > 0);
+    return (
+        <details className="text-xs" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+            <summary className="cursor-pointer text-neutral-600 dark:text-neutral-300">
+                {t("appendSkills")}
+                {on > 0 && ` (${on})`}
+            </summary>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+                <NumSelect label={t("appendNp")} value={cfg.appendNp} min={0} max={10} zeroLabel={t("off")} onChange={(appendNp) => set({ appendNp })} />
+                <NumSelect label={t("appendAntiClass")} value={cfg.appendAntiClass} min={0} max={10} zeroLabel={t("off")} onChange={(appendAntiClass) => set({ appendAntiClass })} />
+                <NumSelect label={t("appendCd")} value={cfg.appendCd} min={0} max={10} zeroLabel={t("off")} onChange={(appendCd) => set({ appendCd })} />
+            </div>
+        </details>
+    );
+}
+
 export default function PartySlot({
     index,
     slot,
     servant,
     equip,
     unit,
+    tag,
     onPickServant,
     onPickCe,
     onChange,
@@ -63,6 +89,8 @@ export default function PartySlot({
     servant?: RawServant;
     equip?: RawEquip;
     unit: UnitSpec | null;
+    /** 隊伍裡有同名從者時的 `#格子號`（見 planner-model `duplicateTags`） */
+    tag?: string | null;
     onPickServant: () => void;
     onPickCe: () => void;
     onChange: (cfg: SlotConfig) => void;
@@ -107,6 +135,7 @@ export default function PartySlot({
                 <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 font-semibold">
                         <span className="truncate">{servant.name}</span>
+                        {tag && <span className="shrink-0 rounded bg-neutral-100 px-1 text-xs font-normal tabular-nums text-neutral-600 dark:bg-neutral-700 dark:text-neutral-300">{tag}</span>}
                         {servant.region === "JP" && <JpBadge />}
                     </p>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -145,11 +174,7 @@ export default function PartySlot({
                     />
                 ))}
             </div>
-            <div className="grid grid-cols-2 gap-2">
-                <NumSelect label={t("appendNp")} value={cfg.appendNp} min={0} max={10} zeroLabel={t("off")} onChange={(appendNp) => set({ appendNp })} />
-                <NumSelect label={t("appendAntiClass")} value={cfg.appendAntiClass} min={0} max={10} zeroLabel={t("off")} onChange={(appendAntiClass) => set({ appendAntiClass })} />
-                <NumSelect label={t("appendCd")} value={cfg.appendCd} min={0} max={10} zeroLabel={t("off")} onChange={(appendCd) => set({ appendCd })} />
-            </div>
+            <AppendSkills cfg={cfg} set={set} />
 
             <div className="flex flex-col gap-2 border-t border-neutral-200 pt-3 dark:border-neutral-700">
                 <span className="text-xs text-neutral-600 dark:text-neutral-300">{t("ce")}</span>

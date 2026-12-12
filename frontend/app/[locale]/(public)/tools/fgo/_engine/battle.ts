@@ -75,6 +75,26 @@ const IGNORED_FUNCS = new Set([
     "instantDeath",
     "forceInstantDeath",
     "addBattlePoint",
+    // 戰鬥外的獎勵加成（友情點、經驗、QP、掉落、活動點數、羈絆）：跟能不能清場無關，
+    // 以前會冒出「未模擬的效果 friendPointUpDuplicate」嚇到人（2026-12-12 巡檢）
+    "friendPointUp",
+    "friendPointUpDuplicate",
+    "expUp",
+    "qpUp",
+    "qpDropUp",
+    "servantFriendshipUp",
+    "userEquipExpUp",
+    "eventDropUp",
+    "eventDropRateUp",
+    "eventPointUp",
+    "eventPointRateUp",
+    "eventFortificationPointUp",
+    "classDropUp",
+    "enemyEncountRateUp",
+    "enemyEncountCopyRateUp",
+    "enemyProbDown",
+    "getRewardGift",
+    "sendSupportFriendPoint",
 ]);
 
 /** 會造成寶具傷害、且已模擬的函式 */

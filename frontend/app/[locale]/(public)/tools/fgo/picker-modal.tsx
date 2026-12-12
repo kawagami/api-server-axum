@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Loader2, X } from "lucide-react";
 import Modal from "@/components/modal";
+import ScrollFade from "@/components/scroll-fade";
 import { cn } from "@/libs/cn";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import AtlasImg from "./atlas-img";
@@ -46,6 +47,9 @@ function readKinds(): EquipKind[] {
         return [];
     }
 }
+
+/** 篩選籤一列：手機單行橫捲（`w-max` 撐出捲動寬度），sm 以上照常折行 */
+const CHIP_ROW = "flex gap-1.5 max-sm:w-max sm:flex-wrap";
 
 /** 一次最多畫幾筆；禮裝有兩千多張，全畫會卡 */
 const LIMIT = 120;
@@ -153,7 +157,7 @@ export default function PickerModal({
 
     const chip = (active: boolean) =>
         cn(
-            "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+            "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs transition-colors",
             active
                 ? "border-primary-700 bg-primary-700 text-white"
                 : "border-neutral-300 text-neutral-600 hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-700",
@@ -180,8 +184,10 @@ export default function PickerModal({
                 {t("includeJp")}
             </label>
             {/* 職階一排、星數一排，各自有「全部」；allClasses 三語都是通用的「全部」，兩排共用 */}
+            {/* 手機上每種篩選只佔一行、左右滑：以前職階就折成四排，從者清單只剩下半個螢幕（2026-12-12 巡檢） */}
             {withClassFilter && (
-                <div className="flex flex-wrap gap-1.5">
+                <ScrollFade>
+                <div className={CHIP_ROW}>
                     <button type="button" className={chip(cls === null)} onClick={() => setCls(null)}>
                         {t("allClasses")}
                     </button>
@@ -191,8 +197,10 @@ export default function PickerModal({
                         </button>
                     ))}
                 </div>
+                </ScrollFade>
             )}
-            <div className="flex flex-wrap gap-1.5">
+            <ScrollFade>
+            <div className={CHIP_ROW}>
                 <button type="button" className={chip(rarity === null)} onClick={() => setRarity(null)}>
                     {t("allClasses")}
                 </button>
@@ -202,8 +210,10 @@ export default function PickerModal({
                     </button>
                 ))}
             </div>
+            </ScrollFade>
             {kinds && (
-                <div className="flex flex-wrap gap-1.5">
+                <ScrollFade>
+                <div className={CHIP_ROW}>
                     <button type="button" className={chip(kindSel.length === 0)} onClick={() => setKinds([])}>
                         {t("allClasses")}
                     </button>
@@ -219,10 +229,12 @@ export default function PickerModal({
                         </button>
                     ))}
                 </div>
+                </ScrollFade>
             )}
             {tagFilter && (
                 <div className="flex flex-col gap-1">
-                    <div className="flex flex-wrap gap-1.5">
+                    <ScrollFade>
+                    <div className={CHIP_ROW}>
                         <button type="button" className={chip(tags.length === 0)} onClick={() => setTags([])}>
                             {t("allClasses")}
                         </button>
@@ -232,6 +244,7 @@ export default function PickerModal({
                             </button>
                         ))}
                     </div>
+                    </ScrollFade>
                     {wantTags && <p className="text-xs text-neutral-500 dark:text-neutral-400">{t("ceTagHint")}</p>}
                 </div>
             )}
@@ -273,6 +286,10 @@ export default function PickerModal({
                                     >
                                         <AtlasImg src={it.face} size={56} />
                                         <span className="line-clamp-2 text-xs leading-tight">{it.name}</span>
+                                        {/* 同名不同職階（泳裝版等）只看名字分不出來 */}
+                                        {withClassFilter && it.className && (
+                                            <span className="text-[10px] leading-none text-neutral-500 dark:text-neutral-400">{CLASS_LABEL[it.className] ?? it.className}</span>
+                                        )}
                                         {it.jpOnly && <JpBadge />}
                                     </button>
                                 </li>

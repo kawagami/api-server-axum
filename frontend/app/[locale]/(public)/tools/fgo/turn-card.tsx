@@ -19,6 +19,8 @@ export default function TurnCard({
     run,
     partyToSlot,
     units,
+    labels,
+    tags,
     mysticCode,
     onChange,
     onRemove,
@@ -28,6 +30,10 @@ export default function TurnCard({
     run: TurnRun;
     partyToSlot: number[];
     units: (UnitSpec | null)[];
+    /** 每格的顯示名稱（同名從者已加 `#格子號`），純文字場合用 */
+    labels: string[];
+    /** 同名從者的 `#格子號`，沒有同名是 null；頭像旁的小標用 */
+    tags: (string | null)[];
     mysticCode?: MysticCodeSpec;
     onChange: (plan: TurnPlan) => void;
     onRemove?: () => void;
@@ -42,7 +48,7 @@ export default function TurnCard({
     // start = 回合開始；afterSkills = 已排的技能放完（冷卻、NP、場上成員看這個，減冷卻當回合就生效）
     const { start, afterSkills, analysis } = run;
     const slotParty = (slot: number) => partyToSlot.indexOf(slot);
-    const slotName = (slot: number) => units[slot]?.name ?? "";
+    const slotName = (slot: number) => labels[slot] ?? "";
     const partyName = (p: number) => slotName(partyToSlot[p]);
     const filledSlots = units.flatMap((u, slot) => (u ? [slot] : []));
     // 已排的技能（含換人）放完之後的場上成員；其餘已填的格子是後排
@@ -142,10 +148,11 @@ export default function TurnCard({
                                 dead && "opacity-40",
                             )}
                         >
-                            <span className="flex min-w-0 items-center gap-1 font-medium">
-                                {selected && !dead && <Crosshair size={12} className="shrink-0 text-primary-700 dark:text-primary-400" />}
+                            {/* 名稱可折兩行：手機上三欄很窄，單行截斷只剩「ワイバ…」（2026-12-12 巡檢） */}
+                            <span className="flex min-w-0 items-start gap-1 font-medium">
+                                {selected && !dead && <Crosshair size={12} className="mt-0.5 shrink-0 text-primary-700 dark:text-primary-400" />}
                                 {e.spec.face && <AtlasImg src={e.spec.face} size={20} />}
-                                <span className="truncate">{e.spec.name}</span>
+                                <span className="line-clamp-2 break-all">{e.spec.name}</span>
                             </span>
                             <span className="tabular-nums">HP {fmt.format(Math.max(e.hp, 0))}</span>
                             <span className="h-1 overflow-hidden rounded bg-neutral-200 dark:bg-neutral-700">
@@ -168,25 +175,29 @@ export default function TurnCard({
                     const npOrder = plan.nps.indexOf(slot);
                     const targeted = allyTarget === slot;
                     return (
-                        <div key={slot} className="flex flex-wrap items-center gap-2">
-                            <button
-                                type="button"
-                                // 正在等選目標時，點頭像就是選這個人；否則切換預先指定的目標
-                                onClick={() => (pending && !pending.swap ? push(pending, slot) : setAllyTarget(targeted ? null : slot))}
-                                aria-pressed={targeted}
-                                title={t("allyTargetHint")}
-                                className={cn("relative shrink-0 rounded", targeted ? "ring-2 ring-primary-500" : "hover:ring-2 hover:ring-primary-300")}
-                            >
-                                <AtlasImg src={u.face} alt={u.name} size={36} />
-                                {targeted && <Crosshair size={14} className="absolute -right-1 -top-1 rounded-full bg-white text-primary-700 dark:text-primary-400 dark:bg-neutral-800" />}
-                            </button>
-                            <span className="w-16 text-xs tabular-nums text-neutral-600 dark:text-neutral-300">NP {npPercent(afterSkills.party[p]?.np ?? 0)}%</span>
+                        // 手機上 NP 擺到頭像下方：並排時「NP 100.0%」會折行，把寶具鈕擠到下一行（2026-12-12 巡檢）
+                        <div key={slot} className="flex items-center gap-2">
+                            <div className="flex w-16 shrink-0 flex-col items-center gap-0.5 sm:w-auto sm:flex-row sm:gap-2">
+                                <button
+                                    type="button"
+                                    // 正在等選目標時，點頭像就是選這個人；否則切換預先指定的目標
+                                    onClick={() => (pending && !pending.swap ? push(pending, slot) : setAllyTarget(targeted ? null : slot))}
+                                    aria-pressed={targeted}
+                                    title={t("allyTargetHint")}
+                                    className={cn("relative shrink-0 rounded", targeted ? "ring-2 ring-primary-500" : "hover:ring-2 hover:ring-primary-300")}
+                                >
+                                    <AtlasImg src={u.face} alt={u.name} size={36} />
+                                    {targeted && <Crosshair size={14} className="absolute -right-1 -top-1 rounded-full bg-white text-primary-700 dark:text-primary-400 dark:bg-neutral-800" />}
+                                    {tags[slot] && <SlotTag tag={tags[slot]} />}
+                                </button>
+                                <span className="whitespace-nowrap text-[11px] tabular-nums text-neutral-600 sm:w-16 sm:text-xs dark:text-neutral-300">NP {npPercent(afterSkills.party[p]?.np ?? 0)}%</span>
+                            </div>
                             <div className="flex gap-1">{u.skills.map((s, k) => skillBtn({ kind: "skill", unit: slot, skill: k }, s))}</div>
                             <button
                                 type="button"
                                 onClick={() => toggleNp(slot)}
                                 className={cn(
-                                    "ml-auto rounded px-3 py-1.5 text-sm font-semibold transition-colors",
+                                    "ml-auto shrink-0 whitespace-nowrap rounded px-3 py-1.5 text-sm font-semibold transition-colors",
                                     npOrder >= 0 ? "bg-primary-700 text-white" : "border border-neutral-300 text-neutral-600 hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-700",
                                 )}
                             >
@@ -208,7 +219,7 @@ export default function TurnCard({
                 )}
                 {mysticCode && (
                     <div className="flex items-center gap-2">
-                        <span className="w-[calc(36px+4rem+0.5rem)] text-xs text-neutral-600 dark:text-neutral-300">{t("mysticCode")}</span>
+                        <span className="w-16 shrink-0 text-xs text-neutral-600 sm:w-[calc(36px+4rem+0.5rem)] dark:text-neutral-300">{t("mysticCode")}</span>
                         <div className="flex gap-1">{mysticCode.skills.map((s, k) => skillBtn({ kind: "mc", skill: k }, s))}</div>
                     </div>
                 )}
@@ -216,7 +227,7 @@ export default function TurnCard({
 
             {pending && (
                 <div className="flex flex-wrap items-center gap-2 rounded bg-primary-50 p-2 text-sm dark:bg-primary-900/30">
-                    <span>{pending.swap ? (pending.swap.out === undefined ? t("swapOut") : t("swapIn")) : t("targetAlly")}</span>
+                    <span>{pending.swap ? (pending.swap.out === undefined ? t("swapOut") : t("swapIn")) : t("targetAlly", { skill: skillOf(pending)?.name ?? "" })}</span>
                     {(pending.swap?.out !== undefined ? benchSlots : fieldSlots).map((slot) => (
                         <button
                             key={slot}
@@ -227,10 +238,12 @@ export default function TurnCard({
                                 else if (out === undefined) setPending({ ...pending, swap: { out: slot } });
                                 else push(pending, undefined, { out, in: slot });
                             }}
-                            className="flex items-center gap-1 rounded border border-primary-300 bg-white px-2 py-1 dark:border-primary-700 dark:bg-neutral-800"
+                            className="flex min-w-0 items-center gap-1 rounded border border-primary-300 bg-white px-2 py-1 dark:border-primary-700 dark:bg-neutral-800"
                         >
                             <AtlasImg src={units[slot]?.face} size={20} />
-                            <span className="max-w-24 truncate">{slotName(slot)}</span>
+                            {/* 名字截斷時 #格子號 仍要看得到，所以拆開放 */}
+                            <span className="max-w-24 truncate">{units[slot]?.name}</span>
+                            {tags[slot] && <span className="shrink-0 tabular-nums text-neutral-500 dark:text-neutral-400">{tags[slot]}</span>}
                         </button>
                     ))}
                     <button type="button" onClick={() => setPending(null)} className="text-neutral-500 dark:text-neutral-400 underline">
@@ -246,14 +259,34 @@ export default function TurnCard({
                 {plan.skills.map((a, i) => {
                     const spec = skillOf(a);
                     const who = a.kind === "mc" ? t("mysticCode") : slotName(a.unit);
+                    // 以前印「斯卡薩哈=斯卡蒂 S1 → 阿周那」，長名字把目標截掉；改成頭像＋技能名＋目標頭像，
+                    // 完整文字放 title／aria-label（2026-12-12 巡檢）。技能名也順便解決手機看不到 title 的問題
+                    const full = `${who} ${spec?.name ?? `S${a.skill + 1}`}${a.ally !== undefined ? ` → ${slotName(a.ally)}` : ""}${a.swap ? ` ${slotName(a.swap.out)} ⇄ ${slotName(a.swap.in)}` : ""}`;
+                    const face = (slot: number) => (
+                        <span className="relative shrink-0">
+                            <AtlasImg src={units[slot]?.face} alt="" size={18} />
+                            {tags[slot] && <SlotTag tag={tags[slot]} small />}
+                        </span>
+                    );
                     return (
-                        <span key={i} className="flex items-center gap-1 rounded-full bg-neutral-100 py-0.5 pl-1 pr-1.5 dark:bg-neutral-700">
-                            <AtlasImg src={spec?.icon} size={16} />
-                            <span className={cn("truncate", a.swap ? "max-w-72" : "max-w-32")}>
-                                {who} S{a.skill + 1}
-                                {a.ally !== undefined && ` → ${slotName(a.ally)}`}
-                                {a.swap && ` ${slotName(a.swap.out)} ⇄ ${slotName(a.swap.in)}`}
-                            </span>
+                        <span key={i} title={full} className="flex items-center gap-1 rounded-full bg-neutral-100 py-0.5 pl-1 pr-1.5 dark:bg-neutral-700">
+                            {a.kind === "skill" ? face(a.unit) : <span className="shrink-0 text-neutral-500 dark:text-neutral-400">{t("mysticCode")}</span>}
+                            <AtlasImg src={spec?.icon} alt="" size={16} />
+                            <span className="sr-only">{full}</span>
+                            <span aria-hidden className="max-w-28 truncate">{spec?.name ?? `S${a.skill + 1}`}</span>
+                            {a.ally !== undefined && (
+                                <>
+                                    <span aria-hidden className="text-neutral-500 dark:text-neutral-400">→</span>
+                                    {face(a.ally)}
+                                </>
+                            )}
+                            {a.swap && (
+                                <>
+                                    {face(a.swap.out)}
+                                    <span aria-hidden className="text-neutral-500 dark:text-neutral-400">⇄</span>
+                                    {face(a.swap.in)}
+                                </>
+                            )}
                             <button type="button" aria-label={t("remove")} onClick={() => onChange({ ...plan, skills: plan.skills.filter((_, j) => j !== i) })} className="text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400">
                                 <X size={12} />
                             </button>
@@ -297,5 +330,19 @@ export default function TurnCard({
 
             <WarningList warnings={worst.warnings} partyName={partyName} />
         </section>
+    );
+}
+
+/** 同名從者頭像角落的 #格子號 */
+function SlotTag({ tag, small }: { tag: string; small?: boolean }) {
+    return (
+        <span
+            className={cn(
+                "absolute -bottom-1 -right-1 rounded bg-neutral-800 font-semibold leading-none tabular-nums text-white dark:bg-neutral-100 dark:text-neutral-900",
+                small ? "px-0.5 text-[8px]" : "px-1 py-0.5 text-[10px]",
+            )}
+        >
+            {tag}
+        </span>
     );
 }

@@ -21,10 +21,12 @@ import { useFgoData } from "./useFgoData";
 import {
     defaultSlotConfig,
     dropSlotRefs,
+    duplicateTags,
     emptyPlanner,
     FRONT_SLOTS,
     parsePlanner,
     runPlanner,
+    slotLabels,
     STORAGE_KEY,
     toEnemySpec,
     toUnitConfig,
@@ -160,6 +162,11 @@ export default function FgoPlanner() {
         [planner.slots, data.servants, data.equips],
     );
 
+    // 同名從者（自己的＋助戰的、不同職階同名）要靠 #格子號 區分
+    const unitNames = units.map((u) => u?.name);
+    const tags = duplicateTags(unitNames);
+    const labels = slotLabels(unitNames);
+
     const mysticCode = useMemo(() => {
         const raw = planner.mc && data.mysticCodes?.find((m) => m.id === planner.mc?.id);
         return raw && planner.mc ? buildMysticCode(raw, planner.mc.level) : undefined;
@@ -251,6 +258,7 @@ export default function FgoPlanner() {
                 servant={slot ? data.servants[slot.svtId] : undefined}
                 equip={slot && slot.cfg.ceId !== null ? data.equips[slot.cfg.ceId] : undefined}
                 unit={units[i]}
+                tag={tags[i]}
                 onPickServant={() => setPicker({ kind: "servant", slot: i })}
                 onPickCe={() => setPicker({ kind: "ce", slot: i })}
                 onChange={(cfg) => setSlotCfg(i, cfg)}
@@ -372,7 +380,7 @@ export default function FgoPlanner() {
                     <>
                         <p className="text-xs text-neutral-500 dark:text-neutral-400">{t("worstNote")}</p>
                         {/* 開場被動（職階技能、附加技能、禮裝）裡未模擬的效果 */}
-                        <WarningList warnings={run.initWarnings} partyName={(p) => units[run.partyToSlot[p]]?.name ?? ""} />
+                        <WarningList warnings={run.initWarnings} partyName={(p) => labels[run.partyToSlot[p]] ?? ""} />
                         {run.turns.map((tr, i) => (
                             <TurnCard
                                 key={i}
@@ -381,6 +389,8 @@ export default function FgoPlanner() {
                                 run={tr}
                                 partyToSlot={run.partyToSlot}
                                 units={units}
+                                labels={labels}
+                                tags={tags}
                                 mysticCode={mysticCode}
                                 onChange={(plan) => update({ turns: planner.turns.map((p, j) => (j === i ? plan : p)) })}
                                 onRemove={planner.turns.length > 1 ? () => update({ turns: planner.turns.filter((_, j) => j !== i) }) : undefined}

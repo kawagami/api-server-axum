@@ -505,3 +505,20 @@ export function needsAllyTarget(funcs: readonly { func: { target: string } }[]):
 export function npPercent(np: number): string {
     return (Math.floor(np / 10) / 10).toFixed(1);
 }
+
+/**
+ * 同名從者的區分標記：隊伍裡有兩格以上同名（例：自己的＋助戰的斯卡蒂、Caster 與 Ruler 版同名）時，
+ * 那幾格回傳 `#格子號`（1 起算，前排 1–3、後排 4–6），其餘回傳 null。
+ * 以前選技能對象、施放順序、回合結束 NP 都只印名字，兩隻同名就分不出誰是誰（2026-12-12 巡檢）。
+ */
+export function duplicateTags(names: readonly (string | null | undefined)[]): (string | null)[] {
+    const count = new Map<string, number>();
+    for (const n of names) if (n) count.set(n, (count.get(n) ?? 0) + 1);
+    return names.map((n, i) => (n && (count.get(n) ?? 0) > 1 ? `#${i + 1}` : null));
+}
+
+/** 名字＋同名標記，給純文字場合（警告、回合結束 NP） */
+export function slotLabels(names: readonly (string | null | undefined)[]): string[] {
+    const tags = duplicateTags(names);
+    return names.map((n, i) => (n ? (tags[i] ? `${n} ${tags[i]}` : n) : ""));
+}

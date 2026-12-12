@@ -1877,7 +1877,7 @@
     "turn": "Turn {n}",
     "np": "NP",
     "npOrder": "NP #{n}",
-    "targetAlly": "Choose skill target:",
+    "targetAlly": "{skill}: choose a target",
     "allyTargetHint": "Tap a servant's portrait to preselect the ally target; single-target skills then apply to them directly (tap again to clear)",
     "cancel": "Cancel",
     "actions": "Order",
@@ -1895,9 +1895,9 @@
     "npAfter": "NP at turn end",
     "warnWithUnit": "{name}: {message}",
     "warn": {
-      "unsupportedFunc": "Unsupported effect {type}",
-      "unsupportedBuff": "Unsupported status {type}",
-      "unsupportedTarget": "Unsupported effect target {type}",
+      "unsupportedFunc": "An effect is not simulated, results may differ ({type})",
+      "unsupportedBuff": "A status is not simulated, results may differ ({type})",
+      "unsupportedTarget": "An effect target is not supported, results may differ ({type})",
       "chance": "Chance-based effect {type} ({rate}%) is treated as always succeeding",
       "skillOnCooldown": "Skill is on cooldown",
       "npNotReady": "{name} has under 100% NP; NP not used",
@@ -1979,7 +1979,8 @@
     "teamCurrent": "In use",
     "teamApplied": "Applied “{name}”",
     "teamStorageFailed": "Couldn't write to browser storage (private browsing or storage full)",
-    "fieldChangeLeft": "{name} ({n, plural, one {# turn} other {# turns}} left)"
+    "fieldChangeLeft": "{name} ({n, plural, one {# turn} other {# turns}} left)",
+    "appendSkills": "Append skills"
   },
   "Error": {
     "title": "Something went wrong",
