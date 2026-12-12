@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { getPortfolioHistory } from "@/api/portfolio";
+import { getPortfolioHistory } from "@/api/portfolio.actions";
 import type { HistoryRecord, PortfolioSummaryEntry, PeriodKey } from "@/types";
 import Modal from "@/components/modal";
 import PeriodTabs from "./period-tabs";

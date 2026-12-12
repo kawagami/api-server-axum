@@ -1,4 +1,4 @@
-import { uploadImage } from '@/api/images';
+import { uploadImage } from '@/api/images.actions';
 import { unwrapUpload, withUploadTimeout } from '@/libs/upload-limits';
 import type { Image } from '@/types';
 

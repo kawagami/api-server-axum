@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
-import { postTorrent } from "@/api/torrents";
+import { postTorrent } from "@/api/torrents.actions";
 import { callAction } from "@/libs/api-error";
 
 export function addErrorMessage(status?: number, message?: string) {

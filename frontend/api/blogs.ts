@@ -1,8 +1,6 @@
-"use server";
+import "server-only";
 
-import { updateTag } from "next/cache";
 import { adminApi, path, publicApi } from "@/libs/backend";
-import { runAction, type ActionResult } from "@/libs/api-error";
 import type { AdminBlogPaginatedResponse, Blog, BlogInput, BlogPaginatedResponse, TagCount } from "@/types";
 
 interface GetBlogsParams {
@@ -18,7 +16,7 @@ interface GetBlogsParams {
 
 // blog 內容近乎靜態：用 Next Data Cache + tag 失效取代 no-store
 // （layout 讀 cookies() 強制動態渲染，故只能靠 fetch data cache，無法 SSG）
-// 寫入時 putBlog / deleteBlog 會 updateTag('blogs')，故快取期間不會看到舊資料
+// 寫入時 blogs.actions.ts 會 updateTag('blogs')，故快取期間不會看到舊資料
 // ⚠️ 寫入路徑一律用 updateTag，不用 revalidateTag(tag, 'max')：
 //    revalidateTag 帶了非 expire:0 的 profile 時，Next 刻意不設 pathWasRevalidated
 //    （避免 server action 讀到自己的寫入），連帶**不會失效瀏覽器的 Router Cache**，
@@ -30,7 +28,7 @@ export async function getBlogs({ page = 1, per_page = 10, tag, author, q, sort }
     });
 }
 
-interface GetAdminBlogsParams {
+export interface GetAdminBlogsParams {
     page?: number;
     per_page?: number;
     tag?: string | null;
@@ -59,39 +57,24 @@ export async function getBlogTagCounts(author?: string | null): Promise<TagCount
     return publicApi.get("/blogs/tags/counts", { query: { author }, next: { tags: ['blogs'] } });
 }
 
-// 以下寫入都由 client 直接呼叫：回 ActionResult 不 throw —— 後端 403（不是自己的文章）、
-// 422 的原因要帶過 Server Action 邊界，throw 的話 production 會被剝掉（見 libs/api-error.ts）
+// 寫入：快取失效（updateTag）與 ActionResult 包裝在 blogs.actions.ts
 
-export async function putBlog(id: string, blog: BlogInput): Promise<ActionResult> {
-    return runAction(async () => {
-        await adminApi.send("PUT", path`/admin/blogs/${id}`, { json: blog });
-        updateTag('blogs');
-        updateTag(`blog:${id}`);
-    });
+export async function putBlog(id: string, blog: BlogInput): Promise<void> {
+    await adminApi.send("PUT", path`/admin/blogs/${id}`, { json: blog });
 }
 
-export async function deleteBlog(id: string): Promise<ActionResult> {
-    return runAction(async () => {
-        await adminApi.send("DELETE", path`/admin/blogs/${id}`);
-        updateTag('blogs');
-        updateTag(`blog:${id}`);
-    });
+export async function deleteBlog(id: string): Promise<void> {
+    await adminApi.send("DELETE", path`/admin/blogs/${id}`);
 }
 
-// 全站改名/合併 tag（一般 admin 只影響自己的文章，super_admin 全站）。回受影響文章數。
-export async function renameBlogTag(from: string, to: string): Promise<ActionResult<number>> {
-    return runAction(async () => {
-        const { affected } = await adminApi.patch<{ affected: number }>("/admin/blogs/tags", { json: { from, to } });
-        updateTag('blogs');
-        return affected;
-    });
+/** 全站改名/合併 tag（一般 admin 只影響自己的文章，super_admin 全站）。回受影響文章數 */
+export async function renameBlogTag(from: string, to: string): Promise<number> {
+    const { affected } = await adminApi.patch<{ affected: number }>("/admin/blogs/tags", { json: { from, to } });
+    return affected;
 }
 
-// 全站移除某 tag。回受影響文章數。
-export async function deleteBlogTag(tag: string): Promise<ActionResult<number>> {
-    return runAction(async () => {
-        const { affected } = await adminApi.delete<{ affected: number }>("/admin/blogs/tags", { query: { tag } });
-        updateTag('blogs');
-        return affected;
-    });
+/** 全站移除某 tag。回受影響文章數 */
+export async function deleteBlogTag(tag: string): Promise<number> {
+    const { affected } = await adminApi.delete<{ affected: number }>("/admin/blogs/tags", { query: { tag } });
+    return affected;
 }

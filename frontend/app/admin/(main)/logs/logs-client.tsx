@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { getLogTrace } from "@/api/logs";
+import { getLogTrace } from "@/api/logs.actions";
 import { getLogs } from "@/libs/admin-queries";
 import ErrorBanner, { LOAD_FAILED } from "@/components/admin/error-banner";
 import PageHeader from "@/components/admin/page-header";

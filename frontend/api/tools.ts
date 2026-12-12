@@ -1,7 +1,6 @@
-"use server";
+import "server-only";
 
 import { publicApi } from "@/libs/backend";
-import { runAction, type ActionResult } from "@/libs/api-error";
 import type { ConversionDirection } from "@/libs/convert-text";
 import type { RosterEntry, RosterPlan, RosterRule, RosterWarning } from "@/libs/roster";
 
@@ -31,10 +30,6 @@ export interface RosterResponse {
     warnings: RosterWarning[];
 }
 
-/**
- * 由 client 元件直接呼叫的 Server Action，所以回結果而不 throw：頁面要依 status 分流
- * 429（限流）/ 422（參數不合法），throw 的話 production 會把 status 剝掉。
- */
-export async function postRoster(params: RosterParams): Promise<ActionResult<RosterResponse>> {
-    return runAction(() => publicApi.post<RosterResponse>("/roster", { json: params, cache: "no-store" }));
+export async function postRoster(params: RosterParams): Promise<RosterResponse> {
+    return publicApi.post("/roster", { json: params, cache: "no-store" });
 }

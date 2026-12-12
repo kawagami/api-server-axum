@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, ChevronDown, ChevronUp, ExternalLink, Loader2, Plus, Search } from "lucide-react";
-import { postTorrent } from "@/api/torrents";
+import { postTorrent } from "@/api/torrents.actions";
 import { searchTorrents } from "@/libs/admin-queries";
 import { callAction, apiErrorMessage } from "@/libs/api-error";
 import { AdminEmptyRow, AdminHeadRow, AdminRow, AdminTable, AdminTd, AdminTh } from "@/components/admin/table";

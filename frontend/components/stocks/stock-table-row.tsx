@@ -1,4 +1,4 @@
-import { patchStockPendingAction } from "@/api/stocks";
+import { patchStockPendingAction } from "@/api/stocks.actions";
 import { AdminRow, AdminTd } from "@/components/admin/table";
 import { STOCK_STATUS_LABEL } from "@/libs/badge-styles";
 import RequeryButton from "@/components/stocks/requery-button";

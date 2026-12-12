@@ -7,7 +7,7 @@ import ShowClientTime from "@/components/blogs/show-client-time";
 import MemberAvatar from "@/components/member-avatar";
 import { PublicPendingButton } from "@/components/pending-button";
 import usePagedList from "@/hooks/usePagedList";
-import { getBlogComments, postBlogComment } from "@/api/blog-comments";
+import { getBlogComments, postBlogComment } from "@/api/blog-comments.actions";
 import { callAction } from "@/libs/api-error";
 import type { BlogComment } from "@/types";
 

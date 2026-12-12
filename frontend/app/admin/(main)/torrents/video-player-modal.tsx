@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import Modal from "@/components/modal";
-import { createTorrentDownloadLinks } from "@/api/torrents";
+import { createTorrentDownloadLinks } from "@/api/torrents.actions";
 import { callAction } from "@/libs/api-error";
 import type { TorrentFile } from "@/types";
 

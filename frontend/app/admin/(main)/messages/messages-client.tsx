@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Trash2, Mail, ChevronRight, ChevronDown } from "lucide-react";
-import { getContactMessages, deleteContactMessages } from "@/api/contact";
+import { getContactMessages, deleteContactMessages } from "@/api/contact.actions";
 import { callAction } from "@/libs/api-error";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
 import AdminTableContainer from "@/components/admin/admin-table-container";

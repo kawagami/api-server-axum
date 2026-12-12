@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Pencil } from "lucide-react";
-import { getAdminVocabWords, updateAdminVocabWord } from "@/api/admin-vocab";
+import { getAdminVocabWords, updateAdminVocabWord } from "@/api/admin-vocab.actions";
 import { callAction } from "@/libs/api-error";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
 import ErrorBanner, { LOAD_FAILED } from "@/components/admin/error-banner";

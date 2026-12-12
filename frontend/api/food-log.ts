@@ -1,7 +1,6 @@
-"use server";
+import "server-only";
 
 import { memberApi, path } from "@/libs/backend";
-import { runAction, type ActionResult } from "@/libs/api-error";
 import type {
     FoodLogDay,
     FoodLogEntryInput,
@@ -23,65 +22,35 @@ export interface FoodLogOverview {
  */
 export async function getFoodLogOverview(from: string, to: string): Promise<FoodLogOverview> {
     const [days, suggestions, summary] = await Promise.all([
-        memberApi.get<FoodLogDay[]>("/member/food_log/days", { query: { from, to } }),
+        getFoodLogDays(from, to),
         memberApi.get<FoodLogSuggestion[]>("/member/food_log/suggestions"),
         memberApi.get<FoodLogSummary>("/member/food_log/summary"),
     ]);
     return { days, suggestions, summary };
 }
 
-/** 往前翻：只要時間軸，不重抓選項與合計 */
-export async function getFoodLogDays(from: string, to: string): Promise<ActionResult<FoodLogDay[]>> {
-    return runAction(() => memberApi.get<FoodLogDay[]>("/member/food_log/days", { query: { from, to } }));
+export async function getFoodLogDays(from: string, to: string): Promise<FoodLogDay[]> {
+    return memberApi.get("/member/food_log/days", { query: { from, to } });
 }
 
-// 寫入一律順手回整份 overview：client 少一趟 Server Action（它們是排隊送的），
-// 合計與「常吃」選項也跟著更新。
-
-export async function postFoodLogEntry(
-    input: FoodLogEntryInput,
-    range: { from: string; to: string },
-): Promise<ActionResult<FoodLogOverview>> {
-    return runAction(async () => {
-        await memberApi.send("POST", "/member/food_log/entries", { json: input });
-        return getFoodLogOverview(range.from, range.to);
-    });
+export async function postFoodLogEntry(input: FoodLogEntryInput): Promise<void> {
+    await memberApi.send("POST", "/member/food_log/entries", { json: input });
 }
 
-export async function putFoodLogEntry(
-    id: number,
-    input: FoodLogEntryInput,
-    range: { from: string; to: string },
-): Promise<ActionResult<FoodLogOverview>> {
-    return runAction(async () => {
-        await memberApi.send("PUT", path`/member/food_log/entries/${id}`, { json: input });
-        return getFoodLogOverview(range.from, range.to);
-    });
+export async function putFoodLogEntry(id: number, input: FoodLogEntryInput): Promise<void> {
+    await memberApi.send("PUT", path`/member/food_log/entries/${id}`, { json: input });
 }
 
-export async function deleteFoodLogEntry(
-    id: number,
-    range: { from: string; to: string },
-): Promise<ActionResult<FoodLogOverview>> {
-    return runAction(async () => {
-        await memberApi.send("DELETE", path`/member/food_log/entries/${id}`);
-        return getFoodLogOverview(range.from, range.to);
-    });
+export async function deleteFoodLogEntry(id: number): Promise<void> {
+    await memberApi.send("DELETE", path`/member/food_log/entries/${id}`);
 }
 
 /** 空白 = 刪掉當天備註 */
-export async function putFoodLogDayNote(
-    date: string,
-    note: string,
-    range: { from: string; to: string },
-): Promise<ActionResult<FoodLogOverview>> {
-    return runAction(async () => {
-        await memberApi.send("PUT", path`/member/food_log/days/${date}`, { json: { note } });
-        return getFoodLogOverview(range.from, range.to);
-    });
+export async function putFoodLogDayNote(date: string, note: string): Promise<void> {
+    await memberApi.send("PUT", path`/member/food_log/days/${date}`, { json: { note } });
 }
 
 /** 統計頁。`days` = 總覽與排行看最近幾天（含今天）；趨勢圖固定 30 天 / 12 個月 */
-export async function getFoodLogStats(days: number): Promise<ActionResult<FoodLogStats>> {
-    return runAction(() => memberApi.get<FoodLogStats>("/member/food_log/stats", { query: { days } }));
+export async function getFoodLogStats(days: number): Promise<FoodLogStats> {
+    return memberApi.get("/member/food_log/stats", { query: { days } });
 }

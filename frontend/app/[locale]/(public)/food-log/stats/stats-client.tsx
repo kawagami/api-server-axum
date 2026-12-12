@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
-import { getFoodLogStats } from "@/api/food-log";
+import { getFoodLogStats } from "@/api/food-log.actions";
 import { callAction } from "@/libs/api-error";
 import type { FoodLogStats } from "@/types";
 import { dateWithWeekday } from "@/libs/intl-spaces";

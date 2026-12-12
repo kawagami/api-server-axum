@@ -7,7 +7,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { Loader2, Bold, Italic, Code, Link2, Heading2, Quote, List, Plus, X } from 'lucide-react';
 import 'highlight.js/styles/github-dark.css';
-import { putBlog } from '@/api/blogs';
+import { putBlog } from '@/api/blogs.actions';
 import { callAction } from '@/libs/api-error';
 import { summarizeUpload, uploadProgressLabel, type UploadProgress } from '@/libs/upload-limits';
 import { compressAndUploadEach } from '@/libs/client-image';

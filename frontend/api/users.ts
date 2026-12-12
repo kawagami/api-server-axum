@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import { adminApi, path } from "@/libs/backend";
 import type { User, Role } from "@/types";

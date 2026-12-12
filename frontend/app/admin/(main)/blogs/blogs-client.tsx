@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Trash2 } from "lucide-react";
-import { getAdminBlogs, deleteBlog } from "@/api/blogs";
+import { getAdminBlogs, deleteBlog } from "@/api/blogs.actions";
 import { callAction } from "@/libs/api-error";
 import { CreateButton } from "@/components/blogs/blog-action-buttons";
 import TagManager from "@/components/blogs/tag-manager";

@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import { adminApi, memberApi, path } from "@/libs/backend";
 import type { Member, MemberDetail, PaginatedResponse } from "@/types";

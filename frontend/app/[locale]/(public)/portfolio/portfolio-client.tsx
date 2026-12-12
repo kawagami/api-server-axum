@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { Plus, Pencil, Trash2, BarChart2 } from "lucide-react";
-import { deletePortfolio, postPortfolio, putPortfolio } from "@/api/portfolio";
+import { deletePortfolio, postPortfolio, putPortfolio } from "@/api/portfolio.actions";
 import { callAction, type ActionResult } from "@/libs/api-error";
 import PortfolioForm from "./portfolio-form";
 import StockHistoryTable from "./stock-history-table";

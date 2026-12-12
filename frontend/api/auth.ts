@@ -1,16 +1,19 @@
-"use server";
+import "server-only";
 
 import { adminApi, path } from "@/libs/backend";
-import { runAction, type ActionResult } from "@/libs/api-error";
 import type { AuthUser, PasskeyItem } from "@/types";
 import type {
     PublicKeyCredentialCreationOptionsJSON,
     RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
 
-interface ChangePasswordBody {
+export interface ChangePasswordBody {
     current_password: string;
     new_password: string;
+}
+
+export interface PasskeyRegistrationOptions {
+    publicKey: PublicKeyCredentialCreationOptionsJSON;
 }
 
 /** 目前登入管理員的 email 與 permissions（super_admin 會回傳全部權限） */
@@ -18,30 +21,23 @@ export async function getMe(): Promise<AuthUser> {
     return adminApi.get("/admin/auth/me");
 }
 
-/** 回結果而不 throw：client 要靠 status 分辨「目前密碼錯誤（422）」，throw 的話 production 會被剝掉 */
-export async function postChangePassword(body: ChangePasswordBody): Promise<ActionResult> {
-    return runAction(() => adminApi.send("POST", "/admin/auth/change_password", { json: body }));
+export async function postChangePassword(body: ChangePasswordBody): Promise<void> {
+    await adminApi.send("POST", "/admin/auth/change_password", { json: body });
 }
 
 /** passkey 註冊挑戰；ceremony 本體在瀏覽器跑，前端取回傳的 publicKey 內層餵 startRegistration */
-export async function beginPasskeyRegistration(): Promise<ActionResult<{ publicKey: PublicKeyCredentialCreationOptionsJSON }>> {
-    return runAction(() => adminApi.post<{ publicKey: PublicKeyCredentialCreationOptionsJSON }>("/admin/auth/passkeys/register/begin"));
+export async function beginPasskeyRegistration(): Promise<PasskeyRegistrationOptions> {
+    return adminApi.post("/admin/auth/passkeys/register/begin");
 }
 
-/** 回結果而不 throw：client 要靠 status 分辨「此 passkey 已註冊過（409）」 */
-export async function finishPasskeyRegistration(
-    credential: RegistrationResponseJSON,
-    label: string,
-): Promise<ActionResult> {
-    return runAction(() =>
-        adminApi.send("POST", "/admin/auth/passkeys/register/finish", { json: { label, credential } }),
-    );
+export async function finishPasskeyRegistration(credential: RegistrationResponseJSON, label: string): Promise<void> {
+    await adminApi.send("POST", "/admin/auth/passkeys/register/finish", { json: { label, credential } });
 }
 
 export async function getPasskeys(): Promise<PasskeyItem[]> {
     return adminApi.get("/admin/auth/passkeys");
 }
 
-export async function deletePasskey(id: number): Promise<ActionResult> {
-    return runAction(() => adminApi.send("DELETE", path`/admin/auth/passkeys/${id}`));
+export async function deletePasskey(id: number): Promise<void> {
+    await adminApi.send("DELETE", path`/admin/auth/passkeys/${id}`);
 }

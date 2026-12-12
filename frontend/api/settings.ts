@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import { adminApi, publicApi } from "@/libs/backend";
 import { SETTINGS_TAG } from "@/libs/cache-tags";

@@ -6,7 +6,7 @@ import { Pencil, Trash2, Tags } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import ConfirmDialog from "@/components/confirm-dialog";
 import TagRenameModal from "@/components/blogs/tag-rename-modal";
-import { renameBlogTag, deleteBlogTag } from "@/api/blogs";
+import { renameBlogTag, deleteBlogTag } from "@/api/blogs.actions";
 import { callAction, type ActionResult } from "@/libs/api-error";
 import type { TagCount } from "@/types";
 

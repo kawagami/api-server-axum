@@ -1,7 +1,6 @@
-"use server";
+import "server-only";
 
 import { adminApi, path } from "@/libs/backend";
-import { runAction, type ActionResult } from "@/libs/api-error";
 import type { AdminVocabWord, PaginatedResponse, UpdateVocabWordInput } from "@/types";
 
 export interface GetAdminVocabWordsParams {
@@ -30,7 +29,6 @@ export async function getAdminVocabWords({
     });
 }
 
-/** client 直接呼叫 → 回 ActionResult（後端 422 的原因要帶過 Server Action 邊界） */
-export async function updateAdminVocabWord(id: number, input: UpdateVocabWordInput): Promise<ActionResult> {
-    return runAction(() => adminApi.send("PUT", path`/admin/vocab/words/${id}`, { json: input }));
+export async function updateAdminVocabWord(id: number, input: UpdateVocabWordInput): Promise<void> {
+    await adminApi.send("PUT", path`/admin/vocab/words/${id}`, { json: input });
 }

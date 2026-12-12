@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
-import { postChangePassword } from "@/api/auth";
+import { postChangePassword } from "@/api/auth.actions";
 import { callAction } from "@/libs/api-error";
 import PageHeader from "@/components/admin/page-header";
 import PendingButton from "@/components/pending-button";

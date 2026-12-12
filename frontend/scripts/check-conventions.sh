@@ -97,12 +97,43 @@ forbid '焦點樣式走 globals.css 的全域 :focus-visible，元件不要自�
 forbid '`admin-sticky-head` 只能出現在 AdminTableContainer（用 stickyHead / fill prop）' \
     'admin-sticky-head' '^components/admin/admin-table-container\.tsx:'
 
-# --- 每個 api/*.ts 都必須是 "use server" ---
+# --- api/ 分兩層（理由見 ARCHITECTURE.md「API 請求分層」）---
+# api/<資源>.ts         資料存取層：import "server-only"，Server Component / Route Handler / action 共用
+# api/<資源>.actions.ts  "use server"：只放 client 會呼叫的函式 —— 這份清單就是對外開放的 Server Action 範圍
 for f in api/*.ts; do
-    if ! head -1 "$f" | grep -qE "^[\"']use server[\"'];?$"; then
-        echo "✗ $f 第一行必須是 \"use server\"（api/ 一律是 Server Action 檔）"
-        fail=1
-    fi
+    case "$f" in
+        *.actions.ts)
+            if ! head -1 "$f" | grep -qE "^[\"']use server[\"'];?$"; then
+                echo "✗ $f 第一行必須是 \"use server\""
+                fail=1
+            fi ;;
+        *)
+            if ! head -1 "$f" | grep -qE "^import [\"']server-only[\"'];?$"; then
+                echo "✗ $f 第一行必須是 import \"server-only\"（client 要呼叫的放 ${f%.ts}.actions.ts）"
+                fail=1
+            fi ;;
+    esac
+done
+
+# client 端只能從 *.actions 引入值（型別可以 import type 自資料存取層）。server-only 會讓 build 失敗，這裡先給清楚的訊息
+client_files=$( { grep -rlE "^[\"']use client[\"']" app components hooks libs --include='*.ts' --include='*.tsx'; ls hooks/*.ts; } | sort -u)
+bad_client=$(echo "$client_files" | xargs perl -0777 -ne 'while (/import\s*(type\s*)?\{[^}]*\}\s*from\s*["\x27](\@\/api\/[\w-]+)["\x27]/g) { print "$ARGV $2\n" unless $1 }')
+if [ -n "$bad_client" ]; then
+    echo "✗ client 端不要從資料存取層 api/<資源>.ts 引入函式，改從 api/<資源>.actions.ts（型別用 import type）"
+    echo "$bad_client" | sed 's/^/    /'
+    fail=1
+fi
+
+# *.actions.ts 的每個 export 都要有人用：沒人呼叫的 action 仍是可被外部呼叫的入口，用不到就刪
+for f in api/*.actions.ts; do
+    mod=$(basename "$f" .ts)
+    for fn in $(grep -oP 'export async function \K\w+' "$f"); do
+        # -z：整檔當一行比對，多行的 import { … } 也抓得到
+        if ! grep -rqzP "import\s*\{[^}]*\b$fn\b[^}]*\}\s*from\s*[\"']@/api/$mod[\"']" app components hooks libs --include='*.ts' --include='*.tsx'; then
+            echo "✗ $f 的 $fn 沒有任何地方 import（用不到的 action 就刪掉）"
+            fail=1
+        fi
+    done
 done
 
 if [ "$fail" -ne 0 ]; then

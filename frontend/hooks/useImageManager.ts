@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { deleteImage } from '@/api/images';
+import { deleteImage } from '@/api/images.actions';
 import { callAction } from '@/libs/api-error';
 import { summarizeUpload, type UploadProgress } from '@/libs/upload-limits';
 import { compressAndUploadEach } from '@/libs/client-image';

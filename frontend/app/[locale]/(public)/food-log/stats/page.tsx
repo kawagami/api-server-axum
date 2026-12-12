@@ -1,4 +1,5 @@
 import { getFoodLogStats } from "@/api/food-log";
+import { runAction } from "@/libs/api-error";
 import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function FoodLogStatsPage() {
     const [result, t, tLog] = await Promise.all([
-        getFoodLogStats(DEFAULT_RANGE),
+        runAction(() => getFoodLogStats(DEFAULT_RANGE)),
         getTranslations("FoodLogStats"),
         getTranslations("FoodLog"),
     ]);

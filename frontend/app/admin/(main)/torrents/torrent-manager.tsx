@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Loader2, Play, RotateCcw, Trash2 } from "lucide-react";
 import { AdminEmptyRow, AdminHeadRow, AdminRow, AdminTable, AdminTd, AdminTh } from "@/components/admin/table";
-import { createTorrentDownloadLinks, deleteTorrent, retryTorrent } from "@/api/torrents";
+import { createTorrentDownloadLinks, deleteTorrent, retryTorrent } from "@/api/torrents.actions";
 import { callAction } from "@/libs/api-error";
 import StorageBars from "./storage-bars";
 import AddTorrentForm from "./add-torrent-form";

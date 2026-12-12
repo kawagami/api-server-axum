@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Trash2, ExternalLink } from "lucide-react";
-import { getAllBlogComments, deleteBlogComment } from "@/api/blog-comments";
+import { getAllBlogComments, deleteBlogComment } from "@/api/blog-comments.actions";
 import { callAction } from "@/libs/api-error";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
 import ConfirmDialog from "@/components/confirm-dialog";

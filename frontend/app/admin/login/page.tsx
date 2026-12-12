@@ -12,7 +12,7 @@ import {
 import { startTokenRefresh } from '@/libs/token-refresh';
 import { safeRedirectPath } from '@/libs/safe-redirect';
 import PendingButton from '@/components/pending-button';
-import { beginPasskeyRegistration, finishPasskeyRegistration, getPasskeys } from '@/api/auth';
+import { beginPasskeyRegistration, finishPasskeyRegistration, getPasskeys } from '@/api/auth.actions';
 import { callAction } from '@/libs/api-error';
 
 type LoginState = { error: string | null; ok: boolean };

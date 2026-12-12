@@ -3,12 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KeyRound, Loader2, Trash2 } from "lucide-react";
 import { startRegistration } from "@simplewebauthn/browser";
-import {
-    beginPasskeyRegistration,
-    deletePasskey,
-    finishPasskeyRegistration,
-    getPasskeys,
-} from "@/api/auth";
+import { beginPasskeyRegistration, deletePasskey, finishPasskeyRegistration, getPasskeys } from "@/api/auth.actions";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd } from "@/components/admin/table";
 import PageHeader from "@/components/admin/page-header";
 import ErrorBanner from "@/components/admin/error-banner";

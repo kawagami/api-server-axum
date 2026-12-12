@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import { changelogRepo, parseCommitSubject, type ChangelogEntry } from "@/libs/changelog";
 

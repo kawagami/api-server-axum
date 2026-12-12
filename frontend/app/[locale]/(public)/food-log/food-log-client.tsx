@@ -4,14 +4,8 @@ import { startTransition, useMemo, useOptimistic, useRef, useState, useTransitio
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, Loader2 } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
-import {
-    deleteFoodLogEntry,
-    getFoodLogDays,
-    postFoodLogEntry,
-    putFoodLogDayNote,
-    putFoodLogEntry,
-    type FoodLogOverview,
-} from "@/api/food-log";
+import { deleteFoodLogEntry, getFoodLogDays, postFoodLogEntry, putFoodLogDayNote, putFoodLogEntry } from "@/api/food-log.actions";
+import type { FoodLogOverview } from "@/api/food-log";
 import { callAction, type ActionResult } from "@/libs/api-error";
 import type { FoodLogEntry, FoodLogEntryInput, FoodLogSuggestion, Meal } from "@/types";
 import QuickAdd from "./quick-add";
