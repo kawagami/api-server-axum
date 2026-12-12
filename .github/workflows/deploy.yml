@@ -95,11 +95,9 @@ jobs:
             cd ~/kawa-deploy
             docker compose up -d --remove-orphans
 
-            # nginx:alpine 是浮動 tag，`up -d` 不會去拉新版 —— 沒有這行，VPS 會一直跑
-            # 「上次有人手動 pull 的那版」，安全修補（如 2026-10 的 1.31.7）永遠進不來。
-            # 放在 `up -d` 之後：讓下面的 nginx -t 與 force-recreate 都用新 image。
-            # 重試理由同 backend.yml（dockerd 撞 IPv6）；三次都失敗也不擋部署 ——
-            # 這條 workflow 的本業是套用設定，舊 image 照樣能驗、能跑。
+            # nginx:alpine 是浮動 tag，`up -d` 不會拉新版；不 pull 就永遠收不到安全修補。
+            # 放在 `up -d` 之後，讓下面的 nginx -t 與 force-recreate 都用新 image。
+            # 重試理由同 backend.yml；三次都失敗也不擋部署（舊 image 照樣能驗、能跑）。
             for i in 1 2 3; do
               docker pull nginx:alpine && break
               [ "$i" = 3 ] && { echo "::warning::docker pull nginx:alpine failed, using local image"; break; }
@@ -107,16 +105,9 @@ jobs:
             done
 
             # ── nginx 設定驗證與套用 ───────────────────────────────────────────
-            # ⚠ 不能用 `docker compose exec nginx nginx -t` 驗證。
-            # nginx.conf 是「單一檔案」bind mount，綁的是 inode；rsync 是寫暫存檔再
-            # rename，換掉了 inode，所以執行中的容器裡仍是舊的 nginx.conf
-            # （conf.d 是目錄掛載，不受影響 —— 於是新舊混用，症狀是引用到未定義的
-            #   shared memory zone 之類的假錯誤）。
-            # 改用一次性容器掛載「當下磁碟上的檔案」來驗，才是真正要套用的那份。
-            # --network 不可省：upstream backend_app / frontend_app（conf.d/02-proxy.conf）的
-            # server 是靜態主機名，nginx 在載入設定階段就會解析，不在 compose 網路上會
-            # host not found。
-            # 直接借用執行中 nginx 的 network namespace，免去猜 compose 網路名稱。
+            # ⚠ 不能用 `docker compose exec nginx nginx -t`：nginx.conf 是單檔 bind mount（綁 inode），
+            #   rsync 換掉 inode 後執行中的容器仍是舊檔。用一次性容器掛當下磁碟上的檔案驗。
+            # --network container:nginx 不可省：upstream 的靜態主機名在載入階段就要解析得到。
             docker run --rm \
               --network "container:nginx" \
               -v "$HOME/kawa-deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" \
@@ -124,26 +115,19 @@ jobs:
               -v kawa_letsencrypt:/etc/letsencrypt:ro \
               nginx:alpine nginx -t
 
-            # 驗證通過才重建 nginx 容器。必須 recreate 而非 reload/restart：
-            # 只有重建才會重新解析 bind mount，拿到新的 nginx.conf inode。
+            # 必須 recreate：reload / restart 都不會換 bind mount 的 inode
             docker compose up -d --force-recreate --no-deps nginx
 
             # ── 冒煙檢查：確認重建後真的能服務 ───────────────────────────────
-            # ⚠ 不要改回 `docker compose exec -T nginx nginx -t`。那行有三個問題：
-            #   ① 資訊量為零 —— 上面那個一次性容器已經驗過同一份檔案；
-            #   ② 對不上題 —— nginx -t 只驗語法，不發任何請求，證明不了「能服務」；
-            #   ③ 有競態 —— 它對剛 force-recreate、才起來幾秒的容器 exec。
-            #      2026-08-01 就在這裡拿到 exit 137 讓 job 紅掉，而站其實一直是好的
-            #      （事後手動重跑同一行 exit=0、nginx 只吃 4.5MiB/64MiB、dmesg 無 OOM）。
-            # 改成打真實請求：--resolve 讓 SNI 與憑證都對得上，走完整路徑
-            # （TLS → vhost 匹配 → upstream → backend），並重試等剛重建的容器就緒。
+            # 打真實請求而不是 `exec nginx -t`（只驗語法，且對剛重建的容器 exec 有競態，
+            # 曾經誤報 exit 137，見 deploy/INCIDENTS.md）。--resolve 讓 SNI 與憑證對得上，
+            # 走完整路徑 TLS → vhost → upstream → backend，並重試等容器就緒。
             for i in $(seq 1 10); do
               if curl -fsS -o /dev/null --max-time 10 \
                    --resolve api.kawa.homes:443:127.0.0.1 \
                    https://api.kawa.homes/health; then
                 echo "冒煙檢查通過（第 $i 次嘗試）"
-                # 上面 pull 換下來的舊 nginx image 會變成 dangling，比照 backend/frontend.yml 清掉。
-                # 放在冒煙通過之後：失敗時留著舊 image，手動回滾還用得到。
+                # 放在冒煙通過之後：失敗時留著舊 image，手動回滾用得到
                 docker image prune --force
                 exit 0
               fi

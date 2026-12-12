@@ -1,9 +1,12 @@
 # deploy — 事故紀錄與推導
 
-主機網路（IPv6 / Docker 內嵌 DNS / 對外連線抖動）2026-08 的完整排查過程，**原樣**從 `README.md` 搬來。
-**現況與操作規則以 `README.md` 的「主機 IPv6」「對外連線 DNS 抖動」兩節為準**；這裡保留證據、
-被推翻的歸因與推導，免得下一個人重走一遍。內文的「上一節 / 下一節」指的是本檔內的相對位置；
-內文的「這台」都是**舊機 first-laravel**（Ubuntu 20.04、kernel 5.4，2026-11-05 已退租），量測與 log 不代表新機 kawa-deb。
+部署層的事件經過、證據、被推翻的歸因。**現況與操作規則以 `README.md` 與 `docker-compose.yml` 為準**；
+這裡只是讓下一個人不必重走一遍。內文的「上一節 / 下一節」指本檔內的相對位置；
+2026-11-05 以前的「這台」都是**舊機 first-laravel**（Ubuntu 20.04、kernel 5.4、0 swap，已退租），
+量測與 log 不代表新機 kawa-deb。
+
+- 主機網路（IPv6 / Docker 內嵌 DNS / 對外連線抖動，2026-08）：下方前幾節
+- 容器資源與部署流程：文末「容器資源與部署流程」
 
 ## 主機 IPv6：必須整台關掉（2026-08-09）
 
@@ -294,3 +297,62 @@ docker run --rm --network kawa_default debian:12-slim sh -c '
 `reqwest` 的 `hickory-dns` feature：純 Rust resolver，自帶快取、不吃 glibc 那套行為，
 DNS 流量比現在更少。先觀察前面那些的效果一兩週再決定。
 ⚠️ 換之前要確認容器內名字（`database` / `valkey`）的解析仍走 127.0.0.11。
+
+## 容器資源與部署流程
+
+### 整機 OOM：backend 被殺（2026-07-18）
+
+舊機 0 swap、所有容器都沒有 mem_limit，整機 OOM 時 killer 挑中 backend。之後才補上 `mem_limit` 與 restart policy。
+2026-08-09 舊機穩態實測（`docker stats --no-stream`）：frontend 179.5M、database 113.2M、certbot 16.7M、
+backend 15.4M、nginx 7.1M、valkey 4.9M，容器合計約 337M、host 另約 99M；整機已用約 684M（69%），
+多出的主要是 PG shared_buffers 的 Shmem 約 82M（0 swap 下回收不掉）。`/admin/metrics` 7 天曲線無單調爬升，是穩態不是洩漏。
+
+### certbot 64m 上限回收活鎖 12 小時（2026-08-03）
+
+17:18Z 憑證進入續期窗口（到期前 30 天），renew 第一次真的做事（載入 cryptography + DNS-01）就撞上 64m。
+cgroup 回收每次都勉強成功 → 不觸發 OOM killer（`oom=false`、`restarts=0`，`--quiet` 故 log 全空）。
+唯一的訊號是整機 load 憑空 +1.0、CPU 從 ~43% 跳到 ~89%，以及 `docker stats` 上 19.3TB 的 BLOCK 讀取（其他容器是 GB 級）。
+窗口外 renew 是幾秒的 no-op，所以上限撐了三天才爆。改成 256m。
+
+### memswap_limit 的理由換過兩次
+
+1. 最早寫「未設時 Docker 允許再用等量 swap」—— 在舊機是錯的：kernel 沒開 swap accounting
+   （`docker update --memory-swap` 回 `Your kernel does not support swap limit capabilities`），Docker 對 swap 沒有任何限制。
+2. 改寫時留了「失控的容器會先變慢而不是立刻被殺」—— 在 0 swap 下也是錯的，撞上限就是回收活鎖或直接被殺。
+3. 新機 kawa-deb（kernel 6.12 + cgroup v2，2026-11-04 實測）結論反過來：`docker info` 沒有 `No swap limit support`，
+   cgroup 的 `memory.swap.max` 等於各自的 mem_limit ⇒ 每個容器是 mem_limit 的 RAM + 等量 swap，最早那句在新機才成立。
+   查實際值：`cat /sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' backend).scope/memory.swap.max`
+
+另外，compose 註解與 README 曾經寫「1 核 1G（+2G swap）」，是照換機 runbook 的「開 swap」步驟假設了舊機上沒發生的事
+（舊機 2026-08-09 實測 `SwapTotal: 0 kB`）。教訓：現況一律在 VPS 上量，不從文件推論。
+
+### 改 kawa.env 一行，四個容器全部重建（2026-08-01）
+
+在 kawa.env 加一行 `REDIS_URL`，下次部署 database / backend / frontend 直接 recreate（compose 把 env_file 內容納入設定比對），
+nginx 因 depends_on 跟著重建，database 還走了一輪 Waiting → Healthy；只有 valkey 與 certbot 沒動。
+1 核 1G 上 19 秒內重建四個容器是實打實的尖峰：同一次部署的冒煙檢查當時是 `docker compose exec -T nginx nginx -t`，
+在尖峰上拿到 exit 137 讓 job 紅燈，而站其實一直是好的（事後手動重跑 exit=0、nginx 只吃 4.5MiB/64MiB、dmesg 無 OOM）。
+⇒ 冒煙檢查改成真實請求（`curl --resolve api.kawa.homes:443:127.0.0.1 …/health` 加重試）。
+
+### nginx.conf 單檔 bind mount 吃不到新內容（2026-07-25）
+
+在 `conf.d` 新增 `limit_req zone=auth`、同時在 `nginx.conf` 新增對應的 `limit_req_zone`，部署後報
+`zero size shared memory zone "auth"`，看起來像語法錯。實際是 rsync 寫暫存檔再 rename、換掉了 inode，
+執行中的容器仍掛著舊的 `nginx.conf`，只有目錄掛載的 `conf.d` 是新的。⇒ deploy.yml 改用一次性容器驗證、`--force-recreate` nginx。
+
+### `/_next/image` 被 search zone 打成破圖（2026-08-30）
+
+search zone 的 map 只看「有沒有 `q=`」。`/_next/image?url=…&w=1920&q=75` 的 `q` 是畫質，圖多的 blog 一次併發十幾張，
+第 7 張起（burst 5 + 1 個 rate token）一律 429：原圖網址打得開、頁面上卻破圖。commit 879a22d 把 `/_next/` 拉成獨立 location。
+
+### 後台帶關鍵字後 200 / 429 交錯（2026-10-12）、`/admin/` 無限轉址（2026-10-13）
+
+後台篩選列把 `q` 寫進網址（`hooks/useFilterUrl.ts`），Next 的 server action 又是 POST 到目前頁面網址，
+於是帶著關鍵字後的翻頁、開 trace、logs 的 15 秒輪詢全被當搜尋計數。DevTools 實測確認後把 `/admin` 拉成獨立 location。
+第一版寫成 `location /admin/`：nginx 把 `/admin` 301 到 `/admin/`，Next 又 308 回 `/admin`，後台首頁 `ERR_TOO_MANY_REDIRECTS`；
+子頁不受影響，所以只測子頁會漏掉。隔天改回不帶斜線。
+
+### `docker ps` 顯示 image ID 而非名稱（2026-11-06）
+
+只改 frontend README 的 push 讓 build 完全命中快取，新舊 image 的 `Created` 一樣到奈秒、`RootFS.Layers` 完全相同，
+但 manifest 外層中繼資料不同 → pull 下來是新 ID；compose 判斷內容沒變不重建，`docker ps` 只能用 ID 顯示舊 image。不是部署失敗。

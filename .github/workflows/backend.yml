@@ -1,14 +1,10 @@
 name: backend-ci
 
-# PR 只跑 test（讓 Dependabot PR 有驗證）；build 與 deploy 只在 push master 跑。
-# 兩者的區隔靠下方 job 的 `if: github.event_name == 'push'`，不可拿掉 ——
-# 否則每個 PR 都會推 image 到 Docker Hub 並 SSH 部署到 VPS。
+# PR 只跑 test；build 與 deploy 只在 push master 跑。區隔靠 job 的 `if: github.event_name == 'push'`，
+# 不可拿掉 —— 否則每個 PR 都會推 image 並 SSH 部署到 VPS。
 #
-# test 與 build 刻意「不」相依（build job 是全新 runner + Docker 從頭編，用不到
-# test job 的任何產物，`needs: test` 只是閘門）。閘門改掛在 deploy 的
-# `needs: [test, build]`：測試沒過一樣不會部署，但兩個 job 並行省掉整個 test 的
-# 時間（實測 206s → ~120s）。代價：測試失敗時 image 仍會被推上 Docker Hub，
-# 所以 `:latest` 有可能指向沒過測試的 commit —— 手動 `docker pull :latest` 前要留意。
+# test 與 build 刻意並行（build 用不到 test 的產物），閘門在 deploy 的 `needs: [test, build]`。
+# 代價：測試失敗時 image 仍會推上 Docker Hub，`:latest` 可能指向沒過測試的 commit。
 on:
   push:
     branches:
@@ -52,17 +48,14 @@ jobs:
         name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
-          # 釘版，不吃浮動 stable：新版 stable 的 lint / deprecation 會在沒改任何程式碼時
-          # 讓 clippy 突然紅燈（2026-10-05 1.99 把 fetch_update 標 deprecated 就是這樣），
-          # 而 Dockerfile 是釘版的，兩邊版本不同時「image 編得過、test 過不了」。
-          # 與 backend/rust-toolchain.toml、backend/Dockerfile 三處同步
+          # 釘版不吃浮動 stable：新版的 lint / deprecation 會在沒改程式碼時讓 clippy 紅燈，
+          # 且要與 Dockerfile 同版。與 backend/rust-toolchain.toml、backend/Dockerfile 三處同步
           toolchain: 1.100.0
           components: clippy
       -
         name: Cache cargo
-        # 釘 release tag 的 commit，不是 main HEAD —— 舊 pin e18b4977 是未發版的 main commit，
-        # dependabot 認不出對應 tag 就改追 branch HEAD，會把沒發版、沒 release note 的
-        # commit 送進 PR（#31 就是拿 v2.9.2 之後第 3 個未發版 commit）。釘 tag commit 才追得到版。
+        # 釘 release tag 的 commit，不要釘 main HEAD：dependabot 認不出 tag 就改追 branch HEAD，
+        # 會把未發版的 commit 送進 PR
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: backend
@@ -129,25 +122,14 @@ jobs:
           script: |
             set -e   # 少了它，任何一步失敗都會被後面的指令蓋掉，job 照樣綠燈
             cd ~/kawa-deploy
-            # docker pull 重試 3 次（2026-08-13）。
-            # dockerd 解析 registry 相關網域時**必然有一腿撞 IPv6**：它是 Go，不套用
-            # glibc 的 AI_ADDRCONFIG，DNS 回的 AAAA 照樣拿到照樣撥，而這台沒有 v6 來源位址
-            # → `cannot assign requested address`。平時靠 v4 那腿救回來，偶爾整個 dial 失敗。
-            # 中過的網域至少兩個（別以為只有某一個）：`auth.docker.io`（08-12 16:11，
-            # 那次部署紅燈）與 `registry-1.docker.io`（08-12 16:34，被本重試接住）。
-            # 裸的一發 + set -e = 一次抖動就整個部署紅燈，而重新 resolve 通常就通。
-            # 實證：16:34 那次 log 裡第 1 次 dial v6 失敗、第 2 次 `Downloaded newer image`
-            # —— 同腳本同分鐘不同結果，確認是「每次撥號的硬幣」而不是設定壞掉。
-            # ⚠ 這是止血不是根治：關宿主機 IPv6 也修不到（只把 errno 從 EADDRNOTAVAIL
-            #   換成 ENETUNREACH），AAAA 不會從 Go 的 resolver 眼前消失。
+            # 重試 3 次：dockerd（Go）不套 AI_ADDRCONFIG，解析 registry 時偶爾整個 dial 撞 IPv6 失敗，
+            # 重新 resolve 通常就通。止血不是根治（deploy/README.md「主機 IPv6」）。
             for i in 1 2 3; do
               docker pull kawagami77/api-server:latest && break
               [ "$i" = 3 ] && exit 1
               sleep $((i * 5))
             done
             docker compose up -d --remove-orphans
-            # nginx 的 proxy_pass 是靜態 hostname，只在載入設定時解析一次並永久快取 IP。
-            # backend 容器 recreate 後 Docker 可能配到新 IP，不 reload 就會一直打舊 IP → 502
-            # （最久要等 compose 裡那個 6h reload 循環才自癒）。reload 會重新解析 upstream 名稱。
+            # upstream 是靜態 hostname，容器 recreate 後 IP 可能變，reload 才會重新解析（否則 502）
             docker compose exec -T nginx nginx -s reload
             docker image prune --force

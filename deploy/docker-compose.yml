@@ -1,90 +1,43 @@
-# kawa.homes 全站編排 — 單一事實來源，所有服務集中此檔
+# kawa.homes 全站編排 — 全 repo 唯一一份 compose
 #
-# 邊界原則：
-# - 本目錄（~/kawa-deploy）由 CI rsync 覆蓋，視為可拋棄，不要在 VPS 上直接改
-# - 秘密值與持久資料在 /srv/kawa/，部署永遠不會動到：
-#     /srv/kawa/env/      kawa.env(全站唯一 env 檔，三容器共用) / cloudflare.ini
-#     /srv/kawa/uploads/  /srv/kawa/torrents/  /srv/kawa/dbdata/
-#   範例見 env.example/
+# 邊界（細節見 README.md「邊界原則」）：
+# - 本目錄在 VPS 上是 ~/kawa-deploy，由 CI rsync --delete 覆蓋；在 VPS 上直接改會被下次部署蓋掉
+# - 秘密值與持久資料在 /srv/kawa/，部署永遠不碰：env/（kawa.env、cloudflare.ini）、uploads/、torrents/、dbdata/
 #
-# ⚠ 改 kawa.env 一行 = 下次部署重建四個容器，即使本檔一個字都沒動。兩段機制疊加：
-#     ① compose 把 env_file 的**內容**納入容器配置比對，值變了就算配置變更
-#        → database / backend / frontend（這三個掛 env_file）直接 recreate
-#     ② 依賴方會跟著被重建 → nginx 自己沒掛 env_file，但 depends_on backend + frontend
-#   不受影響的只有 valkey 與 certbot：兩者既不吃 kawa.env，也不 depends_on 任何人。
-#   2026-08-01 在 kawa.env 加一行 REDIS_URL 就完整重演了一次（log 裡 database 還走了
-#   一輪 Waiting → Healthy）。dbdata 是 bind mount 不會掉，但生產會有一段中斷，而且
-#   1 核 1G 上 19 秒內重建四個容器是實打實的資源尖峰 —— 同一次部署的 nginx 冒煙檢查
-#   就在那個尖峰上拿到 exit 137（見 .github/workflows/deploy.yml 的冒煙檢查註解）。
-#   ⇒ 要動 kawa.env 就當成一次完整部署來安排，不要當作「只是改個設定」。
+# ⚠ kawa.env 的內容算在容器設定裡：改任何一行，下次 `up -d` 會重建 database / backend / frontend，
+#   nginx 因 depends_on 跟著重建。只有 valkey 與 certbot 不受影響（不吃 kawa.env、也不依賴別人）。
+#   ⇒ 改 kawa.env 要當成一次完整部署安排。
 name: kawa
 
 # ── 日誌 rotation ──────────────────────────────────────────────────────────
-# Docker 預設的 json-file 沒有上限，只會單向長大到把小磁碟塞滿。額度依產量分級。
-#
-# ⚠ 這裡限制的**不是** /admin 觀測頁的日誌 —— 那是 tracing 的 DbLogLayer 直接寫
-#   postgres `logs` 表（只收 WARN/ERROR，保留 14 天由 cleanup_observability job 管），
-#   與 Docker 無關。這裡管的是 `docker logs` 能往回看多久；backend 是 distroless、
-#   exec 不進去，INFO 級訊息只存在這裡，所以額度不要開太小。
-x-logging-heavy: &logging-heavy
-  # nginx：access_log 走 /dev/stdout（官方 image symlink），每個請求一行，產量最大
+# json-file 預設沒有上限。這裡管的是 `docker logs` 能回看多久（backend 是 distroless，
+# INFO 只存在這裡）；/admin 觀測頁的日誌在 PG `logs` 表，與此無關。
+x-logging-heavy: &logging-heavy   # nginx：access_log 每個請求一行
   logging:
     driver: json-file
     options: { max-size: "20m", max-file: "5" }
 
-x-logging-normal: &logging-normal
-  # 應用層：只在啟動、job、錯誤時寫，稀疏
+x-logging-normal: &logging-normal # 應用層
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
 
-x-logging-quiet: &logging-quiet
-  # 幾乎不寫
+x-logging-quiet: &logging-quiet   # 幾乎不寫
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "2" }
 
 # ── 資源上限 ────────────────────────────────────────────────────────────────
-# 這台是 1 核 1G。2026-11-04 起是新機 kawa-deb，**有 2.3G swap**（Vultr 映像檔內建）。
-# 舊機 first-laravel 從頭到尾都是 0 swap（2026-08-09 實測 `SwapTotal: 0 kB`），而且在加上限之前
-# 完全沒有任何 mem_limit，2026-07-18 就發生過整機 OOM、killer 挑中 backend 把它殺掉。
+# 1 核 1G + 2.3G swap（kernel 6.12、cgroup v2）。現況以 VPS 上 `free -h` 為準，不要從註解推論。
 #
-# ⚠ 這行以前寫「1 核 1G（+2G swap）」，是錯的 —— 照著 README 換機 runbook 的「開 swap」步驟
-#   假設了舊機上沒發生的事。要確認現況一律在 VPS 上跑 `free -h`，不要讀註解推論。
-#
-# 加上限的意義是「爆的是單一容器、有明確 log、其他服務活著」，而不是整機被 killer
-# 隨機挑一個殺。代價：設太低會讓容器在正常尖峰被 OOM-kill，所以第一版刻意寬鬆。
-#
-# ⚠ 各上限之和（1504m，約 1.5G）刻意高於實體記憶體 —— mem_limit 是上限不是預留，
-#   真正的用途是攔住單一失控的容器。**調低不會多出任何可用記憶體。**
-# ⚠ 設太低不一定會 OOM-kill，可能變成**永不結束的活鎖** —— 見 certbot 那段的事故。
-#   容器撞到 mem_limit 時 kernel 先做回收，回收「勉強成功」就不觸發 OOM killer：
-#   沒有 exit code、沒有 log、沒有 restart，只有整機 load +1.0 與 TB 級的 BLOCK 讀取。
-#   ⇒ 排查無聲的資源異常，`docker stats` 的 MEM%（貼著 100% 就是這個）與 BLOCK I/O
-#     比 log 更早說實話。
-# ⚠ 刻意不設 memswap_limit，但**理由已經換過一次，別再改回舊版**：
-#   最早寫「未設時 Docker 允許再用等量 swap」→ 錯，kernel 沒開 swap accounting
-#   （`docker update --memory-swap` 回 "Your kernel does not support swap limit
-#   capabilities"），Docker 對 swap 根本沒有任何限制。改寫時留了一句「結論（失控的
-#   容器會先變慢而不是立刻被殺）碰巧仍成立」—— **那句在 0 swap 下也是錯的**，沒有
-#   swap 就沒有「先變慢」那一段，撞到上限就是回收活鎖或直接被殺。
-#   ⇒ 在舊機上，不設 memswap_limit 純粹是因為設了也無效。
-#   ⚠ 以上都是舊機（kernel 5.4）的實測。**新機 kawa-deb（kernel 6.12 + cgroup v2）結論相反**，
-#     2026-11-04 實測：`docker info` 沒有 `No swap limit support` 警告，cgroup 的
-#     `memory.swap.max` 等於各自的 mem_limit（backend / frontend 335544320、database 402653184）
-#     ⇒ 最早那句「未設時允許再用等量 swap」在新機上成立：每個容器是 mem_limit 的 RAM + 等量 swap。
-#     刻意維持不設 memswap_limit：撞到上限時先換出變慢、不會立刻被殺；上限合計約 1.5G，
-#     2.3G swap 裝得下。代價是失控的容器會拖慢整機的磁碟 I/O。
-#     查實際值：`cat /sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' backend).scope/memory.swap.max`
-#
-# ── 實測值（2026-08-09 舊機，`docker stats --no-stream`；穩態、非尖峰）──────────
-#   frontend 179.5M/320m(56%)  database 113.2M/384m(29%)  certbot 16.7M/256m(7%)
-#   backend   15.4M/320m(4.8%) nginx      7.1M/64m(11%)   valkey    4.9M/160m(3%)
-#   容器合計約 337M；host（dockerd/containerd/sshd/systemd）另約 99M。
-#   整機 MemTotal-MemAvailable 約 684M（69%），比容器合計高的部分主要是
-#   `Shmem` 約 82M（PG shared_buffers，算在 Cached 裡但 0 swap 下回收不掉）。
-#   /admin/metrics 的 7 天曲線：mem_used 568–748M 上下震盪、無單調爬升＝穩態不是洩漏。
-#   ⇒ 結論：這組上限**不需要收緊**（見上面「調低不會多出可用記憶體」）。真正該補的是 swap（換新機後已經有了）。
+# - mem_limit 是上限不是預留：用途是讓失控的那一個容器爆，而不是整機 OOM 隨機殺。
+#   各上限加總（約 1.5G）刻意高於實體記憶體；調低不會多出任何可用記憶體。
+# - 設太低不一定被 OOM-kill，可能是**回收活鎖**：沒有 exit code、沒有 log、沒有 restart，
+#   只有整機 load +1.0 與異常大的 BLOCK I/O。排查無聲的資源異常先看 `docker stats` 的 MEM% 與 BLOCK I/O。
+# - 刻意不設 memswap_limit：cgroup v2 下每個容器可再用等量 swap，撞上限時先換出變慢、不會立刻被殺。
+#   代價是失控的容器會拖慢整機磁碟 I/O。
+# - 穩態用量（2026-11-06）：frontend 112M、database 98M、valkey 8M、nginx 7M、backend 7M、certbot 5M。
+#   上限不需要收緊。
 x-hardening: &hardening
   security_opt:
     - no-new-privileges:true
@@ -100,6 +53,7 @@ services:
     # 定期 reload 讓 certbot renew 後的新憑證生效
     command: /bin/sh -c "while :; do sleep 6h; nginx -s reload; done & exec nginx -g 'daemon off;'"
     volumes:
+      # ⚠ 單檔 bind mount 綁 inode：rsync 換掉檔案後執行中的容器看不到新內容，改它必須 recreate（README.md）
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
       - letsencrypt:/etc/letsencrypt
@@ -116,14 +70,8 @@ services:
   certbot:
     <<: [*logging-quiet, *hardening]
     image: certbot/dns-cloudflare
-    # ⚠ 這裡曾經是 64m —— 太低,而且症狀完全不像記憶體問題。2026-08-03 17:18Z 憑證進入
-    # 續期窗口(到期前 30 天),renew 第一次真的做事(載入 cryptography + DNS-01 challenge)
-    # 就撞上 64m 天花板,然後**活鎖 12 小時**:cgroup 回收每次都勉強成功 → 不觸發 OOM
-    # killer(`oom=false`、`restarts=0`、`--quiet` 故 log 全空)→ 沒有任何錯誤訊號,只有
-    # 整機 load 憑空 +1.0、cpu 從 ~43% 跳到 ~89%,以及 `docker stats` 上 19.3TB 的 BLOCK
-    # 讀取(其他容器都是 GB 級)。在窗口外 renew 是幾秒結束的 no-op,所以這個上限撐了三天
-    # 才爆 —— 「跑很久都沒事」不代表額度夠。
-    # ⇒ 判讀提示:certbot 沒 log + 整機 load 釘死 1.0,先看 `docker stats` 的 BLOCK I/O。
+    # 不可調回 64m：renew 真的做事時（到期前 30 天進窗口）會撞上限並回收活鎖，log 全空（INCIDENTS.md）。
+    # 窗口外 renew 幾秒就結束，所以「跑很久都沒事」不代表額度夠。
     mem_limit: 256m
     container_name: certbot
     volumes:
@@ -134,11 +82,9 @@ services:
 
   database:
     <<: [*logging-quiet, *hardening]
-    # 預設 shared_buffers 128MB + 每連線 work_mem（pool 上限 20 條）+ WAL buffers，
-    # 給足餘裕：這支被 OOM-kill 的代價最高
+    # shared_buffers 128MB + pool 20 條的 work_mem；被 OOM-kill 代價最高，給足餘裕
     mem_limit: 384m
-    # PG 18 起官方 image 的 volume 掛載點改為 /var/lib/postgresql（不再是 …/data），
-    # 資料目錄由 image 決定為 <mount>/18/docker，未來大版本升級可用 image 的 pg_upgrade 流程
+    # PG 18 起掛載點是 /var/lib/postgresql，實際 cluster 在 <mount>/18/docker
     image: postgres:18-alpine
     container_name: database
     restart: unless-stopped
@@ -151,8 +97,7 @@ services:
       - "POSTGRES_USER=kawa"
       - "PGUSER=kawa"
     healthcheck:
-      # CMD-SHELL 只吃一個字串；寫成多元素陣列的話後面那些會變成 sh -c 的位置參數
-      # （$0/$1…），不會傳給 pg_isready
+      # CMD-SHELL 只吃一個字串；拆成多元素陣列的話後面會變成 sh -c 的位置參數
       test: ["CMD-SHELL", "pg_isready -d kawa -U kawa"]
       interval: 10s
       timeout: 10s
@@ -161,25 +106,13 @@ services:
 
   valkey:
     <<: [*logging-quiet, *hardening]
-    # 刻意不掛 volume：資料全在記憶體，重啟即清空。
-    # ⚠ 代價是 member refresh token（TTL 30 天）也會沒了 → valkey 重啟等於把所有會員登出，
-    #   需重新登入；admin 的登入 session（user:login:{id}）同樣在這裡，後台也會立刻被登出。
-    #   其餘 key（權限快取 / 闖關 run / passkey challenge / oauth state / ws ticket）TTL 短，
-    #   掉了頂多中斷一次進行中的操作。完整清單見 deploy/README.md「邊界原則」。
-    #
-    # ⚠ 也**刻意沒有 env_file**，而這正是上面「改 kawa.env 會重建容器」那條的保護傘：
-    #   valkey 不吃 kawa.env、也不 depends_on 任何人，所以改 env 的部署不會重建它，
-    #   會員不會被登出（2026-08-01 加 REDIS_URL 那次，其他四個容器全重建，只有 valkey
-    #   與 certbot 是 Running 沒動）。注意 backend depends_on valkey 是**反方向**、不會
-    #   把它拖下水 —— 被依賴方不會因為依賴方重建而重建。
-    #   要給 valkey 加任何 env（例如 requirepass）之前先想清楚：那等於把這層保護拿掉，
-    #   之後每次改 kawa.env 都會踢掉所有會員。密碼類需求優先用 command 參數或獨立 env 檔。
+    # 刻意不持久化：重啟即清空 ⇒ 全部會員與 admin 被登出（影響清單見 README.md「邊界原則」）。
+    # ⚠ 刻意沒有 env_file：這是「改 kawa.env 不會重建 valkey、不會踢人」的前提。
+    #   要加密碼之類的設定，用 command 參數或獨立 env 檔，不要掛 kawa.env。
     image: "valkey/valkey:alpine"
     container_name: valkey
     restart: unless-stopped
-    # maxmemory 是這裡真正的防線：資料全在記憶體，refresh token 的 TTL 是 30 天，
-    # 會員數成長就是單向長大。volatile-lru 只淘汰有 TTL 的 key（本站所有 key 都有），
-    # 額滿時淘汰最久未用的，而不是拒絕寫入。
+    # 所有 key 都有 TTL；volatile-lru 額滿時淘汰最久未用的，而不是拒絕寫入
     command: valkey-server --maxmemory 128mb --maxmemory-policy volatile-lru
     mem_limit: 160m
     ulimits:
@@ -192,73 +125,20 @@ services:
     mem_limit: 320m
     container_name: backend
     restart: unless-stopped
-    # 關掉容器內的 IPv6。
-    #
-    # ⚠ **這兩行本身不是解法，實測沒有修好任何東西** —— 2026-08-09 加上去、容器在
-    # 07:51:34 帶著它重建，07:53:37 同一個錯誤照樣發生，訊息逐字相同。記在這裡是為了
-    # 讓下一個人不要重走一遍。
-    #
-    # 真正的根因在**宿主機**：這台 VPS 從來沒有可用的 IPv6（`ip -6 addr` 只有 link-local
-    # `fe80::`、`ip -6 route` 沒有 `::/0`），但 IPv6 stack 開著，於是 glibc 與 Go 都以為
-    # 「有 IPv6」，對外連線先試 AAAA 再撞牆：
-    #   08-05 lettre   → smtp.gmail.com        政府標案通知信沒寄出（EADDRNOTAVAIL）
-    #   08-06 lettre   → smtp.gmail.com        torrent 完成通知信沒寄出（同上）
-    #   08-09 reqwest  → www.googleapis.com    member 用 Google 登入失敗，回 502（同上）
-    #   08-09 dockerd  → auth.docker.io        `docker pull` 失敗（ENETUNREACH）——
-    #                                          這行證明問題在宿主機，不在任何容器裡
-    # 部署腳本第一行就是 `docker pull`，所以這個問題也會讓部署紅燈。
-    #
-    # ⇒ 宿主機要關 IPv6（`/etc/sysctl.d/99-disable-ipv6.conf`；舊機 08-09 08:46 UTC 關，
-    #   新機 kawa-deb 2026-11-04 建機、裝 Docker 前就關了，見 README「新機 OS 準備」）。
-    #   **關之前必須先拆掉 nginx 的 `listen [::]`**，否則 nginx 起不來、全站掛掉
-    #   （見 nginx/conf.d/01-default-server.conf）。
-    #
-    # ⚠ **上面 08-09 reqwest 那列的歸因，08-10 被推翻。** 宿主機關完 IPv6 之後，
-    #   backend 在 16:14 又中了一次同型失敗 —— 那條的真正成因是 Docker 內嵌 DNS 冷快取
-    #   回 AAAA-only（沒有 A 就沒有 happy eyeballs 可退），關 IPv6 修不到它。
-    #   由 `utils/reqwest.rs::send_retrying` 的重試（會重新 resolve）處理。
-    #   推導見 deploy/INCIDENTS.md 的「對外連線偶發 connect 失敗」。
-    #
-    # ⚠ **08-09 dockerd 那列的歸因也在 08-12 被推翻**：關掉宿主機 IPv6 之後 `docker pull`
-    #   照樣中（dockerd 是 Go，不套 AI_ADDRCONFIG，AAAA 照撥，只是 errno 換成 ENETUNREACH）。
-    #   沒有根治手段，靠 backend.yml / frontend.yml 的 `docker pull` 重試 3 次止血。
-    #
-    # 這兩行留著的理由只剩「這個 netns 的 IPv6 確實不可用，關掉是正確的衛生」。
-    # 宿主機關掉之後它們就是多餘的，但無害，也擋得住宿主機設定被還原的情況。
+    # 這個 netns 本來就沒有可用的 IPv6。真正的修法在宿主機（README.md「主機 IPv6」），
+    # 這兩行只是衛生，並在宿主機設定被還原時當備援。單獨加它們修不好任何對外連線問題。
     sysctls:
       - net.ipv6.conf.all.disable_ipv6=1
       - net.ipv6.conf.default.disable_ipv6=1
-    # glibc resolver 選項（寫進容器的 /etc/resolv.conf 的 `options` 行）。
-    # 針對的是上面那三種對外 connect 失敗的**共同根因**：Docker 內嵌 DNS（127.0.0.11）
-    # 把一次 getaddrinfo 拆成 A 與 AAAA 兩個上游查詢，掉一個就只回另一個（或都不回）。
-    # 2026-08-12 的統計：08-05 起 9 筆重試 WARN（≒5 次抖動），**全部落在 cron tick 的
-    # `:00.x`** —— 同一秒有多支 job 觸發，並行的 getaddrinfo 撞在一起最容易掉。
-    #
-    # - single-request-reopen：glibc 預設把 A 與 AAAA 塞**同一個 UDP socket 平行送**，
-    #   這正是會掉的地方。改成送 A → 收 → 換新 socket 送 AAAA。
-    #   ⚠ 序列化的範圍**只有單一 getaddrinfo 內部那兩問**，不是跨呼叫的鎖：不同連線
-    #   各自的解析照樣並行，也不佔 async worker（hyper 的 GaiResolver 走 tokio 的
-    #   blocking threadpool）。成本是每次「建新連線」多一個 RTT，對象是同 netns 的
-    #   127.0.0.11，且 reqwest / sqlx / bb8 都有連線池，穩態幾乎不再解析。
-    #   ⇒ 對承載量沒有影響；這台的上限在 1 核、PG pool 20 條、mem_limit，不在 DNS。
-    # - timeout:2 attempts:3：容器的 resolv.conf 只有 127.0.0.11 一台 nameserver，
-    #   所以這是「對它重試 3 輪、每輪等 2 秒」。glibc 預設是 5 秒 × 2 輪＝最壞約 10 秒，
-    #   現在單一問句最壞 6 秒。
-    #   ⚠ 但 `single-request-reopen` 讓 A 與 AAAA 變成兩個獨立問句，各自可能用完自己的
-    #   重試額度 → **最壞總停頓從約 10 秒變成約 12 秒**（並行時兩問共用同一輪等待）。
-    #   一般情況是快的（少一次掉包就少一輪 5 秒等待），但別寫成「純粹降延遲」。
-    #
-    # 只對 glibc 有效 —— 基底是 distroless/cc-debian12（glibc），成立。
-    # 效果驗證：`logs` 表的 `對外請求暫時性失敗` 應該變少；若「第 3/4 次」開始出現，
-    # 代表序列化沒吃下這個抖動，那時才往宿主機 /etc/resolv.conf 與內嵌 DNS 上游查。
+    # 對外連線 DNS 抖動的防護之一（README.md「對外連線 DNS 抖動」，推導在 INCIDENTS.md）：
+    # - single-request-reopen：A / AAAA 分開送，不共用同一個 UDP socket（並行送是會掉包的地方）
+    # - timeout:2 attempts:3：單一問句最壞 6 秒；A / AAAA 各自計，最壞總停頓約 12 秒
+    # 只對 glibc 有效（distroless/cc-debian12 成立）。
+    # ⚠ 刻意沒有 `dns:`，不要加 8.8.8.8 之類的上游（INCIDENTS.md「候選修法：查完認定沒用」）。
     dns_opt:
       - single-request-reopen
       - timeout:2
       - attempts:3
-    # ⚠ 這裡**刻意沒有 `dns:`**（曾經寫過 `dns: [8.8.8.8, 1.1.1.1]` 又撤掉，2026-08-13）。
-    #   動機是 dockerd log 顯示內嵌 DNS 的四台上游有兩台是打不通的 IPv6，但那條推論
-    #   自己站不住：v6 那兩台是 append 在清單**尾端**的 fallback，正常路徑碰不到。
-    #   完整推翻過程見 `deploy/INCIDENTS.md`「候選修法：查完認定沒用」。**別因為「反正無害」加回來。**
     working_dir: /app   # distroless image 無預設 workdir；UPLOAD_PATH 等相對路徑以 /app 為基準
     env_file:
       - /srv/kawa/env/kawa.env
@@ -268,9 +148,7 @@ services:
     depends_on:
       database:
         condition: service_healthy
-      # 只是排啟動順序。valkey 沒起來 backend 也**不會** panic：state.rs 的 bb8 pool 沒設
-      # min_idle，build() 不預先連線（只有 REDIS_URL 沒設或格式錯才會 panic）；症狀會是登入 /
-      # 驗證類請求逐一失敗，直到 valkey 可連。
+      # 只排啟動順序：valkey 沒起來 backend 不會 panic（bb8 pool 不預先連線），只是認證類請求逐一失敗
       valkey:
         condition: service_started
 
