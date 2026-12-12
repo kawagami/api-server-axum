@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Trash2, ExternalLink } from "lucide-react";
 import { getAllBlogComments, deleteBlogComment } from "@/api/blog-comments";
+import { callAction } from "@/libs/api-error";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
 import ConfirmDialog from "@/components/confirm-dialog";
 import ErrorBanner, { LOAD_FAILED, DELETE_FAILED } from "@/components/admin/error-banner";
@@ -72,17 +73,15 @@ export default function BlogCommentsClient({ canDelete }: { canDelete: boolean }
         if (deletingId) return;
         setDeleteError(null);
         setDeletingId(id);
-        try {
-            await deleteBlogComment(id);
-            setItems(prev => prev.filter(c => c.id !== id));
-            setTarget(null);
-        } catch {
-            // 失敗也關框：錯誤顯示在頁面上方的 ErrorBanner，框留著會擋住它
-            setDeleteError(DELETE_FAILED);
-            setTarget(null);
-        } finally {
-            setDeletingId(null);
+        const res = await callAction(() => deleteBlogComment(id));
+        setDeletingId(null);
+        // 失敗也關框：錯誤顯示在頁面上方的 ErrorBanner，框留著會擋住它
+        setTarget(null);
+        if (!res.ok) {
+            setDeleteError(res.message ?? DELETE_FAILED);
+            return;
         }
+        setItems(prev => prev.filter(c => c.id !== id));
     }
 
     const colSpan = canDelete ? 5 : 4;

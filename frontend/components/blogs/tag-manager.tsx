@@ -7,6 +7,7 @@ import Toast, { useToast } from "@/components/toast";
 import ConfirmDialog from "@/components/confirm-dialog";
 import TagRenameModal from "@/components/blogs/tag-rename-modal";
 import { renameBlogTag, deleteBlogTag } from "@/api/blogs";
+import { callAction, type ActionResult } from "@/libs/api-error";
 import type { TagCount } from "@/types";
 
 // 後台全站 tag 管理：改名/合併、刪除。一般 admin 只影響自己的文章，super_admin 全站（後端 owner scope 決定）。
@@ -22,22 +23,20 @@ export default function TagManager({ tags, onChanged }: { tags: TagCount[]; onCh
     // 成功/失敗都是一次性提示（成功訊息 ErrorBanner 做不到），統一走 useToast，不用 window.alert
     const { toast, showToast } = useToast();
 
-    async function run(tag: string, fn: () => Promise<number>, done: (n: number) => string) {
+    async function run(tag: string, fn: () => Promise<ActionResult<number>>, done: (n: number) => string) {
         setBusy(tag);
-        try {
-            const affected = await fn();
-            // router.refresh 重抓 server 端的 tag 統計；onChanged 讓列表那側也跟著更新（每列的 tag 會變）
-            startTransition(() => router.refresh());
-            onChanged?.();
-            setRenaming(null);
-            setDeleting(null);
-            showToast("success", done(affected));
-        } catch (err) {
-            if ((err as { digest?: string }).digest?.startsWith("NEXT_REDIRECT")) throw err;
-            showToast("error", "操作失敗，請稍後再試");
-        } finally {
-            setBusy(null);
+        const res = await callAction(fn);
+        setBusy(null);
+        if (!res.ok) {
+            showToast("error", res.message ?? "操作失敗，請稍後再試");
+            return;
         }
+        // router.refresh 重抓 server 端的 tag 統計；onChanged 讓列表那側也跟著更新（每列的 tag 會變）
+        startTransition(() => router.refresh());
+        onChanged?.();
+        setRenaming(null);
+        setDeleting(null);
+        showToast("success", done(res.data));
     }
 
     if (tags.length === 0) return null;

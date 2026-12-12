@@ -24,8 +24,8 @@ export async function postChangePassword(body: ChangePasswordBody): Promise<Acti
 }
 
 /** passkey 註冊挑戰；ceremony 本體在瀏覽器跑，前端取回傳的 publicKey 內層餵 startRegistration */
-export async function beginPasskeyRegistration(): Promise<{ publicKey: PublicKeyCredentialCreationOptionsJSON }> {
-    return adminApi.post("/admin/auth/passkeys/register/begin");
+export async function beginPasskeyRegistration(): Promise<ActionResult<{ publicKey: PublicKeyCredentialCreationOptionsJSON }>> {
+    return runAction(() => adminApi.post<{ publicKey: PublicKeyCredentialCreationOptionsJSON }>("/admin/auth/passkeys/register/begin"));
 }
 
 /** 回結果而不 throw：client 要靠 status 分辨「此 passkey 已註冊過（409）」 */
@@ -42,6 +42,6 @@ export async function getPasskeys(): Promise<PasskeyItem[]> {
     return adminApi.get("/admin/auth/passkeys");
 }
 
-export async function deletePasskey(id: number): Promise<void> {
-    await adminApi.send("DELETE", path`/admin/auth/passkeys/${id}`);
+export async function deletePasskey(id: number): Promise<ActionResult> {
+    return runAction(() => adminApi.send("DELETE", path`/admin/auth/passkeys/${id}`));
 }

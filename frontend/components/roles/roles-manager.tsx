@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from 'react';
 import { Trash2, ChevronDown, ChevronRight, Plus, CheckCheck, X } from 'lucide-react';
 import { createRole, deleteRole, setRolePermissions } from '@/app/admin/(main)/roles/actions';
+import { callAction } from '@/libs/api-error';
 import PageHeader from '@/components/admin/page-header';
 import ErrorBanner, { DELETE_FAILED } from '@/components/admin/error-banner';
 import ConfirmDialog from '@/components/confirm-dialog';
@@ -54,7 +55,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
     function applyPermissions(role: Role, next: Permission[]) {
         setError(null);
         startTransition(async () => {
-            const res = await setRolePermissions(role.id, next.map(p => p.id));
+            const res = await callAction(() => setRolePermissions(role.id, next.map(p => p.id)));
             if (!res.ok) {
                 // 失敗就不動本地狀態，勾選框維持與後端一致。
                 // 常見原因：內建角色不可改、或授出了自己沒有的權限（後端 403，訊息帶原因）
@@ -84,7 +85,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
         const form = e.currentTarget;
         setCreateError(null);
         setCreating(true);
-        const res = await createRole(new FormData(form)).finally(() => setCreating(false));
+        const res = await callAction(() => createRole(new FormData(form))).finally(() => setCreating(false));
         if (!res.ok) {
             setCreateError(res.status === 409 ? '這個角色名稱已經存在' : (res.message ?? '建立失敗'));
             return;
@@ -100,7 +101,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
         const id = deleteTarget.id;
         setError(null);
         setDeleting(true);
-        const res = await deleteRole(id).finally(() => setDeleting(false));
+        const res = await callAction(() => deleteRole(id)).finally(() => setDeleting(false));
         setDeleteTarget(null);
         if (!res.ok) {
             setError(res.message ?? DELETE_FAILED);

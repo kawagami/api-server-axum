@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trees, Waves, CloudSun, Sunset, Flower2, Grape, Contrast, Repeat } from "lucide-react";
 import { updateSiteTheme, updateThemeRotation } from "./actions";
+import { callAction } from "@/libs/api-error";
 import {
     SITE_THEMES,
     SITE_THEME_LABELS,
@@ -53,7 +54,7 @@ export default function ThemePicker({
         previewAttr(next, rotation);
         setSaving(true);
         try {
-            const res = await updateSiteTheme(next);
+            const res = await callAction(() => updateSiteTheme(next));
             if (!res.ok) {
                 setSetting(prev);
                 previewAttr(prev, rotation);
@@ -75,7 +76,7 @@ export default function ThemePicker({
         if (setting === AUTO_THEME) previewAttr(AUTO_THEME, next);
         setSaving(true);
         try {
-            const res = await updateThemeRotation(next);
+            const res = await callAction(() => updateThemeRotation(next));
             if (!res.ok) {
                 setRotation(prev);
                 if (setting === AUTO_THEME) previewAttr(AUTO_THEME, prev);

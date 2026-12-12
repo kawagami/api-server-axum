@@ -8,6 +8,7 @@ import MemberAvatar from "@/components/member-avatar";
 import { PublicPendingButton } from "@/components/pending-button";
 import usePagedList from "@/hooks/usePagedList";
 import { getBlogComments, postBlogComment } from "@/api/blog-comments";
+import { callAction } from "@/libs/api-error";
 import type { BlogComment } from "@/types";
 
 const CONTENT_MAX = 5000;
@@ -46,19 +47,17 @@ export default function CommentSection({ blogId, isMember }: { blogId: string; i
         setSubmitting(true);
         setErrorKey(null);
         try {
-            const res = await postBlogComment(blogId, {
+            const res = await callAction(() => postBlogComment(blogId, {
                 content: trimmed,
                 name: isMember ? undefined : name.trim() || undefined,
-            });
+            }));
             if (res.ok) {
                 appendItems([res.data]);
                 setContent("");
             } else {
+                // status 為 undefined = Server Action 本身沒送到（網路中斷等）
                 setErrorKey(res.status === 429 ? "rateLimit" : res.status === 422 ? "invalid" : "failed");
             }
-        } catch {
-            // Server Action 本身沒送到（網路中斷等）
-            setErrorKey("failed");
         } finally {
             setSubmitting(false);
         }

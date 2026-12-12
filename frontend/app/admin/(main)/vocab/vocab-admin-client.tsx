@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Pencil } from "lucide-react";
 import { getAdminVocabWords, updateAdminVocabWord } from "@/api/admin-vocab";
+import { callAction } from "@/libs/api-error";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
 import ErrorBanner, { LOAD_FAILED } from "@/components/admin/error-banner";
 import PageHeader from "@/components/admin/page-header";
@@ -43,6 +44,7 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
     const [filters, setFilters] = useState<Filters>(initial);
     const [editing, setEditing] = useState<AdminVocabWord | null>(null);
     const [savingId, setSavingId] = useState<number | null>(null);
+    const [toggleError, setToggleError] = useState<string | null>(null);
 
     /** 查詢並把條件寫回 URL（重新整理 / 貼連結不掉查詢） */
     const search = useCallback((f: Filters) => {
@@ -62,14 +64,15 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
     async function toggleEnabled(w: AdminVocabWord) {
         if (savingId) return;
         setSavingId(w.id);
-        try {
-            await updateAdminVocabWord(w.id, { ...pickUpdate(w), enabled: !w.enabled });
-            applyLocal({ ...w, enabled: !w.enabled });
-        } catch {
-            // adminApi 已處理 401;其餘錯誤維持原狀即可看出未生效
-        } finally {
-            setSavingId(null);
+        const res = await callAction(() => updateAdminVocabWord(w.id, { ...pickUpdate(w), enabled: !w.enabled }));
+        setSavingId(null);
+        // 以前失敗時毫無反應(只能靠「狀態沒變」猜),現在跟其他後台操作一樣走 ErrorBanner
+        if (!res.ok) {
+            setToggleError(res.message ?? '上下架失敗，請稍後再試');
+            return;
         }
+        setToggleError(null);
+        applyLocal({ ...w, enabled: !w.enabled });
     }
 
 
@@ -78,7 +81,7 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
             <div className="flex min-h-0 flex-1 flex-col gap-4">
                 <PageHeader title="單字題庫" description={`共 ${total} 字`} />
 
-                <ErrorBanner message={failed ? LOAD_FAILED : null} />
+                <ErrorBanner message={failed ? LOAD_FAILED : toggleError} />
 
                 {/* Filter bar */}
                 <div className="flex flex-wrap gap-2 items-end bg-neutral-50 dark:bg-neutral-800/50 rounded-lg p-3 border border-neutral-200 dark:border-neutral-700">
@@ -275,16 +278,17 @@ function EditModal({ word, onClose, onSaved }: {
             difficulty: form.difficulty,
             enabled: form.enabled,
         };
-        try {
-            await updateAdminVocabWord(word.id, input);
-            // 後端會把主讀音補進 accepted;本地同步同一規則,顯示才一致
-            const savedAccepted = ja && input.reading && !accepted.includes(input.reading)
-                ? [input.reading, ...accepted] : (input.accepted_readings ?? null);
-            onSaved({ ...word, ...input, accepted_readings: savedAccepted });
-        } catch (e) {
-            setError((e as Error).message || '儲存失敗');
+        // 以前顯示 (e as Error).message:production 下那是 Next 的通用英文錯誤句,不是後端原因
+        const res = await callAction(() => updateAdminVocabWord(word.id, input));
+        if (!res.ok) {
+            setError(res.message ?? '儲存失敗');
             setSaving(false);
+            return;
         }
+        // 後端會把主讀音補進 accepted;本地同步同一規則,顯示才一致
+        const savedAccepted = ja && input.reading && !accepted.includes(input.reading)
+            ? [input.reading, ...accepted] : (input.accepted_readings ?? null);
+        onSaved({ ...word, ...input, accepted_readings: savedAccepted });
     }
 
     const fieldClass = cn(ADMIN_FILTER_INPUT, "w-full");

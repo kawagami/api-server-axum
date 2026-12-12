@@ -1,6 +1,7 @@
 "use client";
 
 import { answerVocabRun, assistVocabRun, finishVocabRun, getVocabLeaderboard, getVocabMe, getVocabMistakes, startVocabRun } from "@/api/vocab";
+import { callAction } from "@/libs/api-error";
 import type { VocabAssistKind, VocabDaily, VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakesPage, VocabQuestion, VocabRunMode, VocabRunResult } from "@/types";
 import { Link } from "@/i18n/navigation";
 import { BookOpenCheck, Clock } from "lucide-react";
@@ -262,14 +263,14 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         if (timerRef.current) clearTimeout(timerRef.current);
         pendingRef.current = null;
         vocabSound.timeUp();
-        try {
-            const res = await finishVocabRun(runIdRef.current);
-            if (res.result) {
-                setFeedback(null);
-                settle(res.result);
-            }
-        } catch {
+        const res = await callAction(() => finishVocabRun(runIdRef.current));
+        if (!res.ok) {
             setError(true);
+            return;
+        }
+        if (res.data.result) {
+            setFeedback(null);
+            settle(res.data.result);
         }
     }
 
@@ -291,14 +292,14 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         endedRef.current = true;
         if (timerRef.current) clearTimeout(timerRef.current);
         pendingRef.current = null;
-        try {
-            const res = await finishVocabRun(runIdRef.current);
-            if (res.result) {
-                setFeedback(null);
-                settle(res.result);
-            }
-        } catch {
+        const res = await callAction(() => finishVocabRun(runIdRef.current));
+        if (!res.ok) {
             setError(true);
+            return;
+        }
+        if (res.data.result) {
+            setFeedback(null);
+            settle(res.data.result);
         }
     }
 
@@ -351,7 +352,12 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         setBusy(true);
         setError(false);
         try {
-            const res = await startVocabRun(runMode, hasTimer(runMode) ? durationMin : undefined, language);
+            const started = await callAction(() => startVocabRun(runMode, hasTimer(runMode) ? durationMin : undefined, language));
+            if (!started.ok) {
+                setError(true);
+                return;
+            }
+            const res = started.data;
             endedRef.current = false;
             pendingRef.current = null;
             setEndedByTime(false);
@@ -378,8 +384,6 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             setPhase("playing");
             setLastMode(res.mode);
             savePrefs({ duration: durationMin, lastMode: res.mode, autoSpeak });
-        } catch {
-            setError(true);
         } finally {
             setBusy(false);
         }
@@ -403,7 +407,12 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         setBusy(true);
         setError(false);
         try {
-            const res = await answerVocabRun(runIdRef.current, input);
+            const answered = await callAction(() => answerVocabRun(runIdRef.current, input));
+            if (!answered.ok) {
+                setError(true);
+                return;
+            }
+            const res = answered.data;
             if (res.finished) endedRef.current = true; // 立即封鎖倒數,避免重複結算
             const gainedLife = res.lives > lives;
             if (gainedLife) {
@@ -444,8 +453,6 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                 question: res.question ?? null,
             };
             timerRef.current = setTimeout(advance, res.correct ? FEEDBACK_MS_CORRECT : FEEDBACK_MS_WRONG);
-        } catch {
-            setError(true);
         } finally {
             setBusy(false);
         }
@@ -456,20 +463,19 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         if (busy || feedback || endedRef.current || items <= 0) return;
         setBusy(true);
         setError(false);
-        try {
-            const res = await assistVocabRun(runIdRef.current, kind);
-            setItems(res.items);
-            if (res.removed) setRemoved(res.removed);
-            if (res.question) {
-                setQuestion(res.question);
-                setQSeq(n => n + 1);
-                setRemoved([]);
-                setSpellInput("");
-            }
-        } catch {
+        const res = await callAction(() => assistVocabRun(runIdRef.current, kind));
+        setBusy(false);
+        if (!res.ok) {
             setError(true);
-        } finally {
-            setBusy(false);
+            return;
+        }
+        setItems(res.data.items);
+        if (res.data.removed) setRemoved(res.data.removed);
+        if (res.data.question) {
+            setQuestion(res.data.question);
+            setQSeq(n => n + 1);
+            setRemoved([]);
+            setSpellInput("");
         }
     }
 

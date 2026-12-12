@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Loader2, Play, RotateCcw, Trash2 } from "lucide-react";
 import { AdminEmptyRow, AdminHeadRow, AdminRow, AdminTable, AdminTd, AdminTh } from "@/components/admin/table";
 import { createTorrentDownloadLinks, deleteTorrent, retryTorrent } from "@/api/torrents";
+import { callAction } from "@/libs/api-error";
 import StorageBars from "./storage-bars";
 import AddTorrentForm from "./add-torrent-form";
 import FileDownloadModal, { displayName } from "./file-download-modal";
@@ -61,7 +62,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
     // 點擊當下才產生連結（效期以回應的 expires_at 為準，後端 torrent_link_ttl_minutes 可調）
     const fetchLink = async (torrentId: number, fileIndex: number): Promise<string | null> => {
         setActionError(null);
-        const result = await createTorrentDownloadLinks(torrentId);
+        const result = await callAction(() => createTorrentDownloadLinks(torrentId));
         if (!result.ok) {
             setActionError(`產生下載連結失敗：${result.message ?? "請稍後再試"}`);
             return null;
@@ -107,7 +108,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
         if (busyId) return;
         setActionError(null);
         setBusyId(t.id);
-        const result = await retryTorrent(t.id);
+        const result = await callAction(() => retryTorrent(t.id));
         setBusyId(null);
         if (!result.ok) setActionError(`重試失敗：${result.message ?? "請稍後再試"}`);
         refresh();
@@ -117,7 +118,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
         if (busyId) return;
         setActionError(null);
         setBusyId(t.id);
-        const result = await deleteTorrent(t.id);
+        const result = await callAction(() => deleteTorrent(t.id));
         setBusyId(null);
         setDeleteTarget(null);
         if (!result.ok) setActionError(`刪除失敗：${result.message ?? "請稍後再試"}`);

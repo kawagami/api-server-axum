@@ -4,9 +4,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { Plus, Pencil, Trash2, BarChart2 } from "lucide-react";
-import { postPortfolio } from "@/api/portfolio";
-import { putPortfolio } from "@/api/portfolio";
-import { deletePortfolio } from "@/api/portfolio";
+import { deletePortfolio, postPortfolio, putPortfolio } from "@/api/portfolio";
+import { callAction, type ActionResult } from "@/libs/api-error";
 import PortfolioForm from "./portfolio-form";
 import StockHistoryTable from "./stock-history-table";
 import PeriodTabs from "./period-tabs";
@@ -52,6 +51,7 @@ export default function PortfolioClient({ initialEntries }: Props) {
     const [entries, setEntries] = useState<PortfolioSummaryEntry[]>(initialEntries);
     const [mode, setMode] = useState<Mode>({ type: 'list' });
     const [mutating, setMutating] = useState(false);
+    const [deleteError, setDeleteError] = useState(false);
     const [period, setPeriod] = useState<PeriodKey>('day');
 
     // router.refresh() 後同步新 props（adjust-state-during-render 模式，取代 useEffect）
@@ -61,17 +61,18 @@ export default function PortfolioClient({ initialEntries }: Props) {
         setEntries(initialEntries);
     }
 
-    async function handleAdd(input: PortfolioEntryInput) {
-        await postPortfolio(input);
-        router.refresh();
-        setMode({ type: 'list' });
+    async function save(run: () => Promise<ActionResult<unknown>>): Promise<ActionResult<unknown>> {
+        const res = await callAction(run);
+        if (res.ok) {
+            router.refresh();
+            setMode({ type: 'list' });
+        }
+        return res;
     }
 
-    async function handleEdit(entry: PortfolioSummaryEntry, input: PortfolioEntryInput) {
-        await putPortfolio(entry.id, input);
-        router.refresh();
-        setMode({ type: 'list' });
-    }
+    const handleAdd = (input: PortfolioEntryInput) => save(() => postPortfolio(input));
+    const handleEdit = (entry: PortfolioSummaryEntry, input: PortfolioEntryInput) =>
+        save(() => putPortfolio(entry.id, input));
 
     // 刪除要按兩次：第一次只上膛（圖示換成紅底「再按一次刪除」），3 秒沒再按自動取消。
     // 不用 window.confirm —— 瀏覽器停用原生對話框時它直接回 false，按刪除完全沒反應
@@ -88,14 +89,17 @@ export default function PortfolioClient({ initialEntries }: Props) {
             return;
         }
         setArmedDelete(null);
+        setDeleteError(false);
         setMutating(true);
-        try {
-            await deletePortfolio(id);
-            setEntries(prev => prev.filter(e => e.id !== id));
-            router.refresh();
-        } finally {
-            setMutating(false);
+        // 以前沒接失敗：刪不掉時畫面毫無反應，只在 console 留一筆未處理的 rejection
+        const res = await callAction(() => deletePortfolio(id));
+        setMutating(false);
+        if (!res.ok) {
+            setDeleteError(true);
+            return;
         }
+        setEntries(prev => prev.filter(e => e.id !== id));
+        router.refresh();
     }
 
     // Summary totals
@@ -191,6 +195,10 @@ export default function PortfolioClient({ initialEntries }: Props) {
                         onCancel={() => setMode({ type: 'list' })}
                     />
                 </div>
+            )}
+
+            {deleteError && (
+                <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t('errorDelete')}</p>
             )}
 
             {/* Entry list */}

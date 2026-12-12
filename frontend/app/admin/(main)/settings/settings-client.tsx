@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Eye, EyeOff } from "lucide-react";
 import { updateSetting } from "./actions";
+import { callAction } from "@/libs/api-error";
 import type { Setting, SettingsResponse } from "@/types";
 import { FIELD_CONFIGS, CATEGORY_LABELS } from "./field-config";
 import { cn } from "@/libs/cn";
@@ -43,7 +44,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
         setSaving(prev => ({ ...prev, [key]: true }));
         setErrors(prev => ({ ...prev, [key]: "" }));
         try {
-            const res = await updateSetting(key, draft);
+            const res = await callAction(() => updateSetting(key, draft));
             if (!res.ok) {
                 setErrors(prev => ({ ...prev, [key]: res.message ?? "儲存失敗，請稍後再試" }));
                 return;

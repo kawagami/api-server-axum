@@ -74,6 +74,23 @@ if [ -n "$stale" ]; then
     fail=1
 fi
 
+# client 端呼叫的 api/*.ts 寫入（非 get*）一律回 ActionResult：Server Action 丟出的錯誤在 production
+# 會被 Next 剝掉 status / errorData，client 只剩通用訊息（理由見 libs/api-error.ts）。呼叫端用 callAction。
+# 掃描範圍：標 "use client" 的檔案＋hooks/（hooks 多半沒有 directive，但只在 client 用）
+client_writes=$( { grep -rlE "^[\"']use client[\"']" app components hooks libs --include='*.ts' --include='*.tsx'; ls hooks/*.ts; } | sort -u \
+    | xargs perl -0777 -ne 'while (/import\s*\{([^}]*)\}\s*from\s*["\x27]\@\/api\/([^"\x27]+)["\x27]/g) { my $m=$2;
+        for my $n (split /,/, $1) { $n =~ s/^\s+|\s+$//g; next if $n =~ /^type\s/; $n =~ s/\s+as\s+.*//s;
+            print "$m $n\n" if $n =~ /^[a-z]/ && $n !~ /^get[A-Z]/ } }' | sort -u)
+not_result=$(echo "$client_writes" | sed '/^$/d' | while read -r mod name; do
+    perl -0777 -ne "exit(!(/export\s+async\s+function\s+$name\b.*?\)\s*:\s*Promise<(\w+)/s && \$1 eq 'ActionResult'))" "api/$mod.ts" \
+        || echo "api/$mod.ts $name"
+done)
+if [ -n "$not_result" ]; then
+    echo "✗ client 端呼叫的 api 寫入要回 Promise<ActionResult>（server 端用 runAction 包、client 端用 callAction 接）"
+    echo "$not_result" | sed 's/^/    /'
+    fail=1
+fi
+
 # --- 樣式 ---
 forbid '色名只用 primary-* / neutral-*（語意色另有列管）' '\b(bg|text|border|ring|from|to|via|fill|stroke)-(gray|slate|zinc|indigo)-[0-9]'
 forbid '焦點樣式走 globals.css 的全域 :focus-visible，元件不要自寫' '\bfocus:(ring|outline|border)'

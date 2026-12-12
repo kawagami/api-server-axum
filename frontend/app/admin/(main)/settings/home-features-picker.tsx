@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Eye, EyeOff } from "lucide-react";
 import { updateHomeFeatures } from "./actions";
+import { callAction } from "@/libs/api-error";
 import { HOME_FEATURES } from "@/libs/home-features";
 import PendingButton from "@/components/pending-button";
 
@@ -40,7 +41,7 @@ export default function HomeFeaturesPicker({ initialEnabled }: { initialEnabled:
         setError(null);
         setSaving(true);
         try {
-            const res = await updateHomeFeatures(enabled);
+            const res = await callAction(() => updateHomeFeatures(enabled));
             if (!res.ok) {
                 setError(res.message ?? "儲存失敗，請稍後再試");
                 return;

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { unstable_rethrow, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import ErrorBanner, { DELETE_FAILED } from "@/components/admin/error-banner";
 import ConfirmDialog from "@/components/confirm-dialog";
 import { deleteUser } from "./actions";
+import { callAction } from "@/libs/api-error";
 
 interface Props {
     user: { id: number; name: string };
@@ -36,21 +37,13 @@ export default function DeleteUserButton({ user, isSelf }: Props) {
         if (isDeleting) return;
         setIsDeleting(true);
         setError(null);
-        try {
-            const res = await deleteUser(user.id);
-            setConfirming(false);
-            if (res.ok) {
-                router.refresh();
-            } else {
-                setError(res.message ?? DELETE_FAILED);
-            }
-        } catch (e) {
-            // 401 的導頁是 Next 的 redirect error，要重丟；其餘是 Server Action 本身沒送達（網路中斷）
-            unstable_rethrow(e);
-            setConfirming(false);
-            setError(DELETE_FAILED);
-        } finally {
-            setIsDeleting(false);
+        const res = await callAction(() => deleteUser(user.id));
+        setIsDeleting(false);
+        setConfirming(false);
+        if (res.ok) {
+            router.refresh();
+        } else {
+            setError(res.message ?? DELETE_FAILED);
         }
     };
 

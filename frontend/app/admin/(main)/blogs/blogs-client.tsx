@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { getAdminBlogs, deleteBlog } from "@/api/blogs";
+import { callAction } from "@/libs/api-error";
 import { CreateButton } from "@/components/blogs/blog-action-buttons";
 import TagManager from "@/components/blogs/tag-manager";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
@@ -94,18 +95,17 @@ export default function BlogsClient({
         if (deletingId) return;
         setDeleteError(null);
         setDeletingId(blog.id);
-        try {
-            await deleteBlog(blog.id);
-            // 就地移除，不 router.refresh() 重抓整頁
-            setItems(prev => prev.filter(b => b.id !== blog.id));
-            setRemoved(n => n + 1);
-            setTarget(null);
-        } catch (err) {
-            if ((err as { digest?: string }).digest?.startsWith('NEXT_REDIRECT')) throw err;
-            setDeleteError(DELETE_FAILED);
-        } finally {
-            setDeletingId(null);
+        const res = await callAction(() => deleteBlog(blog.id));
+        setDeletingId(null);
+        if (!res.ok) {
+            // 後端原因（例如 403 不是自己的文章）照實顯示；沒送達才用通用文案
+            setDeleteError(res.message ?? DELETE_FAILED);
+            return;
         }
+        // 就地移除，不 router.refresh() 重抓整頁
+        setItems(prev => prev.filter(b => b.id !== blog.id));
+        setRemoved(n => n + 1);
+        setTarget(null);
     }
 
     const filtered = Boolean(filters.q || filters.tag || filters.sort);

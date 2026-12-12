@@ -12,7 +12,7 @@ import {
     putFoodLogEntry,
     type FoodLogOverview,
 } from "@/api/food-log";
-import type { ActionResult } from "@/libs/api-error";
+import { callAction, type ActionResult } from "@/libs/api-error";
 import type { FoodLogEntry, FoodLogEntryInput, FoodLogSuggestion, Meal } from "@/types";
 import QuickAdd from "./quick-add";
 import DayCard from "./day-card";
@@ -74,7 +74,7 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
         return enqueue(async () => {
             const range = rangeFor(day);
             // 網路中斷時 Server Action 本身會 throw（沒有 ActionResult 可拿）
-            const result: ActionResult<FoodLogOverview> = await send(range).catch(() => ({ ok: false as const }));
+            const result: ActionResult<FoodLogOverview> = await callAction(() => send(range));
             if (!result.ok) {
                 showToast("error", result.status === 422 ? t("errorInvalid") : t("errorSave"));
                 return false;
@@ -143,7 +143,7 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
             await enqueue(async () => {
                 const current = fromRef.current;
                 const newFrom = addDays(current, -pageDays);
-                const result = await getFoodLogDays(newFrom, addDays(current, -1)).catch(() => ({ ok: false as const }));
+                const result = await callAction(() => getFoodLogDays(newFrom, addDays(current, -1)));
                 if (!result.ok) {
                     showToast("error", t("loadFailed"));
                     return;

@@ -16,6 +16,7 @@ import {
     type RosterWarning,
 } from "@/libs/roster";
 import { postRoster } from "@/api/tools";
+import { callAction } from "@/libs/api-error";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
 import Toast, { useToast } from "@/components/toast";
@@ -143,13 +144,13 @@ export default function RosterPage() {
         setError(null);
         setLoading(true);
         try {
-            const result = await postRoster({
+            const result = await callAction(() => postRoster({
                 names,
                 days: dayCount,
                 rule,
                 ...slots,
                 ...(streakLimit ? { max_consecutive: streakLimit } : {}),
-            });
+            }));
             if (!result.ok) {
                 // 依 status 分流到自己 namespace 的 key，不要印後端訊息（那是寫死的繁中）
                 const { status } = result;
@@ -161,9 +162,6 @@ export default function RosterPage() {
             setBaseline(response.data);
             setPlan(response.plan);
             setWarnings(response.warnings);
-        } catch {
-            // Server Action 本身沒送達（離線、部署切換中）
-            setError(t("failed"));
         } finally {
             setLoading(false);
         }

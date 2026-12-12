@@ -105,6 +105,8 @@
     "noHistory": "無資料",
     "errorLoad": "載入失敗",
     "errorSave": "儲存失敗",
+    "errorInvalid": "輸入內容有誤，請檢查股票代號與日期",
+    "errorDelete": "刪除失敗，請稍後再試",
     "period": {
       "day": "今日",
       "week": "近一週",

@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import { getFoodLogStats } from "@/api/food-log";
+import { callAction } from "@/libs/api-error";
 import type { FoodLogStats } from "@/types";
 import { dateWithWeekday } from "@/libs/intl-spaces";
 import { formatAmount } from "../model";
@@ -32,7 +33,7 @@ export default function StatsClient({ initial, initialDays }: Props) {
 
     function changeRange(next: number) {
         startTransition(async () => {
-            const result = await getFoodLogStats(next);
+            const result = await callAction(() => getFoodLogStats(next));
             if (!result.ok) {
                 showToast("error", t("loadFailed"));
                 return;

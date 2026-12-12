@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { postTorrent } from "@/api/torrents";
+import { callAction } from "@/libs/api-error";
 
 export function addErrorMessage(status?: number, message?: string) {
     switch (status) {
@@ -28,7 +29,7 @@ export default function AddTorrentForm({ onAdded }: Props) {
         if (!uri || adding) return;
         setAdding(true);
         setFormError(null);
-        const result = await postTorrent(uri);
+        const result = await callAction(() => postTorrent(uri));
         setAdding(false);
         if (result.ok) {
             setMagnet("");

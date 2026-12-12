@@ -8,6 +8,7 @@ import rehypeHighlight from 'rehype-highlight';
 import { Loader2, Bold, Italic, Code, Link2, Heading2, Quote, List, Plus, X } from 'lucide-react';
 import 'highlight.js/styles/github-dark.css';
 import { putBlog } from '@/api/blogs';
+import { callAction } from '@/libs/api-error';
 import { summarizeUpload, uploadProgressLabel, type UploadProgress } from '@/libs/upload-limits';
 import { compressAndUploadEach } from '@/libs/client-image';
 import { uploadImageFile } from '@/libs/upload-image';
@@ -74,13 +75,14 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
             // 存完留在編輯器（以前直接跳回列表，寫到一半想先存一下就被帶走）；
             // refresh 讓麵包屑標題、圖片清單等伺服器資料跟上，編輯中的內容是 client state 不受影響
             const sent = { markdown, tags };
-            await putBlog(id, sent);
+            const res = await callAction(() => putBlog(id, sent));
+            if (!res.ok) {
+                setSaveError(res.message ?? '存檔失敗，請再試一次');
+                return;
+            }
             markSaved(sent);
             setSavedAt(new Date());
             router.refresh();
-        } catch (err) {
-            if ((err as { digest?: string }).digest?.startsWith('NEXT_REDIRECT')) throw err;
-            setSaveError('存檔失敗，請再試一次');
         } finally {
             setIsSaving(false);
         }

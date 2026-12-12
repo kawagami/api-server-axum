@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Trash2, Mail, ChevronRight, ChevronDown } from "lucide-react";
 import { getContactMessages, deleteContactMessages } from "@/api/contact";
+import { callAction } from "@/libs/api-error";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
 import AdminTableContainer from "@/components/admin/admin-table-container";
 import { BulkActionBar, MAX_BATCH_IDS, RowCheckbox, SelectAllCheckbox } from "@/components/admin/bulk-select";
@@ -54,19 +55,17 @@ export default function MessagesClient({ canDelete }: { canDelete: boolean }) {
         const target = pendingDelete;
         setDeleteError(null);
         setDeleting(true);
-        try {
-            await deleteContactMessages(target);
-            // 端點會略過已不存在的 id（別的分頁先刪了）；那些列在 DB 裡同樣不在了，
-            // 而且都算在載入時的 total 裡，所以整批從畫面拿掉、total 減整批
-            const gone = new Set(target);
-            removeItems(m => gone.has(m.id), target.length);
-            setPendingDelete(null);
-        } catch {
-            setPendingDelete(null);
-            setDeleteError(DELETE_FAILED);
-        } finally {
-            setDeleting(false);
+        const res = await callAction(() => deleteContactMessages(target));
+        setDeleting(false);
+        setPendingDelete(null);
+        if (!res.ok) {
+            setDeleteError(res.message ?? DELETE_FAILED);
+            return;
         }
+        // 端點會略過已不存在的 id（別的分頁先刪了）；那些列在 DB 裡同樣不在了，
+        // 而且都算在載入時的 total 裡，所以整批從畫面拿掉、total 減整批
+        const gone = new Set(target);
+        removeItems(m => gone.has(m.id), target.length);
     }
 
     const colSpan = canDelete ? 5 : 3;

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { roleLabel } from "@/libs/role-labels";
 import { UserPlus } from "lucide-react";
 import { createUser } from "./actions";
+import { callAction } from "@/libs/api-error";
 import PendingButton from "@/components/pending-button";
 import { cn } from "@/libs/cn";
 import { ADMIN_INPUT } from "@/libs/input-styles";
@@ -41,7 +42,7 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
         if (isPending || !name.trim() || !password) return;
         setError("");
         startTransition(async () => {
-            const res = await createUser({ name: name.trim(), email, password, role_ids: roleIds });
+            const res = await callAction(() => createUser({ name: name.trim(), email, password, role_ids: roleIds }));
             if (res.ok) {
                 reset();
                 setOpen(false);

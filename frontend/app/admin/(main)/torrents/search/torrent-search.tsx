@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, ChevronDown, ChevronUp, ExternalLink, Loader2, Plus, Search } from "lucide-react";
 import { postTorrent } from "@/api/torrents";
 import { searchTorrents } from "@/libs/admin-queries";
-import { apiErrorMessage } from "@/libs/api-error";
+import { callAction, apiErrorMessage } from "@/libs/api-error";
 import { AdminEmptyRow, AdminHeadRow, AdminRow, AdminTable, AdminTd, AdminTh } from "@/components/admin/table";
 import AdminTableContainer from "@/components/admin/admin-table-container";
 import ErrorBanner from "@/components/admin/error-banner";
@@ -147,16 +147,11 @@ export default function TorrentSearch({ canCreate }: { canCreate: boolean }) {
     async function add(r: TorrentSearchResult) {
         if (rows[r.info_hash]?.kind === "adding") return;
         setRows(prev => ({ ...prev, [r.info_hash]: { kind: "adding" } }));
-        let next: RowState;
-        try {
-            const result = await postTorrent(r.magnet_uri);
-            // 409 = 已在下載清單裡，對使用者來說結果一樣
-            next = result.ok || result.status === 409
-                ? { kind: "added" }
-                : { kind: "error", message: addErrorMessage(result.status, result.message) };
-        } catch {
-            next = { kind: "error", message: "新增失敗，請稍後再試" };
-        }
+        const result = await callAction(() => postTorrent(r.magnet_uri));
+        // 409 = 已在下載清單裡，對使用者來說結果一樣
+        const next: RowState = result.ok || result.status === 409
+            ? { kind: "added" }
+            : { kind: "error", message: addErrorMessage(result.status, result.message) };
         setRows(prev => ({ ...prev, [r.info_hash]: next }));
     }
 

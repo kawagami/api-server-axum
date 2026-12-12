@@ -3,11 +3,13 @@
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { PublicPendingButton } from "@/components/pending-button";
+import type { ActionResult } from "@/libs/api-error";
 import type { PortfolioEntry, PortfolioEntryInput } from "@/types";
 
 interface Props {
     initial?: PortfolioEntry;
-    onSave: (input: PortfolioEntryInput) => Promise<void>;
+    /** 成功時由呼叫端切回列表；失敗結果交回這裡顯示 */
+    onSave: (input: PortfolioEntryInput) => Promise<ActionResult<unknown>>;
     onCancel: () => void;
 }
 
@@ -37,14 +39,14 @@ export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
         setSaving(true);
         setError('');
         try {
-            await onSave({
+            const res = await onSave({
                 stock_code: stockCode.trim().toUpperCase(),
                 buy_date: buyDate,
                 cost_per_share: parseFloat(costPerShare),
                 shares: parseInt(shares, 10),
             });
-        } catch {
-            setError(t('errorSave'));
+            // 422 = 後端驗證不過（代號不存在、日期超出範圍…）；後端訊息是寫死的繁中，不直接顯示
+            if (!res.ok) setError(t(res.status === 422 ? 'errorInvalid' : 'errorSave'));
         } finally {
             setSaving(false);
         }

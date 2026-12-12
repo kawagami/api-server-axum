@@ -2,6 +2,7 @@
 
 import { updateTag } from "next/cache";
 import { adminApi, path, publicApi } from "@/libs/backend";
+import { runAction, type ActionResult } from "@/libs/api-error";
 import type { AdminBlogPaginatedResponse, Blog, BlogInput, BlogPaginatedResponse, TagCount } from "@/types";
 
 interface GetBlogsParams {
@@ -58,28 +59,39 @@ export async function getBlogTagCounts(author?: string | null): Promise<TagCount
     return publicApi.get("/blogs/tags/counts", { query: { author }, next: { tags: ['blogs'] } });
 }
 
-export async function putBlog(id: string, blog: BlogInput): Promise<void> {
-    await adminApi.send("PUT", path`/admin/blogs/${id}`, { json: blog });
-    updateTag('blogs');
-    updateTag(`blog:${id}`);
+// 以下寫入都由 client 直接呼叫：回 ActionResult 不 throw —— 後端 403（不是自己的文章）、
+// 422 的原因要帶過 Server Action 邊界，throw 的話 production 會被剝掉（見 libs/api-error.ts）
+
+export async function putBlog(id: string, blog: BlogInput): Promise<ActionResult> {
+    return runAction(async () => {
+        await adminApi.send("PUT", path`/admin/blogs/${id}`, { json: blog });
+        updateTag('blogs');
+        updateTag(`blog:${id}`);
+    });
 }
 
-export async function deleteBlog(id: string): Promise<void> {
-    await adminApi.send("DELETE", path`/admin/blogs/${id}`);
-    updateTag('blogs');
-    updateTag(`blog:${id}`);
+export async function deleteBlog(id: string): Promise<ActionResult> {
+    return runAction(async () => {
+        await adminApi.send("DELETE", path`/admin/blogs/${id}`);
+        updateTag('blogs');
+        updateTag(`blog:${id}`);
+    });
 }
 
 // 全站改名/合併 tag（一般 admin 只影響自己的文章，super_admin 全站）。回受影響文章數。
-export async function renameBlogTag(from: string, to: string): Promise<number> {
-    const { affected } = await adminApi.patch<{ affected: number }>("/admin/blogs/tags", { json: { from, to } });
-    updateTag('blogs');
-    return affected;
+export async function renameBlogTag(from: string, to: string): Promise<ActionResult<number>> {
+    return runAction(async () => {
+        const { affected } = await adminApi.patch<{ affected: number }>("/admin/blogs/tags", { json: { from, to } });
+        updateTag('blogs');
+        return affected;
+    });
 }
 
 // 全站移除某 tag。回受影響文章數。
-export async function deleteBlogTag(tag: string): Promise<number> {
-    const { affected } = await adminApi.delete<{ affected: number }>("/admin/blogs/tags", { query: { tag } });
-    updateTag('blogs');
-    return affected;
+export async function deleteBlogTag(tag: string): Promise<ActionResult<number>> {
+    return runAction(async () => {
+        const { affected } = await adminApi.delete<{ affected: number }>("/admin/blogs/tags", { query: { tag } });
+        updateTag('blogs');
+        return affected;
+    });
 }

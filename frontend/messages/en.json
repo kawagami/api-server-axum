@@ -105,6 +105,8 @@
     "noHistory": "No data",
     "errorLoad": "Failed to load",
     "errorSave": "Failed to save",
+    "errorInvalid": "Invalid input. Please check the stock code and date",
+    "errorDelete": "Failed to delete. Please try again later",
     "period": {
       "day": "Today",
       "week": "1 Week",

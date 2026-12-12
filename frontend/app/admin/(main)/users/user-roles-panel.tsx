@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { roleLabel } from "@/libs/role-labels";
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { setUserRoles } from '@/app/admin/(main)/roles/actions';
+import { callAction } from '@/libs/api-error';
 import ErrorBanner from '@/components/admin/error-banner';
 import type { Role } from '@/types';
 
@@ -32,7 +33,7 @@ export default function UserRolesPanel({ userId, userName, initialRoles, allRole
         setAssignedIds(next);
         setError(null);
         startTransition(async () => {
-            const res = await setUserRoles(userId, next);
+            const res = await callAction(() => setUserRoles(userId, next));
             if (!res.ok) {
                 setAssignedIds(prev);
                 setError(res.message ?? '角色變更失敗，請稍後再試');

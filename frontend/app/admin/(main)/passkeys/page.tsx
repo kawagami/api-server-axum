@@ -12,6 +12,7 @@ import {
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd } from "@/components/admin/table";
 import PageHeader from "@/components/admin/page-header";
 import ErrorBanner from "@/components/admin/error-banner";
+import { callAction } from "@/libs/api-error";
 import ConfirmDialog from "@/components/confirm-dialog";
 import { cn } from "@/libs/cn";
 import { ADMIN_INPUT } from "@/libs/input-styles";
@@ -45,8 +46,12 @@ export default function PasskeysPage() {
         setError(null);
         setCreating(true);
         try {
-            const options = await beginPasskeyRegistration();
-            const credential = await startRegistration({ optionsJSON: options.publicKey });
+            const begin = await callAction(beginPasskeyRegistration);
+            if (!begin.ok) {
+                setError(begin.message ?? "建立失敗，請稍後再試");
+                return;
+            }
+            const credential = await startRegistration({ optionsJSON: begin.data.publicKey });
             const label = labelRef.current?.value.trim() || "我的裝置";
             const result = await finishPasskeyRegistration(credential, label);
             if (!result.ok) {
@@ -60,7 +65,7 @@ export default function PasskeysPage() {
             if (labelRef.current) labelRef.current.value = "";
             await reload();
         } catch (e) {
-            // 走到這裡的是瀏覽器端 ceremony（startRegistration）或 begin 的錯誤
+            // 走到這裡的是瀏覽器端 ceremony（startRegistration）的錯誤，或 finish 沒送達
             const err = e as Error;
             if (err.name === "NotAllowedError" || err.name === "AbortError") {
                 // 使用者取消，不當錯誤
@@ -77,15 +82,14 @@ export default function PasskeysPage() {
     const handleDelete = async (item: PasskeyItem) => {
         setError(null);
         setDeletingId(item.id);
-        try {
-            await deletePasskey(item.id);
+        const res = await callAction(() => deletePasskey(item.id));
+        if (res.ok) {
             await reload();
-        } catch {
-            setError("刪除失敗，請稍後再試");
-        } finally {
-            setDeletingId(null);
-            setDeleteTarget(null);
+        } else {
+            setError(res.message ?? "刪除失敗，請稍後再試");
         }
+        setDeletingId(null);
+        setDeleteTarget(null);
     };
 
     return (

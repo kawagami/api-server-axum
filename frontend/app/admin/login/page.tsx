@@ -13,6 +13,7 @@ import { startTokenRefresh } from '@/libs/token-refresh';
 import { safeRedirectPath } from '@/libs/safe-redirect';
 import PendingButton from '@/components/pending-button';
 import { beginPasskeyRegistration, finishPasskeyRegistration, getPasskeys } from '@/api/auth';
+import { callAction } from '@/libs/api-error';
 
 type LoginState = { error: string | null; ok: boolean };
 
@@ -204,8 +205,12 @@ export default function Login() {
         setUpgradeError(null);
         setUpgradePending(true);
         try {
-            const options = await beginPasskeyRegistration();
-            const credential = await startRegistration({ optionsJSON: options.publicKey });
+            const begin = await callAction(beginPasskeyRegistration);
+            if (!begin.ok) {
+                setUpgradeError('建立失敗，可稍後至「Passkey 管理」再試');
+                return;
+            }
+            const credential = await startRegistration({ optionsJSON: begin.data.publicKey });
             const label = labelRef.current?.value.trim() || '我的裝置';
             const result = await finishPasskeyRegistration(credential, label);
             if (!result.ok) {

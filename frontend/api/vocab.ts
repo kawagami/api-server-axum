@@ -1,6 +1,7 @@
 "use server";
 
 import { memberApi, path } from "@/libs/backend";
+import { runAction, type ActionResult } from "@/libs/api-error";
 import type { VocabAnswer, VocabAnswerInput, VocabAssist, VocabAssistKind, VocabDaily, VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakeSort, VocabMistakesPage, VocabRunMode, VocabStartRun } from "@/types";
 
 export async function getVocabMe(language: VocabLanguage = 'en'): Promise<VocabMe> {
@@ -42,27 +43,29 @@ export async function getVocabLeaderboard(
     return memberApi.get("/member/vocab/leaderboard", { query: { language, period } });
 }
 
+// 一局的寫入由 client 直接呼叫:回 ActionResult 不 throw(見 libs/api-error.ts)
+
 export async function startVocabRun(
     mode: VocabRunMode = 'survival',
     durationMinutes?: number,
     language: VocabLanguage = 'en',
-): Promise<VocabStartRun> {
-    return memberApi.post("/member/vocab/runs", {
+): Promise<ActionResult<VocabStartRun>> {
+    return runAction(() => memberApi.post<VocabStartRun>("/member/vocab/runs", {
         json: { mode, duration_minutes: durationMinutes, language },
-    });
+    }));
 }
 
-export async function finishVocabRun(runId: string): Promise<VocabAnswer> {
-    return memberApi.post(path`/member/vocab/runs/${runId}/finish`);
+export async function finishVocabRun(runId: string): Promise<ActionResult<VocabAnswer>> {
+    return runAction(() => memberApi.post<VocabAnswer>(path`/member/vocab/runs/${runId}/finish`));
 }
 
-export async function answerVocabRun(runId: string, input: VocabAnswerInput): Promise<VocabAnswer> {
-    return memberApi.post(path`/member/vocab/runs/${runId}/answer`, { json: input });
+export async function answerVocabRun(runId: string, input: VocabAnswerInput): Promise<ActionResult<VocabAnswer>> {
+    return runAction(() => memberApi.post<VocabAnswer>(path`/member/vocab/runs/${runId}/answer`, { json: input }));
 }
 
 /** 用道具;只有生存 / 限時 / 限時生存可用 */
-export async function assistVocabRun(runId: string, kind: VocabAssistKind): Promise<VocabAssist> {
-    return memberApi.post(path`/member/vocab/runs/${runId}/assist`, { json: { kind } });
+export async function assistVocabRun(runId: string, kind: VocabAssistKind): Promise<ActionResult<VocabAssist>> {
+    return runAction(() => memberApi.post<VocabAssist>(path`/member/vocab/runs/${runId}/assist`, { json: { kind } }));
 }
 
 // 訪客也能看今天的每日挑戰榜;登入時多回自己的名次與是否玩過

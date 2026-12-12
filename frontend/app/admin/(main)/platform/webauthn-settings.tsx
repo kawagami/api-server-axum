@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { updateSettings } from "../settings/actions";
+import { callAction } from "@/libs/api-error";
 import { cn } from "@/libs/cn";
 import { ADMIN_INPUT } from "@/libs/input-styles";
 import PendingButton from "@/components/pending-button";
@@ -63,7 +64,7 @@ export default function WebauthnSettings({ initialRpId, initialRpOrigin }: Props
             const values: Record<string, string> = {};
             if (origin !== saved.rpOrigin) values.webauthn_rp_origin = origin;
             if (id !== saved.rpId) values.webauthn_rp_id = id;
-            const res = await updateSettings(values);
+            const res = await callAction(() => updateSettings(values));
             if (!res.ok) {
                 setError(res.message ?? "儲存失敗，請稍後再試");
                 return;

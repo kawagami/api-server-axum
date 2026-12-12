@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Power, PowerOff } from "lucide-react";
 import { updateEnabledFeatures } from "../settings/actions";
+import { callAction } from "@/libs/api-error";
 import { BACKEND_FEATURES } from "@/libs/enabled-features";
 import PendingButton from "@/components/pending-button";
 
@@ -52,7 +53,7 @@ export default function EnabledFeaturesPicker({ initialValue }: { initialValue: 
         setError(null);
         setSaving(true);
         try {
-            const res = await updateEnabledFeatures(currentValue);
+            const res = await callAction(() => updateEnabledFeatures(currentValue));
             if (!res.ok) {
                 setError(res.message ?? "儲存失敗，請稍後再試");
                 return;

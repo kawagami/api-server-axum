@@ -72,3 +72,20 @@ export async function runAction<T>(fn: () => Promise<T>): Promise<ActionResult<T
         return toActionFailure(e);
     }
 }
+
+/**
+ * client 端呼叫回 `ActionResult` 的 Server Action：**沒送達**（網路中斷、伺服器沒回應）也收成
+ * `{ ok: false }`（status 為 undefined），呼叫端只要一個 `if (!res.ok)`，不必再包 try/catch。
+ * 401 的導頁（Next 的 redirect error）照常重丟。
+ *
+ *     const res = await callAction(() => deleteBlog(id));
+ *     if (!res.ok) return setError(res.message ?? DELETE_FAILED);
+ */
+export async function callAction<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+    try {
+        return await fn();
+    } catch (e) {
+        unstable_rethrow(e);
+        return { ok: false };
+    }
+}

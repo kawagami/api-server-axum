@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import Modal from "@/components/modal";
 import { createTorrentDownloadLinks } from "@/api/torrents";
+import { callAction } from "@/libs/api-error";
 import type { TorrentFile } from "@/types";
 
 /** 瀏覽器「可能」播得動的容器；實際能不能播還要看編碼（H.264/AAC 最穩，HEVC/AC3 看瀏覽器） */
@@ -33,7 +34,7 @@ export default function VideoPlayerModal({ torrentId, file, onClose }: Props) {
     const refreshCountRef = useRef(0);
 
     const fetchSrc = useCallback(async () => {
-        const result = await createTorrentDownloadLinks(torrentId);
+        const result = await callAction(() => createTorrentDownloadLinks(torrentId));
         const link = result.ok ? result.data.find((l) => l.file_index === file.index) : undefined;
         if (!link) {
             setError(`產生播放連結失敗：${(!result.ok && result.message) || "找不到檔案"}`);

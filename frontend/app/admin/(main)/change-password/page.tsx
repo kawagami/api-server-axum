@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
 import { postChangePassword } from "@/api/auth";
+import { callAction } from "@/libs/api-error";
 import PageHeader from "@/components/admin/page-header";
 import PendingButton from "@/components/pending-button";
 import { cn } from "@/libs/cn";
@@ -22,7 +23,7 @@ export default function ChangePasswordPage() {
                 return { error: "新密碼與確認密碼不一致", success: false };
             }
 
-            const result = await postChangePassword({ current_password: currentPassword, new_password: newPassword });
+            const result = await callAction(() => postChangePassword({ current_password: currentPassword, new_password: newPassword }));
             if (result.ok) return { error: null, success: true };
             return {
                 error: result.status === 422 ? "目前密碼錯誤" : "變更失敗，請稍後再試",

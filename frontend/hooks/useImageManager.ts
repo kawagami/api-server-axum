@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { deleteImage } from '@/api/images';
+import { callAction } from '@/libs/api-error';
 import { summarizeUpload, type UploadProgress } from '@/libs/upload-limits';
 import { compressAndUploadEach } from '@/libs/client-image';
 import { uploadImageFile } from '@/libs/upload-image';
@@ -90,19 +91,14 @@ export const useImageManager = (
 
     const handleDelete = async (id: number) => {
         setDeletingImage(id);
-        try {
-            const res = await deleteImage(id);
-            if (!res.ok) {
-                // 失敗就留在列表上（例如非擁有者的 404），不要讓畫面以為已刪除
-                console.error('Delete error:', res.status, res.message);
-                return;
-            }
-            setImages((prev) => prev.filter((img) => img.id !== id));
-        } catch (err) {
-            console.error('Delete error:', err);
-        } finally {
-            setDeletingImage(null);
+        const res = await callAction(() => deleteImage(id));
+        setDeletingImage(null);
+        if (!res.ok) {
+            // 失敗就留在列表上（例如非擁有者的 404），不要讓畫面以為已刪除
+            console.error('Delete error:', res.status, res.message);
+            return;
         }
+        setImages((prev) => prev.filter((img) => img.id !== id));
     };
 
     const handleCopy = async (url: string) => {

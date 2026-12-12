@@ -36,7 +36,7 @@ export async function getAllBlogComments(
     return adminApi.get("/admin/blog_comments", { query: { page, per_page } });
 }
 
-// 後台:刪除留言(需 comment:delete)
-export async function deleteBlogComment(id: number): Promise<void> {
-    await adminApi.send("DELETE", path`/admin/blog_comments/${id}`);
+// 後台:刪除留言(需 comment:delete)。client 直接呼叫 → 回 ActionResult
+export async function deleteBlogComment(id: number): Promise<ActionResult> {
+    return runAction(() => adminApi.send("DELETE", path`/admin/blog_comments/${id}`));
 }
