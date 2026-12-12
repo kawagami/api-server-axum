@@ -40,7 +40,7 @@ pub async fn insert(pool: &Pool<Postgres>, s: &MetricSample) -> Result<(), AppEr
 
 /// 前端折線圖寬約 720px,每點小於 1px 就看不出差別;
 /// 依查詢範圍把每分鐘一筆的原始採樣聚成約 720 個時間桶,避免長範圍一次吐上萬筆
-/// (168 小時原本 10080 筆 ≈ 2MB JSON,還要在瀏覽器畫上萬個 SVG 節點)。
+/// (168 小時不聚合是 10080 筆 ≈ 2MB JSON,還要在瀏覽器畫上萬個 SVG 節點)。
 ///
 /// 回傳桶寬秒數,永遠是整分鐘且不小於採樣間隔(再細沒有意義,聚合會退化成原始資料)。
 pub fn bucket_seconds(hours: i64) -> i64 {

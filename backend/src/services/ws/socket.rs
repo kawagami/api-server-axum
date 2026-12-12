@@ -201,9 +201,8 @@ pub async fn handle_socket(socket: WebSocket, who: SocketAddr, state: AppState, 
     // 最終清理連接
     cleanup_connection(&state, who).await;
 
-    // **INFO 不是 debug**：生產的 `RUST_LOG` 天花板是 `info`（見 `main.rs`），所以 WS
-    // 這邊原本清一色的 `debug!` 在生產**根本不存在** —— EnvFilter 就擋掉了，stdout 與
-    // `logs` 表兩邊都沒有，「一群人同時掉線」事後完全無跡可循。
+    // **INFO 不是 debug**：生產的 `RUST_LOG` 天花板是 `info`（見 `main.rs`），`debug!` 在生產
+    // **根本不存在**（EnvFilter 就擋掉），「一群人同時掉線」事後會完全無跡可循。
     //
     // 每條連線只留這一行摘要（開了多久、收了幾則、為什麼結束），其餘識別欄位
     // （conn / ip / user / request_id）在 span 上，量級 = 每條連線一行。

@@ -297,7 +297,7 @@ sudo systemctl restart docker   # daemon 的 IPv6 能力是行程啟動時探測
 **已上線的防護**（改任何一項前先讀 `INCIDENTS.md` 對應段落）：
 
 - `docker-compose.yml` backend 的 `dns_opt: [single-request-reopen, timeout:2, attempts:3]`（只對 glibc 有效，distroless/cc-debian12 成立）
-- `utils/reqwest.rs::send_retrying`：**4 次 / 指數 250-500-1000ms**，重試會重新 resolve —— 對症的解；只重試 `is_connect()`（含 client 的 5 秒 `connect_timeout`），整體 30 秒逾時不重試（可能已送達）
+- `utils/reqwest.rs::send_retrying`：**4 次 / 指數 250-500-1000ms**，重試會重新 resolve —— 對症的解；只重試 `is_connect()`（含 client 的 3 秒 `connect_timeout`），整體 30 秒逾時不重試（可能已送達）
 - `services/email.rs`：**3 次 / 線性 300-600ms**
 - 兩者都只重試「請求還沒送達對方」的失敗；已回狀態碼、或信已進 SMTP 對話的一律不重試（免得通知寄兩次）
 - 部署腳本 `docker pull` 重試 3 次（見上節）
@@ -312,7 +312,7 @@ sudo systemctl restart docker   # daemon 的 IPv6 能力是行程啟動時探測
   加了還會讓人以為那條線索處理過了。
 - **不要用 reqwest `local_address(0.0.0.0)` 只走 IPv4**：AAAA-only 的答案濾完是空清單，照樣失敗。
 - **不要隨手放寬 `send_retrying` 預算**：`services/oauth.rs` 的 member 登入路徑也走它，
-  抖動時 GitHub 登入最壞已多等 5.25 秒。
+  GitHub 登入序列打 3 支對外 API，每支最壞 4 × 3 秒 connect 逾時 + 1.75 秒退避，合計約 41 秒，要留在 60 秒 request timeout 內。
 - **不要用 alpine 測 DNS 行為**：musl 會自己濾 AAAA，與 backend 的 glibc 不同。要測用
   `debian:12-slim` 並 `--network container:backend`（壓測腳本見 `INCIDENTS.md`）。
 

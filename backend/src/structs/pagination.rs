@@ -7,7 +7,7 @@ pub const MAX_PER_PAGE: i64 = 200;
 /// ⚠️ **不要試圖用 `#[serde(flatten)] page: PageQuery` 併進別的 query struct**。
 /// `axum::extract::Query` 走 `serde_urlencoded`，flatten 會讓 serde 先把值緩衝成字串、
 /// 之後無法轉回 `i64`，runtime 直接噴 `invalid type: string "3", expected i64`
-/// —— 而且**編譯期完全看不出來**（2026-07-31 實測過）。
+/// —— 而且**編譯期完全看不出來**（實測過）。
 /// 所以 handler 一律**併列兩個 extractor**（`Query(filter): Query<XxxListQuery>` 加
 /// `Query(page): Query<PageQuery>`，範例見 `routes/admin_gov_tenders.rs`），
 /// 篩選條件與分頁各自反序列化，不把 `PageQuery` flatten 進篩選 struct。
@@ -34,7 +34,6 @@ impl PageQuery {
 /// 共用的 `?status=` 篩選參數。
 ///
 /// 與 `PageQuery` 同一種東西（跨資源共用的 query 參數），所以放同一個模組。
-/// 收斂前 `routes/stocks.rs` 與 `routes/torrents.rs` 各宣告一份逐字相同的私有版本。
 /// 值本身不在這裡驗 —— 各資源的合法狀態集不同，由 repository 的 WHERE 決定。
 #[derive(Deserialize)]
 pub struct StatusFilter {

@@ -7,7 +7,7 @@ use serde::Serialize;
 pub struct SystemMetric {
     pub id: i64,
     pub cpu_pct: f32,
-    /// hypervisor 抽走 vCPU 的時間佔比,不含在 `cpu_pct` 內(2026-08-08 前兩者混在一起算)
+    /// hypervisor 抽走 vCPU 的時間佔比,不含在 `cpu_pct` 內
     pub cpu_steal_pct: f32,
     pub mem_used_mb: i32,
     pub mem_total_mb: i32,

@@ -72,8 +72,8 @@ pub async fn get_stock_name_by_code(
 
 /// 一次取多檔的最新股名。
 ///
-/// 存在的理由是 `services::portfolio::get_summary`：原本每檔持股各發一次
-/// `get_stock_name_by_code`，N 檔就是 N 個查詢跟同一次請求的其他查詢搶 PG 連線。
+/// 給 `services::portfolio::get_summary` 用：每檔持股各發一次 `get_stock_name_by_code` 的話，
+/// N 檔就是 N 個查詢跟同一次請求的其他查詢搶 PG 連線。
 /// `DISTINCT ON` 走的是既有的 `(stock_code, trade_date DESC)` 索引，一次搞定。
 ///
 /// 回傳的 map **只含查得到的 code**（沒行情資料的檔就是缺鍵，呼叫端當 None 處理）。

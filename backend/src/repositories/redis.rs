@@ -5,9 +5,6 @@ use redis::{AsyncCommands, ErrorKind, RedisError};
 
 /// 讀 env 決定 Redis 連線 URL。與 `DATABASE_URL` 對稱：一個完整 URL 就能表達
 /// 密碼（`redis://:pw@host`）、TLS（`rediss://`）與 db index，不必為了加密碼改程式碼。
-///
-/// 前身是 `REDIS_HOST`（host + 6379 寫死在 state.rs）；2026-08-01 換掉，同日
-/// VPS 的 kawa.env 也改完，故過渡期的回退路徑已移除。
 pub fn redis_url_from_env() -> String {
     env_redis_url().expect("找不到 REDIS_URL（例如 redis://valkey:6379）")
 }
@@ -75,9 +72,8 @@ pub async fn set_user_login(
 
 /// admin 每個請求的 Redis 部分**一趟做完**：登入 session 是否還在 + 身分快取。
 ///
-/// 兩者原本是兩支函式、各借一次連線各一個 round-trip（`user_login_exists` → `get_user_identity`，
-/// 前者已刪 —— session 存在性全站只剩這裡在查），
-/// 而這是每個 `/admin/*` 請求必經的路徑。pipeline 只借一條連線、一個 round-trip。
+/// 這是每個 `/admin/*` 請求必經的路徑，pipeline 只借一條連線、一個 round-trip
+/// （session 存在性全站只在這裡查，別再拆成兩支）。
 /// 身分快取內容壞掉視同 miss，理由同 [`get_user_identity`]。
 pub async fn get_login_and_identity(
     pool: &RedisPool<RedisConnectionManager>,
@@ -95,8 +91,7 @@ pub async fn get_login_and_identity(
 // ---- 認證身分快取 ----
 //
 // 一把 key 裝齊 middleware 需要的三件事（顯示名 / super_admin / 權限）。format 字串
-// 只出現在 `identity_key`，理由同 login_key。前身是 `user:permissions:{id}`（只裝權限），
-// 詳見 `structs::auth::CachedIdentity` 的註解。
+// 只出現在 `identity_key`，理由同 login_key。詳見 `structs::auth::CachedIdentity` 的註解。
 
 fn identity_key(user_id: i64) -> String {
     format!("user:identity:{}", user_id)
@@ -198,9 +193,9 @@ pub async fn del_user_login(
 }
 
 /// WS 一次性連線票：30 秒 TTL，value 為 admin 顯示名（`users.name`）。
-/// ⚠ 不是 email —— admin 的登入識別是 name（2026-07-06 起 email 降為選填），
+/// ⚠ 不是 email —— admin 的登入識別是 name（email 是選填），
 /// 呼叫端 `routes/ws.rs::create_ws_ticket` 存的是 `auth_user.name`。
-/// 消費端把它塞進 `connections` map 的 `user_name` 欄（2026-09-29 前叫 `user_email`，名實不符）。
+/// 消費端把它塞進 `connections` map 的 `user_name` 欄。
 pub async fn set_ws_ticket(
     pool: &RedisPool<RedisConnectionManager>,
     ticket: &str,

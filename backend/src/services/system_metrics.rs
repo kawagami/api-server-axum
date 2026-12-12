@@ -58,7 +58,7 @@ pub struct CpuTimes {
 /// 而且無論成敗都要把回傳的 [`CpuTimes`] 存回去當下次的基準。`prev = None`(開機後第一次)
 /// 沒有基準可減,回 `None` 表示這輪不落地。
 ///
-/// ⚠️ **不要改回「當場 sleep 幾百毫秒取兩次」的寫法**(2026-08-08 前是 sleep 500ms):
+/// ⚠️ **不要改回「當場 sleep 幾百毫秒取兩次」的寫法**:
 /// 那個窗口的起點固定落在 cron 秒 0,正好是同秒觸發的另兩個每分鐘 job 在打 DB 的瞬間,
 /// 於是每分鐘都系統性地只量到最忙的那 500ms —— 實測 vmstat 開機以來平均 busy 3%、
 /// load1 中位數 0.00,這頁卻長期顯示 34%,差 10 倍。跨間隔相減沒有窗口可挑,也不必 sleep。
@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn steal_is_not_counted_as_busy() {
-        // 這是 2026-08-08 之前那版把 33% steal 顯示成「CPU 使用率」的成因
+        // steal 算進 busy 的話，hypervisor 搶走的 33% 會被顯示成「CPU 使用率」
         let t = parse_cpu_times(&stat([10, 0, 5, 100, 0, 1, 4, 30, 0, 0])).unwrap();
         assert_eq!(t.busy, 20); // 10+0+5+1+4
         assert_eq!(t.steal, 30);

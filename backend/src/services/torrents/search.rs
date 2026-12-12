@@ -1,8 +1,7 @@
 //! 後台 torrent 搜尋：代查 sukebei.nyaa.si 的 RSS，把結果轉成可直接丟 `create` 的 magnet。
 //!
-//! 走 RSS 不爬 HTML：RSS 帶 `nyaa:infoHash` / 做種數 / 大小等結構化欄位，不需要 HTML parser
-//! （scraper 已於 2026-08-19 砍掉）。代價是 RSS **忽略 `p`（分頁）與 `s`/`o`（排序）**，
-//! 永遠回最新的 75 筆 —— 2026-12-08 實測，排序交給前端在這 75 筆內做。
+//! 走 RSS 不爬 HTML：RSS 帶 `nyaa:infoHash` / 做種數 / 大小等結構化欄位，不需要 HTML parser（依賴已刻意砍掉）。
+//! 代價是 RSS **忽略 `p`（分頁）與 `s`/`o`（排序）**，永遠回最新的 75 筆（實測），排序交給前端在這 75 筆內做。
 
 use crate::{
     errors::{AppError, RequestError},
@@ -22,7 +21,7 @@ const CATEGORIES: &[&str] = &[
     "0_0", "1_0", "1_1", "1_2", "1_3", "1_4", "1_5", "2_0", "2_1", "2_2",
 ];
 
-/// sukebei 網頁上 magnet 連結附的 tracker（2026-12-08 自 view 頁擷取）
+/// sukebei 網頁上 magnet 連結附的 tracker（自 view 頁擷取）
 const TRACKERS: &[&str] = &[
     "http://sukebei.tracker.wf:8888/announce",
     "udp://open.stealth.si:80/announce",

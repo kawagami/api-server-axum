@@ -8,8 +8,7 @@ use std::net::IpAddr;
 /// 到訪統計、後台連線列表與 `user_joined` 廣播。生產靠 nginx 在 server 層無條件覆寫成
 /// `$remote_addr` 擋著，但不能只有一層 —— 直連 origin 或本地開發時就沒有那層。
 ///
-/// 這個判斷原本在 `middleware/rate_limit.rs` 與 `routes/ws.rs` 各寫一份（逐字相同）。
-/// 兩份的風險不是重複而是**漂移**：只改一邊的話，會出現「限流認得出真 IP、log 認不出」
+/// 全站只准這一份：寫兩份的風險是**漂移**，只改一邊會出現「限流認得出真 IP、log 認不出」
 /// 這種最難查的不一致。
 pub fn client_ip(trust_cf_header: bool, headers: &HeaderMap, socket_ip: Option<IpAddr>) -> String {
     let socket_ip = socket_ip.map(|ip| ip.to_string());

@@ -24,8 +24,6 @@ static DUMMY_HASH: LazyLock<String> =
 /// 兩個呼叫端：`services::torrents::resolve_download_file`（簽名連結即時重查發行者權限）與
 /// 登入預熱（`complete_admin_login`）。每個 `/admin/*` 請求走的是 [`authenticate_admin`]
 /// （連 session 一起查），兩者共用同一份 DB fallback（私有的 `identity_or_load`）。
-/// 收斂前 middleware 與 torrents 各有一份逐字相同的 Redis→DB fallback，而 middleware 那份
-/// **還多打一次 PG 拿 name / is_super_admin**，等於權限快取命中也省不掉 round-trip。
 pub async fn load_identity(
     state: &AppState,
     user_id: i64,
@@ -208,7 +206,7 @@ pub(crate) async fn hash_password(password: String) -> Result<String, AppError> 
 /// **編譯完全過得去**，clippy 也不會吭聲，直到真的簽 token 才 panic
 /// （"Could not automatically determine the process-level CryptoProvider"）。
 /// 那條路徑上是登入、middleware 驗 token、torrent 簽名連結 —— 等於全站認證掛掉。
-/// 2026-08-02 Dependabot 的升版 PR 就是這個形態：CI 全綠，因為當時沒有任何測試碰 JWT。
+/// 這組測試就是為了讓 Dependabot 升版時 CI 擋得住。
 #[cfg(test)]
 mod tests {
     use super::*;

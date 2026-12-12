@@ -84,8 +84,7 @@ pub(super) fn with_feature(
 ///   `revalidate: 60` 對齊，是本站既有的新鮮度預期
 ///
 /// ⚠️ **這一層不會被 `updateTag('blogs')` 失效**。後台存檔後，Next 那層立刻更新，但
-/// nginx / 瀏覽器這層最久要等 60 秒。刻意選 60（而非 blog 詳情原本的 `revalidate: 300`）
-/// 就是為了把這個新鮮度回退壓在一分鐘內。要立刻看到改動請 hard reload。
+/// nginx / 瀏覽器這層最久要等 60 秒。刻意選 60（而非 300）就是為了把這個新鮮度回退壓在一分鐘內。要立刻看到改動請 hard reload。
 ///
 /// ⚠️ **只掛在沒有任何 per-user 差異的端點上**。留言列表刻意不掛：訪客送出留言後會馬上
 /// 重讀那份列表（`frontend/api/blog-comments.ts` 是 `cache: "no-store"`），

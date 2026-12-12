@@ -65,10 +65,11 @@ impl AppStateInner {
             .await
             .expect("Failed to build Redis connection pool");
 
-        // connect_timeout 要明顯短於整體 timeout：connect 階段的逾時屬 `is_connect()`，
-        // `utils::reqwest::send_retrying` 會重試；整體 30 秒逾時則可能已送達，不重試。
+        // connect 階段的逾時屬 `is_connect()`，`utils::reqwest::send_retrying` 會重試（最多 4 次）；
+        // 整體 30 秒逾時則可能已送達，不重試。3 秒的理由：GitHub 登入序列打 3 支對外 API，
+        // 每支最壞 4×3 + 1.75 秒，三支合計約 41 秒，要留在 60 秒 request timeout 內（5 秒會到 65 秒）。
         let http_client = Client::builder()
-            .connect_timeout(Duration::from_secs(5))
+            .connect_timeout(Duration::from_secs(3))
             .timeout(Duration::from_secs(30))
             .build()
             .expect("Failed to build HTTP client");
@@ -106,9 +107,8 @@ pub const WS_OUTBOX_CAPACITY: usize = 128;
 /// 單條 WS 連線的送出端。訊息丟進 bounded channel，由該連線**唯一**的 writer task
 /// （`services::ws::socket::write_loop`）依序寫出 —— 沒有 sink 鎖、沒有每則訊息一個 spawn。
 ///
-/// 前身是 `Arc<Mutex<SplitSink>>` + 每次送出 spawn 一個 task 去搶鎖：對端不讀時 `send().await`
-/// 卡住、鎖永不釋放，排隊的 task 無上限累積，連 ping task 都卡在同一把鎖上、
-/// Pong 逾時判斷永遠跑不到 —— 連線與它佔的遊戲桌位永遠清不掉。
+/// 別改回 `Arc<Mutex<SplitSink>>` + 每則 spawn 搶鎖：對端不讀時 `send().await` 卡住、鎖不釋放，
+/// 排隊 task 無上限累積，ping task 也卡在同一把鎖、Pong 逾時判斷跑不到 —— 連線與遊戲桌位永遠清不掉。
 #[derive(Clone)]
 pub struct WsOutbox {
     tx: mpsc::Sender<Vec<Message>>,
@@ -198,8 +198,8 @@ struct SettingsSnapshot {
 /// runtime 設定的**唯讀快照**（`AppState::get_settings()` 取得）。
 ///
 /// 三樣東西（原始 map / enabled_features / webauthn）住在同一個 `Arc` 裡、reload 時整份換掉，
-/// 所以讀到的永遠是同一版本 —— 前身是三把各自 `write()` 的 `RwLock`，設定更新的瞬間
-/// 可能讀到「新 map + 舊 webauthn」這種混合狀態。
+/// 所以讀到的永遠是同一版本；別拆回三把各自的 `RwLock`，
+/// 那會在更新瞬間讀到「新 map + 舊 webauthn」的混合狀態。
 ///
 /// 快照不會跟著 reload 變：一個請求 / 一輪 job 從頭到尾看到同一份設定，這正是要的語意。
 /// **不要把它存進長駐結構**，要最新值就每次重新 `get_settings()`。
@@ -353,8 +353,7 @@ impl AppState {
     /// 客戶端在還不知道自己是誰的狀態下處理階段更新。
     ///
     /// 做法：整批是 [`WsOutbox`] channel 裡的**一格**，由該連線唯一的 writer task 整批寫出。
-    /// 送出本身是同步 `try_send`，所以同一個呼叫端連續兩次 `send_to` 也保證先後順序
-    /// （前身每次 spawn 一個 task 去搶 sink 鎖，跨呼叫的順序不保證，才需要把訊息攢成一批）。
+    /// 送出本身是同步 `try_send`，所以同一個呼叫端連續兩次 `send_to` 也保證先後順序。
     pub fn send_many(&self, addr: SocketAddr, msgs: Vec<String>) {
         if msgs.is_empty() {
             return;
@@ -396,8 +395,8 @@ impl AppState {
     }
 
     /// 推給**所有**連線，含匿名訪客 —— 只能用在公開資訊（目前只有 `blog_created`）。
-    /// 後台作業的事件（torrent 檔名、股票排程結果）一律 `broadcast_to_admins`：以前走這裡，
-    /// 任何訪客連上 `/ws` 就看得到管理員在下載什麼（2026-12-08 改）。
+    /// 後台作業的事件（torrent 檔名、股票排程結果）一律 `broadcast_to_admins`，
+    /// 否則任何訪客連上 `/ws` 就看得到管理員在下載什麼。
     pub fn broadcast(&self, event: WsEvent, data: serde_json::Value) {
         self.broadcast_filtered(crate::structs::ws::envelope(event.as_str(), data), false);
     }

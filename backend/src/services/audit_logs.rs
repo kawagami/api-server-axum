@@ -12,8 +12,8 @@ pub use crate::repositories::audit_logs::AuditEntry;
 /// `logging::log_writer` 共用同一份迴圈與常數。
 ///
 /// 為什麼不在 middleware 裡直接 INSERT：audit 掛在 `with_auth` 內層、**不分讀寫**，
-/// 每個 `/admin/*` 請求都會產生一筆。原本的寫法是每請求 spawn 一個 task 各自 INSERT，
-/// 於是尖峰時稽核寫入會跟真正的查詢搶那 20 條 PG 連線，而稽核完全不需要即時可見。
+/// 每個 `/admin/*` 請求都會產生一筆；各自 INSERT 的話尖峰時會跟真正的查詢搶那 20 條 PG 連線，
+/// 而稽核完全不需要即時可見。
 pub async fn audit_writer(rx: mpsc::Receiver<AuditEntry>, pool: Pool<Postgres>) {
     crate::batch_writer::run(
         rx,
@@ -54,8 +54,7 @@ pub async fn get_audit_logs(
 /// 「誰做了什麼」的問責軌跡，回溯需求本來就比日誌久。
 ///
 /// 為什麼要有上限：audit middleware 對 **admin 不分讀寫、GET 也記**（member 那側只記非 GET），
-/// 任何 admin 唯讀查詢（含 `scripts/kawa-logs` 那個帳號）都會累積筆數，而這張表原本是全站唯一
-/// 沒有上限的觀測表。2026-08-03 導入時實測 7228 筆 / 最舊 83 天，是純未來防護。
+/// 任何 admin 唯讀查詢（含 `scripts/kawa-logs` 那個帳號）都會累積筆數。
 const RETENTION_DAYS: i32 = 180;
 
 /// 清掉逾保留期的稽核紀錄（每日 `CleanupObservability`），回傳刪除筆數

@@ -66,8 +66,7 @@ const EXCERPT_MAX_CHARS: usize = 120;
 /// markdown 粗略轉純文字：移除 code block、圖片、連結網址、行首標題/引用/清單符號、
 /// 粗斜體標記、表格分隔線，連續空白壓成一個。不追求完美渲染，只求卡片上可讀。
 ///
-/// 原本是前端 `libs/blog-excerpt.ts` 的 `markdownToPlainText`，隨摘要改由後端產生而
-/// 逐條搬過來（順序有意義：code block 要先剝，否則裡面的 `#` / `*` 會被後面幾條誤處理）。
+/// 規則順序有意義：code block 要先剝，否則裡面的 `#` / `*` 會被後面幾條誤處理。
 fn markdown_to_plain_text(markdown: &str) -> String {
     let rules = PLAIN_TEXT_RES.get_or_init(|| {
         let re = |p: &str| Regex::new(p).expect("static regex is always valid");
@@ -91,8 +90,7 @@ fn markdown_to_plain_text(markdown: &str) -> String {
 static EXCERPT_SKIP_LINE_RE: OnceLock<Regex> = OnceLock::new();
 
 /// 摘要不收的行：標題行（`## 起因` 進了摘要讀起來像句子被截斷），以及整行只有一個連結的行
-/// （相簿文開頭的 `* [google map](…)`）。2026-12-11 前台巡檢：18 篇食記的摘要全是
-/// 「google map 圖片紀錄」，卡片上一模一樣、毫無資訊量。
+/// （相簿文開頭的 `* [google map](…)`）—— 不跳過的話整批食記摘要一模一樣、毫無資訊量。
 fn excerpt_skip_line_re() -> &'static Regex {
     EXCERPT_SKIP_LINE_RE.get_or_init(|| {
         Regex::new(r"(?m)^(?:\s{0,3}#{1,6}[ \t].*|\s*(?:[-*+]|\d+\.)?\s*\[[^\]]*\]\([^)]*\)\s*)$")
@@ -104,8 +102,7 @@ fn excerpt_skip_line_re() -> &'static Regex {
 /// 超過 `EXCERPT_MAX_CHARS` 截斷並補「…」。以字元計，中文不會被切在半個字上。
 /// 只有圖片的相簿文會得到空字串 —— 前端改顯示照片張數（`image_count`）。
 ///
-/// 以前另收 `title` 參數、從開頭剝掉與標題相同的文字；標題行現在整行不收，那一步就多餘了，
-/// 留著反而會誤剝內文剛好以標題字開頭的第一句。
+/// 不另收 `title` 去剝開頭的標題字：標題行已整行不收，再剝會誤傷剛好以標題字開頭的第一句。
 pub fn make_excerpt(markdown: &str) -> String {
     // code block 要先剝：裡面的 `# 註解` 不是標題，不能讓下面那條把它當標題刪掉後留下殘缺的程式碼
     let without_code = MD_FENCE_RE
@@ -159,11 +156,8 @@ pub async fn backfill_summaries(pool: &Pool<Postgres>) {
 
 /// 從 markdown 抽出各級標題文字（`tocs` 欄位、`tocs[0]` 即文章標題）。
 ///
-/// 這件事原本是**前端**做的：編輯器 `blog-component.tsx` 自己 parse 一份 `tocs` 隨
-/// `PUT /admin/blogs/:id` 送上來，後端照單全收。但後端手上就有完整 markdown，
-/// 沒有理由信任 client 算的衍生資料 —— 送不匹配的 tocs 就能讓標題與內文對不上
-/// （標題會進列表卡片、WS 廣播與 SEO title）。改由這裡產生後，
-/// 請求 body 只剩 `{ markdown, tags }`，也不必再要求 client 產出它用不到的 `{id, level}`。
+/// 由後端產生、不收 client 送的：後端手上就有完整 markdown，信任 client 算的衍生資料
+/// 等於讓它能送不匹配的 tocs，使標題與內文對不上（標題會進列表卡片、WS 廣播與 SEO title）。
 ///
 /// 規則對齊前端顯示端的 `libs/blog-markdown.ts::extractHeadings`（TOC 側欄用的那份）：
 /// 先剝掉 fenced code block（否則程式碼裡的 `# 註解` 會被當標題），
@@ -186,8 +180,8 @@ pub fn extract_toc_texts(markdown: &str) -> Vec<String> {
 
 /// 搜尋關鍵字的長度上限（**字元數**，不是 bytes —— 中文一字 3 bytes，用 len() 會誤殺）。
 ///
-/// ⚠️ **這個上限不是效能防線,別把它當成防線。** 加它的時候假設「ILIKE 成本 ∝ 關鍵字長度」,
-/// 2026-08-27 實測(2000 篇 / 3MB 表)推翻了那個假設：4000 字的 pattern（1.3ms）並沒有比
+/// ⚠️ **這個上限不是效能防線,別把它當成防線。** 「ILIKE 成本 ∝ 關鍵字長度」不成立,
+/// 實測(2000 篇 / 3MB 表)4000 字的 pattern（1.3ms）並沒有比
 /// 100 字（2.4ms）貴 —— 長 pattern 在每個位置都能提早拒絕,反而更快。
 ///
 /// 真正貴的是**命中大量文章的常見詞**：`%後端%` 要 27ms,而列表端點的 `count` 那一半
@@ -463,7 +457,7 @@ mod tests {
         assert_eq!(make_excerpt(md), "粗體與連結 清單");
     }
 
-    /// 小節標題不進摘要：以前 CF 那篇的摘要是「起因：網站怎麼有點慢 本站的主機…」
+    /// 小節標題不進摘要，否則會變成「起因：網站怎麼有點慢 本站的主機…」
     #[test]
     fn excerpt_skips_section_headings() {
         let md = "# 標題\n\n## 起因：網站怎麼有點慢\n\n本站的主機放在東京。\n\n## 調查\n\n先問 Cloudflare。";

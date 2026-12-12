@@ -367,8 +367,7 @@ impl MistakeSort {
 }
 
 /// GET /member/vocab/mistakes 的篩選條件。分頁走共用 `PageQuery`(handler 併列兩個
-/// extractor,理由見 `structs/pagination.rs`)—— 2026-09-29 前自帶 `limit`/`offset`,
-/// 是全站唯一不吃 `page`/`per_page` 的分頁端點。
+/// extractor,理由見 `structs/pagination.rs`)。
 #[derive(Deserialize, Default)]
 pub struct MistakeListQuery {
     #[serde(default)]

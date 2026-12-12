@@ -8,7 +8,6 @@ pub struct AuditLog {
     /// `admin` / `member` —— 兩種身分的 `actor` 語意不同，見 `AuditEntry`
     pub actor_type: String,
     /// admin 是顯示名（`users.name`）；member 是 `member#{id}`。
-    /// 2026-09-29 前叫 `user_email`（欄位名是 email、內容早已不是）
     pub actor: String,
     pub method: String,
     pub path: String,

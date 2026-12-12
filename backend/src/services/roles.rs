@@ -39,7 +39,7 @@ pub async fn ensure_assignable(
 
 /// 權限放大防護：非 super_admin 不得把自己沒有的權限授出去。
 ///
-/// 這是整條提權鏈的收口。原本 `ensure_not_built_in` 只擋「改內建角色」，擋不住
+/// 這是整條提權鏈的收口。`ensure_not_built_in` 只擋「改內建角色」，擋不住
 /// **另外造一個**角色：`role:create` 開新角色 → `role:update` 把權限塞滿 →
 /// `user:create` + `role:assign` 建帳號掛上去 → 用那組帳密登入，就拿到了除
 /// super_admin 外的全部權限。有了這條，任何人能授出的權限上限就是自己擁有的那組。

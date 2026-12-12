@@ -52,8 +52,8 @@ static DROPPED: AtomicU64 = AtomicU64::new(0);
 /// 多列一段；要單獨靜音仍然可以寫 `RUST_LOG=api_server_axum=info,api_server_axum::access=off`
 /// —— 它是每請求一行，量級跟其他 INFO 差一個數量級，留這個逃生門有意義。
 ///
-/// ⚠ 2026-08-09 一度用過裸 target `http_access`，那要求 `default_log_filter()` 額外
-/// 列一段，而任何人手動設 `RUST_LOG` 漏了那段，access log 就**整條靜默消失**。同日改掉。
+/// ⚠ 別改成裸 target（如 `http_access`）：那要 `default_log_filter()` 額外列一段，
+/// 手動設 `RUST_LOG` 漏了那段，access log 就**整條靜默消失**。
 pub const ACCESS_TARGET: &str = concat!(env!("CARGO_CRATE_NAME"), "::access");
 
 /// `log_db_level` 接受的值。**上限刻意停在 INFO**：再往下開 DEBUG 的話

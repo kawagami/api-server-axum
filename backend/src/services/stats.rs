@@ -12,8 +12,7 @@ const DEFAULT_DAYS: i64 = 30;
 
 /// 網站每日不重複到訪：今日即時值 + 期間合併去重 + 歷史趨勢。
 ///
-/// 三支查詢（Redis 兩支、DB 一支）彼此無依賴，併發跑。原本是三支序列 `await`，
-/// 而且整段邏輯待在 route 層 —— 那是這支端點唯一直接呼叫 repository 的原因。
+/// 三支查詢（Redis 兩支、DB 一支）彼此無依賴，併發跑。
 pub async fn visitors_stats(state: &AppState, days: Option<i64>) -> Result<VisitorsStats, AppError> {
     let days = days.unwrap_or(DEFAULT_DAYS).clamp(1, MAX_DAYS);
     let today = crate::utils::date::taipei_today();

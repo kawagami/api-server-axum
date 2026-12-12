@@ -25,7 +25,7 @@ pub struct SignInData {
 
 /// admin 登入（密碼 / passkey）與續期的回應。
 ///
-/// 以前是裸 JSON 字串（`"eyJ..."`）—— 根節點是字串就再也加不了欄位（`expires_in` 之類）。
+/// 刻意包成物件、不回裸 JSON 字串：根節點是字串就再也加不了欄位（`expires_in` 之類）。
 /// 欄位名對齊 member 的 `TokenResponse.access_token`；admin 沒有 refresh token
 /// （續期是拿仍有效的 access token 換新的）。
 #[derive(Serialize)]
@@ -51,8 +51,7 @@ pub struct ChangePasswordData {
 
 /// 認證用身分快取的內容（Redis `user:identity:{id}`）。
 ///
-/// 原本只快取 `permissions`，`name` 與 `is_super_admin` 每個請求都打一次 PG
-/// （`users_repo::get_identity_by_id`）—— 於是「權限快取命中」也還是 1 次 DB round-trip，
+/// 三個值一起存：只快取權限的話，命中也還要打一次 PG 拿 `name` / `is_super_admin`，
 /// 而 `/admin/*` 的每個請求都會走這條。三個值的失效條件完全相同（`set_user_roles` /
 /// `set_role_permissions` / `delete_user` / `delete_role`），沒有理由分兩份存。
 ///

@@ -32,8 +32,7 @@ const DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 #[tokio::main]
 async fn main() {
     // ⚠ 必須在 tracing 初始化之前：`EnvFilter::try_from_default_env()` 讀的是真正的
-    // process env，dotenv 晚一步的話 `backend/.env` 裡的 RUST_LOG 會靜默失效
-    // （2026-08-08 之前就是這樣，那個逃生門只有 `export RUST_LOG=` 走得通）。
+    // process env，dotenv 晚一步的話 `backend/.env` 裡的 RUST_LOG 會靜默失效。
     dotenvy::dotenv().ok();
 
     let (log_tx, log_rx) =
@@ -197,7 +196,7 @@ async fn shutdown_signal() {
 
     // 監聽兩種訊號，若其中一個發生則進行關閉。
     // 兩邊都記一行：沒有這個的話「被 SIGTERM 正常收掉」與「被 OOM killer 砍掉」
-    // 在 log 上長得一模一樣（2026-07-18 那次 OOM 就是靠 dmesg 才分辨出來的）。
+    // 在 log 上長得一模一樣，只能靠 dmesg 分辨。
     tokio::select! {
         _ = ctrl_c => tracing::info!("received Ctrl+C, shutting down"),
         _ = terminate => tracing::info!("received SIGTERM, shutting down"),

@@ -38,8 +38,7 @@ pub async fn audit_log(State(state): State<AppState>, req: Request, next: Next) 
         .as_ref()
         .is_some_and(|(actor_type, _)| should_skip(actor_type, req.method(), &path));
     let query = uri.query().map(ToString::to_string);
-    // 必須在這裡取：request_id 是 task-local，一旦離開請求的 task（例如以前的
-    // 每筆一個 spawn）就讀不到，那正是稽核列長年沒有 request_id 的原因。
+    // 必須在這裡取：request_id 是 task-local，一旦離開請求的 task（例如 spawn）就讀不到。
     let request_id = crate::middleware::request_id::current_request_id();
 
     let response = next.run(req).await;
@@ -77,8 +76,8 @@ pub async fn audit_log(State(state): State<AppState>, req: Request, next: Next) 
 ///
 /// - member 只記寫入：會員讀自己的資料是常態，全記等於用 180 天保留期的稽核表存瀏覽軌跡。
 /// - admin 不分讀寫 —— 那邊「誰查了會員個資」本身就是要稽核的事 —— **唯一例外是 `GET /admin/auth/me`**：
-///   後台每換一頁 proxy 與 layout 都會打它確認 session，不是使用者的操作。2026-12-11 本機逛一輪後台，
-///   250 筆稽核裡 117 筆是它，真正的操作被洗到翻不到。
+///   後台每換一頁 proxy 與 layout 都會打它確認 session，不是使用者的操作；
+///   記了會佔掉近半數稽核筆數，真正的操作被洗到翻不到。
 fn should_skip(actor_type: &str, method: &Method, path: &str) -> bool {
     let is_read = method == Method::GET || method == Method::HEAD;
     is_read && (actor_type == "member" || path == "/admin/auth/me")

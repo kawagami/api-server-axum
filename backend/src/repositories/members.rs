@@ -5,8 +5,7 @@ use crate::{
 use chrono::{DateTime, Utc};
 use sqlx::{Pool, Postgres};
 
-/// 會員列表。全站每個列表端點都吃 PageQuery，這支原本是唯一沒有 LIMIT 的
-/// （而且回傳含 email），members 表只會單向成長。
+/// 會員列表。跟全站列表端點一樣吃 PageQuery：回傳含 email，members 表只會單向成長，不能沒有 LIMIT。
 pub async fn get_members(
     pool: &Pool<Postgres>,
     limit: i64,

@@ -11,9 +11,7 @@ use std::sync::{LazyLock, Mutex};
 /// **呼叫端只需要知道「這封信到底有沒有送出去」** —— 有 `mark_notified` 這類「標了就
 /// 永遠不會再寄」的動作時，一律只在 `Ok` 之後才標。
 ///
-/// 2026-08-05 的實例：`send_to` 當時回傳 `()`，寄失敗只記一行 log 就吞掉，呼叫端照樣
-/// `mark_notified` —— 那筆政府標案公告因此**永久遺失**（同一天 SMTP 因容器沒有 IPv6
-/// 撞到 `EADDRNOTAVAIL`）。日後任何「標了就不再寄」的通知都走同一條路徑。
+/// 寄失敗若只記 log 吞掉、呼叫端照樣標記，那筆通知就**永久遺失**（政府標案公告掉過一筆）。
 #[derive(Debug)]
 pub enum SendError {
     /// SMTP 未設定。商家 instance 的常態，**刻意不記 log**

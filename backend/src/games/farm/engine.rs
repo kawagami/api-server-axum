@@ -701,7 +701,7 @@ pub struct ScoreItem {
 }
 
 /// 單一農場的計分明細（固定順序，前端照順序列）。總分 = 各項 points 加總，見 [`score`]。
-/// 以前結算只送總分，玩家看不出 -67 是怎麼來的（多半是乞討）。
+/// 只送總分的話玩家看不出 -67 是怎麼來的（多半是乞討）。
 pub fn score_breakdown(f: &Farm) -> Vec<ScoreItem> {
     let grain_total = f.grain
         + f.fields.iter().filter_map(|x| match x.crop {

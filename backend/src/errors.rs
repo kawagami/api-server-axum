@@ -32,9 +32,8 @@ pub enum AppError {
     /// Display 只有摘要（`www.twse.com.tw/rwd/... 回 503`），回應開頭那段放在 source 裡，
     /// 只隨 `{:?}` 進 log、不出站 —— 建構一律走 `utils::reqwest::upstream_error`。
     ///
-    /// 2026-12-13 前上游非 2xx / decode 失敗被歸成 `RequestError::InvalidContent`（400），
-    /// 於是 `consume_pending_stock_change` 把 TWSE 暫時掛掉當「資料錯誤」永久標 failed，
-    /// 持股頁在 TWSE 掛掉時也對 member 回 400。**排程據此分辨暫時 / 永久，別再混用。**
+    /// **別歸成 `RequestError::InvalidContent`（400）**：排程靠這個分辨暫時 / 永久失敗，
+    /// 混用的話 TWSE 暫時掛掉會被當資料錯誤永久標 failed，持股頁也會對 member 回 400。
     #[error("外部服務失敗: {0}")]
     UpstreamError(#[source] anyhow::Error),
 
@@ -115,8 +114,8 @@ pub enum AuthError {
     Forbidden,
 
     /// 同為 403，但帶著給人看的原因（「不可變更自己的角色」這類業務規則）。
-    /// 固定訊息的 `Forbidden` 答不出「為什麼」，而以前這類情況改回 400 `InvalidContent`
-    /// 只為了帶訊息 —— 狀態碼語意就錯了（請求本身沒壞，是這個身分不能做這件事）。
+    /// 固定訊息的 `Forbidden` 答不出「為什麼」；別為了帶訊息改回 400 `InvalidContent`
+    /// —— 請求本身沒壞，是這個身分不能做這件事。
     #[error("{0}")]
     ForbiddenAction(String),
 
@@ -217,8 +216,7 @@ impl AppError {
 }
 
 /// 422 的簡寫：驗證程式碼裡 `RequestError::UnprocessableContent(msg).into()` 出現頻率最高，
-/// 每個 service 各寫一份私有 helper 是重複的來源（收斂前三支 service 各一份，
-/// 兩份吃 `&str`、一份吃 `String`，簽名還不一致）。
+/// 一律用這支，別在 service 裡各寫私有 helper。
 ///
 /// 吃 `impl Into<String>` 讓字面值與 `format!` 兩種呼叫端都不必在呼叫處補 `.into()`。
 pub fn unprocessable(msg: impl Into<String>) -> AppError {
@@ -249,8 +247,7 @@ fn is_routine_auth(err: &AuthError) -> bool {
 /// `UnprocessableContent`（驗證失敗）、`Conflict`（資源衝突）、`InsufficientStorage`、
 /// `MultipartError` / `InvalidContent`（上傳與請求體壞掉）。
 ///
-/// 為什麼要提到 WARN：原本整個 `RequestError` 都是 debug，而生產的落地門檻是 WARN，
-/// 於是所有 4xx 在 `logs` 表**零紀錄**。使用者回報最多的「按了沒反應 / 存不進去」正是
+/// 為什麼要提到 WARN：生產的落地門檻是 WARN，全放 debug 的話所有 4xx 在 `logs` 表**零紀錄**。使用者回報最多的「按了沒反應 / 存不進去」正是
 /// 422 與 409。
 ///
 /// 三個例外：

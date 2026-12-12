@@ -11,9 +11,8 @@ use std::collections::BTreeMap;
 /// 公開設定在 `GET /settings/public` 回應裡的型別。
 ///
 /// `app_settings` 的 value 欄是 text，那是**儲存層**的限制，不該滲進 API 契約：
-/// 原本整包回 `{key: string}`，於是 `theme_rotation` / `home_features` /
-/// `enabled_features` 是「JSON 字串包在 JSON 裡」，每個消費端都得自己再 parse 一次
-/// 並各自處理壞值。這裡在出站前轉成該有的型別，前端直接吃。
+/// 整包回 `{key: string}` 的話 `theme_rotation` / `home_features` / `enabled_features` 會是
+/// 「JSON 字串包在 JSON 裡」，每個消費端各自 parse、各自處理壞值。這裡出站前轉成該有的型別。
 #[derive(Clone, Copy)]
 enum PublicKind {
     /// 原樣輸出字串
@@ -57,10 +56,8 @@ pub fn is_reserved(key: &str) -> bool {
 
 /// 只寫不讀的設定：GET /admin/settings 會把 value 遮掉，PATCH 仍可寫入。
 ///
-/// smtp_password 是 Gmail App Password。原本任何持 setting:read 的人都會在回應 JSON 裡
-/// 拿到明文——本站目前只有 super_admin 有這個權限（內建 admin 角色沒有），所以不是現況
-/// 外洩；但 instance-per-merchant 的設計正是要讓商家管理員拿 setting:* 管日常設定，
-/// 屆時就會變成真的洩漏。先遮起來。
+/// smtp_password 是 Gmail App Password。不遮的話任何持 setting:read 的人都拿得到明文，
+/// 而 instance-per-merchant 正是要讓商家管理員拿 setting:* 管日常設定。
 const SECRET_KEYS: &[&str] = &["smtp_password"];
 
 pub fn is_secret(key: &str) -> bool {
@@ -192,7 +189,7 @@ fn validate_int_range(key: &str, value: &str, min: u32, max: u32) -> Result<(), 
 /// 當下不會報錯，但**下一次部署或重啟就會 panic**，配上 compose 的
 /// `restart: unless-stopped` 變成無限重啟迴圈，只能直接改 DB 才救得回來。
 ///
-/// 順便擋掉靜默失敗：原本 `filter_map(parse::<HeaderValue>)` 會把打錯的項目
+/// 順便擋掉靜默失敗：別用 `filter_map(parse::<HeaderValue>)`，那會把打錯的項目
 /// 無聲丟掉，最壞變成空清單（所有跨源被拒）而沒有任何告警。
 fn validate_cors_allowed_origins(value: &str) -> Result<(), AppError> {
     let items: Vec<&str> = value.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
@@ -289,10 +286,8 @@ fn validate(key: &str, value: &str) -> Result<(), AppError> {
 /// 跨欄位不變式：rp_id 必須是 rp_origin hostname 本身或其上層網域，
 /// 否則 WebAuthn ceremony 一律失敗（等於全站 passkey 登入壞掉）。
 ///
-/// 這條規則原本只寫在前端表單（`platform/webauthn-settings.tsx`），後端只驗單值形狀 ——
-/// 直接打 API 就能存進互斥的一組值。之所以當初沒收在後端，是因為「用另一半的現值驗配對」
-/// 會讓整組換新網域死鎖；解法是 `PATCH /admin/settings`（批次）能一次寫兩個 key，
-/// 於是這裡可以無條件檢查最終狀態。
+/// 必須在後端擋（只靠前端表單的話直接打 API 就能存進互斥的一組值）。檢查的是寫入後的
+/// 最終狀態，換新網域要用 `PATCH /admin/settings` 批次一次寫兩個 key，否則會死鎖。
 ///
 /// 任一邊為空 = 尚未設定完成（全新安裝），此時不檢查配對，讓管理員能逐一填入。
 fn validate_webauthn_pair(rp_id: &str, rp_origin: &str) -> Result<(), AppError> {
@@ -507,7 +502,7 @@ mod tests {
     }
 
     /// 配對規則：rp_id 必須是 origin hostname 本身或其上層網域。
-    /// 這條原本只在前端表單擋，直接打 API 就能存進互斥的一組值 → passkey 全站失效
+    /// 存進互斥的一組值 → passkey 全站失效
     #[test]
     fn webauthn_pair_must_be_consistent() {
         assert!(validate_webauthn_pair("kawa.homes", "https://kawa.homes").is_ok());

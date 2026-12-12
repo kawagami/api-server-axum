@@ -168,8 +168,7 @@ pub async fn get_stock_day_avg(
 /// `Err` 有兩種：狀態碼錯誤、decode 失敗（如被擋時回的 HTML）是 `UpstreamError`；
 /// 其他非 OK 的 stat 是 `InvalidContent`。兩者都**不能**當「查無資料」。
 ///
-/// 查無資料最常見的是上櫃股、或轉上市前的月份（如 8908 欣雄 2026-10-16 才轉上市，
-/// 起始日在 9 月的庫藏股期間就會打到這裡）。系統只接 TWSE，這類股票目前算不出來。
+/// 查無資料最常見的是上櫃股、或轉上市前的月份（起始日早於轉上市日的庫藏股期間就會打到這裡）。系統只接 TWSE，這類股票目前算不出來。
 pub async fn get_stock_day_avg_or_none(
     request_client: &Client,
     stock_no: &str,

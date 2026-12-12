@@ -8,7 +8,7 @@ use sqlx::{PgConnection, Pool, Postgres};
 /// 被 `get_blogs_with_pagination` 與 `count_blogs` 共用 —— **兩邊 bind 順序必須一致**，
 /// 加參數要同時改；條件寫兩份就是 `total` 與 `data` 對不上的來源。
 ///
-/// 關鍵字（$3）比對內文**與標籤**（2026-12-11：搜「VPS」找不到掛著 VPS 標籤、內文卻沒寫這個字的文章）。
+/// 關鍵字（$3）比對內文**與標籤**（標籤有、內文沒寫這個字的文章也要搜得到）。
 /// 標籤那半吃不到 `blogs.markdown` 的 trgm 索引，整個 OR 會退成循序掃描；文章數百篇等級沒有感覺，
 /// 成本模型見 `services::blogs::MAX_SEARCH_LEN` 的說明。
 const PUBLIC_FILTER: &str = "($1::text IS NULL OR b.tags @> ARRAY[$1])

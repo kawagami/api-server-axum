@@ -122,7 +122,7 @@ pub async fn get_summary(
     // 一份預算給整個 summary（多筆持股共用），不是每筆一份
     let budget = UpstreamBudget::new();
 
-    // 股名一次查完（原本每筆持股各一發）。去重：同一檔可以有多筆持股。
+    // 股名一次查完，不要每筆持股各一發。去重：同一檔可以有多筆持股。
     // 查不到股名不是錯誤（新上市 / 還沒抓到行情），失敗一律當成空 map 往下走。
     let mut codes: Vec<String> = entries.iter().map(|e| e.stock_code.clone()).collect();
     codes.sort();
@@ -258,7 +258,7 @@ async fn fetch_closing_month(
     Ok(closes)
 }
 
-/// 序列化後寫快取。失敗要留痕 —— 這幾條路徑原本是 `let _ = cache_set(...)`，於是 Redis
+/// 序列化後寫快取。失敗要留痕 —— 不記的話 Redis
 /// 半死時症狀只有「頁面變慢 + 一直打 TWSE」，log 裡沒有任何線索指向快取。
 /// 失敗本身不該讓請求失敗（資料已經算出來了），所以吞掉回傳值、只記 WARN。
 async fn cache_set_json<T: Serialize + ?Sized>(
@@ -429,7 +429,7 @@ async fn fetch_ex_chunk(
     };
     let parsed = parse_ex_rights(&resp, stock_code);
     if parsed.is_none() {
-        // 這條以前是靜默的：解析不到就當「沒有除權息」並標記已確認，整整壞了好幾個月沒人發現
+        // 不能靜默當「沒有除權息」並標記已確認：那樣格式一變就壞好幾個月沒人發現
         tracing::warn!(
             "TWT49U 回應無法解析，不標記已確認 {}/{}-{} stat={} fields={:?}",
             stock_code,
@@ -516,7 +516,7 @@ mod tests {
             serde_json::from_str(&serde_json::to_string(&[ev]).expect("序列化")).expect("反序列化");
         assert_eq!((back[0].date, back[0].close_before, back[0].ref_price), (date, 10.0, 9.5));
 
-        // 2026-11-14 前快取存的是 tuple。serde derive 的 struct 也吃陣列形式（依欄位順序），
+        // 舊快取存的是 tuple。serde derive 的 struct 也吃陣列形式（依欄位順序），
         // 所以存量 key 不必換版本 —— 但 **DayClose / ExEvent 的欄位順序因此不能改**。
         let old: Vec<DayClose> = serde_json::from_str(r#"[["2026-01-02",123.5]]"#).expect("舊格式");
         assert_eq!((old[0].date, old[0].close), (date, 123.5));
@@ -548,7 +548,7 @@ mod tests {
 
     #[test]
     fn missing_field_name_is_not_trusted() {
-        // 上游改版拿掉或改名欄位 —— 舊版依固定索引讀，正是這樣靜默讀錯欄好幾個月
+        // 上游改版拿掉或改名欄位：依固定索引讀的話會靜默讀錯欄
         let fields: Vec<&str> = FIELDS.iter().copied().filter(|f| *f != "減除股利參考價").collect();
         assert!(parse_ex_rights(&resp("OK", &fields, &[TSMC]), "2330").is_none());
     }

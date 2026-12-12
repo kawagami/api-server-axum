@@ -44,7 +44,7 @@ pub async fn read_json<T: DeserializeOwned>(response: Response) -> Result<T, App
 /// 建一個 `UpstreamError`：`summary` 是對外訊息，`body` 的開頭放進 source 只進 log。
 ///
 /// 上游回應的內容不可信也可能很長（整頁 HTML），不能讓它出站；但沒有它 log 又分不出
-/// 「對方暫時掛掉」還是「格式永久改了」（2026-11-10 採購網連三次只留「JSON 處理錯誤」）。
+/// 「對方暫時掛掉」還是「格式永久改了」。
 pub fn upstream_error(summary: impl Into<String>, body: &str) -> AppError {
     AppError::UpstreamError(
         anyhow::anyhow!("body: {}", body_snippet(body)).context(summary.into()),
@@ -73,12 +73,13 @@ fn body_snippet(text: &str) -> String {
 /// 或解析整個失敗），**重新 resolve 就通**。不重試的話一次抖動就讓 member 登入 502、
 /// 或讓排程掉到 job 層退避 1800 / 3600 秒。成因與統計見 `deploy/INCIDENTS.md`。
 ///
-/// **只重試 `is_connect()`，不重試 `is_timeout()`**（2026-12-13 改）：client 的 30 秒是整個
+/// **只重試 `is_connect()`，不重試 `is_timeout()`**：client 的 30 秒是整個
 /// 請求的逾時，逾時時請求可能早已送達 —— OAuth 的 code 只能換一次，重送必失敗；TWSE 的
 /// TWT49U 本來就要 ~25 秒，重送只是再佔 semaphore。connect 階段的逾時另由 client 的
 /// `connect_timeout`（`state.rs`）收斂，它算 `is_connect()`，照樣重試。
 ///
-/// 預算：登入路徑最壞 = connect_timeout 5 秒 × 4 + 1.75 秒，仍在 60 秒 request timeout 內。
+/// 預算：每支最壞 = connect_timeout 3 秒 × 4 + 1.75 秒；GitHub 登入序列 3 支合計約 41 秒，
+/// 要留在 60 秒 request timeout 內 —— 放寬次數或 connect_timeout 前先算這條。
 #[allow(clippy::disallowed_methods)]
 async fn send_retrying(builder: RequestBuilder) -> Result<Response, reqwest::Error> {
     /// 總嘗試次數（含第一次）

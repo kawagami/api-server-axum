@@ -136,8 +136,7 @@ async fn list_connections(
     Ok(Json(ws_service::list_connections(&state).await))
 }
 
-/// 失敗一律回非 2xx。舊版對「位址格式錯 / 連線不存在 / 送出失敗」都回 200 加一段錯誤字串，
-/// 呼叫端只看 status 的話會把失敗顯示成成功。
+/// 失敗一律回非 2xx（理由見 `services::ws::connections::send_admin_message`）。
 async fn send_message(
     Extension(auth_user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,

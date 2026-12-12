@@ -1,5 +1,5 @@
 //! WebSocket（`/ws`）的連線層邏輯。route（`routes/ws.rs`）只留握手與 HTTP 端點的形狀，
-//! 其餘都在這裡（2026-09-24 自 `routes/ws.rs` 搬來 socket 生命週期，函式內容未動）：
+//! 其餘都在這裡：
 //! - `ticket`：admin 身分的一次性連線票
 //! - `guard`：連線防護 —— per-IP 連線上限、每連線收訊令牌桶
 //! - `socket`：單條連線的生命週期（收訊迴圈、ping/pong、遊戲 / 直傳分派、斷線清理）

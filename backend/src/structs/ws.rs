@@ -54,7 +54,7 @@ pub struct WsTicketResponse {
     pub ticket: String,
 }
 
-/// `POST /ws/messages` 的 body（admin 點對點直送；前身是 `routes/ws.rs` 的 `SendMessageParams`）。
+/// `POST /ws/messages` 的 body（admin 點對點直送）。
 #[derive(serde::Deserialize)]
 pub struct SendMessageRequest {
     pub addr: String,

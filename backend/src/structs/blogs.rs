@@ -8,7 +8,7 @@ use uuid::Uuid;
 /// `PUT /admin/blogs/:id` 的 body。
 ///
 /// **不收 `tocs`** —— 標題由後端從 `markdown` 解析（`services::blogs::extract_toc_texts`）。
-/// 以前是 client 自己 parse 一份送上來，等於讓呼叫端決定文章標題。
+/// 讓 client 送等於讓呼叫端決定文章標題。
 #[derive(Deserialize, Serialize)]
 pub struct PutBlog {
     pub markdown: String,
@@ -28,7 +28,7 @@ pub struct BlogFilter {
 }
 
 /// `GET /blogs/tags/counts` 的過濾條件：作者頁側欄只算該作者的標籤
-/// （以前一律全站，作者只有 1 篇時側欄仍寫全站篇數）。
+/// （不給作者 = 全站）。
 #[derive(Debug, Deserialize)]
 pub struct TagCountFilter {
     pub author: Option<String>,
@@ -94,8 +94,8 @@ pub struct AdminBlogListItem {
 
 /// 公開列表的一列（`GET /blogs`）。
 ///
-/// **不含 `markdown`，改帶 `excerpt`** —— 列表卡片只需要一段摘要，但以前整篇全文照送、
-/// 由前端 `makeExcerpt` 自己截；一頁 10 篇（sitemap 200 篇）的全文就這樣進 SSR payload。
+/// **不含 `markdown`，改帶 `excerpt`** —— 列表卡片只需要一段摘要，送全文的話一頁 10 篇
+/// （sitemap 200 篇）的全文都會進 SSR payload。
 /// 摘要規則見 `services::blogs::make_excerpt`。單篇內文走 `BlogDetail`（全文 + 圖片版位）。
 #[derive(Serialize)]
 pub struct PublicBlogListItem {

@@ -3,8 +3,6 @@
 /// 「使用者送 `""` 或 `"   "`」與「沒送這個欄位」在業務語意上是同一件事（匿名留言、
 /// 選填備註），但 serde 收到的是 `Some("")`，直接落 DB 會讓「空字串」與 NULL 兩種
 /// 「沒填」並存 —— 查詢與顯示端就得各自處理兩種。統一在入口收成 None。
-///
-/// 收斂前 `services/{messages,blog_comments}.rs` 各有一份逐字相同的私有版本。
 pub fn normalize_optional(s: Option<String>) -> Option<String> {
     s.map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }

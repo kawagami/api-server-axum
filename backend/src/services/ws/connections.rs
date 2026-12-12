@@ -39,8 +39,7 @@ pub async fn list_connections(state: &AppState) -> Vec<DisplayTrackedConnection>
 
 /// admin 點對點直送一則 `admin_message`。呼叫端須先確認有 `ws:read` 權限。
 ///
-/// 失敗一律回錯誤（route 轉成非 2xx）。舊版對「位址格式錯 / 連線不存在 / 送出失敗」都回 200
-/// 加一段錯誤字串，呼叫端只看 status 的話會把失敗顯示成成功。
+/// 失敗一律回錯誤（route 轉成非 2xx），別回 200 加錯誤字串 —— 呼叫端只看 status 會把失敗顯示成成功。
 pub async fn send_admin_message(
     state: &AppState,
     from: &str,
@@ -56,7 +55,7 @@ pub async fn send_admin_message(
     let outbox = state.outbox_of(socket_addr).ok_or(RequestError::NotFound)?;
 
     // 事件名一律走 WsEvent enum，不要在這裡手寫字串 ——
-    // 手寫的那份不會出現在 enum 裡，前端對照表也就跟著漏掉（admin_message 原本就是這樣走丟的）
+    // 手寫的那份不會出現在 enum 裡，前端對照表也就跟著漏掉
     let payload = crate::structs::ws::envelope(
         crate::structs::ws::WsEvent::AdminMessage.as_str(),
         serde_json::json!({ "content": message, "from": from }),
