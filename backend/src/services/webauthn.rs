@@ -207,12 +207,7 @@ pub async fn finish_login(
     let updated_json = if updated { Some(serde_json::to_value(&passkey)?) } else { None };
     passkeys::touch_after_auth(state.get_pool(), &cred_id, updated_json.as_ref()).await?;
 
-    auth_service::complete_admin_login(
-        state.get_pool(),
-        state.get_redis_pool(),
-        &state.get_config().jwt_secret,
-        user_id,
-    )
+    auth_service::complete_admin_login(state, user_id)
     .await
 }
 

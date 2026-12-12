@@ -50,13 +50,7 @@ async fn set_permissions(
     Json(body): Json<SetRolePermissions>,
 ) -> Result<StatusCode, AppError> {
     auth_user.require_permission(Perm::RoleUpdate)?;
-    roles_service::set_role_permissions(
-        state.get_pool(),
-        state.get_redis_pool(),
-        &auth_user,
-        id,
-        body,
-    )
+    roles_service::set_role_permissions(&state, &auth_user, id, body)
     .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -67,6 +61,6 @@ async fn delete_role(
     Path(id): Path<i32>,
 ) -> Result<StatusCode, AppError> {
     auth_user.require_permission(Perm::RoleDelete)?;
-    roles_service::delete_role(state.get_pool(), state.get_redis_pool(), id).await?;
+    roles_service::delete_role(&state, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

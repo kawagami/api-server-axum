@@ -85,6 +85,16 @@ pub async fn get_recent(pool: &Pool<Postgres>, hours: i64) -> Result<Vec<SystemM
     .await?)
 }
 
+
+/// 刪除 `created_at` 早於 N 天前的列（保留期政策在 service 層），回傳刪除筆數
+pub async fn delete_older_than(pool: &Pool<Postgres>, days: i32) -> Result<u64, AppError> {
+    let r = sqlx::query("DELETE FROM system_metrics WHERE created_at < now() - make_interval(days => $1)")
+        .bind(days)
+        .execute(pool)
+        .await?;
+    Ok(r.rows_affected())
+}
+
 #[cfg(test)]
 mod tests {
     use super::bucket_seconds;

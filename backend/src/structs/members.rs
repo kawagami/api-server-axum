@@ -38,6 +38,11 @@ pub struct RefreshRequest {
 }
 
 #[derive(Serialize)]
+pub struct OAuthUrlResponse {
+    pub url: String,
+}
+
+#[derive(Serialize)]
 pub struct TokenResponse {
     pub access_token: String,
     pub refresh_token: String,

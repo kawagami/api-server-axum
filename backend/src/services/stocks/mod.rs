@@ -5,6 +5,7 @@ use crate::{
         upsert_stock_closing_prices
     },
     repositories::stocks as stocks_repo,
+    state::AppState,
     structs::pagination::Paginated,
     structs::stocks::{
         Conditions, GetStockDayAll, NewStockClosingPrice, StockBuybackMoreInfo,
@@ -21,6 +22,10 @@ use reqwest::Client;
 use rust_decimal::Decimal;
 use sqlx::{Pool, Postgres};
 use std::sync::OnceLock;
+
+/// 排程驅動的資料流程（庫藏股抓取 / 同步 / 補價 / 消費 pending），`jobs/` 只負責觸發與重試
+mod pipeline;
+pub use pipeline::*;
 
 /// `parse_buyback_stock_raw_html` 用到的 4 條 regex，編譯一次。
 struct BuybackRegexes {
@@ -308,7 +313,11 @@ pub fn round_to_n_decimal(value: f64, decimals: u32) -> f64 {
     (value * factor).round() / factor
 }
 
-pub async fn stock_day_all_service(pool: &Pool<Postgres>, client: &Client) -> Result<(), AppError> {
+pub async fn stock_day_all_service(
+    state: &AppState,
+) -> Result<(), AppError> {
+    let pool = state.get_pool();
+    let client = state.get_http_client();
     let url = "https://www.twse.com.tw/exchangeReport/STOCK_DAY_ALL";
     let body = super::twse::fetch_text(client, url).await?;
     let rows = parse_stock_day_all_csv(&body)?;

@@ -1,8 +1,9 @@
 //! VPS 系統指標採集:直接讀 /proc + libc::statvfs,不引外部 crate(container 內 /proc 由 kernel 掛載)。
 //! 容器未設 cgroup 上限時,這些值即等同整台 VPS。
 
-use crate::errors::AppError;
+use crate::errors::{AppError, SystemError};
 use crate::repositories::system_metrics::{self as repo, MetricSample};
+use crate::state::AppState;
 use crate::structs::system_metrics::SystemMetric;
 use sqlx::{Pool, Postgres};
 use std::io;
@@ -13,6 +14,31 @@ const DISK_PATH: &str = "/";
 /// hours 的 clamp 在 route 做（那是 query 參數的驗證）。
 pub async fn recent(pool: &Pool<Postgres>, hours: i64) -> Result<Vec<SystemMetric>, AppError> {
     repo::get_recent(pool, hours).await
+}
+
+/// `system_metrics` 保留天數（每分鐘一筆）
+const RETENTION_DAYS: i32 = 90;
+
+/// 清掉逾保留期的指標（每日 `CleanupObservability`），回傳刪除筆數
+pub async fn purge_expired(pool: &Pool<Postgres>) -> Result<u64, AppError> {
+    repo::delete_older_than(pool, RETENTION_DAYS).await
+}
+
+/// 採集一筆指標寫入 `system_metrics`（每分鐘 `CollectSystemMetrics`）。
+///
+/// CPU 是本輪與上一輪 /proc/stat 累計值相減得到的**整分鐘平均**，所以新基準無論這輪有沒有
+/// 落地都要存回 state —— 少存一次的話下一輪也沒有基準，會一路空轉下去。
+pub async fn record(state: &AppState) -> Result<(), AppError> {
+    let (sample, now) = collect(state.cpu_times())
+        .map_err(|e| SystemError::Internal(format!("採集系統指標失敗: {e}")))?;
+    state.set_cpu_times(now);
+
+    // 行程剛起來的第一輪沒有基準可減（或累計值倒退），CPU 算不出來就整筆跳過
+    let Some(sample) = sample else {
+        tracing::debug!("collect_system_metrics: 尚無 CPU 基準，本輪不落地");
+        return Ok(());
+    };
+    repo::insert(state.get_pool(), &sample).await
 }
 
 /// /proc/stat 首行的累計 tick 數。單獨一筆沒有意義,要跟前一筆相減才得到區間使用率。

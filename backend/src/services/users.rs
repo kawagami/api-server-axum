@@ -2,10 +2,9 @@ use crate::{
     errors::{AppError, AuthError},
     repositories::{redis, roles as roles_repo, users as users_repo},
     state::Settings,
+    state::AppState,
     structs::{auth::AuthenticatedUser, roles::Role, users::{NewUser, User}},
 };
-use bb8::Pool as RedisPool;
-use bb8_redis::RedisConnectionManager;
 use sqlx::{Pool, Postgres};
 
 pub async fn get_users(pool: &Pool<Postgres>) -> Result<Vec<User>, AppError> {
@@ -13,11 +12,12 @@ pub async fn get_users(pool: &Pool<Postgres>) -> Result<Vec<User>, AppError> {
 }
 
 pub async fn create_user(
-    pool: &Pool<Postgres>,
-    settings: &Settings,
+    state: &AppState,
     actor: &AuthenticatedUser,
     mut user: NewUser,
 ) -> Result<User, AppError> {
+    let pool = state.get_pool();
+    let settings = &state.get_settings();
     let role_ids = if user.role_ids.is_empty() {
         default_role_ids(pool, settings).await?
     } else {
@@ -51,11 +51,12 @@ async fn default_role_ids(pool: &Pool<Postgres>, settings: &Settings) -> Result<
 /// 而且可能刪掉最後一個能登入的管理員。前端對自己那列不顯示刪除鈕，但那只是 UI；
 /// 檢查跟寫入綁在同一支函式，之後多一個呼叫端也漏不掉（見 ARCHITECTURE.md「分層鐵律」）。
 pub async fn delete_user(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
+    state: &AppState,
     actor: &AuthenticatedUser,
     user_id: i64,
 ) -> Result<(), AppError> {
+    let pool = state.get_pool();
+    let redis_pool = state.get_redis_pool();
     if user_id == actor.id {
         return Err(AuthError::ForbiddenAction("不可刪除自己的帳號，請由其他管理員操作".to_string()).into());
     }
@@ -72,12 +73,13 @@ pub async fn get_user_roles(pool: &Pool<Postgres>, user_id: i64) -> Result<Vec<R
 }
 
 pub async fn set_user_roles(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
+    state: &AppState,
     actor: &AuthenticatedUser,
     user_id: i64,
     role_ids: Vec<i32>,
 ) -> Result<(), AppError> {
+    let pool = state.get_pool();
+    let redis_pool = state.get_redis_pool();
     // 不可改自己的角色：否則有 role:assign 的人可以自行加掛任何角色（自我提權）。
     // 要調整自己的權限得請另一位管理員操作。
     if user_id == actor.id {

@@ -33,7 +33,7 @@ src/
 │   ├── error_shape.rs # 把 layer / Router 直接吐的錯誤（408 / 413 / 405）換成統一形狀 + 落 log
 │   ├── request_id.rs  # 產生（或沿用上游 `x-request-id`）追蹤 id → request extensions + task-local + 回應 header；掛最外層，span / 錯誤 body 都從這裡取
 │   └── rate_limit.rs  # Redis rate limit（per IP、窗口一律 60s：tools 20、auth 登入 5 防爆破、webauthn 10、messages 5、comments 10）
-├── jobs/              # 定期任務實作（每個檔案一個 pub async fn run(state: AppState)）
+├── jobs/              # 排程觸發點（每個檔案一個 pub async fn run(state: AppState)）：只管觸發時機、重試策略與記錄結果，流程一律呼叫 services（CI 擋 `repositories` / `sqlx`，見「分層鐵律」）
 │   ├── aggregate_visitors.rs             # 每日 UTC 16:05（台北 00:05）落地前一台北日不重複到訪 PFCOUNT → daily_visitor_stats
 │   ├── cleanup_expired_torrents.rs       # 每小時 :30 清除逾期 torrent（DB + 磁碟）
 │   ├── collect_system_metrics.rs         # 每分鐘一筆系統指標 → system_metrics（保留 90 天）
@@ -67,6 +67,7 @@ src/
 │   ├── ws/            # WS 連線層：ticket（一次性連線票）/ guard（per-IP 上限、令牌桶 MessageBudget）/ socket（handle_socket 生命週期、ping-pong、`write_loop` 單一 writer、遊戲 / 直傳分派、斷線清理）/ connections（後台連線清單、點對點送訊）/ transfer（後台檔案直傳 WebRTC signaling，同帳號轉發）
 │   ├── vocab/         # engine（純函式 + 測試）/ question / run / answer / stats / admin
 │   ├── portfolio/     # crud / pricing（三層快取管線 + 上游預算）/ math（純計算 + 測試）
+│   ├── stocks/        # mod（TWSE / mopsov 抓取與解析、後台查詢）/ pipeline（排程資料流：庫藏股抓取 → 轉 pending → 消費、補起始日收盤價）
 │   └── torrents/      # manager（TorrentManager：librqbit session + active map）/ tasks / lifecycle（watcher）/ session / download_links / storage / search（代查 sukebei RSS）
 ├── storage/           # 儲存抽象層 — 目前只有 LocalStorage
 ├── structs/           # serde 結構體 / request + response 型別（**API 回應型別一律住這裡，不長在 repositories/**）
@@ -561,7 +562,26 @@ pub fn new(state: AppState) -> Router<AppState> {
 ### 分層鐵律：`routes/` 不得 import `repositories/`（2026-08-09 收齊）
 
 `routes → services → repositories` 是單向的，**route 一律只呼叫 service**。目前
-**由 CI 強制**（2026-09-24）：`scripts/check-layering.sh` 在 backend test job 跑，違反即紅燈；同一支腳本也守 `repositories/ ↛ services/routes`、`structs/ ↛ 三層`。`jobs/` 可直呼 repositories（排程沒有 route 那種「邏輯就地長在呼叫端」的問題），不在檢查範圍。
+**由 CI 強制**（2026-09-24）：`scripts/check-layering.sh` 在 backend test job 跑，違反即紅燈；同一支腳本也守 `repositories/ ↛ services/routes`、`structs/ ↛ 三層`，以及 **`jobs/ ↛ repositories`、`jobs/` 不得出現 `sqlx`**（2026-12-13 加）。
+
+`jobs/` 原本不在檢查範圍，理由是「排程沒有 route 那種邏輯就地長在呼叫端的問題」—— **這個前提是錯的**：
+7 支 job 直呼 repositories，`consume_pending_stock_change` 把錯誤分類、標 failed、WS 廣播全寫在 job 裡，
+`fetch_gov_tenders` 整段「抓 → 寫 → 判斷要不要寄 → 標已通知」也在 job，`cleanup_observability` 甚至直接寫 SQL。
+後台哪天要一顆「立即重跑」按鈕，就只能從 job 複製一份。現在 job 只留**觸發時機、重試策略、記錄結果**，
+流程搬進 `services/stocks/pipeline.rs`、`services::gov_tenders::sync_and_notify`、`services::stats::aggregate_day`、
+`services::system_metrics::record`、各觀測表 service 的 `purge_expired`（保留天數 `RETENTION_DAYS` 跟著搬進各 service）。
+log target 因此從 `api_server_axum::jobs::*` 變成對應的 `services::*`（repo 內無人依賴舊值）。
+
+### service 函式怎麼拿依賴（2026-12-13 定）
+
+**service 的對外函式（被 routes / jobs / middleware 呼叫的那些）：只用到一種資源就收那個資源（`&PgPool`、
+`&RedisPool`…）；用到兩種以上（PG + Redis / HTTP client / config / 設定快照 / storage / 廣播）就收 `&AppState`**，
+在函式開頭自己 `let pool = state.get_pool();`。service 內部互呼的 helper 不受此限，照實際需要拆開傳。
+
+理由：在此之前兩套並存（33 支收 `&AppState`、18 支把 pool / redis / client 拆開傳），呼叫端到處是
+`f(state.get_pool(), state.get_redis_pool(), &state.get_config().jwt_secret, …)`，`routes/oauth.rs` 的
+`exchange_code` 一次傳 5 個從 state 拆出來的參數；`routes/images.rs` 的上傳甚至在 route 裡讀三個設定再傳進 service
+（現在由 service 自己讀）。只用 PG 的維持收 `&PgPool`：依賴誠實、也最好測。
 
 在此之前有 13 處破例，兩類：
 
@@ -589,17 +609,16 @@ member 端（前台會員）用 `super::with_member_auth(state, router)`，**不
 2. 在 `jobs.rs` 加 `pub mod <name>;`
 3. 在 `structs/jobs.rs` 的 `AppJob` enum 加 variant，補 **4 個** match arm：`name()`（scheduler log 用）、`feature()`（功能開關，core job 回 `None`）、`cron_expression()`、`run()`
 4. 在 `structs/jobs.rs` 的 `AppJob::ALL` 加入新 variant（`scheduler.rs` 從這個常數迭代，**不要**在 scheduler 另抄一份清單）
-5. 需要重試邏輯的 job 用 `super::run_with_retries(label, max_attempts, retry_delay, || fut)`：
+5. **流程寫在 service**（job 只呼叫它；`scripts/check-layering.sh` 擋 job 碰 `repositories` / `sqlx`）
+6. 需要重試邏輯的 job 用 `super::run_with_retries(label, max_attempts, retry_delay, || fut)`（錯誤以 `{:?}` 記錄）：
 
 ```rust
 pub async fn run(state: AppState) {
-    let pool = state.get_pool().clone();
-    let client = state.get_http_client().clone();
     super::run_with_retries(
-        "my_service",
+        "my_job",
         3,
         std::time::Duration::from_secs(3600),
-        || my_service(&pool, &client),
+        || my_service::do_the_thing(&state),
     )
     .await;
 }
@@ -688,7 +707,7 @@ Docker build 是 `rust:bookworm`（glibc 動態連結）→ `gcr.io/distroless/c
 依 `app_settings.gov_tender_keywords`（逗號分隔）每日抓政府電子採購網標案公告，落地 `gov_tenders` table，後台授權查閱。
 
 - **資料來源**：g0v 社群 API `https://pcc-api.openfun.app/api/searchbytitle`（舊網址 `pcc.g0v.ronny.tw` 已轉址；非官方 SLA，job 有重試）。每關鍵字抓第 1 頁 100 筆（依公告日新到舊），足以涵蓋每日增量。
-- **排程**：`FetchGovTenders`（每日 UTC 23:00 = 台北 07:00，`jobs/fetch_gov_tenders.rs`）：抓取 → `ON CONFLICT (filename) DO NOTHING` 去重寫入 → 新公告寄 email 通知（走 `notification` 類 SMTP 設定的 `send_notification`，收件人 `notify_email`）。
+- **排程**：`FetchGovTenders`（每日 UTC 23:00 = 台北 07:00，流程在 `services::gov_tenders::sync_and_notify`）：抓取 → `ON CONFLICT (filename) DO NOTHING` 去重寫入 → 新公告寄 email 通知（走 `notification` 類 SMTP 設定的 `send_notification`，收件人 `notify_email`）。
 - **通知規則**：`notified_at` 欄位追蹤；**首次執行**（表為空）只建存量、標記不寄信；SMTP 未設定則不標記、待設定後下輪補寄；信最多列 50 筆。
 - **官方連結**：`detail_url` 由公告日 + 檔名組成 `https://web.pcc.gov.tw/prkms/tender/common/noticeDate/redirectPublic?ds=<YYYYMMDD>&fn=<filename>.xml`（303 轉官方公告頁）。
 - **查詢**：`GET /admin/gov_tenders?keyword=&tender_type=&q=&page=&per_page=`（需 `gov_tender:read`，`q` 為標案名稱/機關 ILIKE、`tender_type` 完全比對），回 `{ data, total }`；`GET /admin/gov_tenders/types` 回所有出現過的類型（去重排序 `Vec<String>`，供前端篩選下拉）。
@@ -870,7 +889,7 @@ Docker build 是 `rust:bookworm`（glibc 動態連結）→ `gcr.io/distroless/c
   唯一撈得到 errno 的是 `errors.rs` 用 `{:?}` 寫進 `fields.self` 的那筆 ERROR，
   而**重試成功的請求根本不產生 ERROR**。
 
-⚠️ **寄信失敗一律不標記已通知**（`services/email.rs::SendError` + 三個呼叫端：`jobs/fetch_gov_tenders.rs`、`jobs/fetch_buyback_periods.rs`、`services/torrents/lifecycle.rs`）。
+⚠️ **寄信失敗一律不標記已通知**（`services/email.rs::SendError` + 三個呼叫端：`services/gov_tenders.rs::sync_and_notify`、`services/stocks/pipeline.rs::notify_new_future_buybacks`、`services/torrents/lifecycle.rs`）。
 2026-08-05 就是「信沒寄出去、資料照樣 `mark_notified`」讓一筆標案公告永久遺失的 ——
 目前只有標案那支真的有 `mark_notified`，但加新的通知路徑時，`mark_notified` 只能放在 `Ok` 之後。
 
@@ -957,13 +976,13 @@ Method：GET、POST、PUT、DELETE、PATCH。Header：Authorization、Content-Ty
 
 **分層**
 - ~~`repositories/{logs,audit_logs,system_metrics,visitors}.rs` 回 `sqlx::Error` / `redis::RedisError`~~（2026-09-24 全改 `AppError`，連同 `repositories/redis.rs` 的 `set_user_login` / `user_login_exists`；`services/stats.rs` 的三層 `map_err` 與 `services/logs.rs`、`services/system_metrics.rs::recent` 的轉型殼一併拆掉）。**刻意留著的兩支**：`redis.rs::get_redis_conn`（連線原語，把 bb8 的 `RunError` 攤平成 `RedisError`，由呼叫端 `?` 轉型）與 `visitors.rs` 私有的 `record_visit_inner`（best-effort，只在本檔 warn）。⚠️ 換成 `AppError` 之後**錯誤要用 `{:?}` 印**：它的 Display 只有「系統錯誤: 資料庫錯誤」，sqlx / redis 的原因在 `#[source]` 裡（`jobs/collect_system_metrics.rs` 的 `{e}` 就是因此改成 `{e:?}`）。
-- ~~5 個帶 `Serialize` 的 API 回應型別長在 `repositories/`~~（2026-08-09 全數搬進 `structs/`，`routes/admin_stats.rs` 的 `VisitorsStats` 一併搬到 `structs/stats.rs`）。**仍待搬**：~~`routes/ws.rs` 的 `pub SendMessageParams`~~（2026-09-24 已搬 `structs/ws.rs` 並改名 `SendMessageRequest`，wire 形狀不變）、`routes/auth.rs` 的 `MeResponse`、`routes/oauth.rs` 的 `OAuthUrlResponse`。
+- ~~5 個帶 `Serialize` 的 API 回應型別長在 `repositories/`~~（2026-08-09 全數搬進 `structs/`，`routes/admin_stats.rs` 的 `VisitorsStats` 一併搬到 `structs/stats.rs`）。~~仍待搬~~：~~`routes/ws.rs` 的 `pub SendMessageParams`~~（2026-09-24 已搬 `structs/ws.rs` 並改名 `SendMessageRequest`，wire 形狀不變）、~~`routes/auth.rs` 的 `MeResponse`、`routes/oauth.rs` 的 `OAuthUrlResponse`~~（2026-12-13 搬進 `structs/auth.rs`、`structs/members.rs`）。
 - ~~`repositories/members.rs` 的 `member_detail` 打 3 次 DB~~（2026-08-09 收成 2 支併發：`members` 一次取齊、`member_oauth` 不依賴前者）。
 - ~~4 個端點有分頁但完全沒有 total~~（2026-08-07 補齊，含 `/admin/audit_logs`、`/members` 與 `/admin/stocks/day_all`）。**吃 `page`/`per_page` 的端點一律回 `{data,total}` 這個形狀**，沒有例外（型別上沒走 `Paginated<T>` 的有兩支：`/admin/vocab/words` 的 `structs/vocab.rs::AdminWordListResponse` —— 逐字同形，是 2026-08-03 那波收斂之後才長出來的第 6 份，wire 形狀相同故不影響前端；`/member/vocab/mistakes` 的 `MistakesResponse` 多一個 `reviewable`，所以 `{ data, total, reviewable }`）。⚠️ **錯題本 2026-09-29 前是漏網之魚**：它吃 `limit`/`offset`、回 `{ items, total, reviewable }`，字面上不「吃 `page`/`per_page`」所以沒被這條規則涵蓋，現已改成 `PageQuery` + `data`。理由不是對稱：前端 `usePagedList` 是全站唯一的「載入更多」實作，缺 total 時它只能猜「這頁滿了就假設還有下一頁」，於是**所有**清單（含有 total 的那些）都退化用同一套啟發式，最後一頁剛好滿 per_page 就多出一顆按不出東西的按鈕。COUNT 的成本用 `tokio::try_join!` 與 list 併發吸收（範本 `services/logs.rs`），list 與 count 的 WHERE 一律抽成同一個 `XXX_FILTER` 常數，兩邊漂移會讓 total 對不上。
 - ~~`gov_tenders` / `messages` / `blog_comments` 的 count/list 用順序 `.await`~~（2026-08-09 全改 `tokio::try_join!`；`services/stats.rs` 的三支查詢同時收斂）。
 - ⚠️ **`services/portfolio/math.rs` 的 `compute_latest` / `build_history` 在有無償配股時金額算錯**（尚未修，需先確認語意）：`ex_adjust_factor`（三個呼叫端共用）只把 `adjusted_cost` 往下調，`shares` 沒跟著放大 —— 配股後真實股數是 `shares × (1 + 配股率)`，所以 `current_value` 與 `pnl` 兩個**金額**欄位都被低估同一個倍數（`period_change` 的 `value_change` 吃同一個 `shares`，同樣被低估），而 `pnl_pct` 因為分子分母約掉了反而是對的。「pct 對、金額錯」這個內部矛盾在任何語意下都成立。要決定的是 `shares` 是否預期由使用者自己改。**2026-10-01 後更難修**：因子改成「減除股利參考價 / 除權息前收盤價」（見「持股損益」），`stock_ex_rights` 的 `stock_rate` / `cash_div` 欄已隨 migration `20261001000000` 刪掉，而 TWT49U 只給權值+息值合計 —— 要放大股數得另找配股率來源。該檔現有 8 測，`stock_dividend_scales_cost_down` 只驗除權當日 `pnl ≈ 0`（股價剛好等於參考價時低估量為 0），沒有覆蓋這個 bug。
 - ~~`services/email.rs` 每封信重建 `AsyncSmtpTransport`~~（2026-08-09：開 lettre `pool` feature + `static MAILER` 依憑證快取 transport，憑證變了才重建。**兩者缺一都沒用** —— 沒開 pool 就算重用 transport 也是每封一次握手，重建 transport 則等於重建連線池）。
-- `routes/oauth.rs` 是 29 個模組裡唯一在自己內部提前 `.with_state(state)` 的（其他都回無 state 的 `Router<AppState>` 由 `routes.rs` 統一注入）。
+- ~~`routes/oauth.rs` 是 29 個模組裡唯一在自己內部提前 `.with_state(state)` 的~~（2026-12-13 拿掉；它沒有 auth / 限流 layer，所以 `oauth::new()` 是唯一不吃 state 的 router 建構子）。
 
 **拆檔**（比照 `repositories/stocks/` 這個好範本）—— ~~2026-09-24 全數完成~~，做法一致：`<name>.rs` 改成 `<name>/mod.rs` + 子模組 + `pub use 子模組::*`，**呼叫端路徑完全不變**、函式內容逐字搬移；子模組之間互用的私有 item 開成 `pub(super)`（只對同一個父模組可見），從定義處直接 `use super::<子模組>::x`。
 - `services/vocab/`（原 982 行）：`engine`（全部純函式 + 全部測試）/ `question` / `run` / `answer` / `stats` / `admin`
@@ -980,7 +999,7 @@ Method：GET、POST、PUT、DELETE、PATCH。Header：Authorization、Content-Ty
 **其他觀察**
 - `games/common/room.rs` 的 `start_check` 用 `h.rooms.get(&room_id).unwrap()`，而同檔 `remove_from_room` 對同一組查詢用 `let Some(...) else { return }` 防禦 —— 目前 invariant 成立故不可達，但兩種寫法並存。
 - `farm/hub.rs` 設 `SEAT_IN_ROOM_UPDATE = true`、avalon 吃預設 `false`，但註解說的成因（`common/room.rs` 的座位重編號）**兩個遊戲都有**。實際理由是 farm 要判 `myTurn`（`current_player == mySeat`）且沒有私有訊息可夾帶，avalon 的 seat 從私有 `role_assigned` 拿 —— ~~註解該改成這個理由~~（2026-09-07 commit `235d764` 已改，`farm/hub.rs` 現在寫的就是這個理由，並註明重編號解釋不了差異）。（前端 avalon 的 `iAmHost` 用本地 flag 是**正確的**，因為 host 離開＝解散房間，重整後沒有房可以回。）
-- ~~`jobs/fetch_historical_closing_prices.rs` 不分辨錯誤種類，查無資料的那筆每分鐘被重撿、卡住整條補價佇列~~（2026-10-21 修：`services/stocks.rs::get_stock_day_avg_or_none` 把 TWSE 明確回「查無資料」獨立成 `Ok(None)`，job 據此寫 `stock_buyback_periods.start_price_unavailable_at`（migration `20261021000000`）、記一筆 WARN，`get_buybacks_missing_start_price` 排除有標記的列；`ON CONFLICT` 只更新 `end_date`，每日同步不會清掉它）。⚠️ **不能拿 `InvalidContent` 當「查無資料」**：它還包含狀態碼錯誤與 decode 失敗（被擋時回 HTML），那些可能是暫時的，照舊 ERROR、下一分鐘重試。**仍會卡的殘餘情況**：抓到資料但起始日 +3 天內沒有收盤價（例如起始日落在月底連假，價格在下個月，而 job 只抓起始日那個月），目前沒遇過。
+- ~~`jobs/fetch_historical_closing_prices.rs` 不分辨錯誤種類，查無資料的那筆每分鐘被重撿、卡住整條補價佇列~~（2026-10-21 修：`services/stocks.rs::get_stock_day_avg_or_none` 把 TWSE 明確回「查無資料」獨立成 `Ok(None)`，job 據此寫 `stock_buyback_periods.start_price_unavailable_at`（migration `20261021000000`）、記一筆 WARN，`get_buybacks_missing_start_price` 排除有標記的列；`ON CONFLICT` 只更新 `end_date`，每日同步不會清掉它）。⚠️ **不能拿 `Err` 當「查無資料」**：狀態碼錯誤與 decode 失敗（被擋時回 HTML）是 `UpstreamError`、其他非 OK 的 stat 是 `InvalidContent`，都可能是暫時的，照舊 ERROR、下一分鐘重試（流程現在在 `services/stocks/pipeline.rs::backfill_one_start_price`）。**仍會卡的殘餘情況**：抓到資料但起始日 +3 天內沒有收盤價（例如起始日落在月底連假，價格在下個月，而 job 只抓起始日那個月），目前沒遇過。
 - ~~`services/vocab/answer.rs` 的 `member_id.expect("review mode requires member")`~~（2026-11-14 改成 `ok_or(AuthError::Unauthorized)?`：`run` 是從 Redis 反序列化來的外部狀態，不能當不變式 panic；壞狀態的 run 在回 401 前已刪除）。
 - ~~`state.rs` 三次 `write()` 不是原子的，設定更新瞬間可能讀到混合狀態~~（2026-12-07 改成單一 `RwLock<Arc<SettingsSnapshot>>`，見「狀態管理」）。~~`AppStateInner` 13 個欄位宣告 `pub`~~（2026-09-24 struct 與欄位全改私有；`AppState` 的 tuple 欄位本來就私有，所以封裝其實一直由編譯器守著，這次只是拿掉誤導的 `pub`）。
 - ~~job panic 不致命但**無痕**~~（已修：`scheduler.rs` 把 `job.run` 包在自己的 `tokio::spawn` 裡再 `await`，`e.is_panic()` 時把 payload 取出記 `error!` —— tokio-cron-scheduler 自己不 join handle，不包這層的話 panic 就只剩 runtime 預設 hook 印的那行 stderr，不進 tracing，而生產 image 無 shell。防重疊的 `running` guard 是 `MutexGuard`，unwind 時正常 drop，**不會卡死後續 tick**。）

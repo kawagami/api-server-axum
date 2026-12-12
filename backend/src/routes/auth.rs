@@ -4,7 +4,7 @@ use crate::{
     services::{auth as auth_service, webauthn as webauthn_service},
     state::AppState,
     structs::{
-        auth::{AdminTokenResponse, AuthenticatedUser, ChangePasswordData, SignInData},
+        auth::{AdminTokenResponse, AuthenticatedUser, ChangePasswordData, MeResponse, SignInData},
         webauthn::{
             PasskeyListItem, PasskeyLoginBeginResponse, PasskeyLoginFinishData,
             PasskeyRegisterFinishData,
@@ -18,7 +18,6 @@ use axum::{
     routing::{delete, get, post},
     Router
 };
-use serde::Serialize;
 use std::net::SocketAddr;
 use webauthn_rs::prelude::CreationChallengeResponse;
 
@@ -55,15 +54,6 @@ pub fn new(state: AppState) -> Router<AppState> {
         .merge(protected)
 }
 
-#[derive(Serialize)]
-struct MeResponse {
-    id: i64,
-    name: String,
-    permissions: Vec<String>,
-    /// 後台側欄顯示身分用（超級管理員 / 管理員）；權限判斷仍一律看 permissions
-    is_super_admin: bool,
-}
-
 /// 登入是**唯一一支結果不會進 `admin_audit_logs` 的重要端點** —— audit middleware 掛在
 /// `with_auth` 內層，靠 `AuthenticatedUser` extension 認人，而登入時還沒有那個身分。
 /// 所以「誰在什麼時候從哪個 IP 登入成功/失敗」只能靠這裡自己記，否則爆破的痕跡就只剩
@@ -83,13 +73,7 @@ async fn sign_in(
         &headers,
         Some(addr.ip()),
     );
-    let token = auth_service::sign_in(
-        state.get_pool(),
-        state.get_redis_pool(),
-        &state.get_config().jwt_secret,
-        &user_data.name,
-        &user_data.password,
-    )
+    let token = auth_service::sign_in(&state, &user_data.name, &user_data.password)
     .await
     .inspect_err(|e| {
         tracing::warn!("admin 登入失敗 name={:?} ip={} 原因={}", user_data.name, ip, e)
@@ -113,11 +97,7 @@ async fn refresh(
     State(state): State<AppState>,
     Extension(auth_user): Extension<AuthenticatedUser>,
 ) -> Result<Json<AdminTokenResponse>, AppError> {
-    let token = auth_service::refresh_admin_token(
-        state.get_redis_pool(),
-        &state.get_config().jwt_secret,
-        auth_user.id,
-    )
+    let token = auth_service::refresh_admin_token(&state, auth_user.id)
     .await?;
     Ok(Json(AdminTokenResponse { access_token: token }))
 }
@@ -127,13 +107,7 @@ async fn change_password(
     Extension(auth_user): Extension<AuthenticatedUser>,
     Json(body): Json<ChangePasswordData>,
 ) -> Result<StatusCode, AppError> {
-    auth_service::change_password(
-        state.get_pool(),
-        state.get_redis_pool(),
-        auth_user.id,
-        &body.current_password,
-        &body.new_password,
-    )
+    auth_service::change_password(&state, auth_user.id, &body.current_password, &body.new_password)
     .await?;
     // 回 `()` 的話 axum 會給 200 + 空 body；無內容的更新一律 204（同檔 delete_passkey）
     Ok(StatusCode::NO_CONTENT)

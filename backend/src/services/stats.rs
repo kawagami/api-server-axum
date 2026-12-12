@@ -32,6 +32,15 @@ pub async fn visitors_stats(state: &AppState, days: Option<i64>) -> Result<Visit
     })
 }
 
+/// 把某台北日的不重複到訪（Redis HLL）落地 `daily_visitor_stats`（每日 `AggregateVisitors`）。
+/// `upsert_daily` 是 upsert，重試安全。
+pub async fn aggregate_day(state: &AppState, day: NaiveDate) -> Result<(), AppError> {
+    let count = visitors::count_day(state.get_redis_pool(), day).await?;
+    visitors::upsert_daily(state.get_pool(), day, count).await?;
+    tracing::info!("aggregate_visitors: {} unique={}", day, count);
+    Ok(())
+}
+
 /// WS 握手成功時記一次到訪（best-effort，失敗只 warn，不阻塞連線）。
 ///
 /// 採集點在 WS 而不是 HTTP：前台頁載入即連 WS，天然濾掉不跑 JS 的 bot/爬蟲。

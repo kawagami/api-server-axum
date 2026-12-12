@@ -35,7 +35,7 @@ async fn delete_image(
     Path(id): Path<i32>,
 ) -> Result<StatusCode, AppError> {
     auth_user.require_permission(Perm::ImageDelete)?;
-    images_service::delete_image(state.get_pool(), state.get_storage(), &auth_user, id).await?;
+    images_service::delete_image(&state, &auth_user, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -45,30 +45,7 @@ async fn upload_image(
     multipart: Multipart,
 ) -> Result<(StatusCode, Json<ImageRecord>), AppError> {
     auth_user.require_permission(Perm::ImageCreate)?;
-    let settings = state.get_settings();
-    let base_url = settings
-        .get("upload_base_url")
-        .unwrap_or_else(|| "https://media.kawa.homes".to_string());
-    // PATCH 端已驗證 1–100；此處仍給 fallback，避免舊資料/缺 key 時炸掉
-    let quality = settings
-        .get("image_webp_quality")
-        .and_then(|v| v.parse::<f32>().ok())
-        .unwrap_or(images_service::DEFAULT_WEBP_QUALITY);
-    // 與前端縮圖上限同值：前端縮過的 WebP 長邊必 ≤ 此值，後端才會原檔保留不重編
-    let passthrough_max_edge = settings
-        .get("image_client_max_edge")
-        .and_then(|v| v.parse::<u32>().ok())
-        .unwrap_or(images_service::DEFAULT_PASSTHROUGH_MAX_EDGE);
-    let record = images_service::upload_image(
-        state.get_pool(),
-        state.get_storage(),
-        &base_url,
-        Some(auth_user.id),
-        quality,
-        passthrough_max_edge,
-        multipart,
-    )
-    .await?;
+    let record = images_service::upload_image(&state, Some(auth_user.id), multipart).await?;
     // 回整筆 ImageRecord（與 GET 列表同形）：前端把它直接併進列表，缺 status 會讓
     // active / unused 統計漏算這張，直到重新整理
     Ok((StatusCode::CREATED, Json(record)))

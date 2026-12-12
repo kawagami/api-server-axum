@@ -1,7 +1,8 @@
 use crate::{
     errors::{unprocessable, AppError},
     repositories::app_settings as repo,
-    state::{Settings, SettingsStore},
+    state::Settings,
+    state::AppState,
     structs::{app_settings::AppSetting, features::Feature},
 };
 use sqlx::{Pool, Postgres};
@@ -381,11 +382,12 @@ pub async fn get_all(
 }
 
 pub async fn update(
-    pool: &Pool<Postgres>,
-    store: &SettingsStore,
+    state: &AppState,
     key: &str,
     value: &str,
 ) -> Result<AppSetting, AppError> {
+    let pool = state.get_pool();
+    let store = state.settings_store();
     validate(key, value)?;
     let mut one = BTreeMap::new();
     one.insert(key.to_string(), value.to_string());
@@ -400,10 +402,12 @@ pub async fn update(
 /// 存在的理由是「互相約束的設定組」—— 逐 key PATCH 時，中間狀態必然違反不變式，
 /// 沒有這支就只能把檢查搬到前端（那等於沒有檢查）。
 pub async fn update_many(
-    pool: &Pool<Postgres>,
-    store: &SettingsStore,
-    updates: &BTreeMap<String, String>,
+    state: &AppState,
+    updates: &BTreeMap<String,
+    String>,
 ) -> Result<Vec<AppSetting>, AppError> {
+    let pool = state.get_pool();
+    let store = state.settings_store();
     if updates.is_empty() {
         return Err(unprocessable("沒有要更新的設定"));
     }

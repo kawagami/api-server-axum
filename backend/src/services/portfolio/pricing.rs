@@ -5,6 +5,7 @@ use crate::{
         redis as redis_repo,
         stocks::{find_ex_rights_checked, get_ex_rights_by_range, get_stock_closing_prices_by_date_range, get_stock_names_by_codes, upsert_ex_rights, upsert_ex_rights_checked, upsert_stock_closing_prices},
     },
+    state::AppState,
     structs::{
         portfolio::{HistoryRecord, PortfolioSummaryEntry},
         stocks::{NewStockClosingPrice, StockExRight},
@@ -92,12 +93,13 @@ impl UpstreamBudget {
 }
 
 pub async fn get_history(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
-    client: &Client,
+    state: &AppState,
     id: Uuid,
     member_id: i64,
 ) -> Result<Vec<HistoryRecord>, AppError> {
+    let pool = state.get_pool();
+    let redis_pool = state.get_redis_pool();
+    let client = state.get_http_client();
     let entry = portfolio_repo::get_by_id_for_member(pool, id, member_id).await?;
     let today = crate::utils::date::taipei_today();
     let budget = UpstreamBudget::new();
@@ -109,11 +111,12 @@ pub async fn get_history(
 }
 
 pub async fn get_summary(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
-    client: &Client,
+    state: &AppState,
     member_id: i64,
 ) -> Result<Vec<PortfolioSummaryEntry>, AppError> {
+    let pool = state.get_pool();
+    let redis_pool = state.get_redis_pool();
+    let client = state.get_http_client();
     let entries = portfolio_repo::get_by_member(pool, member_id).await?;
     let today = crate::utils::date::taipei_today();
     // 一份預算給整個 summary（多筆持股共用），不是每筆一份

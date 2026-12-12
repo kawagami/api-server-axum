@@ -49,3 +49,16 @@ pub async fn get_audit_logs(
 
     Ok(Paginated::new(data, total))
 }
+
+/// `admin_audit_logs` 保留天數。刻意比 logs（14）/ system_metrics（90）長 —— 那是
+/// 「誰做了什麼」的問責軌跡，回溯需求本來就比日誌久。
+///
+/// 為什麼要有上限：audit middleware 對 **admin 不分讀寫、GET 也記**（member 那側只記非 GET），
+/// 任何 admin 唯讀查詢（含 `scripts/kawa-logs` 那個帳號）都會累積筆數，而這張表原本是全站唯一
+/// 沒有上限的觀測表。2026-08-03 導入時實測 7228 筆 / 最舊 83 天，是純未來防護。
+const RETENTION_DAYS: i32 = 180;
+
+/// 清掉逾保留期的稽核紀錄（每日 `CleanupObservability`），回傳刪除筆數
+pub async fn purge_expired(pool: &Pool<Postgres>) -> Result<u64, AppError> {
+    audit_logs::delete_older_than(pool, RETENTION_DAYS).await
+}

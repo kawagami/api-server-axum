@@ -1,8 +1,8 @@
 use crate::{
     errors::{AppError, RequestError, SystemError},
     repositories::images::{self as images_repo, NewImage},
+    state::AppState,
     structs::{auth::AuthenticatedUser, images::{ImagePlaceholder, ImageRecord}},
-    storage::Storage,
 };
 use axum::extract::Multipart;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
@@ -18,9 +18,9 @@ const MAX_DIMENSION: u32 = 16383;
 /// 總像素上限（40MP ≈ RGBA 160MB），約束 decode 後色彩正規化的第二份緩衝，避免 1G RAM 上 OOM。
 const MAX_PIXELS: u64 = 40_000_000;
 /// lossy WebP 預設品質（0-100）；設定缺失/無法解析時的 fallback。
-pub const DEFAULT_WEBP_QUALITY: f32 = 80.0;
+const DEFAULT_WEBP_QUALITY: f32 = 80.0;
 /// 原檔保留的長邊上限預設值；與 `image_client_max_edge` 的 migration 預設一致。
-pub const DEFAULT_PASSTHROUGH_MAX_EDGE: u32 = 2560;
+const DEFAULT_PASSTHROUGH_MAX_EDGE: u32 = 2560;
 /// 原檔保留時允許出現的 RIFF chunk（白名單）：影像資料 + 透明度 + 色彩描述檔。
 /// EXIF / XMP（metadata 洩漏）、ANIM / ANMF（動畫，維持舊行為壓成第一幀）與未知 chunk
 /// （可藏任意 payload）一律不在其中，出現就走重編碼。
@@ -174,7 +174,11 @@ pub async fn get_images(pool: &Pool<Postgres>, owner_id: Option<i64>) -> Result<
     images_repo::get_all_images(pool, owner_id).await
 }
 
-pub async fn cleanup_unused_images(pool: &Pool<Postgres>, storage: &Storage) {
+pub async fn cleanup_unused_images(
+    state: &AppState,
+) {
+    let pool = state.get_pool();
+    let storage = state.get_storage();
     let records = match images_repo::take_old_unused_images(pool).await {
         Ok(r) => r,
         Err(e) => {
@@ -193,11 +197,12 @@ pub async fn cleanup_unused_images(pool: &Pool<Postgres>, storage: &Storage) {
 /// 那是業務規則的一部分，跟「刪 DB 再刪檔」是同一個決策；留在 route 會讓每個
 /// 呼叫端各自記得先查一次 owner，漏掉沒有任何徵兆。
 pub async fn delete_image(
-    pool: &Pool<Postgres>,
-    storage: &Storage,
+    state: &AppState,
     actor: &AuthenticatedUser,
     id: i32,
 ) -> Result<(), AppError> {
+    let pool = state.get_pool();
+    let storage = state.get_storage();
     actor.require_owner(images_repo::get_owner(pool, id).await?)?;
     let storage_key = images_repo::delete_image_by_id(pool, id).await?;
     if let Err(e) = storage.delete(&storage_key).await {
@@ -212,14 +217,28 @@ pub async fn delete_image(
 /// 較小的 request body 避開 Cloudflare HTTP/3 大 POST 卡死，且每檔獨立成功/失敗，
 /// 不會有「批次中一檔壞掉、其餘已落地變孤兒」的髒狀態。
 pub async fn upload_image(
-    pool: &Pool<Postgres>,
-    storage: &Storage,
-    base_url: &str,
+    state: &AppState,
     owner_id: Option<i64>,
-    quality: f32,
-    passthrough_max_edge: u32,
     mut multipart: Multipart,
 ) -> Result<ImageRecord, AppError> {
+    let pool = state.get_pool();
+    let storage = state.get_storage();
+    let settings = state.get_settings();
+    let base_url = settings
+        .get("upload_base_url")
+        .unwrap_or_else(|| "https://media.kawa.homes".to_string());
+    let base_url = base_url.as_str();
+    // PATCH 端已驗證 1–100；此處仍給 fallback，避免舊資料/缺 key 時炸掉
+    let quality = settings
+        .get("image_webp_quality")
+        .and_then(|v| v.parse::<f32>().ok())
+        .unwrap_or(DEFAULT_WEBP_QUALITY);
+    // 與前端縮圖上限同值：前端縮過的 WebP 長邊必 ≤ 此值，後端才會原檔保留不重編
+    let passthrough_max_edge = settings
+        .get("image_client_max_edge")
+        .and_then(|v| v.parse::<u32>().ok())
+        .unwrap_or(DEFAULT_PASSTHROUGH_MAX_EDGE);
+
     while let Some(field) = multipart
         .next_field()
         .await

@@ -102,3 +102,12 @@ pub async fn count_audit_logs(
 
     Ok(total)
 }
+
+/// 刪除 `created_at` 早於 N 天前的列（保留期政策在 service 層），回傳刪除筆數
+pub async fn delete_older_than(pool: &Pool<Postgres>, days: i32) -> Result<u64, AppError> {
+    let r = sqlx::query("DELETE FROM admin_audit_logs WHERE created_at < now() - make_interval(days => $1)")
+        .bind(days)
+        .execute(pool)
+        .await?;
+    Ok(r.rows_affected())
+}

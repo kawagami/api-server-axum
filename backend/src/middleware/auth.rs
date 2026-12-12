@@ -26,7 +26,7 @@ pub async fn authorize_and_load(
 
     // session 檢查 + 顯示名 / super_admin / 權限一趟 Redis 取齊（快取命中 = 零 DB）；
     // session 已撤銷 → Unauthorized；None = 帳號已刪但 token/session 未過期 → 視為未授權
-    let identity = auth_service::authenticate_admin(state.get_pool(), state.get_redis_pool(), id)
+    let identity = auth_service::authenticate_admin(&state, id)
         .await?
         .ok_or(AppError::AuthError(AuthError::Unauthorized))?;
 

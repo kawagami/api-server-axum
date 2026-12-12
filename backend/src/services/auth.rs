@@ -1,6 +1,7 @@
 use crate::{
     errors::{AppError, AuthError, SystemError},
     repositories::{redis, roles as roles_repo, users},
+    state::AppState,
     structs::auth::{CachedIdentity, Claims},
 };
 use bb8::Pool as RedisPool;
@@ -26,10 +27,11 @@ static DUMMY_HASH: LazyLock<String> =
 /// 收斂前 middleware 與 torrents 各有一份逐字相同的 Redis→DB fallback，而 middleware 那份
 /// **還多打一次 PG 拿 name / is_super_admin**，等於權限快取命中也省不掉 round-trip。
 pub async fn load_identity(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
+    state: &AppState,
     user_id: i64,
 ) -> Result<Option<CachedIdentity>, AppError> {
+    let pool = state.get_pool();
+    let redis_pool = state.get_redis_pool();
     let cached = redis::get_user_identity(redis_pool, user_id).await?;
     identity_or_load(pool, redis_pool, user_id, cached).await
 }
@@ -43,10 +45,11 @@ pub async fn load_identity(
 /// 與 [`load_identity`] 的差別只在 session 檢查與快取讀取併成一個 Redis round-trip
 /// （[`redis::get_login_and_identity`]），miss 之後的 DB fallback 是同一份。
 pub async fn authenticate_admin(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
+    state: &AppState,
     user_id: i64,
 ) -> Result<Option<CachedIdentity>, AppError> {
+    let pool = state.get_pool();
+    let redis_pool = state.get_redis_pool();
     let (logged_in, cached) = redis::get_login_and_identity(redis_pool, user_id).await?;
     if !logged_in {
         return Err(AppError::AuthError(AuthError::Unauthorized));
@@ -84,12 +87,11 @@ async fn identity_or_load(
 }
 
 pub async fn sign_in(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
-    jwt_secret: &str,
+    state: &AppState,
     name: &str,
     password: &str,
 ) -> Result<String, AppError> {
+    let pool = state.get_pool();
     let (id, password_hash) = match users::get_credentials_by_name(pool, name).await? {
         Some(cred) => cred,
         None => {
@@ -103,23 +105,23 @@ pub async fn sign_in(
         return Err(AppError::AuthError(AuthError::InvalidCredentials));
     }
 
-    complete_admin_login(pool, redis_pool, jwt_secret, id).await
+    complete_admin_login(state, id).await
 }
 
 /// 身分驗證通過後的共同收尾（密碼與 passkey 登入共用）：
 /// Redis 寫 login key + 預熱身分快取 + 簽發 JWT。
 pub async fn complete_admin_login(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
-    jwt_secret: &str,
+    state: &AppState,
     id: i64,
 ) -> Result<String, AppError> {
+    let redis_pool = state.get_redis_pool();
+    let jwt_secret = state.get_config().jwt_secret.as_str();
     redis::set_user_login(redis_pool, id).await?;
 
     // 先失效再載入：登入是「重新確認這個人是誰」的時點，不該沿用上一輪的快取值。
     // 載入順帶把快取寫回去，登入後的第一個請求就不必回頭查 DB。
     redis::invalidate_user_identity(redis_pool, id).await;
-    load_identity(pool, redis_pool, id)
+    load_identity(state, id)
         .await?
         .ok_or(AppError::AuthError(AuthError::Unauthorized))?;
 
@@ -127,10 +129,11 @@ pub async fn complete_admin_login(
 }
 
 pub async fn refresh_admin_token(
-    redis_pool: &RedisPool<RedisConnectionManager>,
-    jwt_secret: &str,
+    state: &AppState,
     id: i64,
 ) -> Result<String, AppError> {
+    let redis_pool = state.get_redis_pool();
+    let jwt_secret = state.get_config().jwt_secret.as_str();
     redis::set_user_login(redis_pool, id).await?;
     encode_jwt(id, jwt_secret)
 }
@@ -139,12 +142,13 @@ pub async fn refresh_admin_token(
 /// 改密碼的動機常常是「懷疑帳號被盜」，若不撤銷，被竊的 token 還能再用最多 1 小時。
 /// 代價：操作者自己也會被登出，需以新密碼重新登入（前端會導回登入頁）。
 pub async fn change_password(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
+    state: &AppState,
     id: i64,
     current_password: &str,
     new_password: &str,
 ) -> Result<(), AppError> {
+    let pool = state.get_pool();
+    let redis_pool = state.get_redis_pool();
     let current_hash = users::get_password_by_id(pool, id)
         .await?
         .ok_or(AppError::AuthError(AuthError::UserNotFound))?;

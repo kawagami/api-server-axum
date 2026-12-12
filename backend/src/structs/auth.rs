@@ -33,6 +33,16 @@ pub struct AdminTokenResponse {
     pub access_token: String,
 }
 
+/// `GET /admin/auth/me`
+#[derive(Serialize)]
+pub struct MeResponse {
+    pub id: i64,
+    pub name: String,
+    pub permissions: Vec<String>,
+    /// 後台側欄顯示身分用（超級管理員 / 管理員）；權限判斷仍一律看 permissions
+    pub is_super_admin: bool,
+}
+
 #[derive(Deserialize)]
 pub struct ChangePasswordData {
     pub current_password: String,

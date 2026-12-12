@@ -2,6 +2,7 @@
 # 分層依賴檢查（CI 的 backend test job 會跑）。規則與理由見 ARCHITECTURE.md「分層鐵律」。
 #
 #   routes/        → 不得碰 repositories（一律經 services）
+#   jobs/          → 不得碰 repositories 或直接寫 SQL（job 只管觸發時機與重試，流程在 services）
 #   repositories/  → 不得碰 services / routes（只做資料存取）
 #   structs/       → 不得碰 routes / services / repositories（純型別）
 #
@@ -25,6 +26,7 @@ check() {
 }
 
 check routes       'repositories'                  'routes/ 不得 import repositories/（改走 services/）'
+check jobs         'repositories|sqlx'             'jobs/ 不得 import repositories/ 或直接寫 SQL（改走 services/）'
 check repositories 'services|routes'               'repositories/ 不得 import services/ 或 routes/'
 check structs      'routes|services|repositories'  'structs/ 不得 import routes/、services/、repositories/'
 

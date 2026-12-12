@@ -1,5 +1,5 @@
-use crate::{errors::AppError, repositories::visitors, state::AppState};
-use chrono::{Duration, NaiveDate};
+use crate::{services::stats, state::AppState};
+use chrono::Duration;
 
 /// 每日台北 00:05（UTC 16:05）：將剛結束的前一台北日的 HLL 計數落地 daily_visitor_stats。
 /// 即時當日計數仍直接讀 Redis，不在此處理。
@@ -13,14 +13,7 @@ pub async fn run(state: AppState) {
         "aggregate_visitors",
         3,
         std::time::Duration::from_secs(3600),
-        || aggregate(&state, yesterday),
+        || stats::aggregate_day(&state, yesterday),
     )
     .await;
-}
-
-async fn aggregate(state: &AppState, day: NaiveDate) -> Result<(), AppError> {
-    let count = visitors::count_day(state.get_redis_pool(), day).await?;
-    visitors::upsert_daily(state.get_pool(), day, count).await?;
-    tracing::info!("aggregate_visitors: {} unique={}", day, count);
-    Ok(())
 }

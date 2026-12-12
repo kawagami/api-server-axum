@@ -2,6 +2,7 @@ use crate::{
     errors::{AppError, AuthError, SystemError},
     repositories::{members, redis},
     state::Settings,
+    state::AppState,
     structs::auth::{Claims, RefreshClaims},
     structs::config::AppConfig,
     utils::reqwest::{read_json, send_checked, upstream_error},
@@ -10,9 +11,7 @@ use bb8::Pool as RedisPool;
 use bb8_redis::RedisConnectionManager;
 use chrono::{Duration, Utc};
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
-use reqwest::Client;
 use serde::Deserialize;
-use sqlx::{Pool, Postgres};
 use uuid::Uuid;
 
 struct OAuthConfig {
@@ -143,11 +142,12 @@ pub fn get_oauth_url(state_value: &str, provider: &OAuthProvider, config: &AppCo
 }
 
 pub async fn generate_oauth_url(
-    redis_pool: &RedisPool<RedisConnectionManager>,
-    config: &AppConfig,
-    settings: &Settings,
+    state: &AppState,
     provider: &OAuthProvider,
 ) -> Result<String, AppError> {
+    let redis_pool = state.get_redis_pool();
+    let config = state.get_config();
+    let settings = &state.get_settings();
     let state_value = Uuid::new_v4().to_string();
     redis::set_oauth_state(redis_pool, &state_value).await?;
     get_oauth_url(&state_value, provider, config, settings)
@@ -155,15 +155,16 @@ pub async fn generate_oauth_url(
 
 #[allow(clippy::too_many_arguments)]
 pub async fn exchange_code(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
-    config: &AppConfig,
-    settings: &Settings,
-    client: &Client,
+    state: &AppState,
     provider: &OAuthProvider,
     code: &str,
     state_param: &str,
 ) -> Result<(String, String), AppError> {
+    let pool = state.get_pool();
+    let redis_pool = state.get_redis_pool();
+    let config = state.get_config();
+    let settings = &state.get_settings();
+    let client = state.get_http_client();
     let valid = redis::consume_oauth_state(redis_pool, state_param).await?;
     if !valid {
         return Err(AppError::AuthError(AuthError::InvalidToken));
@@ -187,10 +188,11 @@ pub async fn exchange_code(
 }
 
 pub async fn refresh_member_token(
-    redis_pool: &RedisPool<RedisConnectionManager>,
-    config: &AppConfig,
+    state: &AppState,
     refresh_token_jwt: &str,
 ) -> Result<(String, String), AppError> {
+    let redis_pool = state.get_redis_pool();
+    let config = state.get_config();
     let refresh_claims = decode_refresh_jwt(refresh_token_jwt, &config.jwt_secret)?;
     let member_id: i64 = refresh_claims
         .sub

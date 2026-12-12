@@ -66,7 +66,7 @@ async fn update(
 ) -> Result<Json<AppSetting>, AppError> {
     require_update_permission(&auth_user, &key)?;
     Ok(Json(
-        settings_service::update(state.get_pool(), state.settings_store(), &key, &payload.value)
+        settings_service::update(&state, &key, &payload.value)
             .await?,
     ))
 }
@@ -83,7 +83,7 @@ async fn update_many(
         require_update_permission(&auth_user, key)?;
     }
     Ok(Json(
-        settings_service::update_many(state.get_pool(), state.settings_store(), &payload.values)
+        settings_service::update_many(&state, &payload.values)
             .await?,
     ))
 }

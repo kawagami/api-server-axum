@@ -46,7 +46,7 @@ async fn create_user(
         auth_user.require_permission(Perm::RoleAssign)?;
     }
     let created =
-        users_service::create_user(state.get_pool(), &state.get_settings(), &auth_user, user).await?;
+        users_service::create_user(&state, &auth_user, user).await?;
     Ok((StatusCode::CREATED, Json(created)))
 }
 
@@ -56,7 +56,7 @@ async fn delete_user(
     Path(user_id): Path<i64>,
 ) -> Result<StatusCode, AppError> {
     auth_user.require_permission(Perm::UserDelete)?;
-    users_service::delete_user(state.get_pool(), state.get_redis_pool(), &auth_user, user_id).await?;
+    users_service::delete_user(&state, &auth_user, user_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -76,13 +76,7 @@ async fn set_user_roles(
     Json(body): Json<SetUserRoles>,
 ) -> Result<StatusCode, AppError> {
     auth_user.require_permission(Perm::RoleAssign)?;
-    users_service::set_user_roles(
-        state.get_pool(),
-        state.get_redis_pool(),
-        &auth_user,
-        user_id,
-        body.role_ids,
-    )
+    users_service::set_user_roles(&state, &auth_user, user_id, body.role_ids)
     .await?;
     Ok(StatusCode::NO_CONTENT)
 }

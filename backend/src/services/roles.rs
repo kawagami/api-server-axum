@@ -1,11 +1,10 @@
 use crate::{
     errors::{AppError, AuthError},
     repositories::{permissions as permissions_repo, redis, roles as roles_repo},
+    state::AppState,
     structs::auth::AuthenticatedUser,
     structs::roles::{NewRole, Permission, Role, RoleWithPermissions, SetRolePermissions},
 };
-use bb8::Pool as RedisPool;
-use bb8_redis::RedisConnectionManager;
 use sqlx::{Pool, Postgres};
 
 /// 指派角色前的守門：任何人都不得把 `super_admin` 指派出去。
@@ -88,12 +87,13 @@ pub async fn create_role(pool: &Pool<Postgres>, new_role: NewRole) -> Result<Rol
 }
 
 pub async fn set_role_permissions(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
+    state: &AppState,
     actor: &AuthenticatedUser,
     role_id: i32,
     body: SetRolePermissions,
 ) -> Result<(), AppError> {
+    let pool = state.get_pool();
+    let redis_pool = state.get_redis_pool();
     // 內建角色的權限組不可改。delete_role 早就有這道保護，這支漏了 ——
     // 少了它，有 role:update 的人可以把自己所屬角色補滿權限（自我提權）。
     roles_repo::ensure_not_built_in(pool, role_id).await?;
@@ -108,10 +108,11 @@ pub async fn set_role_permissions(
 }
 
 pub async fn delete_role(
-    pool: &Pool<Postgres>,
-    redis_pool: &RedisPool<RedisConnectionManager>,
+    state: &AppState,
     role_id: i32,
 ) -> Result<(), AppError> {
+    let pool = state.get_pool();
+    let redis_pool = state.get_redis_pool();
     let ids = roles_repo::get_ids_by_role_id(pool, role_id).await?;
     roles_repo::delete_role(pool, role_id).await?;
     redis::invalidate_identity_for_ids(redis_pool, &ids).await;

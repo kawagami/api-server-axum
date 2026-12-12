@@ -90,7 +90,7 @@ pub async fn resolve_download_file(
     // 即時重查發行者身分（同 auth middleware 的載入點）— 權限被拔掉或帳號被刪，
     // 已發出的連結立即失效
     let identity =
-        crate::services::auth::load_identity(state.get_pool(), state.get_redis_pool(), issuer_id)
+        crate::services::auth::load_identity(state, issuer_id)
             .await?
             .ok_or(AppError::AuthError(crate::errors::AuthError::Forbidden))?;
     if !identity
