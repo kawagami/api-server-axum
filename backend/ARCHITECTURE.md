@@ -98,14 +98,14 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 
 ## Runtime 設定（app_settings）
 
-`app_settings`（key / value / description / category）存可熱更新的設定。讀：`state.get_settings().get("key")`（sync）。寫：`PATCH /admin/settings/{key}`，service 寫 DB 後 `store.reload(pool)`。**新增設定 = 寫 migration 插一行（含 category），不必改 Rust**。
+`app_settings`（key / value / description / category）存可熱更新的設定。讀：`state.get_settings().get("key")`（sync）。寫：`PATCH /admin/settings/{key}`，service 寫 DB 後 `store.reload(pool)`。**新增設定 = 寫 migration 插一行（含 category），不必改 Rust**；不是純字串的（布林／整數／JSON）另在 `services/app_settings.rs` 的 `TYPED_KEYS` 加一行。
 
 | key | 說明 / 驗證 | 生效 |
 |-----|-------------|------|
 | `site_theme` | 主題（forest / ocean / sky / sunset / sakura / grape / mono / `auto` = 每日輪播），非法 422 | 即時 |
 | `default_color_mode` | light / dark / system | 即時 |
 | `theme_rotation` | JSON `{"0".."6": <theme>}`（0=週日），key 齊全、值合法、拒 `auto` | 即時 |
-| `home_features` | 首頁卡片 JSON 字串陣列；只驗形狀（不重複、≤50），**不驗 key 名**（registry 在前端 `libs/home-features.ts`） | 即時 |
+| `home_features` | 首頁卡片 key 陣列；只驗形狀（不重複、≤50），**不驗 key 名**（registry 在前端 `libs/home-features.ts`） | 即時 |
 | `enabled_features` | 功能開關，見下節；**嚴格驗 key 名**（權威在後端） | 即時 |
 | `webauthn_rp_id` / `webauthn_rp_origin` | Passkey RP；平台保留 key；有跨欄位不變式（見下） | 即時 |
 | `new_user_default_roles` | 新管理員預設角色（逗號分隔角色名）；平台保留 key | 即時 |
@@ -120,16 +120,16 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 | `torrent_metadata_timeout_seconds` | magnet metadata 的**讓位檢查間隔**（clamp 30–3600），見「Torrent」 | 下次啟動嘗試 |
 | `log_db_level` | `logs` 表門檻 ERROR / WARN / INFO，見「應用日誌」 | 即時 |
 
-- `GET /admin/settings` 回 `BTreeMap<category, Vec<AppSetting>>`（順序穩定）。
+- **API 上的值一律帶型別**（`SettingView`；`TYPED_KEYS` 的 `SettingKind`：Bool / Int / Json，沒列的是 Text）：DB 的 text 欄是儲存層限制，不讓它滲進契約 —— 否則 JSON 類設定變成「JSON 字串包在 JSON 裡」，每個消費端各自 parse、寫入前各自 stringify。`GET /admin/settings` 回 `BTreeMap<category, Vec<SettingView>>`（順序穩定）；PATCH 收型別值，`storage_value` 轉回字串後走同一套 `validate`（字串也收：`enabled_features` 的 `all` 本來就是字串）。typed → 存回的字串與原值一致，有測試釘住（設定頁原樣存檔不會改到 DB）。
 - **批次更新** `PATCH /admin/settings` body `{ values }`：全部驗證（含跨欄位）通過才同一 transaction 寫入、reload 一次。存在理由是互相約束的設定組：逐 key 改的中間狀態必然違反不變式。目前唯一的跨欄位規則 `validate_webauthn_pair`：rp_id 必須是 rp_origin 的 hostname 或其上層網域（任一邊空 = 尚未設定，不檢查）。權限逐 key 判斷。逐 key 的 `PATCH /{key}` **刻意不驗配對**（拿另一半的現值驗，會讓整組換網域互相卡死），所以整組換網域走批次，平台頁 `/admin/platform` 存檔前也會檢查。
-- **公開設定** `GET /settings/public`（無認證，讀記憶體）：白名單是 `PUBLIC_KEYS` 的 `(key, PublicKind)` 表，**出站前轉成該有的 JSON 型別**（Bool / Int / Json），轉不動就原樣回字串（`enabled_features` 的 `all` 靠這條）。前端 resolver 因此仍要吃得下字串形。
+- **公開設定** `GET /settings/public`（無認證，讀記憶體）：白名單是 `PUBLIC_KEYS`，型別同上。DB 值壞掉轉不動時原樣回字串（不讓整個端點壞掉），前端 resolver 遇到型別不對就走預設。
 
 ## instance 功能開關（enabled_features）
 
 每套部署可開關的功能（instance-per-merchant 的基礎）。
 
 - **key 權威 = `structs/features.rs` 的 `Feature` enum**（blog / tools / roster / games / stocks / portfolio / vocab / torrents / gov_tenders / message / food_log / file_transfer）。核心永不受控：admin 基礎、members/oauth、ws 連線、logs/metrics、uploads。
-- 值：`all` = 全開（新功能自動開）；JSON 字串陣列 = 白名單（新功能預設關）。PATCH 嚴格驗證（未知 key、重複、`portfolio` 沒帶 `stocks` 都 422）。
+- 值：`all` = 全開（新功能自動開）；key 陣列 = 白名單（新功能預設關）。PATCH 嚴格驗證（未知 key、重複、`portfolio` 沒帶 `stocks` 都 422）。
 - **平台保留 key**（`services/app_settings.rs::RESERVED_KEYS`：`enabled_features`、`webauthn_rp_id`、`webauthn_rp_origin`、`new_user_default_roles`）：沒有 `platform:read` 的人 GET 看不到、PATCH 要 `platform:update`。商家管理員拿 `setting:*` 管日常設定，碰不到這幾個 —— `new_user_default_roles` 列在這裡是因為能改它等於能指派角色。
 - 檢查是 sync set lookup：`state.get_settings().feature_enabled(Feature::X)`，熱更新即時生效。三個攔截點：
   1. route：`routes.rs::with_feature`，關閉回 **404**（包在 auth 外層，連 401 都不回，不暴露功能存在）

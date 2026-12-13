@@ -4,7 +4,7 @@ use crate::{
     services::app_settings as settings_service,
     state::AppState,
     structs::{
-        app_settings::{AppSetting, UpdateSetting, UpdateSettings},
+        app_settings::{SettingView, UpdateSetting, UpdateSettings},
         auth::AuthenticatedUser,
         roles::Perm,
     },
@@ -43,7 +43,7 @@ async fn public_settings(State(state): State<AppState>) -> impl IntoResponse {
 async fn list_settings(
     Extension(auth_user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
-) -> Result<Json<BTreeMap<String, Vec<AppSetting>>>, AppError> {
+) -> Result<Json<BTreeMap<String, Vec<SettingView>>>, AppError> {
     auth_user.require_permission(Perm::SettingRead)?;
     let include_reserved = auth_user.has_permission(Perm::PlatformRead);
     Ok(Json(
@@ -65,10 +65,10 @@ async fn update(
     State(state): State<AppState>,
     Path(key): Path<String>,
     Json(payload): Json<UpdateSetting>,
-) -> Result<Json<AppSetting>, AppError> {
+) -> Result<Json<SettingView>, AppError> {
     require_update_permission(&auth_user, &key)?;
     Ok(Json(
-        settings_service::update(&state, &key, &payload.value).await?,
+        settings_service::update(&state, &key, payload.value).await?,
     ))
 }
 
@@ -79,11 +79,11 @@ async fn update_many(
     Extension(auth_user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
     Json(payload): Json<UpdateSettings>,
-) -> Result<Json<Vec<AppSetting>>, AppError> {
+) -> Result<Json<Vec<SettingView>>, AppError> {
     for key in payload.values.keys() {
         require_update_permission(&auth_user, key)?;
     }
     Ok(Json(
-        settings_service::update_many(&state, &payload.values).await?,
+        settings_service::update_many(&state, payload.values).await?,
     ))
 }

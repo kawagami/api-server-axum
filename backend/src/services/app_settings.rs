@@ -3,18 +3,23 @@ use crate::{
     repositories::app_settings as repo,
     state::AppState,
     state::Settings,
-    structs::{app_settings::AppSetting, features::Feature},
+    structs::{
+        app_settings::{AppSetting, SettingView},
+        features::Feature,
+    },
 };
+use serde_json::Value;
 use sqlx::{Pool, Postgres};
 use std::collections::BTreeMap;
 
-/// 公開設定在 `GET /settings/public` 回應裡的型別。
+/// 設定值在 API 上的型別（`GET /settings/public` 與 `GET/PATCH /admin/settings` 共用）。
 ///
 /// `app_settings` 的 value 欄是 text，那是**儲存層**的限制，不該滲進 API 契約：
 /// 整包回 `{key: string}` 的話 `theme_rotation` / `home_features` / `enabled_features` 會是
-/// 「JSON 字串包在 JSON 裡」，每個消費端各自 parse、各自處理壞值。這裡出站前轉成該有的型別。
+/// 「JSON 字串包在 JSON 裡」，每個消費端各自 parse、寫入前各自 stringify。出站前轉成該有的型別，
+/// 入站時由 `storage_value` 轉回字串再走同一套 `validate`。
 #[derive(Clone, Copy)]
-enum PublicKind {
+enum SettingKind {
     /// 原樣輸出字串
     Text,
     /// `"true"` / `"false"` → JSON bool
@@ -26,17 +31,40 @@ enum PublicKind {
     Json,
 }
 
-/// 可由無認證端點讀取的設定白名單 — 新增公開設定時在此加一行（key + 出站型別）
-const PUBLIC_KEYS: &[(&str, PublicKind)] = &[
-    ("site_theme", PublicKind::Text),
-    ("default_color_mode", PublicKind::Text),
-    ("theme_rotation", PublicKind::Json),
-    ("home_features", PublicKind::Json),
-    ("enabled_features", PublicKind::Json),
+/// 不是純字串的 key 與其型別 —— 新增布林／數字／JSON 類設定時在此加一行，沒列的一律 `Text`
+const TYPED_KEYS: &[(&str, SettingKind)] = &[
+    ("theme_rotation", SettingKind::Json),
+    ("home_features", SettingKind::Json),
+    ("enabled_features", SettingKind::Json),
+    ("image_client_compress", SettingKind::Bool),
+    ("image_client_quality", SettingKind::Int),
+    ("image_client_max_edge", SettingKind::Int),
+    ("image_webp_quality", SettingKind::Int),
+    ("torrent_max_active", SettingKind::Int),
+    ("torrent_retention_days", SettingKind::Int),
+    ("torrent_max_total_size_gb", SettingKind::Int),
+    ("torrent_link_ttl_minutes", SettingKind::Int),
+    ("torrent_metadata_timeout_seconds", SettingKind::Int),
+];
+
+fn kind_of(key: &str) -> SettingKind {
+    TYPED_KEYS
+        .iter()
+        .find(|(k, _)| *k == key)
+        .map_or(SettingKind::Text, |(_, kind)| *kind)
+}
+
+/// 可由無認證端點讀取的設定白名單 — 新增公開設定時在此加一行（型別看 `TYPED_KEYS`）
+const PUBLIC_KEYS: &[&str] = &[
+    "site_theme",
+    "default_color_mode",
+    "theme_rotation",
+    "home_features",
+    "enabled_features",
     // 前端上傳前壓縮參數（image_webp_quality 只後端讀，不公開）
-    ("image_client_compress", PublicKind::Bool),
-    ("image_client_quality", PublicKind::Int),
-    ("image_client_max_edge", PublicKind::Int),
+    "image_client_compress",
+    "image_client_quality",
+    "image_client_max_edge",
 ];
 
 /// 平台保留設定 — 只有 platform:read 能在 GET /admin/settings 看到、platform:update 能改。
@@ -348,30 +376,52 @@ fn validate_cross(settings: &Settings, updates: &BTreeMap<String, String>) -> Re
 
 /// 把 DB 存的字串轉成出站型別；轉不動一律退回字串（壞值不該讓整個端點壞掉，
 /// 前端各 resolver 本來就有 fallback）
-fn public_value(kind: PublicKind, raw: String) -> serde_json::Value {
+fn typed_value(kind: SettingKind, raw: String) -> Value {
     match kind {
-        PublicKind::Text => serde_json::Value::String(raw),
-        PublicKind::Bool => match raw.as_str() {
-            "true" => serde_json::Value::Bool(true),
-            "false" => serde_json::Value::Bool(false),
-            _ => serde_json::Value::String(raw),
+        SettingKind::Text => Value::String(raw),
+        SettingKind::Bool => match raw.as_str() {
+            "true" => Value::Bool(true),
+            "false" => Value::Bool(false),
+            _ => Value::String(raw),
         },
-        PublicKind::Int => match raw.parse::<i64>() {
-            Ok(n) => serde_json::Value::Number(n.into()),
-            Err(_) => serde_json::Value::String(raw),
+        SettingKind::Int => match raw.parse::<i64>() {
+            Ok(n) => Value::Number(n.into()),
+            Err(_) => Value::String(raw),
         },
-        PublicKind::Json => serde_json::from_str(&raw).unwrap_or(serde_json::Value::String(raw)),
+        SettingKind::Json => serde_json::from_str(&raw).unwrap_or(Value::String(raw)),
+    }
+}
+
+/// API 收到的值轉回儲存用的字串，之後一律走 `validate`（型別對不對由它把關：
+/// 例如整數 key 收到 `true` 會變成 `"true"`，在範圍檢查被擋下）。
+/// 字串原樣收：`enabled_features` 的合法值 `"all"` 本來就是字串。
+fn storage_value(key: &str, value: Value) -> Result<String, AppError> {
+    match value {
+        Value::String(s) => Ok(s),
+        Value::Bool(b) => Ok(b.to_string()),
+        Value::Number(n) => Ok(n.to_string()),
+        Value::Array(_) | Value::Object(_) => Ok(value.to_string()),
+        Value::Null => Err(unprocessable(format!("{key} 不能是 null"))),
+    }
+}
+
+fn view(setting: AppSetting) -> SettingView {
+    SettingView {
+        value: typed_value(kind_of(&setting.key), setting.value),
+        key: setting.key,
+        description: setting.description,
+        category: setting.category,
     }
 }
 
 /// 公開設定 — 直接讀記憶體中的 settings map（PATCH 時已自動 reload），不打 DB
-pub fn get_public(settings: &Settings) -> BTreeMap<String, serde_json::Value> {
+pub fn get_public(settings: &Settings) -> BTreeMap<String, Value> {
     PUBLIC_KEYS
         .iter()
-        .filter_map(|(key, kind)| {
+        .filter_map(|key| {
             settings
                 .get(key)
-                .map(|raw| (key.to_string(), public_value(*kind, raw)))
+                .map(|raw| (key.to_string(), typed_value(kind_of(key), raw)))
         })
         .collect()
 }
@@ -380,35 +430,36 @@ pub fn get_public(settings: &Settings) -> BTreeMap<String, serde_json::Value> {
 pub async fn get_all(
     pool: &Pool<Postgres>,
     include_reserved: bool,
-) -> Result<BTreeMap<String, Vec<AppSetting>>, AppError> {
+) -> Result<BTreeMap<String, Vec<SettingView>>, AppError> {
     let rows = repo::get_all(pool).await?;
-    let mut grouped: BTreeMap<String, Vec<AppSetting>> = BTreeMap::new();
+    let mut grouped: BTreeMap<String, Vec<SettingView>> = BTreeMap::new();
     for mut setting in rows {
         if !include_reserved && is_reserved(&setting.key) {
             continue;
         }
-        // 秘密值一律不出站；有值才遮，沒值就讓它保持空字串
+        // 秘密值一律不出站；有值才遮，沒值就讓它保持空字串（秘密 key 都是 Text，遮罩照字串出去）
         if is_secret(&setting.key) && !setting.value.is_empty() {
             setting.value = SECRET_MASK.to_string();
         }
         grouped
             .entry(setting.category.clone())
             .or_default()
-            .push(setting);
+            .push(view(setting));
     }
     Ok(grouped)
 }
 
-pub async fn update(state: &AppState, key: &str, value: &str) -> Result<AppSetting, AppError> {
+pub async fn update(state: &AppState, key: &str, value: Value) -> Result<SettingView, AppError> {
     let pool = state.get_pool();
     let store = state.settings_store();
-    validate(key, value)?;
+    let value = storage_value(key, value)?;
+    validate(key, &value)?;
     let mut one = BTreeMap::new();
-    one.insert(key.to_string(), value.to_string());
+    one.insert(key.to_string(), value.clone());
     validate_cross(&store.current(), &one)?;
-    let setting = repo::update(pool, key, value).await?;
+    let setting = repo::update(pool, key, &value).await?;
     store.reload(pool).await;
-    Ok(setting)
+    Ok(view(setting))
 }
 
 /// 批次更新：全部驗證通過（含跨欄位）才在同一 transaction 寫入，最後 reload 一次。
@@ -417,17 +468,21 @@ pub async fn update(state: &AppState, key: &str, value: &str) -> Result<AppSetti
 /// 沒有這支就只能把檢查搬到前端（那等於沒有檢查）。
 pub async fn update_many(
     state: &AppState,
-    updates: &BTreeMap<String, String>,
-) -> Result<Vec<AppSetting>, AppError> {
+    updates: BTreeMap<String, Value>,
+) -> Result<Vec<SettingView>, AppError> {
     let pool = state.get_pool();
     let store = state.settings_store();
     if updates.is_empty() {
         return Err(unprocessable("沒有要更新的設定"));
     }
-    for (key, value) in updates {
+    let updates = updates
+        .into_iter()
+        .map(|(key, value)| storage_value(&key, value).map(|v| (key, v)))
+        .collect::<Result<BTreeMap<_, _>, _>>()?;
+    for (key, value) in &updates {
         validate(key, value)?;
     }
-    validate_cross(&store.current(), updates)?;
+    validate_cross(&store.current(), &updates)?;
 
     let pairs: Vec<(String, String)> = updates
         .iter()
@@ -435,7 +490,7 @@ pub async fn update_many(
         .collect();
     let written = repo::update_many(pool, &pairs).await?;
     store.reload(pool).await;
-    Ok(written)
+    Ok(written.into_iter().map(view).collect())
 }
 
 #[cfg(test)]
@@ -497,18 +552,18 @@ mod tests {
         use serde_json::json;
 
         assert_eq!(
-            public_value(PublicKind::Text, "forest".into()),
+            typed_value(SettingKind::Text, "forest".into()),
             json!("forest")
         );
-        assert_eq!(public_value(PublicKind::Bool, "true".into()), json!(true));
-        assert_eq!(public_value(PublicKind::Bool, "false".into()), json!(false));
-        assert_eq!(public_value(PublicKind::Int, "80".into()), json!(80));
+        assert_eq!(typed_value(SettingKind::Bool, "true".into()), json!(true));
+        assert_eq!(typed_value(SettingKind::Bool, "false".into()), json!(false));
+        assert_eq!(typed_value(SettingKind::Int, "80".into()), json!(80));
         assert_eq!(
-            public_value(PublicKind::Json, r#"["blog","vocab"]"#.into()),
+            typed_value(SettingKind::Json, r#"["blog","vocab"]"#.into()),
             json!(["blog", "vocab"])
         );
         assert_eq!(
-            public_value(PublicKind::Json, r#"{"0":"forest"}"#.into()),
+            typed_value(SettingKind::Json, r#"{"0":"forest"}"#.into()),
             json!({"0": "forest"})
         );
     }
@@ -518,13 +573,49 @@ mod tests {
         use serde_json::json;
 
         // enabled_features 的合法值 "all" 不是 JSON —— 必須原樣傳出去
-        assert_eq!(public_value(PublicKind::Json, "all".into()), json!("all"));
+        assert_eq!(typed_value(SettingKind::Json, "all".into()), json!("all"));
         assert_eq!(
-            public_value(PublicKind::Json, "壞掉的值".into()),
+            typed_value(SettingKind::Json, "壞掉的值".into()),
             json!("壞掉的值")
         );
-        assert_eq!(public_value(PublicKind::Bool, "yes".into()), json!("yes"));
-        assert_eq!(public_value(PublicKind::Int, "abc".into()), json!("abc"));
+        assert_eq!(typed_value(SettingKind::Bool, "yes".into()), json!("yes"));
+        assert_eq!(typed_value(SettingKind::Int, "abc".into()), json!("abc"));
+    }
+
+    /// 後台讀到的型別值原樣送回 PATCH，存進去的字串要跟原本一模一樣 ——
+    /// 否則「打開設定頁什麼都沒改就按儲存」也會改到 DB
+    #[test]
+    fn typed_values_round_trip_to_storage() {
+        for (key, raw) in [
+            (
+                "theme_rotation",
+                r#"{"0":"forest","1":"ocean","2":"sky","3":"sunset","4":"sakura","5":"grape","6":"mono"}"#,
+            ),
+            ("home_features", r#"["vocab","blog","about"]"#),
+            ("enabled_features", r#"["blog","tools"]"#),
+            ("enabled_features", "all"),
+            ("image_client_compress", "false"),
+            ("torrent_max_active", "2"),
+            ("site_theme", "forest"),
+        ] {
+            let typed = typed_value(kind_of(key), raw.to_string());
+            assert_eq!(storage_value(key, typed).unwrap(), raw, "{key}");
+        }
+    }
+
+    #[test]
+    fn storage_value_rejects_null_and_leaves_type_checks_to_validate() {
+        use serde_json::json;
+
+        assert!(storage_value("site_theme", json!(null)).is_err());
+        // 整數 key 收到布林：轉得過去，但 validate 會擋
+        let v = storage_value("image_client_quality", json!(true)).unwrap();
+        assert!(validate("image_client_quality", &v).is_err());
+        // 舊客戶端送 JSON 字串也收（存進去的內容一樣）
+        assert_eq!(
+            storage_value("home_features", json!(r#"["blog"]"#)).unwrap(),
+            r#"["blog"]"#
+        );
     }
 
     /// 配對規則：rp_id 必須是 origin hostname 本身或其上層網域。
