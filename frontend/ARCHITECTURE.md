@@ -329,6 +329,13 @@ libs/                 # 工具函式庫
 - **Lint**（`eslint.config.mjs`，ESLint 固定 v9，eslint-config-next 內附 plugin 尚不相容 v10；error 擋、warning 不擋）。專案慣例由 lint 守：公開頁（`app/[locale]/**` 與 `components/` 頂層）禁 `next/link` 與 `next/navigation` 的 `useRouter` / `redirect` / `usePathname`（外部連結以 `eslint-disable-next-line` 註明）；`api/**`、`actions/**`、`app/**/actions.ts` 禁 `revalidateTag`（改 `updateTag`）；全站禁 `alert()` 與不帶參數的 `new Date(x).toLocale*String()`。`@next/next/no-location-assign-relative-destination` 有 3 處刻意整頁導回 `/admin/login`（`libs/token-refresh.ts`、`libs/admin-queries.ts`、`change-password/page.tsx`）—— session 已失效，要整頁重載清掉 client 狀態，別改成 `router.push`
 - **ESLint 管不到的在 `scripts/check-conventions.sh`**：每條的理由寫在腳本與本檔對應章節；要破例就改腳本並寫明原因，不要繞過
 - **單元測試**：`pnpm test`（vitest）。**只測純邏輯模組**，不做元件測試、沒有 jsdom（`libs/i18n-scopes.test.ts` 是例外，掃原始碼守結構不變式）。測試檔 colocate 成 `*.test.ts`。沒有 vitest config —— 被測模組內一律用相對路徑 import，不要用 `@/` alias（vitest 不認 tsconfig paths）
+- **E2E**：`pnpm e2e`（Playwright，`e2e/`，2026-12-13 起）。**只在本機跑、不進 CI**（要起 PG / Redis / 後端，CI 成本不划算）；改到 API 層、Server Action、認證、錯誤處理時跑。
+  - `e2e/run.sh` 一手包辦：一次性 PG / Redis 容器（`kawa-e2e-*`）→ `cargo run` 後端（啟動時跑 migration）→ 灌 `e2e/seed.sql` → `next build` + `next start` → `playwright test` → 全部收掉（含 `.next/cache/fetch-cache`，那裡存的是測試資料）。埠 15432 / 16379 / 18057 / 13100 與本機開發不衝突；JWT_SECRET 用測試專用值經 process env 蓋過兩邊的 .env 檔。其餘參數原樣交給 playwright（`pnpm e2e --grep 權限`）；只改測試時 `E2E_SKIP_BUILD=1` 沿用現有 `.next`。產物（log、trace、HTML 報告）在 `e2e/.artifacts/`
+  - **第一次先跑 `e2e/install-browser.sh`**（升 `@playwright/test` 後也要重跑）。Playwright 1.5x 起不認 Ubuntu 20.04，腳本在 20.04 借 `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu22.04-x64` 下載（chromium 執行檔各版同一份，只有下載時要覆寫）；缺的系統 lib 沒有 sudo 就 `apt-get download` 解到 `e2e/.deps`，run.sh 自動帶 `LD_LIBRARY_PATH`
+  - 檔名用 `*.e2e.ts`，**不要用 `*.spec.ts` / `*.test.ts`**（vitest 預設 include 會撿走）。共用的東西在 `e2e/fixtures.ts`：`page` 自動檢查沒有未捕捉例外、`actions.drop()` 攔掉 Server Action 請求模擬沒送達、`sql()` / `redis()` 直接看 DB、`withoutAdminPermission()` 暫時拔權限（會清 Redis 的 `user:identity:*`，不清後端照吃舊權限）、`loginAdmin()` 走真登入頁（先清 `rate_limit:auth:*`，後端每 IP 每分鐘 5 次）、`loginMember()` 用 JWT_SECRET 自簽 access_token
+  - `smoke.e2e.ts` 從 `app/` 掃出所有不帶動態參數的頁面與 `api/admin/**` 的 GET Route Handler，逐頁開、檢查沒落到 error boundary —— **新頁面自動納入**，不用手動登記
+  - `workers: 1`：各 spec 共用一個 DB 且會拔權限、撤 session。斷言寫「相對變化」（筆數 −1），別依賴其他 spec 的副作用
+  - Docker Desktop（WSL）下容器埠別挑 49152 以上：Windows 側常被 Hyper-V 保留，`docker run -p` 會被拒
 - `reactStrictMode: true`
 
 ---
@@ -551,7 +558,7 @@ Next 16.3 的 Partial Prefetching、16.4 的 `navigation()` / `'use cache: priva
 2. **`(public)/layout.tsx` 也讀 `cookies()`**（member JWT 驗證 + 深淺色），同樣要拆進 Suspense
 3. **next-intl 的 `getLocale()`** 讀 request，要改走 `params.locale` + `setRequestLocale`，牽動全部頁面
 4. **自架的 `'use cache: remote'` 預設存 Node 記憶體**，VPS 有 OOM 前科，要先決定上限或改接 Redis
-5. 沒有 Playwright，`instant()` 防退化測試要從零建
+5. `instant()` 防退化測試要從零建（2026-12-13 起已有本機 Playwright E2E，見「工具鏈」，可直接加在 `e2e/`；`instant()` 要另裝 `@next/playwright`）
 
 遷完後的落點：先試 `blogs`（`next: { tags }` + `updateTag` 換成 `'use cache'` + `cacheTag` 幾乎一對一），清單 → 文章頁用「hover / focus / touch 才把 `prefetch` 切成 `true`」避免整片預抓；member 頁用 `'use cache: private'` 讓上一頁不重抓。
 

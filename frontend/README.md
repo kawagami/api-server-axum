@@ -89,6 +89,7 @@ pnpm install
 pnpm dev          # http://localhost:3000
 pnpm lint         # ESLint（flat config）
 pnpm test         # vitest（純邏輯模組的單元測試）
+pnpm e2e          # Playwright E2E（只在本機跑；自起 PG/Redis/後端，需 Docker + cargo，第一次先跑 e2e/install-browser.sh）
 ```
 
 > 套件管理用 pnpm（版本由 `package.json` 的 `packageManager` 釘住，`corepack enable` 即自動取用）。

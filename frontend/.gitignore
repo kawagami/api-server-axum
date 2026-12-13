@@ -41,3 +41,7 @@ CLAUDE.md
 AGENTS.md
 /.claude
 docs
+
+# E2E（e2e/run.sh、e2e/install-browser.sh 的產物）
+/e2e/.artifacts/
+/e2e/.deps/

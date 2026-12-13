@@ -13,7 +13,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "e2e/run.sh"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^14.0.0",
@@ -35,6 +36,7 @@
     "wanakana": "^5.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
