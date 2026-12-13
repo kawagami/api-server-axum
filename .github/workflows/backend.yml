@@ -106,30 +106,8 @@ jobs:
   deploy:
     needs: [test, build]   # 測試沒過不部署（build 並行故必須同時列 test）
     if: github.event_name == 'push'   # PR 不部署
-    runs-on: ubuntu-latest
-    # 與 frontend.yml 的 deploy job 共用 group：build 各自並行，只有部署階段序列化（排隊、不取消）
-    concurrency:
-      group: vps-deploy
-      cancel-in-progress: false
-    steps:
-      -
-        name: Update Vultr VPS Docker Service
-        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
-        with:
-          host: ${{ secrets.VULTR_HOST }}
-          username: ${{ secrets.VULTR_USERNAME }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            set -e   # 少了它，任何一步失敗都會被後面的指令蓋掉，job 照樣綠燈
-            cd ~/kawa-deploy
-            # 重試 3 次：dockerd（Go）不套 AI_ADDRCONFIG，解析 registry 時偶爾整個 dial 撞 IPv6 失敗，
-            # 重新 resolve 通常就通。止血不是根治（deploy/README.md「主機 IPv6」）。
-            for i in 1 2 3; do
-              docker pull kawagami77/api-server:latest && break
-              [ "$i" = 3 ] && exit 1
-              sleep $((i * 5))
-            done
-            docker compose up -d --remove-orphans
-            # upstream 是靜態 hostname，容器 recreate 後 IP 可能變，reload 才會重新解析（否則 502）
-            docker compose exec -T nginx nginx -s reload
-            docker image prune --force
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      image: kawagami77/api-server:latest
+      smoke_url: https://api.kawa.homes/health
+    secrets: inherit

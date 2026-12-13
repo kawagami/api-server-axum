@@ -1,9 +1,6 @@
 name: deploy-env
 
-# 部署編排（compose / nginx）變更時同步到 VPS 並套用，不重 build image。
-# 流程：staging 目錄驗證 → rsync 覆蓋 ~/kawa-deploy → compose up → pull nginx:alpine → 一次性容器 nginx -t
-#       → nginx --force-recreate（單檔 bind mount 只有重建才換得到新 inode，reload 不行）
-#       → 冒煙檢查（curl /health）→ prune dangling image
+# 部署編排（compose / nginx）變更時同步到 VPS 並套用，不重 build image。流程見 _deploy.yml。
 
 on:
   push:
@@ -12,10 +9,12 @@ on:
     paths:
       - 'deploy/**'
       - '.github/workflows/deploy.yml'
+      - '.github/workflows/_deploy.yml'
   pull_request:
     paths:
       - 'deploy/**'
       - '.github/workflows/deploy.yml'
+      - '.github/workflows/_deploy.yml'
 
 jobs:
   # PR 專用：在 runner 上把 nginx 設定完整跑一次 `nginx -t`。
@@ -37,102 +36,18 @@ jobs:
             -out   certs/live/kawa.homes/fullchain.pem \
             -subj "/CN=kawa.homes"
       -
-        # --add-host 不可省：upstream backend_app / frontend_app（conf.d/02-proxy.conf）的
-        # server 是靜態主機名，nginx 在載入設定階段就會解析，runner 上沒有 compose 網路會
-        # host not found。
+        # 掛法與 compose 相同（整個 deploy/nginx → /etc/nginx/kawa）
         name: nginx -t
         run: |
           docker run --rm \
-            --add-host backend:127.0.0.1 \
-            --add-host frontend:127.0.0.1 \
-            -v "$PWD/deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" \
-            -v "$PWD/deploy/nginx/conf.d:/etc/nginx/conf.d:ro" \
+            -v "$PWD/deploy/nginx:/etc/nginx/kawa:ro" \
             -v "$PWD/certs:/etc/letsencrypt:ro" \
-            nginx:alpine nginx -t
+            nginx:alpine nginx -c /etc/nginx/kawa/nginx.conf -t
 
   deploy:
     if: github.event_name == 'push'   # PR 不部署
-    runs-on: ubuntu-latest
-    # 與 backend.yml / frontend.yml 的 deploy job 共用 group，部署序列化
-    concurrency:
-      group: vps-deploy
-      cancel-in-progress: false
-    steps:
-      -
-        name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      -
-        name: Clean staging dir
-        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
-        with:
-          host: ${{ secrets.VULTR_HOST }}
-          username: ${{ secrets.VULTR_USERNAME }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: rm -rf ~/kawa-deploy-staging
-      -
-        name: Copy deploy config to staging
-        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1
-        with:
-          host: ${{ secrets.VULTR_HOST }}
-          username: ${{ secrets.VULTR_USERNAME }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          source: "deploy"
-          target: "~/kawa-deploy-staging"
-          strip_components: 1
-      -
-        name: Validate and apply
-        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
-        with:
-          host: ${{ secrets.VULTR_HOST }}
-          username: ${{ secrets.VULTR_USERNAME }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            set -e
-            # 先驗證 staging 的 compose（env 檔在 /srv/kawa/env，VPS 上存在）
-            docker compose -f ~/kawa-deploy-staging/docker-compose.yml config --quiet
-            # 驗證通過才覆蓋正式目錄（--delete 清掉已移除的檔案）
-            rsync -a --delete ~/kawa-deploy-staging/ ~/kawa-deploy/
-            cd ~/kawa-deploy
-            docker compose up -d --remove-orphans
-
-            # nginx:alpine 是浮動 tag，`up -d` 不會拉新版；不 pull 就永遠收不到安全修補。
-            # 放在 `up -d` 之後，讓下面的 nginx -t 與 force-recreate 都用新 image。
-            # 重試理由同 backend.yml；三次都失敗也不擋部署（舊 image 照樣能驗、能跑）。
-            for i in 1 2 3; do
-              docker pull nginx:alpine && break
-              [ "$i" = 3 ] && { echo "::warning::docker pull nginx:alpine failed, using local image"; break; }
-              sleep $((i * 5))
-            done
-
-            # ── nginx 設定驗證與套用 ───────────────────────────────────────────
-            # ⚠ 不能用 `docker compose exec nginx nginx -t`：nginx.conf 是單檔 bind mount（綁 inode），
-            #   rsync 換掉 inode 後執行中的容器仍是舊檔。用一次性容器掛當下磁碟上的檔案驗。
-            # --network container:nginx 不可省：upstream 的靜態主機名在載入階段就要解析得到。
-            docker run --rm \
-              --network "container:nginx" \
-              -v "$HOME/kawa-deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" \
-              -v "$HOME/kawa-deploy/nginx/conf.d:/etc/nginx/conf.d:ro" \
-              -v kawa_letsencrypt:/etc/letsencrypt:ro \
-              nginx:alpine nginx -t
-
-            # 必須 recreate：reload / restart 都不會換 bind mount 的 inode
-            docker compose up -d --force-recreate --no-deps nginx
-
-            # ── 冒煙檢查：確認重建後真的能服務 ───────────────────────────────
-            # 打真實請求而不是 `exec nginx -t`（只驗語法，且對剛重建的容器 exec 有競態，
-            # 曾經誤報 exit 137，見 deploy/INCIDENTS.md）。--resolve 讓 SNI 與憑證對得上，
-            # 走完整路徑 TLS → vhost → upstream → backend，並重試等容器就緒。
-            for i in $(seq 1 10); do
-              if curl -fsS -o /dev/null --max-time 10 \
-                   --resolve api.kawa.homes:443:127.0.0.1 \
-                   https://api.kawa.homes/health; then
-                echo "冒煙檢查通過（第 $i 次嘗試）"
-                # 放在冒煙通過之後：失敗時留著舊 image，手動回滾用得到
-                docker image prune --force
-                exit 0
-              fi
-              echo "第 $i 次未通過，3 秒後重試"
-              sleep 3
-            done
-            echo "冒煙檢查失敗：nginx 重建後 https://api.kawa.homes/health 打不通"
-            exit 1
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      sync_config: true
+      smoke_url: https://api.kawa.homes/health
+    secrets: inherit

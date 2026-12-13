@@ -63,30 +63,37 @@ json-file 預設沒有上限。compose 用三個 anchor 依產量分級：
 
 ## CI 部署（日常）
 
-- 改 `deploy/**` → `deploy.yml`：scp 到 staging → `compose config` 驗證 → rsync 覆蓋 `~/kawa-deploy` → `compose up -d`
-  → `docker pull nginx:alpine`（浮動 tag 不 pull 就永遠停在舊版；失敗只警告）→ 一次性容器 `nginx -t`
-  → `--force-recreate` nginx → 冒煙檢查（`curl https://api.kawa.homes/health`，最多 10 次）→ 通過才 `docker image prune`。
-- 改 `backend/**` / `frontend/**` → 各自 workflow build image 後 SSH：`docker pull`（重試 3 次）→ `compose up -d` → **`nginx -s reload`**（原因見下）。
-  frontend 在 push image 前先在 runner 跑 `frontend/scripts/smoke-test.sh`（首頁 200、`/_next/image` 真的有縮圖），
-  沒過就不 push 也不部署。backend 沒有這一步。
-- 三條 deploy 共用 `concurrency: vps-deploy`，序列化不撞車。
+三條 workflow 的部署 job 都呼叫 `.github/workflows/_deploy.yml`（同一份 SSH 腳本、共用 `concurrency: vps-deploy` 排隊不撞車）：
+
+- 改 `deploy/**` → `deploy.yml`（`sync_config: true`）：scp 到 staging → **先驗**：`compose config`、pull `nginx:alpine`（浮動 tag，失敗只警告）、
+  一次性容器對 staging 跑 `nginx -t` → 都過才 rsync 覆蓋 `~/kawa-deploy` → `compose up -d` → `nginx -s reload`
+  → 冒煙檢查（`https://api.kawa.homes/health`）→ 通過才 `docker image prune`。驗證沒過時 `~/kawa-deploy` 一個字都不會動。
+- 改 `backend/**` / `frontend/**` → 各自 build image 後 `pull`（重試 3 次）→ `compose up -d` → 冒煙檢查
+  （backend 打 `api.kawa.homes/health`、frontend 打 `kawa.homes/zh-TW`）。**不用 reload nginx**，見下節。
+  frontend 在 push image 前另外先在 runner 跑 `frontend/scripts/smoke-test.sh`（首頁 200、`/_next/image` 真的有縮圖），沒過就不 push 也不部署。
 - test 與 build 並行、deploy 才 `needs: [test, build]`：**測試沒過不部署，但 image 照樣推上 Docker Hub**，
   `:latest` 可能指向沒過測試的 commit。手動 pull `:latest` 前先看 CI。回滾用 `:<sha>` tag。
 
-### ⚠ 換 image 後必須 reload nginx
+### 換 image 不必 reload nginx（upstream `resolve`）
 
-`upstream` 的 `server backend:3000` 是靜態 hostname，nginx 只在載入設定時解析一次。容器 recreate 後可能拿到新 IP，
-不 reload 就一直打舊 IP → **502**，要等 6h reload 循環才自癒。Docker 常把同一個 IP 配回來，所以是間歇性的。
-手動在 VPS 換 image 時同理：`up -d` 完 `docker compose exec -T nginx nginx -s reload`。
+`conf.d/02-proxy.conf` 的 upstream 用 `zone` + `server backend:3000 resolve`，搭配 `resolver 127.0.0.11 valid=5s`：
+nginx 每 5 秒重新解析內網名稱，容器 recreate 換 IP 後自動跟上。代價是 recreate 後最多 5 秒還打舊 IP → 502，冒煙檢查有重試。
+需要 nginx ≥ 1.27.3（開源版從這版起有 `resolve`）。
 
-### ⚠ nginx.conf 是單檔 bind mount，改它必須 recreate
+### nginx 設定是整個目錄掛載，改完 reload 就生效
 
-單檔 bind mount 綁 inode，rsync 寫暫存檔再 rename 會換掉 inode，執行中的容器看不到新的 `nginx.conf`；
-`conf.d/` 是目錄掛載，不受影響。只 reload 會新舊混用，錯誤訊息指向錯的地方（例如 `zero size shared memory zone`）。
+`deploy/nginx/` 整個掛到容器的 `/etc/nginx/kawa`，以 `nginx -c /etc/nginx/kawa/nginx.conf` 啟動；image 內建的
+`/etc/nginx/nginx.conf` 與 `conf.d/default.conf` 不會被載入。目錄掛載下 rsync 換檔，容器立刻看得到，`nginx.conf` 和 `conf.d/` 一樣 reload 即可。
 
-- deploy.yml 因此用**一次性容器**掛當下磁碟上的檔案驗 `nginx -t`（`--network container:nginx` 才解析得到 upstream），
-  通過後 `docker compose up -d --force-recreate --no-deps nginx`。`restart` 與 `reload` 都不會換 bind mount。
-- 手動改：動到 `nginx.conf` 就 recreate；只動 `conf.d/` 才能 reload 了事。
+⚠ **手動操作一律帶 `-c`**：
+
+```bash
+docker compose exec -T nginx nginx -c /etc/nginx/kawa/nginx.conf -t
+docker compose exec -T nginx nginx -c /etc/nginx/kawa/nginx.conf -s reload
+```
+
+不要改回單檔掛載 `./nginx/nginx.conf:/etc/nginx/nginx.conf`：單檔 bind mount 綁 inode，rsync 寫暫存檔再 rename 後
+執行中的容器看不到新檔，只能 recreate，而且只 reload 會新舊混用、錯誤訊息指向錯的地方（`INCIDENTS.md`）。
 
 ### `docker ps` 的 IMAGE 欄顯示一串 ID —— 通常不是部署失敗
 
@@ -98,7 +105,7 @@ docker image inspect <ps 上的 ID> --format '{{json .RootFS.Layers}}' | sha256s
 docker image inspect kawagami77/my-next-blog:latest --format '{{json .RootFS.Layers}}' | sha256sum
 ```
 
-兩個一樣就不用處理；不一樣才 `docker compose up -d --force-recreate <服務>` 再 reload nginx。
+兩個一樣就不用處理；不一樣才 `docker compose up -d --force-recreate <服務>`。
 
 ## nginx 規則
 

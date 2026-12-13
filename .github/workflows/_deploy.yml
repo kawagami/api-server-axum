@@ -1,0 +1,124 @@
+name: _deploy
+
+# 三條 CI（backend / frontend / deploy）共用的 VPS 部署，以 workflow_call 呼叫，caller 用 `secrets: inherit`。
+# 流程：[sync_config] staging 驗證 compose 與 nginx → rsync 覆蓋 ~/kawa-deploy
+#       → [image] pull → compose up -d → [sync_config] reload nginx → 冒煙檢查 → prune
+# 換 image 不必 reload nginx：upstream 用 `resolve` 自動跟上容器新 IP（deploy/nginx/conf.d/02-proxy.conf）。
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: 要 pull 的 image（留空 = 不換 image）
+        type: string
+        default: ''
+      sync_config:
+        description: 先把 repo 的 deploy/ 驗證後同步到 ~/kawa-deploy
+        type: boolean
+        default: false
+      smoke_url:
+        description: 部署後在 VPS 上打的 https URL（--resolve 到本機 nginx，走完整 TLS → vhost → upstream）
+        type: string
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # 所有部署共用 group：序列化、排隊不取消
+    concurrency:
+      group: vps-deploy
+      cancel-in-progress: false
+    steps:
+      -
+        name: Checkout
+        if: inputs.sync_config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      -
+        name: Clean staging dir
+        if: inputs.sync_config
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.VULTR_HOST }}
+          username: ${{ secrets.VULTR_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: rm -rf ~/kawa-deploy-staging
+      -
+        name: Copy deploy config to staging
+        if: inputs.sync_config
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1
+        with:
+          host: ${{ secrets.VULTR_HOST }}
+          username: ${{ secrets.VULTR_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: "deploy"
+          target: "~/kawa-deploy-staging"
+          strip_components: 1
+      -
+        name: Deploy on VPS
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          IMAGE: ${{ inputs.image }}
+          SYNC_CONFIG: ${{ inputs.sync_config }}
+          SMOKE_URL: ${{ inputs.smoke_url }}
+        with:
+          host: ${{ secrets.VULTR_HOST }}
+          username: ${{ secrets.VULTR_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          envs: IMAGE,SYNC_CONFIG,SMOKE_URL
+          script: |
+            set -e   # 少了它，任何一步失敗都會被後面的指令蓋掉，job 照樣綠燈
+
+            # 重試 3 次：dockerd（Go）不套 AI_ADDRCONFIG，解析 registry 時偶爾整個 dial 撞 IPv6 失敗，
+            # 重新 resolve 通常就通。止血不是根治（deploy/README.md「主機 IPv6」）。
+            pull() {
+              for i in 1 2 3; do
+                docker pull "$1" && return 0
+                [ "$i" = 3 ] && return 1
+                sleep $((i * 5))
+              done
+            }
+            CONF=/etc/nginx/kawa/nginx.conf
+
+            if [ "$SYNC_CONFIG" = true ]; then
+              ST=~/kawa-deploy-staging
+              # 套用前先驗 staging：任何一項沒過，~/kawa-deploy 一個字都不會動
+              docker compose -f "$ST/docker-compose.yml" config --quiet
+              # nginx:alpine 是浮動 tag，`up -d` 不會自己拉；不 pull 就永遠收不到安全修補。
+              # 失敗只警告：本業是套用設定，舊 image 照樣能驗、能跑。
+              pull nginx:alpine || echo "::warning::docker pull nginx:alpine failed, using local image"
+              # 一次性容器驗 staging 的 nginx 設定（upstream 用 resolve，載入時不必解析得到內網名稱）
+              docker run --rm \
+                -v "$ST/nginx:/etc/nginx/kawa:ro" \
+                -v kawa_letsencrypt:/etc/letsencrypt:ro \
+                nginx:alpine nginx -c "$CONF" -t
+              rsync -a --delete "$ST/" ~/kawa-deploy/
+            fi
+
+            cd ~/kawa-deploy
+            if [ -n "$IMAGE" ]; then pull "$IMAGE"; fi
+            # compose 或 image 有變的服務會被 recreate（含 nginx 換新 image）
+            docker compose up -d --remove-orphans
+
+            if [ "$SYNC_CONFIG" = true ]; then
+              # nginx 設定是目錄掛載，rsync 後 reload 即生效。剛被 recreate 的 nginx 可能還沒寫 pid，重試幾次。
+              for i in 1 2 3 4 5; do
+                docker compose exec -T nginx nginx -c "$CONF" -s reload && break
+                [ "$i" = 5 ] && exit 1
+                sleep 2
+              done
+            fi
+
+            # 冒煙檢查：打真實請求（不要用 `exec nginx -t`：只驗語法，證明不了能服務）
+            host=${SMOKE_URL#https://}; host=${host%%/*}
+            for i in $(seq 1 10); do
+              if curl -fsS -o /dev/null --max-time 10 --resolve "$host:443:127.0.0.1" "$SMOKE_URL"; then
+                echo "冒煙檢查通過（第 $i 次）"
+                # 放在冒煙通過之後：失敗時留著舊 image，手動回滾用得到
+                docker image prune --force
+                exit 0
+              fi
+              echo "第 $i 次未通過，3 秒後重試"
+              sleep 3
+            done
+            echo "冒煙檢查失敗：$SMOKE_URL 打不通"
+            exit 1
