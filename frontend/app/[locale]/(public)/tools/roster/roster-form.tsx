@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { CalendarDays, Send, Trash2, UserPlus } from "lucide-react";
-import { MAX_DAYS, ROSTER_RULES, type RosterRule } from "@/libs/roster";
+import { MAX_DAYS, ROSTER_RULES } from "@/libs/roster";
+import type { RosterRule } from "@/types";
 import { clampNumber, digitsOnly, type Settings } from "./settings";
 import { PublicPendingButton } from "@/components/pending-button";
 import { PUBLIC_INPUT } from "@/libs/input-styles";

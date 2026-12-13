@@ -10,8 +10,8 @@ import {
     rosterStats,
     SHIFT_MORNING,
     SHIFT_NIGHT,
-    type RosterEntry,
 } from "@/libs/roster";
+import type { RosterEntry } from "@/types";
 
 interface Props {
     entries: RosterEntry[];

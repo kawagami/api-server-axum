@@ -11,10 +11,8 @@ import {
     rosterStats,
     rosterToCsv,
     rosterToRows,
-    type RosterEntry,
-    type RosterPlan,
-    type RosterWarning,
 } from "@/libs/roster";
+import type { RosterEntry, RosterPlan, RosterWarning } from "@/types";
 import { postRoster } from "@/api/tools.actions";
 import { callAction } from "@/libs/api-error";
 import PageShell from "@/components/page-shell";

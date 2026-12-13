@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { AlertTriangle, ClipboardCopy, Download, RotateCcw } from "lucide-react";
-import type { RosterEntry, RosterPlan, RosterWarning } from "@/libs/roster";
+import type { RosterEntry, RosterPlan, RosterWarning } from "@/types";
 import RosterDayView from "./roster-day-view";
 import RosterTable from "./roster-table";
 

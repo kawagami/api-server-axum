@@ -1,4 +1,5 @@
-import { MAX_DAYS, MAX_NAMES, MAX_NAME_LEN, ROSTER_RULES, type RosterRule } from "@/libs/roster";
+import { MAX_DAYS, MAX_NAMES, MAX_NAME_LEN, ROSTER_RULES } from "@/libs/roster";
+import type { RosterRule } from "@/types";
 
 /**
  * 名單與參數存 localStorage：重新整理就要重打 20 個名字是這頁最大的日常痛點。

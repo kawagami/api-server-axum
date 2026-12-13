@@ -7,6 +7,8 @@
  * 改上限要兩邊一起改。
  */
 
+import type { RosterEntry, RosterRule } from "@/types";
+
 export const MAX_NAMES = 100;
 export const MAX_NAME_LEN = 50;
 export const MAX_DAYS = 31;
@@ -24,30 +26,7 @@ export function nextShift(shift: string): string {
     return SHIFT_CYCLE[(index + 1) % SHIFT_CYCLE.length];
 }
 
-export const ROSTER_RULES = ["fairness", "morning_heavy", "night_heavy"] as const;
-export type RosterRule = (typeof ROSTER_RULES)[number];
-
-/** 後端 `RosterWarning` 的機器碼（後端刻意不回文案，i18n 在前端） */
-export const ROSTER_WARNINGS = [
-    "understaffed",
-    "shift_uncovered",
-    "night_to_morning",
-    "max_consecutive_exceeded",
-] as const;
-export type RosterWarning = (typeof ROSTER_WARNINGS)[number];
-
-export interface RosterEntry {
-    id: number;
-    name: string;
-    shifts: string[];
-}
-
-export interface RosterPlan {
-    morning_slots: number;
-    night_slots: number;
-    rest_slots: number;
-    max_consecutive: number;
-}
+export const ROSTER_RULES = ["fairness", "morning_heavy", "night_heavy"] as const satisfies readonly RosterRule[];
 
 /**
  * 一次貼上多筆姓名：逗號（半／全形）、分號、頓號、換行、Tab 都當分隔。

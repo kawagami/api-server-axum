@@ -8,8 +8,8 @@ import {
     SHIFT_MORNING,
     SHIFT_NIGHT,
     SHIFT_OFF,
-    type RosterEntry,
 } from "@/libs/roster";
+import type { RosterEntry } from "@/types";
 
 /**
  * 按日視圖：一張卡一天，直接列出當天早／晚／休的人。

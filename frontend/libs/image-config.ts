@@ -1,4 +1,4 @@
-import type { PublicSettings } from '@/api/settings';
+import type { PublicSettings } from '@/types';
 
 // 前端上傳前壓縮設定（來源:後端 app_settings，經 GET /settings/public 下發）。
 // quality 為 1–100（與後端一致），compressImage 內部再換算成 canvas 的 0–1。
