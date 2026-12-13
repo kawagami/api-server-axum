@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { getPortfolioHistory } from "@/api/portfolio.actions";
+import { formatInt, formatSignedInt, formatSignedPct } from "@/libs/format-number";
 import type { HistoryRecord, PortfolioSummaryEntry, PeriodKey } from "@/types";
 import Modal from "@/components/modal";
 import PeriodTabs from "./period-tabs";
@@ -20,6 +21,7 @@ interface Props {
 
 export default function StockHistoryTable({ entry, period, onClose }: Props) {
     const t = useTranslations('Portfolio');
+    const locale = useLocale();
     const [records, setRecords] = useState<HistoryRecord[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
@@ -82,18 +84,18 @@ export default function StockHistoryTable({ entry, period, onClose }: Props) {
                 <div className="grid grid-cols-3 gap-3 px-5 py-3 border-b dark:border-neutral-700 text-sm">
                     <div>
                         <p className="text-neutral-500 dark:text-neutral-400">{t('totalCost')}</p>
-                        <p className="font-semibold">{totalCost.toLocaleString()}</p>
+                        <p className="font-semibold">{formatInt(totalCost, locale)}</p>
                     </div>
                     <div>
                         <p className="text-neutral-500 dark:text-neutral-400">{t('currentValue')}</p>
-                        <p className="font-semibold">{currentValue.toLocaleString()}</p>
+                        <p className="font-semibold">{formatInt(currentValue, locale)}</p>
                     </div>
                     <div>
                         <p className="text-neutral-500 dark:text-neutral-400">{t('pnl')}</p>
                         <p className={`font-semibold ${totalPnl >= 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
-                            {totalPnl >= 0 ? '+' : ''}{totalPnl.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                            {formatSignedInt(totalPnl, locale)}
                             <span className="text-xs ml-1">
-                                ({totalPnlPct! >= 0 ? '+' : ''}{totalPnlPct!.toFixed(2)}%)
+                                ({formatSignedPct(totalPnlPct!)})
                             </span>
                         </p>
                     </div>
@@ -128,10 +130,10 @@ export default function StockHistoryTable({ entry, period, onClose }: Props) {
                                             {chg > 0 ? '+' : ''}{chg.toFixed(2)}
                                         </td>
                                         <td className={`px-4 py-2 text-right font-medium ${r.pnl >= 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
-                                            {r.pnl >= 0 ? '+' : ''}{r.pnl.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                            {formatSignedInt(r.pnl, locale)}
                                         </td>
                                         <td className={`px-4 py-2 text-right ${r.pnl_pct >= 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
-                                            {r.pnl_pct >= 0 ? '+' : ''}{r.pnl_pct.toFixed(2)}%
+                                            {formatSignedPct(r.pnl_pct)}
                                         </td>
                                     </tr>
                             )))}

@@ -45,12 +45,10 @@ export default function BlogsClient({
     canDelete: boolean;
     canManageTags: boolean;
 }) {
-    const { items: blogs, setItems, total, hasMore, isPending, failed, load, loadMore } =
+    const { items: blogs, removeItems, total, hasMore, isPending, failed, load, loadMore } =
         usePagedList<AdminBlogListItem>();
     const { initial, write } = useFilterUrl(defaultFilters);
     const [filters, setFilters] = useState<Filters>(initial);
-    // 樂觀刪除後 usePagedList 的 total 仍是 server 當時給的值，自己扣掉才不會顯示「共 51 篇」卻只有 50 列
-    const [removed, setRemoved] = useState(0);
     const [target, setTarget] = useState<AdminBlogListItem | null>(null);
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -60,35 +58,28 @@ export default function BlogsClient({
     }, [load]);
 
     useEffect(() => {
-        // 初次載入沿用 URL 帶進來的條件（重新整理 / 貼連結不掉查詢）。
-        // 這裡走 runQuery 而不是 reload：effect 內不可同步 setState（`removed` 本來就是 0）
+        // 初次載入沿用 URL 帶進來的條件（重新整理 / 貼連結不掉查詢）
         runQuery(initial);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [runQuery]);
 
-    /** 換一組條件重查：`removed` 是針對「目前這份結果」的補正，換查詢就得歸零 */
-    function reload(next: Filters) {
-        setRemoved(0);
-        runQuery(next);
-    }
-
     function handleSearch() {
         if (isPending) return;
         write(filters);
-        reload(filters);
+        runQuery(filters);
     }
 
     function handleReset() {
         setFilters(defaultFilters);
         write(defaultFilters);
-        reload(defaultFilters);
+        runQuery(defaultFilters);
     }
 
     function pickTag(tag: string) {
         const next = { ...filters, tag };
         setFilters(next);
         write(next);
-        reload(next);
+        runQuery(next);
     }
 
     async function handleDelete(blog: AdminBlogListItem) {
@@ -102,20 +93,18 @@ export default function BlogsClient({
             setDeleteError(res.message ?? DELETE_FAILED);
             return;
         }
-        // 就地移除，不 router.refresh() 重抓整頁
-        setItems(prev => prev.filter(b => b.id !== blog.id));
-        setRemoved(n => n + 1);
+        // 就地移除（total 一起扣），不 router.refresh() 重抓整頁
+        removeItems(b => b.id === blog.id, 1);
         setTarget(null);
     }
 
     const filtered = Boolean(filters.q || filters.tag || filters.sort);
-    const shown = Math.max(total - removed, 0);
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
             <PageHeader
                 title="文章"
-                description={filtered ? `符合條件 ${shown} 篇` : `共 ${shown} 篇`}
+                description={filtered ? `符合條件 ${total} 篇` : `共 ${total} 篇`}
                 actions={canCreate ? <CreateButton /> : undefined}
             />
 
@@ -185,7 +174,7 @@ export default function BlogsClient({
             {canManageTags && (
                 <div className="shrink-0">
                     {/* tag 改名/合併會改到每一列的 tag，故一併重載清單 */}
-                    <TagManager tags={tags} onChanged={() => reload(filters)} />
+                    <TagManager tags={tags} onChanged={() => runQuery(filters)} />
                 </div>
             )}
 

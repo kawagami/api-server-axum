@@ -1,6 +1,6 @@
 import { getRoles } from "@/api/roles";
 import { getPermissions } from "@/api/roles";
-import RolesManager from "@/components/roles/roles-manager";
+import RolesManager from "./roles-manager";
 import { requirePermission } from "@/libs/admin-permissions";
 import type { Metadata } from "next";
 

@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { getBlog } from "@/api/blogs";
 import { apiErrorStatus } from "@/libs/api-error";
 import BlogArticle from "@/components/blogs/blog-article";
-import CommentSection from "@/components/blogs/comments/comment-section";
+import CommentSection from "./comment-section";
 import { extractExcerpt, firstImageUrl } from "@/libs/blog-markdown";
 import { DEFAULT_OG_IMAGES, localeAlternates } from "@/libs/seo";
 

@@ -105,6 +105,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
   - **日期＋星期不能一起格式化**：Node 與舊 Chromium 差在有沒有空白，`plainSpaces` 救不了，用 `dateWithWeekday` 分開格式化再組成「12月3日（週四）」
   - **client component 的 state 初始值不要 `new Date()`**（server 在 UTC、瀏覽器在當地，算出的時刻不同就 #418）；要用 `useSyncExternalStore` + server snapshot 回 null（例：`hooks/useAlarm.ts`）
   - blog 卡片共用 `components/blogs/show-client-time.tsx`
+- **前台數字（金額、盈虧、漲跌 %）**：用 `libs/format-number.ts`（`formatInt` / `formatSignedInt` / `formatSignedPct`），locale 一律傳 `useLocale()` 的值。**不要寫不帶 locale 的 `n.toLocaleString()`**：server 與瀏覽器的預設語系不同，千分位符號不一樣就是 #418
 
 ### 全域狀態
 
@@ -317,7 +318,7 @@ libs/                 # 工具函式庫
 - **檔名一律 kebab-case**。例外：hook 檔用 camelCase（`hooks/usePagedList.ts`），以及 **`games/**` 維持 PascalCase**（自成子系統、內部一致，改名會擴散到 `_shared` 全部 import）。元件識別字仍是 PascalCase
 - **只被單一 route 用的元件 colocate 在該 route 目錄**，用相對路徑 import。被多頁共用的才放 `components/`
 - **metadata 擺放看 page 是不是 client component**：server page 直接 export；client page → 同目錄 `layout.tsx`（`tools/convert-text`、`new-password`、`roster` 的 pass-through layout 是必要的，別想合併）
-- **例外：admin-only 元件仍留在 `components/`**（`roles/`、`images/`、`stocks/`、`blogs/` 的編輯器）。`components/blogs/` 混著前台用的元件，要拆得先逐支判歸屬
+- **例外：admin-only 元件仍留在 `components/`**（`images/`、`stocks/`、`blogs/` 的編輯器）。`components/blogs/` 混著前台用的元件，要拆得先逐支判歸屬
 - **Server Actions 擺放**：單一 route 用就 colocate 成 `actions.ts`，跨 route 共用才放頂層 `actions/`（目前只有 `auth.ts`）；純資料存取一律進 `api/{resource}.ts`
 - **`components/[feature]/` 子目錄至少要有兩支檔案**才成立
 
@@ -532,14 +533,12 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 只列**還沒處理**的項目，做完就刪掉（過程寫在 commit message）。下列都已確認存在、有具體落點，不必重新調查。
 
 ### 可抽共用
-- **缺 `libs/format-number.ts` 與公開端的日期 formatter**：金額格式化散 5 處、`Intl.DateTimeFormat(locale, {... Asia/Taipei})` 逐字重複 3 份、「今天（台北）」2 份。admin 側已有 `libs/admin-datetime.ts`
+- **缺公開端的日期 formatter**：`Intl.DateTimeFormat(locale, {... Asia/Taipei})` 逐字重複 3 份、「今天（台北）」2 份。admin 側已有 `libs/admin-datetime.ts`
 - 2 個後端契約型別（`PublicSettings` / `RosterResponse`）住在 `api/` 而非 `types/`
 - **avalon 與 farm 之間約 150–170 行可抽「N 人房」層**：`AvalonLobby` ↔ `FarmLobby` 實質差異只有 avalon 多兩個 checkbox；玩家列表區塊逐字相同；`avalon-types.ts` / `farm-types.ts` 各自定義了 7 個逐字相同的 room 型別
 - **`games/page.tsx` 與 `tools/page.tsx` 完全同構**（diff 只有 8 處、每處一行），可抽 `<NavHubPage>`
-- **`blogs-client` 刪列仍是舊寫法**：`setItems` 刪列 + 自己記 `removed` 扣顯示總數，改到時換成 `usePagedList` 的 `removeItems`
 
 ### 擺放
-- `components/roles/`（1 支）與 `components/blogs/comments/`（1 支）是無謂分層，攤平即可
 - `vocab-ja` 跨目錄 import `../vocab/{vocab-client,load}`：徹底解掉得做成 `vocab/[lang]/page.tsx`，但兩頁路徑已對外（含 sitemap / site-nav）
 - 最大的單檔是 `admin/(main)/vocab/vocab-admin-client.tsx` 與 `components/header.tsx`（各約 350 行），都還在單一關注點內，未動
 

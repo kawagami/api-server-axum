@@ -1,5 +1,6 @@
 import type { FoodLogOverview } from "@/api/food-log";
 import type { FoodLogEntry, FoodLogSuggestion, FoodLogSummary, Meal } from "@/types";
+import { formatInt } from "../../../../libs/format-number";
 
 /** 一天之內的顯示順序，與後端 `Meal::ALL` 相同 */
 export const MEALS: readonly Meal[] = ["breakfast", "lunch", "dinner", "snack", "late_night", "other"];
@@ -65,7 +66,7 @@ export function searchSuggestions(list: FoodLogSuggestion[], query: string): Foo
 
 /** 金額顯示：`$1,234`，`null`（點數兌換 / 請客）由呼叫端自己決定文案 */
 export function formatAmount(n: number, locale: string): string {
-    return `$${new Intl.NumberFormat(locale).format(n)}`;
+    return `$${formatInt(n, locale)}`;
 }
 
 /** 該週的週一（與後端 `week_start` 對齊） */

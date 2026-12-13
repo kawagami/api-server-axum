@@ -2,13 +2,14 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Plus, Pencil, Trash2, BarChart2 } from "lucide-react";
 import { deletePortfolio, postPortfolio, putPortfolio } from "@/api/portfolio.actions";
 import { callAction, type ActionResult } from "@/libs/api-error";
 import PortfolioForm from "./portfolio-form";
 import StockHistoryTable from "./stock-history-table";
 import PeriodTabs from "./period-tabs";
+import { formatInt, formatSignedInt, formatSignedPct } from "@/libs/format-number";
 import type { PortfolioSummaryEntry, PortfolioEntryInput, PeriodKey } from "@/types";
 
 interface Props {
@@ -39,14 +40,11 @@ function SummaryCard({ label, value, sub, colored, positive }: {
     );
 }
 
-const fmtInt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
-const signed = (n: number) => `${n >= 0 ? '+' : ''}${fmtInt(n)}`;
-const signedPct = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
-
 const PERIODS: PeriodKey[] = ['day', 'week', 'month'];
 
 export default function PortfolioClient({ initialEntries }: Props) {
     const t = useTranslations('Portfolio');
+    const locale = useLocale();
     const router = useRouter();
     const [entries, setEntries] = useState<PortfolioSummaryEntry[]>(initialEntries);
     const [mode, setMode] = useState<Mode>({ type: 'list' });
@@ -132,28 +130,28 @@ export default function PortfolioClient({ initialEntries }: Props) {
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-2">
                     <SummaryCard
                         label={t('totalCost')}
-                        value={fmtInt(totalCost)}
+                        value={formatInt(totalCost, locale)}
                     />
                     <SummaryCard
                         label={t('currentValue')}
-                        value={hasPrices ? fmtInt(totalValue) : '-'}
+                        value={hasPrices ? formatInt(totalValue, locale) : '-'}
                     />
                     <SummaryCard
                         label={t('pnl')}
-                        value={hasPrices ? signed(totalPnl) : '-'}
+                        value={hasPrices ? formatSignedInt(totalPnl, locale) : '-'}
                         colored={hasPrices}
                         positive={totalPnl >= 0}
                     />
                     <SummaryCard
                         label={t('pnlPercent')}
-                        value={hasPrices ? signedPct(totalPnlPct) : '-'}
+                        value={hasPrices ? formatSignedPct(totalPnlPct) : '-'}
                         colored={hasPrices}
                         positive={totalPnlPct >= 0}
                     />
                     <SummaryCard
                         label={`${t(`period.${period}`)}${changePartial ? t('partialSuffix') : ''}`}
-                        value={hasChange ? signed(totalChange) : '-'}
-                        sub={hasChange ? `(${signedPct(totalChangePct)})` : undefined}
+                        value={hasChange ? formatSignedInt(totalChange, locale) : '-'}
+                        sub={hasChange ? `(${formatSignedPct(totalChangePct)})` : undefined}
                         colored={hasChange}
                         positive={totalChange >= 0}
                     />
@@ -223,7 +221,7 @@ export default function PortfolioClient({ initialEntries }: Props) {
                                     </div>
                                     {/* Meta */}
                                     <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                                        {entry.buy_date} · {t('sharesCount', { count: entry.shares.toLocaleString() })} · @{entry.cost_per_share}
+                                        {entry.buy_date} · {t('sharesCount', { count: formatInt(entry.shares, locale) })} · @{entry.cost_per_share}
                                     </span>
                                     {/* P&L */}
                                     {/* flex-wrap：手機上卡片窄，損益數字會被擠出卡片右緣 */}
@@ -239,12 +237,12 @@ export default function PortfolioClient({ initialEntries }: Props) {
                                                     return (
                                                         <span className={`text-xs ${c.change >= 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
                                                             {t(`period.${period}`)} {c.change >= 0 ? '+' : ''}{c.change.toFixed(2)}
-                                                            <span className="ml-1">({signedPct(c.change_pct)})</span>
+                                                            <span className="ml-1">({formatSignedPct(c.change_pct)})</span>
                                                         </span>
                                                     );
                                                 })()}
                                                 <span className={`font-semibold ${entry.pnl! >= 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
-                                                    {entry.pnl! >= 0 ? '+' : ''}{entry.pnl!.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                                    {formatSignedInt(entry.pnl!, locale)}
                                                     <span className="font-normal ml-1 text-xs">
                                                         ({entry.pnl_pct! >= 0 ? '+' : ''}{entry.pnl_pct!.toFixed(2)}%)
                                                     </span>

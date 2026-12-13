@@ -55,7 +55,7 @@ app/admin/(main)/messages/messages-client.tsx getContactMessages
 app/admin/(main)/passkeys/page.tsx getPasskeys
 app/admin/(main)/vocab/vocab-admin-client.tsx getAdminVocabWords
 app/admin/login/page.tsx getPasskeys
-components/blogs/comments/comment-section.tsx getBlogComments
+app/[locale]/(public)/blogs/[id]/comment-section.tsx getBlogComments
 "
 client_reads=$(grep -rlE "^[\"']use client[\"']" app components hooks libs --include='*.ts' --include='*.tsx' | sort \
     | xargs perl -0777 -ne 'while (/import\s*\{([^}]*)\}\s*from\s*["\x27]\@\/api\/[^"\x27]+["\x27]/g) {
