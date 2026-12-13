@@ -2,6 +2,8 @@
 // 2–4 人完全資訊 worker-placement。每次 action 後 server 廣播完整 state，前端整盤重繪。
 // 信封 { game:"farm", type, data }。盤面抽象（無逐格座標，phase-1）。
 
+import type { NRoomUpdate } from '../_shared/n-room-wire';
+
 export const GAME = 'farm';
 
 export type HouseKind = 'wood' | 'clay' | 'stone';
@@ -56,11 +58,6 @@ export const ACCUMULATION_ACTIONS = new Set([
 // 需 input 表單的複合動作
 export const COMPOUND_ACTIONS = new Set(['sow', 'build_rooms', 'fences']);
 
-// 房 / 大廳 wire（與 avalon 同形）
-export interface RoomSummary { id: number; name: string; players: number; max: number; status: string; }
-export interface PlayerInfo { seat: number; name: string; }
-export interface RoomListData { rooms: RoomSummary[]; }
-export interface RoomCreatedData { room_id: number; }
-export interface RoomUpdateData { room_id: number; name: string; host_seat: number; players: PlayerInfo[]; can_start: boolean; min_players: number; your_seat: number; }
-export interface RoomClosedData { reason: string; }
-export interface ErrorData { reason: string; }
+// 房 / 大廳 wire：共用 N 人房型別，room_update 多帶收訊者自己的 seat
+export type { RoomSummary, PlayerInfo, RoomListData, RoomCreatedData, RoomClosedData, ErrorData } from '../_shared/n-room-wire';
+export interface RoomUpdateData extends NRoomUpdate { your_seat: number; }

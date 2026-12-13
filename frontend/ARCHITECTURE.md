@@ -173,7 +173,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 - 換頁淡入由 `components/page-transition.tsx` 統一提供（掛在 `(public)/layout.tsx`），**不要只給單一區塊做轉場**
 - **「跳至主要內容」前後台都有**：前台 → `#main-content`、後台 → `#admin-main`，樣式共用 `.skip-link`。目標 `<main>` **不加 `tabIndex={-1}`**（錨點跳轉本來就會移動循序焦點起點，加了反而整個內容區被畫一圈框）。前台行動選單有 focus trap（`header.tsx`，關閉時把焦點還給漢堡鈕）
 - **`/tools` 各頁同一套外觀**：卡片 `bg-white dark:bg-neutral-800 shadow-lg rounded-lg`、卡片標題 `text-lg font-semibold`、欄位 `PUBLIC_INPUT`、每頁 `PageTitle` 帶 `description`。動作鈕只有兩階：主要動作 `primary-700` 實心、其餘中性外框（`tools/timers/timer-card.tsx` 的 `PRIMARY_BTN` / `SECONDARY_BTN`）—— 紅色實心會被讀成「錯誤／危險」。開／關型設定用 `role="switch"` 的開關。寬表格放進 `components/scroll-fade.tsx`（右側還有內容時疊漸層提示可橫捲）
-- **前台導航單一來源**：`libs/site-nav.ts` 的 `TOOLS` / `GAMES` / `MEMBER_LINKS`。header 下拉與 `/tools`、`/games` index 頁共用前兩者；會員下拉與 `/dashboard` 共用 `MEMBER_LINKS`。新增項目＝site-nav 加一行 + `Header` labelKey + 對應 hub namespace（`ToolsHub` / `GamesHub` / `Dashboard`）的 `items.{key}`（三語系同步）
+- **前台導航單一來源**：`libs/site-nav.ts` 的 `TOOLS` / `GAMES` / `MEMBER_LINKS`。header 下拉與 `/tools`、`/games` index 頁共用前兩者（兩個 index 頁都是 `components/nav-hub-page.tsx` 的 `NavHubPage` + `navHubMetadata`）；會員下拉與 `/dashboard` 共用 `MEMBER_LINKS`。新增項目＝site-nav 加一行 + `Header` labelKey + 對應 hub namespace（`ToolsHub` / `GamesHub` / `Dashboard`）的 `items.{key}`（三語系同步）
 - **instance 功能開關**：後端 `enabled_features`（`"all"` 或字串陣列，`GET /settings/public` 下發），`libs/enabled-features.ts` 的 `resolveEnabledFeatures`（null = 全開）+ `isFeatureEnabled`；key 權威在後端 `Feature` enum，`BACKEND_FEATURES` 只給後台 picker 列選項（兩邊同步加）。過濾點：Header/tools/games/dashboard 走 `filterNavByFeatures`（item 的 `feature` 欄，省略 = 核心不受控）、首頁卡片 = `home_features` ∩ `enabled_features`、後台側欄走 `filterNavByPermissions` 第三參數、頁面本身在 proxy（見「`notFound()` 在 (public) 下回 200」）
   - 管理 UI 是專頁 `/admin/platform`（`enabled-features-picker.tsx`，portfolio 依賴 stocks 會連動；`webauthn-settings.tsx` 管 `webauthn_rp_id` / `webauthn_rp_origin` —— 配對規則的**權威在後端**，兩個 key 走 `PATCH /admin/settings` 批次端點一次寫入，前端同一份檢查只是即時回饋）。nav 標 `permission: "platform:read"`，商家管理員看不到
   - 與 `home_features` 職責不同：前者 = 站有沒有這功能（影響 API 404），後者 = 首頁展示與排序（純展示）
@@ -516,7 +516,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 ### 阿瓦隆（`games/avalon/`）
 
-- 5–10 人社交推理，**不走 `_shared` 2 人框架**（無大廳/桌位/Fischer），但底層共用 `useRoomBase`。`useAvalonRoom`（N 人房狀態機 + 私有角色 + 階段機）、`AvalonLobby` / `AvalonRoom` / `AvalonPlay` / `AvalonChat`。協定看 `protocol/games-wire.md`「三、阿瓦隆」
+- 5–10 人社交推理，**不走 `_shared` 2 人框架**（無大廳/桌位/Fischer），但底層共用 `useRoomBase`。`useAvalonRoom`（N 人房狀態機 + 私有角色 + 階段機）、`AvalonLobby` / `AvalonRoom` / `AvalonPlay` / `AvalonChat`。**N 人房共用層**（阿瓦隆、農場）在 `_shared/`：`n-room-wire.ts`（大廳／房 wire 型別，各遊戲的 `RoomUpdateData` extends `NRoomUpdate`）、`NRoomLobby`（建房選項用 `createOptions` slot）、`NRoomWaiting`（開局前等待畫面，標籤／聊天用 `badges` / `footer` slot）；`AvalonLobby` 等只剩遊戲特有的部分。協定看 `protocol/games-wire.md`「三、阿瓦隆」
 - **對局畫面**：`AvalonTable` 圓桌（自己固定在正下方；隊長挑隊員、刺客挑目標都直接點座位；桌面中央是任務軌 + 否決軌，各輪失敗票門檻吃 `role_assigned.fails_required`，**規則以後端為準、前端只顯示**）、`AvalonRoleCard`（開局翻牌揭示；對局中按住才看，避免面對面玩被瞄到）、`AvalonQuestReveal`（server 只給失敗張數，卡片順序用輪次做確定性打散，純演出）
 - 身分提示（`knownHint`）在開了莫德雷時對梅林、開了奧伯倫時對其他壞人註明「X 不在名單內」—— 名單少一人是規則，不講會以為是 bug。連續否決 4 次時行動區明講「再否決壞人直接獲勝」
 - **特殊角色有人數門檻**：房內一律看後端 `room_update.can_start` / `min_players`（已把角色門檻算進去）。`avalon-types.ts` 的 `minPlayersFor()` 只剩建房表單的提示用（房還沒建、沒有 room_update），鏡射後端 `roles.rs`、有單元測試對照 —— **改 `roles.rs` 的 `good_evil` / `build_roles` 要一起改這支**
@@ -538,11 +538,6 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 ## 已知的技術債（刻意未做）
 
 只列**還沒處理**的項目，做完就刪掉（過程寫在 commit message）。下列都已確認存在、有具體落點，不必重新調查。
-
-### 可抽共用
-- 2 個後端契約型別（`PublicSettings` / `RosterResponse`）住在 `api/` 而非 `types/`
-- **avalon 與 farm 之間約 150–170 行可抽「N 人房」層**：`AvalonLobby` ↔ `FarmLobby` 實質差異只有 avalon 多兩個 checkbox；玩家列表區塊逐字相同；`avalon-types.ts` / `farm-types.ts` 各自定義了 7 個逐字相同的 room 型別
-- **`games/page.tsx` 與 `tools/page.tsx` 完全同構**（diff 只有 8 處、每處一行），可抽 `<NavHubPage>`
 
 ### 擺放
 - `vocab-ja` 跨目錄 import `../vocab/{vocab-client,load}`：徹底解掉得做成 `vocab/[lang]/page.tsx`，但兩頁路徑已對外（含 sitemap / site-nav）
