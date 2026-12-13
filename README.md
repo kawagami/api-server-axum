@@ -12,7 +12,7 @@
 .
 ├── backend/            # Rust / Axum API 伺服器
 ├── frontend/           # Next.js 前台 + 後台
-├── deploy/             # VPS 部署編排(compose / nginx / certbot),詳見 deploy/README.md
+├── deploy/             # VPS 部署編排(compose / nginx / certbot / B2 異地備份),詳見 deploy/README.md
 ├── protocol/           # 跨前後端協定文件(games-wire.md:對戰遊戲 WS 協定、transfer-wire.md:檔案直傳 signaling,皆為權威)
 ├── scripts/            # 維運 / 資料匯入腳本(kawa-logs 查 production log、單字題庫匯入)
 └── .github/

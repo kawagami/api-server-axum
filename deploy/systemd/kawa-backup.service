@@ -1,0 +1,14 @@
+# 安裝與檢查見 deploy/README.md「異地備份」。改這個檔要重新 cp 到 /etc/systemd/system/ 才生效
+#（腳本本身隨部署更新，不用重裝）。
+[Unit]
+Description=kawa off-site backup to B2
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=kawa
+ExecStart=/bin/bash /home/kawa/kawa-deploy/scripts/backup.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min

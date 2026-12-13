@@ -1,0 +1,12 @@
+# 台北 03:30：避開 unattended-upgrades 的 04:00 自動重開機
+[Unit]
+Description=Daily kawa off-site backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Taipei
+RandomizedDelaySec=10min
+# 錯過（關機中）就開機後補跑
+Persistent=true
+
+[Install]
+WantedBy=timers.target

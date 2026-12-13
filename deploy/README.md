@@ -23,7 +23,8 @@
                       在 VPS 上直接改 = 下次部署被無聲蓋掉。要改就改 repo。
 /srv/kawa/         ← 秘密值 + 持久資料。部署永遠不碰。
 ├── env/           ← kawa.env（全站唯一 env 檔，backend/frontend/database 共用，chmod 600）
-│                     + cloudflare.ini（certbot 用，格式限制沒法併）。範例見 env.example/
+│                     + cloudflare.ini（certbot 用，格式限制沒法併）
+│                     + backup.env（異地備份用，容器不吃）。範例見 env.example/
 ├── uploads/       ← 後端上傳檔案
 ├── torrents/      ← torrent 下載檔案
 └── dbdata/        ← postgres 資料（PG 18 佈局：實際 cluster 在 dbdata/18/docker/）
@@ -250,6 +251,82 @@ sudo systemctl restart docker   # daemon 的 IPv6 能力只在啟動時探測；
 
 **下一步（未做）**：reqwest 的 `hickory-dns` feature。換之前確認 `database` / `valkey` 仍由 127.0.0.11 解析。
 
+## 異地備份（B2）
+
+`scripts/backup.sh` 每天台北 03:30 由 systemd timer 觸發：`pg_dump -Fc` 加 `uploads/` tar，上傳到 Backblaze B2 的
+`daily/<台北日期>/db.dump`、`uploads.tar`。`torrents/` 與 `env/` 不備份（前者可重抓；後者是秘密值，存在密碼管理器）。
+
+**`kawa.env` 與 B2 key 的副本要放在密碼管理器**：主機整台沒了，這兩樣不在任何備份裡。
+
+保留與防刪全靠 bucket 設定，腳本只上傳、從不刪除：
+
+| bucket 設定 | 值 | 理由 |
+|---|---|---|
+| Object Lock | 啟用，預設保留 30 天（compliance） | 期間內任何人（含 Master Key）都刪不掉、不能縮短；key 外流或主機被入侵也救得回來。**不要設長**，鎖住的量一定要付錢 |
+| 生命週期 | 前綴留空，上傳後 31 天隱藏、隱藏後 1 天刪 | 比鎖多 1–2 天，刪的時候鎖已過期 |
+| Application Key | 只開給這個 bucket、Read and Write | 不用 Master Key |
+| Caps & Alerts | 全部 $0 | 未綁卡的免費額度：儲存 10GB、下載每天 1GB、B/C 類交易每天 2,500 次 |
+
+容量：2026-12 一份約 150MB（uploads 113MB + dump），31 份約 4.7GB。**uploads 超過約 250MB 時 31 份會頂到 10GB**，
+到時改成 uploads 增量鏡像（獨立前綴、不套生命週期），或綁卡（超出部分 $6.95/TB·月）。
+
+### 安裝（新機一次）
+
+```bash
+# 照 env.example/backup.env 填 key（值不加引號）
+install -m 600 /dev/null /srv/kawa/env/backup.env && nano /srv/kawa/env/backup.env
+
+sudo cp ~/kawa-deploy/systemd/kawa-backup.* /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now kawa-backup.timer
+sudo systemctl start kawa-backup.service     # 立刻跑一次，確認通過
+journalctl -u kawa-backup -n 30 --no-pager   # 要看到 backup OK
+systemctl list-timers kawa-backup.timer      # 下次觸發時間
+```
+
+腳本本身隨部署更新；`systemd/` 底下的檔案改了才要重新 `cp` + `daemon-reload`。
+
+`BACKUP_PING_URL` 選填（healthchecks.io 之類）：開始打 `/start`、成功打本身、失敗打 `/fail`，一天沒收到成功就寄信。
+沒設的話，失敗只看得到 `journalctl`。
+
+### 從備份還原
+
+```bash
+set -a; . /srv/kawa/env/backup.env; set +a
+RC="docker run --rm --env-file /srv/kawa/env/backup.env -e RCLONE_CONFIG=/dev/null -v /var/tmp/restore:/data rclone/rclone:1.76.1"
+$RC lsf ":b2:$B2_BUCKET/daily/"                          # 列出可用日期
+$RC copy ":b2:$B2_BUCKET/daily/2026-12-13" /data -v      # 下載到 /var/tmp/restore
+```
+
+⚠️ 免費額度下載**每天 1GB**，超過會被擋，要先到 Caps & Alerts 調高（需綁卡）。
+
+**DB**：backend 一定要停著。它啟動就跑 migration，空庫會先被建表，pg_restore 會撞上。
+
+```bash
+cd ~/kawa-deploy
+docker compose stop backend
+# 既有機器：先砍掉重建空庫（新機首次起 database 就是空庫，跳過這行）
+docker exec database psql -d postgres -c "DROP DATABASE kawa WITH (FORCE)" -c "CREATE DATABASE kawa OWNER kawa"
+docker exec -i database pg_restore -d kawa --no-owner --exit-on-error < /var/tmp/restore/db.dump
+```
+
+**uploads**：在容器裡解，檔案擁有者照原樣（root）：
+
+```bash
+docker run --rm --network none -i -v /srv/kawa:/srv/kawa --entrypoint tar rclone/rclone:1.76.1 \
+  -C /srv/kawa -xf - < /var/tmp/restore/uploads.tar
+docker compose up -d && rm -rf /var/tmp/restore
+```
+
+**還原演練**（每季一次，不碰正式庫）：下載最新一份後，在臨時容器還原並抽查筆數。
+
+```bash
+docker run -d --name restore-test -m 256m -e POSTGRES_USER=kawa -e POSTGRES_DB=kawa -e PGUSER=kawa \
+  -e POSTGRES_PASSWORD=x postgres:18-alpine && sleep 10
+docker exec -i restore-test pg_restore -d kawa --no-owner --exit-on-error < /var/tmp/restore/db.dump
+docker exec restore-test psql -d kawa -Atc "select count(*) from users"
+docker rm -f restore-test && rm -rf /var/tmp/restore
+```
+
 ## 新機 OS 準備（Debian 13）
 
 bootstrap 與搬家共用的主機層步驟。主機只負責「開機、跑 docker、收安全更新」，其餘都在容器裡。
@@ -473,6 +550,10 @@ docker exec -it database psql -U kawa -d kawa -c "
 
 登入 `/admin` → settings：OAuth client id / redirect URL、SMTP 帳密等（存 `app_settings`，OAuth / SMTP 要填真值才能用）。
 
+### 6. 開異地備份
+
+照「異地備份（B2）→ 安裝」。從備份重建（不是全新站）的話，第 2 步只起 `database`，照「從備份還原」灌完再 `up -d`，跳過第 4、5 步。
+
 ## 換 VPS 搬家 runbook
 
 把活著的站台搬到新 VPS。**`/srv/kawa` 原樣搬過去，產出值（JWT / 密碼 / OAuth）不重產。**
@@ -554,6 +635,7 @@ curl -s https://api.kawa.homes/health   # {"status":"ok"}（根路徑無路由�
 
 - 從新機 kawa 的 `authorized_keys` 移除舊機金鑰（`sed -i '/kawa@<舊機hostname>/d' ~/.ssh/authorized_keys`）：留著的話舊機被入侵就能登入新機。
 - 確認 `kawa.env` 是 `600`（`rsync -a` 會把舊權限原樣帶過來）。
+- 新機裝備份 timer（「異地備份（B2）→ 安裝」；`backup.env` 已隨 `/srv/kawa` 搬過來），舊機 `sudo systemctl disable --now kawa-backup.timer`，免得兩台同時寫同一天。
 - 站台穩定幾天後才退租舊機；退租前盤點 `/srv/kawa` 以外有沒有自訂 cron / 服務 / 未 push 的東西。
 - **回滾**：CF 回源 IP 指回舊機 + GitHub secrets 還原 + 舊機 `compose up -d`。
 
