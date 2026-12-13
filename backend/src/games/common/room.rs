@@ -38,6 +38,12 @@ pub trait RoomKind: Send + Sized + 'static {
 
     /// `room_snapshot` 的附加欄位（如阿瓦隆的 `options`）。
     fn extend_room_snapshot(_options: &Self::Options, _obj: &mut Map<String, Value>) {}
+
+    /// 這組選項最少要幾人才能開局（阿瓦隆的特殊角色會拉高門檻）。
+    /// `can_start` 與 `room_update.min_players` 都看這裡，前端不必自己鏡射規則。
+    fn min_players(_options: &Self::Options) -> usize {
+        Self::MIN_PLAYERS
+    }
 }
 
 /// 單一 N 人遊戲的房間數上限。理由同 `common/service.rs` 的 `MAX_TABLES`，
@@ -100,7 +106,7 @@ impl<K: RoomKind> Room<K> {
 
     pub fn can_start(&self) -> bool {
         matches!(self.state, RoomState::Waiting)
-            && (K::MIN_PLAYERS..=K::MAX_PLAYERS).contains(&self.players.len())
+            && (K::min_players(&self.options)..=K::MAX_PLAYERS).contains(&self.players.len())
     }
 }
 
@@ -183,6 +189,7 @@ pub fn room_snapshot<K: RoomKind>(room: &Room<K>) -> Value {
         "host_seat": room.seat_of(room.host),
         "players": players,
         "can_start": room.can_start(),
+        "min_players": K::min_players(&room.options),
     });
     if let Value::Object(obj) = &mut v {
         K::extend_room_snapshot(&room.options, obj);

@@ -656,7 +656,7 @@
     "err_already_started": "對局已開始",
     "err_not_in_room": "你不在房間中",
     "err_not_host": "只有房主能操作",
-    "err_cannot_start": "尚不能開始（需 5–10 人）",
+    "err_cannot_start": "人數未達開局門檻（特殊角色會提高最低人數）",
     "err_not_in_game": "你不在對局中",
     "err_not_leader": "你不是隊長",
     "err_bad_team": "隊伍無效",

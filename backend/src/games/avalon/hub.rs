@@ -3,7 +3,7 @@
 use serde_json::{json, Map, Value};
 
 use super::engine::AvalonState;
-use super::roles::Options;
+use super::roles::{build_roles, Options};
 use crate::games::common::room::{RoomHub, RoomHubInner, RoomKind};
 
 pub const MIN_PLAYERS: usize = 5;
@@ -43,9 +43,31 @@ impl RoomKind for AvalonRoom {
             json!({ "mordred": options.mordred, "oberon": options.oberon }),
         );
     }
+
+    /// 能組出合法角色表的最少人數（莫德雷／奧伯倫各佔一個壞人名額，見 `roles::build_roles`）。
+    /// 任何人數都組不出來時回 `MAX_PLAYERS + 1`，`can_start` 就永遠是 false。
+    fn min_players(options: &Options) -> usize {
+        (MIN_PLAYERS..=MAX_PLAYERS)
+            .find(|&n| build_roles(n, *options).is_ok())
+            .unwrap_or(MAX_PLAYERS + 1)
+    }
 }
 
 pub type AvalonHub = RoomHub<AvalonRoom>;
 pub type AvalonHubInner = RoomHubInner<AvalonRoom>;
 pub type Room = crate::games::common::room::Room<AvalonRoom>;
 pub use crate::games::common::room::RoomState;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn min_players_follows_special_roles() {
+        let min = |mordred, oberon| AvalonRoom::min_players(&Options { mordred, oberon });
+        assert_eq!(min(false, false), 5);
+        assert_eq!(min(true, false), 7);
+        assert_eq!(min(false, true), 7);
+        assert_eq!(min(true, true), 10);
+    }
+}

@@ -61,6 +61,6 @@ export interface RoomSummary { id: number; name: string; players: number; max: n
 export interface PlayerInfo { seat: number; name: string; }
 export interface RoomListData { rooms: RoomSummary[]; }
 export interface RoomCreatedData { room_id: number; }
-export interface RoomUpdateData { room_id: number; name: string; host_seat: number; players: PlayerInfo[]; can_start: boolean; your_seat: number; }
+export interface RoomUpdateData { room_id: number; name: string; host_seat: number; players: PlayerInfo[]; can_start: boolean; min_players: number; your_seat: number; }
 export interface RoomClosedData { reason: string; }
 export interface ErrorData { reason: string; }

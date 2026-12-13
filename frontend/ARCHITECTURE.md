@@ -512,7 +512,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - 5–10 人社交推理，**不走 `_shared` 2 人框架**（無大廳/桌位/Fischer），但底層共用 `useRoomBase`。`useAvalonRoom`（N 人房狀態機 + 私有角色 + 階段機）、`AvalonLobby` / `AvalonRoom` / `AvalonPlay` / `AvalonChat`。協定看 `protocol/games-wire.md`「三、阿瓦隆」
 - **對局畫面**：`AvalonTable` 圓桌（自己固定在正下方；隊長挑隊員、刺客挑目標都直接點座位；桌面中央是任務軌 + 否決軌，各輪失敗票門檻吃 `role_assigned.fails_required`，**規則以後端為準、前端只顯示**）、`AvalonRoleCard`（開局翻牌揭示；對局中按住才看，避免面對面玩被瞄到）、`AvalonQuestReveal`（server 只給失敗張數，卡片順序用輪次做確定性打散，純演出）
 - 身分提示（`knownHint`）在開了莫德雷時對梅林、開了奧伯倫時對其他壞人註明「X 不在名單內」—— 名單少一人是規則，不講會以為是 bug。連續否決 4 次時行動區明講「再否決壞人直接獲勝」
-- **特殊角色有人數門檻**：`avalon-types.ts` 的 `minPlayersFor()` 鏡射後端 `roles.rs` 規則（有單元測試對照），大廳勾選時提示、房內人數不足鎖開始鈕（後端 `room_update.can_start` 只看 5–10 人）。**改 `roles.rs` 的 `good_evil` / `build_roles` 要一起改這支**
+- **特殊角色有人數門檻**：房內一律看後端 `room_update.can_start` / `min_players`（已把角色門檻算進去）。`avalon-types.ts` 的 `minPlayersFor()` 只剩建房表單的提示用（房還沒建、沒有 room_update），鏡射後端 `roles.rs`、有單元測試對照 —— **改 `roles.rs` 的 `good_evil` / `build_roles` 要一起改這支**
 - ⚠️ **私有角色（`role_assigned`）只存本地、絕不外送/不渲染給他人**；切頁送 `leave_room`
 - 手機版角色卡與行動區一律並排（疊起來時行動鈕被擠出畫面）
 

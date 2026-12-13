@@ -656,7 +656,7 @@
     "err_already_started": "対局はすでに始まっています",
     "err_not_in_room": "ルームにいません",
     "err_not_host": "ホストのみ操作できます",
-    "err_cannot_start": "まだ開始できません（5〜10人必要）",
+    "err_cannot_start": "開始人数に達していません（特殊役職で最少人数が増えます）",
     "err_not_in_game": "対局中ではありません",
     "err_not_leader": "あなたはリーダーではありません",
     "err_bad_team": "チームが無効です",

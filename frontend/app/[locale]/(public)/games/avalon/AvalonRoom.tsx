@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { Crown, Play, LogOut } from 'lucide-react';
 import { GameNotice } from '../_shared/GameNotice';
 import { AvalonChat } from './AvalonChat';
-import { minPlayersFor, type ChatEntry, type RoomUpdateData } from './avalon-types';
+import type { ChatEntry, RoomUpdateData } from './avalon-types';
 
 export function AvalonRoom({
     room, iAmHost, chat, notice, onStart, onLeave, onChat,
@@ -18,8 +18,6 @@ export function AvalonRoom({
     onChat: (text: string) => void;
 }) {
     const t = useTranslations('Avalon');
-    const need = minPlayersFor(room.options);
-    const canStart = room.can_start && room.players.length >= need;
 
     return (
         <div className="mx-auto flex h-[calc(100svh-120px)] w-full max-w-lg flex-col gap-3 py-4">
@@ -54,10 +52,10 @@ export function AvalonRoom({
             {iAmHost ? (
                 <button
                     onClick={onStart}
-                    disabled={!canStart}
+                    disabled={!room.can_start}
                     className="flex items-center justify-center gap-2 rounded-lg bg-primary-700 px-4 py-3 font-medium text-white transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                    <Play className="h-5 w-5" />{canStart ? t('startGame') : t('needMorePlayers', { n: need })}
+                    <Play className="h-5 w-5" />{room.can_start ? t('startGame') : t('needMorePlayers', { n: room.min_players })}
                 </button>
             ) : (
                 <p className="text-center text-sm text-neutral-500 dark:text-neutral-400">{t('waitingHost')}</p>

@@ -434,7 +434,7 @@ game_over     : 揭露全角色
 | `room_list` | `{ rooms:[{id,name,players,max,status}] }` | 請求者 | |
 | `lobby_update` | `{ rooms:[...] }` | 大廳訂閱者 | 房況變動 |
 | `room_created` | `{ room_id }` | host | |
-| `room_update` | `{ room_id, name, host_seat, players:[{seat,name}], options, can_start }` | 房內成員 | 有人進出/可否開局 |
+| `room_update` | `{ room_id, name, host_seat, players:[{seat,name}], options, can_start, min_players }` | 房內成員 | 有人進出/可否開局。`min_players` = 這組特殊角色能開局的最少人數，`can_start` 已把它算進去 |
 | `room_closed` | `{ reason }` | 房內其餘成員 | host 離開 / 對局中止（`host_left`/`aborted`） |
 | **`role_assigned`** | `{ your_seat, your_role, known:[seat,...], n, sizes:[5], fails_required:[5], players:[{seat,name}] }` | **逐人私有** | 開局時，各人不同。`fails_required[i]` = 第 i 輪需幾張失敗票任務才失敗（7 人以上第 4 輪為 2，其餘 1），整局固定，前端只用來顯示 |
 | `phase_changed` | `{ phase, leader, round, quest_size, results:[bool], rejects, team:[seat,...] }` | 全房 | 階段轉換 |
@@ -578,7 +578,7 @@ game_over     : 揭露全角色
 | `room_list` | `{ rooms:[{id,name,players,max,status}] }` | 請求者 | |
 | `lobby_update` | `{ rooms:[...] }` | 大廳訂閱者 | |
 | `room_created` | `{ room_id }` | host | |
-| `room_update` | `{ room_id, name, host_seat, players:[{seat,name}], can_start, your_seat }` | 房內（逐人） | `your_seat`=收訊者自己的 seat |
+| `room_update` | `{ room_id, name, host_seat, players:[{seat,name}], can_start, min_players, your_seat }` | 房內（逐人） | `your_seat`=收訊者自己的 seat；`min_players` 固定 2 |
 | `room_closed` | `{ reason }` | 房內其餘 | `host_left` / `aborted` |
 | **`state`** | 完整盤面（見下） | 全房 | 開局時 + **每次動作後**廣播 |
 | `game_over` | `{ scores:[int,...], breakdown:[[{item,count,points},...],...] }` | 全房 | 第 14 輪結算（index=seat），隨後房解散。`breakdown` 見下方「計分」 |

@@ -656,7 +656,7 @@
     "err_already_started": "Game already started",
     "err_not_in_room": "You're not in a room",
     "err_not_host": "Only the host can do that",
-    "err_cannot_start": "Can't start yet (need 5–10)",
+    "err_cannot_start": "Not enough players yet (special roles raise the minimum)",
     "err_not_in_game": "You're not in a game",
     "err_not_leader": "You're not the leader",
     "err_bad_team": "Invalid team",
