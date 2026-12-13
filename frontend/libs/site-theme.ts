@@ -36,26 +36,19 @@ export function isSiteTheme(value: unknown): value is SiteTheme {
 }
 
 /** 把任意值收斂成合法主題，非法 fallback forest */
-export function resolveSiteTheme(value: string | undefined | null): SiteTheme {
-    return isSiteTheme(value) ? (value as SiteTheme) : 'forest';
+export function resolveSiteTheme(value: unknown): SiteTheme {
+    return isSiteTheme(value) ? value : 'forest';
 }
 
 /** 收斂成設定值（含 'auto'）。給 admin picker 顯示目前設定用 */
-export function resolveSiteThemeSetting(value: string | undefined | null): SiteThemeSetting {
+export function resolveSiteThemeSetting(value: unknown): SiteThemeSetting {
     if (value === AUTO_THEME) return AUTO_THEME;
     return resolveSiteTheme(value);
 }
 
-/** 把後端傳來的 theme_rotation（物件或 JSON 字串）正規化成 ThemeRotation；只保留合法主題值 */
-export function normalizeRotation(raw: unknown): ThemeRotation {
-    let obj: unknown = raw;
-    if (typeof raw === 'string') {
-        try {
-            obj = JSON.parse(raw);
-        } catch {
-            return { ...DEFAULT_THEME_ROTATION };
-        }
-    }
+/** 把後端傳來的 theme_rotation 正規化成 ThemeRotation；只保留合法主題值。
+ *  後端已 parse 成物件；DB 值壞掉時後端原樣退回字串，這裡就走預設表 */
+export function normalizeRotation(obj: unknown): ThemeRotation {
     if (!obj || typeof obj !== 'object') return { ...DEFAULT_THEME_ROTATION };
 
     const result: ThemeRotation = { ...DEFAULT_THEME_ROTATION };
@@ -81,7 +74,7 @@ export function getTaipeiWeekday(): number {
  * - site_theme 是 'auto'    → 依 theme_rotation 表 + 當天（Asia/Taipei）星期決定
  */
 export function resolveActiveTheme(
-    setting: string | undefined | null,
+    setting: unknown,
     rotation: ThemeRotation,
 ): SiteTheme {
     if (setting === AUTO_THEME) {

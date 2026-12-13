@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, Eye, EyeOff } from "lucide-react";
 import { updateSetting } from "./actions";
 import { callAction } from "@/libs/api-error";
-import type { Setting, SettingsResponse } from "@/types";
+import type { Setting, SettingsResponse, SettingValue } from "@/types";
 import { FIELD_CONFIGS, CATEGORY_LABELS } from "./field-config";
 import { cn } from "@/libs/cn";
 import { ADMIN_INPUT } from "@/libs/input-styles";
@@ -12,9 +12,17 @@ import PendingButton from "@/components/pending-button";
 
 const inputClass = cn(ADMIN_INPUT, "text-sm");
 
+/** 表單欄位一律以字串編輯；送出時依欄位型別轉回後端要的型別 */
+function toSettingValue(key: string, draft: string): SettingValue {
+    const kind = FIELD_CONFIGS[key]?.kind;
+    if (kind === "number") return Number(draft);
+    if (kind === "boolean") return draft === "true";
+    return draft;
+}
+
 export default function SettingsClient({ initialSettings }: { initialSettings: SettingsResponse }) {
     const initialValues = Object.fromEntries(
-        Object.values(initialSettings).flat().map(s => [s.key, s.value])
+        Object.values(initialSettings).flat().map(s => [s.key, String(s.value)])
     );
     // description / category 不會在 client 端變動,結構直接讀 initialSettings;只有 value 進 state
     const [values, setValues] = useState<Record<string, string>>(initialValues);
@@ -44,14 +52,14 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
         setSaving(prev => ({ ...prev, [key]: true }));
         setErrors(prev => ({ ...prev, [key]: "" }));
         try {
-            const res = await callAction(() => updateSetting(key, draft));
+            const res = await callAction(() => updateSetting(key, toSettingValue(key, draft)));
             if (!res.ok) {
                 setErrors(prev => ({ ...prev, [key]: res.message ?? "儲存失敗，請稍後再試" }));
                 return;
             }
-            const updated = res.data;
-            setValues(prev => ({ ...prev, [key]: updated.value }));
-            setDrafts(prev => ({ ...prev, [key]: updated.value }));
+            const updated = String(res.data.value);
+            setValues(prev => ({ ...prev, [key]: updated }));
+            setDrafts(prev => ({ ...prev, [key]: updated }));
             setSaved(prev => ({ ...prev, [key]: true }));
             setTimeout(() => setSaved(prev => ({ ...prev, [key]: false })), 2000);
         } finally {
@@ -66,7 +74,8 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
         const onChange = (value: string) =>
             setDrafts(prev => ({ ...prev, [setting.key]: value }));
 
-        if (config?.kind === "enum") {
+        if (config?.kind === "enum" || config?.kind === "boolean") {
+            const options = config.kind === "enum" ? config.options : ["true", "false"];
             return (
                 <select
                     id={id}
@@ -75,10 +84,10 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
                     className={`${inputClass} flex-1 min-w-0`}
                 >
                     {/* 現值不在選項中時保留顯示,避免 select 靜默換值 */}
-                    {!config.options.includes(draft) && (
+                    {!options.includes(draft) && (
                         <option value={draft}>{draft || "(空值)"}</option>
                     )}
-                    {config.options.map(opt => (
+                    {options.map(opt => (
                         <option key={opt} value={opt}>{opt}</option>
                     ))}
                 </select>

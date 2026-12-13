@@ -1,4 +1,4 @@
-import { getSettings } from "@/api/settings";
+import { findSetting, getSettings } from "@/api/settings";
 import SettingsClient from "./settings-client";
 import ThemePicker from "./theme-picker";
 import HomeFeaturesPicker from "./home-features-picker";
@@ -17,12 +17,11 @@ export const metadata: Metadata = {
 export default async function SettingsPage() {
     await requirePermission("setting:read");
     const settings = await getSettings();
-    const flat = Object.values(settings).flat();
 
     // site_theme / theme_rotation / home_features 由專屬 UI 管理，從通用設定表單中拿掉避免兩處改同一 key
-    const siteTheme = resolveSiteThemeSetting(flat.find(s => s.key === 'site_theme')?.value);
-    const rotation = normalizeRotation(flat.find(s => s.key === 'theme_rotation')?.value);
-    const homeFeatureKeys = resolveHomeFeatures(flat.find(s => s.key === 'home_features')?.value).map(f => f.key);
+    const siteTheme = resolveSiteThemeSetting(findSetting(settings, 'site_theme'));
+    const rotation = normalizeRotation(findSetting(settings, 'theme_rotation'));
+    const homeFeatureKeys = resolveHomeFeatures(findSetting(settings, 'home_features')).map(f => f.key);
     // enabled_features 由 /admin/platform 專頁管理（platform:read 才看得到；無權限者後端 GET 已濾掉）
     const MANAGED_KEYS = ['site_theme', 'theme_rotation', 'home_features', 'enabled_features'];
     // platform 分類（webauthn_rp_id / webauthn_rp_origin）同樣只在 /admin/platform 改：

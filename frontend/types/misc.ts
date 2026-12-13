@@ -25,9 +25,14 @@ export interface ImageSummary {
 }
 
 // Setting
+/** 設定值照 key 的型別出站（後端 `services/app_settings.rs` 的 `TYPED_KEYS`）：
+ *  整數、布林、JSON（theme_rotation 物件、home_features / enabled_features 陣列，enabled_features 另有 `"all"`），
+ *  其餘是字串。PATCH 也照同一個型別送，不要先 JSON.stringify */
+export type SettingValue = string | number | boolean | string[] | Record<string, string>;
+
 export interface Setting {
   key: string;
-  value: string;
+  value: SettingValue;
   description: string;
   category: string;
 }

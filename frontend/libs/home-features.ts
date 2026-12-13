@@ -33,17 +33,10 @@ export const HOME_FEATURES: readonly HomeFeature[] = [
     { key: "about", href: "/about", icon: Info, label: "關於本站" },
 ] as const;
 
-// 解析後端 home_features 設定值：過濾未知 key、去重。
-// 缺值或 parse 失敗 → fallback 全部顯示（後台改壞不擋首頁）；合法空陣列 = 刻意全部隱藏。
-export function resolveHomeFeatures(setting: unknown): HomeFeature[] {
-    let keys: unknown = setting;
-    if (typeof setting === "string") {
-        try {
-            keys = JSON.parse(setting);
-        } catch {
-            return [...HOME_FEATURES];
-        }
-    }
+// 解析後端 home_features 設定值（後端已 parse 成陣列）：過濾未知 key、去重。
+// 缺值或不是陣列（DB 值壞掉時後端原樣退回字串）→ fallback 全部顯示（後台改壞不擋首頁）；
+// 合法空陣列 = 刻意全部隱藏。
+export function resolveHomeFeatures(keys: unknown): HomeFeature[] {
     if (!Array.isArray(keys)) return [...HOME_FEATURES];
 
     const byKey = new Map(HOME_FEATURES.map((f) => [f.key, f]));

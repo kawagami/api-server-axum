@@ -8,31 +8,24 @@ import { callAction } from "@/libs/api-error";
 import { BACKEND_FEATURES } from "@/libs/enabled-features";
 import PendingButton from "@/components/pending-button";
 
-// instance 功能開關管理：存 app_settings 的 enabled_features（"all" 或 JSON 字串陣列）。
-// 與首頁卡片（home_features，純展示）不同，這裡關掉 = 後端 API 回 404、排程停跑、全站導航隱藏。
-export default function EnabledFeaturesPicker({ initialValue }: { initialValue: string }) {
-    const router = useRouter();
-    const parse = (value: string): string[] | null => {
-        if (value === "all") return null;
-        try {
-            const parsed = JSON.parse(value);
-            return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === "string") : null;
-        } catch {
-            return null;
-        }
-    };
+/** 比較用的指紋：全開與各功能清單 */
+const fingerprint = (value: string[] | null) => (value === null ? "all" : value.join(","));
 
-    const initial = parse(initialValue);
+// instance 功能開關管理：存 app_settings 的 enabled_features（"all" 或功能 key 陣列）。
+// 與首頁卡片（home_features，純展示）不同，這裡關掉 = 後端 API 回 404、排程停跑、全站導航隱藏。
+// `initial` 是 resolveEnabledFeatures 的結果（null = 全開）
+export default function EnabledFeaturesPicker({ initial }: { initial: string[] | null }) {
+    const router = useRouter();
     const [allMode, setAllMode] = useState(initial === null);
     const [selected, setSelected] = useState<string[]>(
         initial ?? BACKEND_FEATURES.map((f) => f.key)
     );
-    const [saved, setSaved] = useState(initialValue);
+    const [saved, setSaved] = useState(fingerprint(initial));
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const currentValue = allMode ? "all" : JSON.stringify(selected);
-    const dirty = currentValue !== saved;
+    const currentValue = allMode ? null : selected;
+    const dirty = fingerprint(currentValue) !== saved;
 
     function toggle(key: string) {
         setSelected((prev) => {
@@ -53,12 +46,12 @@ export default function EnabledFeaturesPicker({ initialValue }: { initialValue: 
         setError(null);
         setSaving(true);
         try {
-            const res = await callAction(() => updateEnabledFeatures(currentValue));
+            const res = await callAction(() => updateEnabledFeatures(currentValue ?? "all"));
             if (!res.ok) {
                 setError(res.message ?? "儲存失敗，請稍後再試");
                 return;
             }
-            setSaved(currentValue);
+            setSaved(fingerprint(currentValue));
             router.refresh();
         } finally {
             setSaving(false);

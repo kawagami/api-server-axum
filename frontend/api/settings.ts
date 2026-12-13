@@ -2,7 +2,7 @@ import "server-only";
 
 import { adminApi, publicApi } from "@/libs/backend";
 import { SETTINGS_TAG } from "@/libs/cache-tags";
-import type { SettingsResponse } from "@/types";
+import type { SettingsResponse, SettingValue } from "@/types";
 
 // 公開設定白名單（後端硬編碼 PUBLIC_KEYS）。
 //
@@ -38,4 +38,13 @@ export async function getPublicSettings(): Promise<PublicSettings> {
 /** 後台設定頁的完整清單（含非公開 key）；寫入在 `app/admin/(main)/settings/actions.ts`（只有該頁的 client 元件用） */
 export async function getSettings(): Promise<SettingsResponse> {
     return adminApi.get("/admin/settings");
+}
+
+/** 從分類後的清單找單一 key 的值（沒有這個 key 就 undefined） */
+export function findSetting(settings: SettingsResponse, key: string): SettingValue | undefined {
+    for (const items of Object.values(settings)) {
+        const hit = items.find((s) => s.key === key);
+        if (hit) return hit.value;
+    }
+    return undefined;
 }

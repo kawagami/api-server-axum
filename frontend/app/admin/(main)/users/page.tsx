@@ -1,6 +1,6 @@
 import { getUsers, getUserRoles } from "@/api/users";
 import { getRoles } from "@/api/roles";
-import { getSettings } from "@/api/settings";
+import { findSetting, getSettings } from "@/api/settings";
 import { requirePermission, getCurrentAdmin } from "@/libs/admin-permissions";
 import UserRolesPanel from "./user-roles-panel";
 import CreateUserForm from "./create-user-form";
@@ -27,7 +27,7 @@ export default async function Users() {
     );
 
     // 新增管理員時預設勾選的角色 — 由 app_settings `new_user_default_roles`（逗號分隔角色名稱）決定
-    const defaultRoleNames = (Object.values(settings).flat().find(s => s.key === "new_user_default_roles")?.value ?? "")
+    const defaultRoleNames = String(findSetting(settings, "new_user_default_roles") ?? "")
         .split(",")
         .map(s => s.trim())
         .filter(Boolean);
@@ -37,7 +37,7 @@ export default async function Users() {
         <div className="w-full flex flex-col gap-4">
             <PageHeader title="管理員" description={`共 ${usersWithRoles.length} 位管理員`} />
             <CreateUserForm allRoles={allRoles} defaultRoleIds={defaultRoleIds} />
-            {/* 手機版藏 ID 與 Email（選填欄位），把寬度留給名稱、角色與刪除鈕；以前 Email 被擠成一字母一行、刪除鈕要橫捲才看得到 */}
+            {/* 手機版藏 ID 與 Email（選填欄位），把寬度留給名稱、角色與刪除鈕；不藏的話 Email 被擠成一字母一行、刪除鈕要橫捲才看得到 */}
             <AdminTableContainer>
                 <AdminTable>
                     <thead>
