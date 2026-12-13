@@ -343,7 +343,7 @@ guest / member / admin / super_admin 不可刪、不可改權限組（`repositor
 2. `structs/roles.rs` 的 `Perm` 加 variant + `as_str()`（字串打錯 = 靜默 403，目前沒有 round-trip 測試）
 3. handler 用 `Perm::YourVariant`
 
-⚠️ **`permissions` 表有 9 個沒有 `Perm` variant 的孤兒列**（baseline 帶進來、功能已移除）：`blog:create`、`note:read|create|update|delete`、`stock:create|delete|manage`、`user:update`。`GET /admin/permissions` 不過濾，後台看得到、勾得下去，但沒有任何 `require_permission` 比對它們 —— 勾了什麼都沒發生。要清就新寫一支 migration DELETE（`role_permissions` 有 ON DELETE CASCADE）。
+**`permissions` 表與 `Perm` 必須一一對應**：功能移除時，variant 與權限列（新 migration DELETE）一起刪，否則後台勾得到、勾了卻沒作用。
 
 ### 身分快取：一把 key 裝齊三件事
 
