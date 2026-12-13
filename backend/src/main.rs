@@ -1,7 +1,7 @@
 mod batch_writer;
+mod errors;
 mod extract;
 mod games;
-mod errors;
 mod jobs;
 mod logging;
 mod middleware;
@@ -35,14 +35,12 @@ async fn main() {
     // process env，dotenv 晚一步的話 `backend/.env` 裡的 RUST_LOG 會靜默失效。
     dotenvy::dotenv().ok();
 
-    let (log_tx, log_rx) =
-        mpsc::channel::<logging::LogEntry>(batch_writer::CHANNEL_CAPACITY);
+    let (log_tx, log_rx) = mpsc::channel::<logging::LogEntry>(batch_writer::CHANNEL_CAPACITY);
 
     tracing_subscriber::registry()
         .with(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-                default_log_filter().into()
-            }),
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| default_log_filter().into()),
         )
         .with(
             tracing_subscriber::fmt::layer()
@@ -58,13 +56,13 @@ async fn main() {
     let app = routes::app(log_rx).await;
 
     // 設定伺服器監聽的主機與埠號
-    let host = var("APP_HOST").unwrap_or_else(|_| "0.0.0.0".to_string()); // 預設監聽所有 IP
+    let host = var("APP_HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
     // ⚠ APP_PORT 只服務「本機直跑」的情境（3000 被佔時換一個）。生產的 3000 被
     // deploy/nginx/conf.d/02-proxy.conf 的 upstream 與 kawa.env 的 API_URL 寫死，
     // 只改這個 env 會讓 nginx 照打 3000 → 502，故生產的 kawa.env 刻意不放這個 key。
-    let port = var("APP_PORT").unwrap_or_else(|_| "3000".to_string()); // 預設使用 3000 埠
-    let bind_addr = format!("{}:{}", host, port); // 組合完整的監聽地址
-    let listener = TcpListener::bind(&bind_addr).await.unwrap(); // 綁定 TCP 監聽埠
+    let port = var("APP_PORT").unwrap_or_else(|_| "3000".to_string());
+    let bind_addr = format!("{}:{}", host, port);
+    let listener = TcpListener::bind(&bind_addr).await.unwrap();
     // 啟動事件是 info 不是 debug —— 生產跑在 info，這行是 stdout 上「行程有沒有起來」的唯一依據
     tracing::info!("listening on {}", listener.local_addr().unwrap());
 

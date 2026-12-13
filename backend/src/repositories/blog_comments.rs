@@ -1,4 +1,7 @@
-use crate::{errors::AppError, structs::blog_comments::{AdminBlogComment, BlogComment}};
+use crate::{
+    errors::AppError,
+    structs::blog_comments::{AdminBlogComment, BlogComment},
+};
 use sqlx::{Pool, Postgres};
 use uuid::Uuid;
 

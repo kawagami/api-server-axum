@@ -20,15 +20,33 @@ fn five() -> AvalonState {
 fn role_counts_per_size() {
     assert_eq!(good_evil(5), Some((3, 2)));
     assert_eq!(good_evil(10), Some((6, 4)));
-    let r = build_roles(7, Options { mordred: true, oberon: false }).unwrap();
+    let r = build_roles(
+        7,
+        Options {
+            mordred: true,
+            oberon: false,
+        },
+    )
+    .unwrap();
     assert_eq!(r.len(), 7);
-    assert_eq!(r.iter().filter(|x| x.alignment() == Alignment::Evil).count(), 3);
+    assert_eq!(
+        r.iter()
+            .filter(|x| x.alignment() == Alignment::Evil)
+            .count(),
+        3
+    );
 }
 
 #[test]
 fn too_many_special_evil_rejected() {
     // 5 人只有 2 壞，要 Assassin+Morgana+Mordred+Oberon = 4 → 爆
-    let e = build_roles(5, Options { mordred: true, oberon: true });
+    let e = build_roles(
+        5,
+        Options {
+            mordred: true,
+            oberon: true,
+        },
+    );
     assert_eq!(e, Err("too_many_special_evil"));
 }
 
@@ -46,7 +64,15 @@ fn merlin_sees_evil_percival_sees_merlin_morgana() {
 #[test]
 fn mordred_hidden_from_merlin() {
     let s = setup_with_roles(
-        vec![Role::Merlin, Role::LoyalServant, Role::Percival, Role::Assassin, Role::Mordred, Role::Minion, Role::LoyalServant],
+        vec![
+            Role::Merlin,
+            Role::LoyalServant,
+            Role::Percival,
+            Role::Assassin,
+            Role::Mordred,
+            Role::Minion,
+            Role::LoyalServant,
+        ],
         0,
     );
     let seen = known_seats(&s.roles, 0); // 梅林

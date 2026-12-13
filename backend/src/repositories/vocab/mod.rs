@@ -7,12 +7,12 @@
 //! ⚠️ **多語言鐵律**：所有「依條件篩選」words / vocab_runs 的查詢都必須帶 language，
 //! 見 ARCHITECTURE.md「單字闖關」。
 
-mod words;
-mod stats;
-mod runs;
 mod admin;
+mod runs;
+mod stats;
+mod words;
 
-pub use words::*;
-pub use stats::*;
-pub use runs::*;
 pub use admin::*;
+pub use runs::*;
+pub use stats::*;
+pub use words::*;

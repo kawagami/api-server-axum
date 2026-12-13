@@ -24,7 +24,11 @@ pub async fn insert(
 }
 
 /// 留言分頁列表(新到舊)
-pub async fn list(pool: &Pool<Postgres>, limit: i64, offset: i64) -> Result<Vec<Message>, AppError> {
+pub async fn list(
+    pool: &Pool<Postgres>,
+    limit: i64,
+    offset: i64,
+) -> Result<Vec<Message>, AppError> {
     let rows = sqlx::query_as(&format!(
         "SELECT {COLS} FROM messages ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2"
     ))
@@ -44,8 +48,10 @@ pub async fn count(pool: &Pool<Postgres>) -> Result<i64, AppError> {
 
 /// 批次刪除，回傳實際刪掉的 id（不存在的略過，不視為錯誤）
 pub async fn delete_many(pool: &Pool<Postgres>, ids: &[i64]) -> Result<Vec<i64>, AppError> {
-    Ok(sqlx::query_scalar("DELETE FROM messages WHERE id = ANY($1) RETURNING id")
-        .bind(ids)
-        .fetch_all(pool)
-        .await?)
+    Ok(
+        sqlx::query_scalar("DELETE FROM messages WHERE id = ANY($1) RETURNING id")
+            .bind(ids)
+            .fetch_all(pool)
+            .await?,
+    )
 }

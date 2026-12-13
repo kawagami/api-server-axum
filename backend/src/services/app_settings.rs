@@ -1,8 +1,8 @@
 use crate::{
     errors::{unprocessable, AppError},
     repositories::app_settings as repo,
-    state::Settings,
     state::AppState,
+    state::Settings,
     structs::{app_settings::AppSetting, features::Feature},
 };
 use sqlx::{Pool, Postgres};
@@ -68,7 +68,9 @@ pub fn is_secret(key: &str) -> bool {
 const SECRET_MASK: &str = "********";
 
 /// 全部主題清單 — 與前端 libs/site-theme.ts 的 SITE_THEMES 一致
-const SITE_THEMES: &[&str] = &["forest", "ocean", "sky", "sunset", "sakura", "grape", "mono"];
+const SITE_THEMES: &[&str] = &[
+    "forest", "ocean", "sky", "sunset", "sakura", "grape", "mono",
+];
 
 /// theme_rotation 驗證：JSON 物件，key 剛好 "0".."6"，value 為 SITE_THEMES 之一（拒 auto）
 fn validate_theme_rotation(value: &str) -> Result<(), AppError> {
@@ -79,7 +81,9 @@ fn validate_theme_rotation(value: &str) -> Result<(), AppError> {
         ["0", "1", "2", "3", "4", "5", "6"].into_iter().collect();
     let got: std::collections::HashSet<&str> = map.keys().map(String::as_str).collect();
     if got != expected {
-        return Err(unprocessable("theme_rotation 的 key 必須剛好為 \"0\"–\"6\""));
+        return Err(unprocessable(
+            "theme_rotation 的 key 必須剛好為 \"0\"–\"6\"",
+        ));
     }
 
     for v in map.values() {
@@ -122,9 +126,8 @@ fn validate_enabled_features(value: &str) -> Result<(), AppError> {
     if value == "all" {
         return Ok(());
     }
-    let items: Vec<String> = serde_json::from_str(value).map_err(|_| {
-        unprocessable("enabled_features 必須是 \"all\" 或 JSON 字串陣列")
-    })?;
+    let items: Vec<String> = serde_json::from_str(value)
+        .map_err(|_| unprocessable("enabled_features 必須是 \"all\" 或 JSON 字串陣列"))?;
 
     let mut seen = std::collections::HashSet::new();
     for item in &items {
@@ -192,7 +195,11 @@ fn validate_int_range(key: &str, value: &str, min: u32, max: u32) -> Result<(), 
 /// 順便擋掉靜默失敗：別用 `filter_map(parse::<HeaderValue>)`，那會把打錯的項目
 /// 無聲丟掉，最壞變成空清單（所有跨源被拒）而沒有任何告警。
 fn validate_cors_allowed_origins(value: &str) -> Result<(), AppError> {
-    let items: Vec<&str> = value.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
+    let items: Vec<&str> = value
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
     if items.is_empty() {
         return Err(unprocessable("cors_allowed_origins 不可為空"));
     }
@@ -206,7 +213,9 @@ fn validate_cors_allowed_origins(value: &str) -> Result<(), AppError> {
             .strip_prefix("https://")
             .or_else(|| item.strip_prefix("http://"))
             .ok_or_else(|| {
-                unprocessable(format!("cors_allowed_origins 的 {item} 必須以 http:// 或 https:// 開頭"))
+                unprocessable(format!(
+                    "cors_allowed_origins 的 {item} 必須以 http:// 或 https:// 開頭"
+                ))
             })?;
         // origin 只有 scheme://host[:port]，不含路徑／query／fragment
         if rest.is_empty() || rest.contains('/') || rest.contains('?') || rest.contains('#') {
@@ -216,7 +225,9 @@ fn validate_cors_allowed_origins(value: &str) -> Result<(), AppError> {
         }
         // HeaderValue 是最終消費者，先在這裡確認轉得過去
         if item.parse::<axum::http::HeaderValue>().is_err() {
-            return Err(unprocessable(format!("cors_allowed_origins 的 {item} 含非法字元")));
+            return Err(unprocessable(format!(
+                "cors_allowed_origins 的 {item} 含非法字元"
+            )));
         }
     }
     Ok(())
@@ -272,14 +283,22 @@ fn validate(key: &str, value: &str) -> Result<(), AppError> {
 
     let allowed: Vec<&str> = match key {
         // site_theme = 7 套主題 ＋ auto（auto = 走每日輪播）
-        "site_theme" => SITE_THEMES.iter().copied().chain(std::iter::once("auto")).collect(),
+        "site_theme" => SITE_THEMES
+            .iter()
+            .copied()
+            .chain(std::iter::once("auto"))
+            .collect(),
         "default_color_mode" => vec!["light", "dark", "system"],
         _ => return Ok(()),
     };
     if allowed.contains(&value) {
         Ok(())
     } else {
-        Err(unprocessable(format!("{} 只接受 {}", key, allowed.join(" / "))))
+        Err(unprocessable(format!(
+            "{} 只接受 {}",
+            key,
+            allowed.join(" / ")
+        )))
     }
 }
 
@@ -319,7 +338,10 @@ fn validate_cross(settings: &Settings, updates: &BTreeMap<String, String>) -> Re
             .unwrap_or_default()
     };
     if updates.contains_key("webauthn_rp_id") || updates.contains_key("webauthn_rp_origin") {
-        validate_webauthn_pair(&effective("webauthn_rp_id"), &effective("webauthn_rp_origin"))?;
+        validate_webauthn_pair(
+            &effective("webauthn_rp_id"),
+            &effective("webauthn_rp_origin"),
+        )?;
     }
     Ok(())
 }
@@ -338,9 +360,7 @@ fn public_value(kind: PublicKind, raw: String) -> serde_json::Value {
             Ok(n) => serde_json::Value::Number(n.into()),
             Err(_) => serde_json::Value::String(raw),
         },
-        PublicKind::Json => {
-            serde_json::from_str(&raw).unwrap_or(serde_json::Value::String(raw))
-        }
+        PublicKind::Json => serde_json::from_str(&raw).unwrap_or(serde_json::Value::String(raw)),
     }
 }
 
@@ -371,16 +391,15 @@ pub async fn get_all(
         if is_secret(&setting.key) && !setting.value.is_empty() {
             setting.value = SECRET_MASK.to_string();
         }
-        grouped.entry(setting.category.clone()).or_default().push(setting);
+        grouped
+            .entry(setting.category.clone())
+            .or_default()
+            .push(setting);
     }
     Ok(grouped)
 }
 
-pub async fn update(
-    state: &AppState,
-    key: &str,
-    value: &str,
-) -> Result<AppSetting, AppError> {
+pub async fn update(state: &AppState, key: &str, value: &str) -> Result<AppSetting, AppError> {
     let pool = state.get_pool();
     let store = state.settings_store();
     validate(key, value)?;
@@ -398,8 +417,7 @@ pub async fn update(
 /// 沒有這支就只能把檢查搬到前端（那等於沒有檢查）。
 pub async fn update_many(
     state: &AppState,
-    updates: &BTreeMap<String,
-    String>,
+    updates: &BTreeMap<String, String>,
 ) -> Result<Vec<AppSetting>, AppError> {
     let pool = state.get_pool();
     let store = state.settings_store();
@@ -411,8 +429,10 @@ pub async fn update_many(
     }
     validate_cross(&store.current(), updates)?;
 
-    let pairs: Vec<(String, String)> =
-        updates.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+    let pairs: Vec<(String, String)> = updates
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
     let written = repo::update_many(pool, &pairs).await?;
     store.reload(pool).await;
     Ok(written)
@@ -476,7 +496,10 @@ mod tests {
     fn public_values_are_typed_not_stringly() {
         use serde_json::json;
 
-        assert_eq!(public_value(PublicKind::Text, "forest".into()), json!("forest"));
+        assert_eq!(
+            public_value(PublicKind::Text, "forest".into()),
+            json!("forest")
+        );
         assert_eq!(public_value(PublicKind::Bool, "true".into()), json!(true));
         assert_eq!(public_value(PublicKind::Bool, "false".into()), json!(false));
         assert_eq!(public_value(PublicKind::Int, "80".into()), json!(80));
@@ -496,7 +519,10 @@ mod tests {
 
         // enabled_features 的合法值 "all" 不是 JSON —— 必須原樣傳出去
         assert_eq!(public_value(PublicKind::Json, "all".into()), json!("all"));
-        assert_eq!(public_value(PublicKind::Json, "壞掉的值".into()), json!("壞掉的值"));
+        assert_eq!(
+            public_value(PublicKind::Json, "壞掉的值".into()),
+            json!("壞掉的值")
+        );
         assert_eq!(public_value(PublicKind::Bool, "yes".into()), json!("yes"));
         assert_eq!(public_value(PublicKind::Int, "abc".into()), json!("abc"));
     }
@@ -589,8 +615,16 @@ mod tests {
     #[test]
     fn cors_accepts_valid_origin_lists() {
         assert!(validate("cors_allowed_origins", "https://kawa.homes").is_ok());
-        assert!(validate("cors_allowed_origins", "https://kawa.homes,http://localhost:3000").is_ok());
-        assert!(validate("cors_allowed_origins", " https://a.example , https://b.example ").is_ok());
+        assert!(validate(
+            "cors_allowed_origins",
+            "https://kawa.homes,http://localhost:3000"
+        )
+        .is_ok());
+        assert!(validate(
+            "cors_allowed_origins",
+            " https://a.example , https://b.example "
+        )
+        .is_ok());
     }
 
     /// 這條是重點：`*` 會讓 AllowOrigin::list 在下次啟動時 panic → 無限重啟迴圈
@@ -604,7 +638,7 @@ mod tests {
     #[test]
     fn cors_rejects_malformed_entries() {
         assert!(validate("cors_allowed_origins", "").is_err());
-        assert!(validate("cors_allowed_origins", "kawa.homes").is_err());          // 缺 scheme
+        assert!(validate("cors_allowed_origins", "kawa.homes").is_err()); // 缺 scheme
         assert!(validate("cors_allowed_origins", "https://kawa.homes/path").is_err()); // 含路徑
         assert!(validate("cors_allowed_origins", "https://").is_err());
     }

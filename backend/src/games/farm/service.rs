@@ -15,13 +15,22 @@ use crate::state::AppState;
 
 pub async fn handle(hub: &FarmHub, state: &AppState, who: SocketAddr, value: &Value) {
     let data = value.get("data");
-    let Some(typ) = value.get("type").and_then(|v| v.as_str()) else { return };
+    let Some(typ) = value.get("type").and_then(|v| v.as_str()) else {
+        return;
+    };
     if room::handle_common(hub, state, who, typ, data).await {
         return;
     }
     match typ {
         "start_game" => {
-            room::start_game(hub, state, who, |r| Ok(engine::initial_state(r.players.len())), broadcast_state).await
+            room::start_game(
+                hub,
+                state,
+                who,
+                |r| Ok(engine::initial_state(r.players.len())),
+                broadcast_state,
+            )
+            .await
         }
         "action" => action(hub, state, who, data).await,
         _ => {}
@@ -52,9 +61,14 @@ async fn action(hub: &FarmHub, state: &AppState, who: SocketAddr, data: Option<&
     let mut outbox = Vec::new();
     {
         let mut h = hub.lock().await;
-        let Some((room_id, seat)) = room::playing_seat(&h, who) else { err1(state, who, "not_in_game"); return; };
+        let Some((room_id, seat)) = room::playing_seat(&h, who) else {
+            err1(state, who, "not_in_game");
+            return;
+        };
         let room = h.rooms.get_mut(&room_id).unwrap();
-        let RoomState::Playing(gs) = &mut room.state else { return; };
+        let RoomState::Playing(gs) = &mut room.state else {
+            return;
+        };
 
         if let Err(e) = engine::take_action(gs, seat, action, input) {
             err1(state, who, e);
@@ -71,7 +85,10 @@ async fn action(hub: &FarmHub, state: &AppState, who: SocketAddr, data: Option<&
                 let breakdown = engine::final_breakdowns(gs);
                 room::broadcast_to_room(
                     room,
-                    msg("game_over", json!({ "scores": scores, "breakdown": breakdown })),
+                    msg(
+                        "game_over",
+                        json!({ "scores": scores, "breakdown": breakdown }),
+                    ),
                     &mut outbox,
                 );
             }
@@ -84,29 +101,44 @@ async fn action(hub: &FarmHub, state: &AppState, who: SocketAddr, data: Option<&
 // ---- 狀態廣播 ----
 
 fn parse_input(v: Option<&Value>) -> Input {
-    let g = |k: &str| v.and_then(|d| d.get(k)).and_then(|x| x.as_u64()).unwrap_or(0) as u8;
+    let g = |k: &str| {
+        v.and_then(|d| d.get(k))
+            .and_then(|x| x.as_u64())
+            .unwrap_or(0) as u8
+    };
     Input {
         grain_fields: g("grain_fields"),
         veg_fields: g("veg_fields"),
         rooms: g("rooms"),
         stables: g("stables"),
         pasture_tiles: g("pasture_tiles"),
-        pasture_stable: v.and_then(|d| d.get("pasture_stable")).and_then(|x| x.as_bool()).unwrap_or(false),
+        pasture_stable: v
+            .and_then(|d| d.get("pasture_stable"))
+            .and_then(|x| x.as_bool())
+            .unwrap_or(false),
     }
 }
 
 fn farm_json(f: &Farm) -> Value {
-    let fields: Vec<Value> = f.fields.iter().map(|fl| match fl.crop {
-        Some((c, n)) => json!({ "crop": c.as_str(), "count": n }),
-        None => Value::Null,
-    }).collect();
-    let pastures: Vec<Value> = f.pastures.iter().map(|p| {
-        json!({
-            "tiles": p.tiles,
-            "stable": p.stable,
-            "animal": p.animal.map(|(a, n)| json!({ "kind": a.as_str(), "count": n })),
+    let fields: Vec<Value> = f
+        .fields
+        .iter()
+        .map(|fl| match fl.crop {
+            Some((c, n)) => json!({ "crop": c.as_str(), "count": n }),
+            None => Value::Null,
         })
-    }).collect();
+        .collect();
+    let pastures: Vec<Value> = f
+        .pastures
+        .iter()
+        .map(|p| {
+            json!({
+                "tiles": p.tiles,
+                "stable": p.stable,
+                "animal": p.animal.map(|(a, n)| json!({ "kind": a.as_str(), "count": n })),
+            })
+        })
+        .collect();
     json!({
         "house": f.house.as_str(),
         "rooms": f.rooms,
@@ -124,11 +156,18 @@ fn farm_json(f: &Farm) -> Value {
 
 fn state_payload(gs: &GameState) -> Value {
     let players: Vec<Value> = gs.players.iter().map(farm_json).collect();
-    let actions: Vec<&str> = engine::available_actions(gs).iter().map(|a| a.as_str()).collect();
-    let accum: Vec<Value> = engine::accumulation(gs).iter()
-        .map(|(a, n)| json!({ "action": a.as_str(), "amount": n })).collect();
-    let occupied: Vec<Value> = engine::occupied(gs).iter()
-        .map(|(a, seat)| json!({ "action": a.as_str(), "seat": seat })).collect();
+    let actions: Vec<&str> = engine::available_actions(gs)
+        .iter()
+        .map(|a| a.as_str())
+        .collect();
+    let accum: Vec<Value> = engine::accumulation(gs)
+        .iter()
+        .map(|(a, n)| json!({ "action": a.as_str(), "amount": n }))
+        .collect();
+    let occupied: Vec<Value> = engine::occupied(gs)
+        .iter()
+        .map(|(a, seat)| json!({ "action": a.as_str(), "seat": seat }))
+        .collect();
     let last_action = engine::last_action(gs)
         .map(|l| json!({ "seat": l.seat, "action": l.action.as_str(), "amount": l.amount }));
     // 「若現在結束」的分數，與 game_over.scores 同一支 engine::score

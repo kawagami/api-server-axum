@@ -2,7 +2,6 @@ use crate::errors::AppError;
 use crate::structs::audit_logs::{AuditLog, AuditLogQuery};
 use sqlx::{Pool, Postgres};
 
-
 /// 待寫入的一筆稽核紀錄（由 audit middleware 產生，經 channel 交給批次寫入器）。
 pub struct AuditEntry {
     /// `admin` 或 `member`。兩者的 id 空間不同（`users.id` vs `members.id`），
@@ -20,10 +19,7 @@ pub struct AuditEntry {
 
 /// 批次寫入。與 `logging.rs::flush` 同形狀（UNNEST 一次 INSERT）：
 /// 每請求一個 INSERT 會在流量尖峰時跟正常查詢搶那 20 條連線，而稽核不需要即時可見。
-pub async fn insert_batch(
-    pool: &Pool<Postgres>,
-    entries: &[AuditEntry],
-) -> Result<(), AppError> {
+pub async fn insert_batch(pool: &Pool<Postgres>, entries: &[AuditEntry]) -> Result<(), AppError> {
     let actor_types: Vec<&str> = entries.iter().map(|e| e.actor_type).collect();
     let actors: Vec<&str> = entries.iter().map(|e| e.actor.as_str()).collect();
     let methods: Vec<&str> = entries.iter().map(|e| e.method.as_str()).collect();
@@ -105,9 +101,11 @@ pub async fn count_audit_logs(
 
 /// 刪除 `created_at` 早於 N 天前的列（保留期政策在 service 層），回傳刪除筆數
 pub async fn delete_older_than(pool: &Pool<Postgres>, days: i32) -> Result<u64, AppError> {
-    let r = sqlx::query("DELETE FROM admin_audit_logs WHERE created_at < now() - make_interval(days => $1)")
-        .bind(days)
-        .execute(pool)
-        .await?;
+    let r = sqlx::query(
+        "DELETE FROM admin_audit_logs WHERE created_at < now() - make_interval(days => $1)",
+    )
+    .bind(days)
+    .execute(pool)
+    .await?;
     Ok(r.rows_affected())
 }

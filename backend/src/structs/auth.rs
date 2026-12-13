@@ -1,4 +1,7 @@
-use crate::{errors::{AppError, AuthError, RequestError}, structs::roles::Perm};
+use crate::{
+    errors::{AppError, AuthError, RequestError},
+    structs::roles::Perm,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
@@ -89,7 +92,11 @@ impl AuthenticatedUser {
 
     /// 資料隔離用的擁有者過濾值：super_admin 回 None（看全部），否則回 Some(自己的 id)。
     pub fn owner_filter(&self) -> Option<i64> {
-        if self.is_super_admin { None } else { Some(self.id) }
+        if self.is_super_admin {
+            None
+        } else {
+            Some(self.id)
+        }
     }
 
     /// 是否可存取某筆資料：super_admin 全可；否則擁有者須為自己。

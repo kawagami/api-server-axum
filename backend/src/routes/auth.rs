@@ -16,7 +16,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     middleware,
     routing::{delete, get, post},
-    Router
+    Router,
 };
 use std::net::SocketAddr;
 use webauthn_rs::prelude::CreationChallengeResponse;
@@ -74,17 +74,22 @@ async fn sign_in(
         Some(addr.ip()),
     );
     let token = auth_service::sign_in(&state, &user_data.name, &user_data.password)
-    .await
-    .inspect_err(|e| {
-        tracing::warn!("admin 登入失敗 name={:?} ip={} 原因={}", user_data.name, ip, e)
-    })?;
+        .await
+        .inspect_err(|e| {
+            tracing::warn!(
+                "admin 登入失敗 name={:?} ip={} 原因={}",
+                user_data.name,
+                ip,
+                e
+            )
+        })?;
     tracing::info!("admin 登入成功 name={:?} ip={}", user_data.name, ip);
-    Ok(Json(AdminTokenResponse { access_token: token }))
+    Ok(Json(AdminTokenResponse {
+        access_token: token,
+    }))
 }
 
-async fn me(
-    Extension(auth_user): Extension<AuthenticatedUser>,
-) -> Json<MeResponse> {
+async fn me(Extension(auth_user): Extension<AuthenticatedUser>) -> Json<MeResponse> {
     Json(MeResponse {
         id: auth_user.id,
         name: auth_user.name,
@@ -97,9 +102,10 @@ async fn refresh(
     State(state): State<AppState>,
     Extension(auth_user): Extension<AuthenticatedUser>,
 ) -> Result<Json<AdminTokenResponse>, AppError> {
-    let token = auth_service::refresh_admin_token(&state, auth_user.id)
-    .await?;
-    Ok(Json(AdminTokenResponse { access_token: token }))
+    let token = auth_service::refresh_admin_token(&state, auth_user.id).await?;
+    Ok(Json(AdminTokenResponse {
+        access_token: token,
+    }))
 }
 
 async fn change_password(
@@ -107,7 +113,12 @@ async fn change_password(
     Extension(auth_user): Extension<AuthenticatedUser>,
     Json(body): Json<ChangePasswordData>,
 ) -> Result<StatusCode, AppError> {
-    auth_service::change_password(&state, auth_user.id, &body.current_password, &body.new_password)
+    auth_service::change_password(
+        &state,
+        auth_user.id,
+        &body.current_password,
+        &body.new_password,
+    )
     .await?;
     // 回 `()` 的話 axum 會給 200 + 空 body；無內容的更新一律 204（同檔 delete_passkey）
     Ok(StatusCode::NO_CONTENT)
@@ -117,7 +128,9 @@ async fn passkey_register_begin(
     State(state): State<AppState>,
     Extension(auth_user): Extension<AuthenticatedUser>,
 ) -> Result<Json<CreationChallengeResponse>, AppError> {
-    Ok(Json(webauthn_service::begin_registration(&state, auth_user.id).await?))
+    Ok(Json(
+        webauthn_service::begin_registration(&state, auth_user.id).await?,
+    ))
 }
 
 async fn passkey_register_finish(
@@ -153,14 +166,18 @@ async fn passkey_login_finish(
         .await
         .inspect_err(|e| tracing::warn!("passkey 登入失敗 ip={} 原因={}", ip, e))?;
     tracing::info!("passkey 登入成功 ip={}", ip);
-    Ok(Json(AdminTokenResponse { access_token: token }))
+    Ok(Json(AdminTokenResponse {
+        access_token: token,
+    }))
 }
 
 async fn list_passkeys(
     State(state): State<AppState>,
     Extension(auth_user): Extension<AuthenticatedUser>,
 ) -> Result<Json<Vec<PasskeyListItem>>, AppError> {
-    Ok(Json(webauthn_service::list_own(&state, auth_user.id).await?))
+    Ok(Json(
+        webauthn_service::list_own(&state, auth_user.id).await?,
+    ))
 }
 
 async fn delete_passkey(

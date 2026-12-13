@@ -40,14 +40,20 @@ mod tests {
 
     #[test]
     fn keeps_ordinary_params() {
-        assert_eq!(redact_query("page=2&per_page=50&q=abc"), "page=2&per_page=50&q=abc");
+        assert_eq!(
+            redact_query("page=2&per_page=50&q=abc"),
+            "page=2&per_page=50&q=abc"
+        );
     }
 
     /// 這幾個漏出去就是憑證外洩，是這個函式存在的唯一理由
     #[test]
     fn masks_credentials() {
         assert_eq!(redact_query("ticket=abc123"), "ticket=***");
-        assert_eq!(redact_query("code=oauth-code&state=xyz"), "code=***&state=xyz");
+        assert_eq!(
+            redact_query("code=oauth-code&state=xyz"),
+            "code=***&state=xyz"
+        );
         assert_eq!(redact_query("id=7&sig=deadbeef"), "id=7&sig=***");
     }
 

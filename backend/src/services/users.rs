@@ -1,9 +1,13 @@
 use crate::{
     errors::{AppError, AuthError},
     repositories::{redis, roles as roles_repo, users as users_repo},
-    state::Settings,
     state::AppState,
-    structs::{auth::AuthenticatedUser, roles::Role, users::{NewUser, User}},
+    state::Settings,
+    structs::{
+        auth::AuthenticatedUser,
+        roles::Role,
+        users::{NewUser, User},
+    },
 };
 use sqlx::{Pool, Postgres};
 
@@ -33,7 +37,10 @@ pub async fn create_user(
 
 /// 讀 app_settings `new_user_default_roles`（逗號分隔角色名稱）解析成角色 id；
 /// 未設定 / 名稱都不存在時回空陣列（建立無角色管理員，之後再指派）
-async fn default_role_ids(pool: &Pool<Postgres>, settings: &Settings) -> Result<Vec<i32>, AppError> {
+async fn default_role_ids(
+    pool: &Pool<Postgres>,
+    settings: &Settings,
+) -> Result<Vec<i32>, AppError> {
     let names: Vec<String> = settings
         .get("new_user_default_roles")
         .unwrap_or_default()
@@ -58,12 +65,19 @@ pub async fn delete_user(
     let pool = state.get_pool();
     let redis_pool = state.get_redis_pool();
     if user_id == actor.id {
-        return Err(AuthError::ForbiddenAction("不可刪除自己的帳號，請由其他管理員操作".to_string()).into());
+        return Err(AuthError::ForbiddenAction(
+            "不可刪除自己的帳號，請由其他管理員操作".to_string(),
+        )
+        .into());
     }
     users_repo::delete_user(pool, user_id).await?;
     redis::invalidate_user_identity(redis_pool, user_id).await;
     if let Err(e) = redis::del_user_login(redis_pool, user_id).await {
-        tracing::warn!("Failed to invalidate login cache for user {}: {}", user_id, e);
+        tracing::warn!(
+            "Failed to invalidate login cache for user {}: {}",
+            user_id,
+            e
+        );
     }
     Ok(())
 }
@@ -83,7 +97,10 @@ pub async fn set_user_roles(
     // 不可改自己的角色：否則有 role:assign 的人可以自行加掛任何角色（自我提權）。
     // 要調整自己的權限得請另一位管理員操作。
     if user_id == actor.id {
-        return Err(AuthError::ForbiddenAction("不可變更自己的角色，請由其他管理員操作".to_string()).into());
+        return Err(AuthError::ForbiddenAction(
+            "不可變更自己的角色，請由其他管理員操作".to_string(),
+        )
+        .into());
     }
     super::roles::ensure_assignable(pool, actor, &role_ids).await?;
     users_repo::set_user_roles(pool, user_id, &role_ids).await?;

@@ -168,7 +168,10 @@ pub async fn begin_login(state: &AppState) -> Result<PasskeyLoginBeginResponse, 
     )
     .await?;
 
-    Ok(PasskeyLoginBeginResponse { auth_id, options: rcr })
+    Ok(PasskeyLoginBeginResponse {
+        auth_id,
+        options: rcr,
+    })
 }
 
 pub async fn finish_login(
@@ -204,11 +207,14 @@ pub async fn finish_login(
     // counter/backup 旗標有變才回寫整包，否則只更 last_used_at
     let updated = passkey.update_credential(&auth_result) == Some(true);
     let cred_id = cred_id_string(auth_result.cred_id());
-    let updated_json = if updated { Some(serde_json::to_value(&passkey)?) } else { None };
+    let updated_json = if updated {
+        Some(serde_json::to_value(&passkey)?)
+    } else {
+        None
+    };
     passkeys::touch_after_auth(state.get_pool(), &cred_id, updated_json.as_ref()).await?;
 
-    auth_service::complete_admin_login(state, user_id)
-    .await
+    auth_service::complete_admin_login(state, user_id).await
 }
 
 #[cfg(test)]

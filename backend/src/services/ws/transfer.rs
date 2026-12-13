@@ -29,8 +29,14 @@ struct Member<'a> {
 }
 
 /// 能否從 `from` 轉發給 `to`。`None` = 連線不存在。錯誤值即回給送出端的 `reason`。
-fn check_relay(from: Option<Member>, to: Option<Member>, same_conn: bool) -> Result<(), &'static str> {
-    let from = from.filter(|m| m.ready && m.user_name.is_some()).ok_or("not_joined")?;
+fn check_relay(
+    from: Option<Member>,
+    to: Option<Member>,
+    same_conn: bool,
+) -> Result<(), &'static str> {
+    let from = from
+        .filter(|m| m.ready && m.user_name.is_some())
+        .ok_or("not_joined")?;
     to.filter(|m| m.ready && !same_conn && m.user_name == from.user_name)
         .map(|_| ())
         .ok_or("peer_not_found")
@@ -64,7 +70,9 @@ pub(super) async fn dispatch_transfer(state: &AppState, who: SocketAddr, value: 
     match typ {
         "transfer_join" => set_ready(state, who, true).await,
         "transfer_leave" => set_ready(state, who, false).await,
-        "transfer_offer" | "transfer_answer" | "transfer_reject" => relay(state, who, typ, data).await,
+        "transfer_offer" | "transfer_answer" | "transfer_reject" => {
+            relay(state, who, typ, data).await
+        }
         _ => {}
     }
 }
@@ -72,7 +80,9 @@ pub(super) async fn dispatch_transfer(state: &AppState, who: SocketAddr, value: 
 async fn set_ready(state: &AppState, who: SocketAddr, ready: bool) {
     let user_name = {
         let mut conns = state.get_connections().lock().unwrap();
-        let Some(conn) = conns.get_mut(&who) else { return };
+        let Some(conn) = conns.get_mut(&who) else {
+            return;
+        };
         let Some(name) = conn.user_name.clone() else {
             drop(conns);
             send_error(state, who, "not_admin");
@@ -156,22 +166,43 @@ mod tests {
 
     #[test]
     fn relay_between_same_account_ready_conns() {
-        assert_eq!(check_relay(m(Some("kawa"), true), m(Some("kawa"), true), false), Ok(()));
+        assert_eq!(
+            check_relay(m(Some("kawa"), true), m(Some("kawa"), true), false),
+            Ok(())
+        );
     }
 
     #[test]
     fn sender_must_be_joined_admin() {
-        assert_eq!(check_relay(m(None, true), m(Some("kawa"), true), false), Err("not_joined"));
-        assert_eq!(check_relay(m(Some("kawa"), false), m(Some("kawa"), true), false), Err("not_joined"));
-        assert_eq!(check_relay(None, m(Some("kawa"), true), false), Err("not_joined"));
+        assert_eq!(
+            check_relay(m(None, true), m(Some("kawa"), true), false),
+            Err("not_joined")
+        );
+        assert_eq!(
+            check_relay(m(Some("kawa"), false), m(Some("kawa"), true), false),
+            Err("not_joined")
+        );
+        assert_eq!(
+            check_relay(None, m(Some("kawa"), true), false),
+            Err("not_joined")
+        );
     }
 
     #[test]
     fn target_must_be_other_ready_conn_of_same_account() {
         let from = m(Some("kawa"), true);
-        assert_eq!(check_relay(from, m(Some("other"), true), false), Err("peer_not_found"));
-        assert_eq!(check_relay(from, m(Some("kawa"), false), false), Err("peer_not_found"));
-        assert_eq!(check_relay(from, m(None, true), false), Err("peer_not_found"));
+        assert_eq!(
+            check_relay(from, m(Some("other"), true), false),
+            Err("peer_not_found")
+        );
+        assert_eq!(
+            check_relay(from, m(Some("kawa"), false), false),
+            Err("peer_not_found")
+        );
+        assert_eq!(
+            check_relay(from, m(None, true), false),
+            Err("peer_not_found")
+        );
         assert_eq!(check_relay(from, None, false), Err("peer_not_found"));
         assert_eq!(check_relay(from, from, true), Err("peer_not_found"));
     }
@@ -179,8 +210,12 @@ mod tests {
     #[test]
     fn rewrite_replaces_to_with_from() {
         let from: SocketAddr = "1.2.3.4:5678".parse().unwrap();
-        let out = rewrite_for_peer(&json!({ "to": "9.9.9.9:1", "id": "x", "sdp": "v=0" }), from).unwrap();
-        assert_eq!(out, json!({ "from": "1.2.3.4:5678", "id": "x", "sdp": "v=0" }));
+        let out =
+            rewrite_for_peer(&json!({ "to": "9.9.9.9:1", "id": "x", "sdp": "v=0" }), from).unwrap();
+        assert_eq!(
+            out,
+            json!({ "from": "1.2.3.4:5678", "id": "x", "sdp": "v=0" })
+        );
         assert!(rewrite_for_peer(&json!("not an object"), from).is_none());
     }
 }

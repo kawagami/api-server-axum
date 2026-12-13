@@ -47,7 +47,14 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 /// 單條 WS 連線的完整生命週期：登記進 `connections` → 收訊迴圈 + ping task + writer task →
 /// 任一個結束就收掉其餘並 `cleanup_connection` → 留一行 INFO 摘要。由 `routes/ws.rs` 的握手 handler 在
 /// `on_upgrade` 裡呼叫（外層已掛好 `ws` span）。
-pub async fn handle_socket(socket: WebSocket, who: SocketAddr, state: AppState, user_name: Option<String>, real_ip: String, user_agent: String) {
+pub async fn handle_socket(
+    socket: WebSocket,
+    who: SocketAddr,
+    state: AppState,
+    user_name: Option<String>,
+    real_ip: String,
+    user_agent: String,
+) {
     let (sink, receiver) = socket.split();
     let (outbox, outbox_rx, kill) = WsOutbox::new();
 
@@ -61,7 +68,11 @@ pub async fn handle_socket(socket: WebSocket, who: SocketAddr, state: AppState, 
         transfer_ready: false,
     };
 
-    state.get_connections().lock().unwrap().insert(who, connection_info);
+    state
+        .get_connections()
+        .lock()
+        .unwrap()
+        .insert(who, connection_info);
 
     // --- write_task: 這條連線唯一的寫出者（見 `WsOutbox`）---
     let mut write_task = tokio::spawn(write_loop(sink, outbox_rx, kill, who));
@@ -135,7 +146,10 @@ pub async fn handle_socket(socket: WebSocket, who: SocketAddr, state: AppState, 
                         }
                         continue;
                     }
-                    if process_message(msg, who, &recv_state_clone).await.is_break() {
+                    if process_message(msg, who, &recv_state_clone)
+                        .await
+                        .is_break()
+                    {
                         break "client_close";
                     }
                 }
@@ -231,7 +245,9 @@ async fn write_loop(
         // biased：佇列滿的連線收線優先，不再寫它佇列裡的存貨。
         let step = async {
             // 送出端全在 TrackedConnection / ping_task 手上，連線還在時不會全部 drop
-            let Some(batch) = rx.recv().await else { return Err("outbox_closed") };
+            let Some(batch) = rx.recv().await else {
+                return Err("outbox_closed");
+            };
             // feed 全部再 flush 一次：一批多則時只 flush 一次
             let write = async {
                 for msg in batch {
@@ -242,7 +258,10 @@ async fn write_loop(
             match tokio::time::timeout(SEND_TIMEOUT, write).await {
                 Ok(Ok(())) => Ok(()),
                 Err(_) => {
-                    tracing::warn!("{who} 寫出超過 {}s 未完成，判定連線已死並收線", SEND_TIMEOUT.as_secs());
+                    tracing::warn!(
+                        "{who} 寫出超過 {}s 未完成，判定連線已死並收線",
+                        SEND_TIMEOUT.as_secs()
+                    );
                     Err("send_timeout")
                 }
                 Ok(Err(e)) => {
@@ -338,7 +357,10 @@ async fn cleanup_connection(state: &AppState, who: SocketAddr) {
     let (user_name, real_ip, transfer_ready) = {
         let mut connections = state.get_connections().lock().unwrap();
         let name = connections.get(&who).and_then(|c| c.user_name.clone());
-        let ip = connections.get(&who).map(|c| c.real_ip.clone()).unwrap_or_else(|| who.ip().to_string());
+        let ip = connections
+            .get(&who)
+            .map(|c| c.real_ip.clone())
+            .unwrap_or_else(|| who.ip().to_string());
         let ready = connections.get(&who).is_some_and(|c| c.transfer_ready);
         connections.remove(&who);
         (name, ip, ready)

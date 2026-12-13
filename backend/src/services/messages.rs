@@ -1,8 +1,8 @@
 use crate::{
     errors::{AppError, RequestError},
     repositories::messages as repo,
-    structs::pagination::Paginated,
     structs::messages::{Message, NewMessage},
+    structs::pagination::Paginated,
     utils::text::normalize_optional,
 };
 use sqlx::{Pool, Postgres};
@@ -19,9 +19,10 @@ pub async fn create(pool: &Pool<Postgres>, input: NewMessage) -> Result<Message,
         return Err(RequestError::UnprocessableContent("留言內容不可為空".into()).into());
     }
     if content.chars().count() > CONTENT_MAX {
-        return Err(
-            RequestError::UnprocessableContent(format!("留言內容不可超過 {CONTENT_MAX} 字")).into(),
-        );
+        return Err(RequestError::UnprocessableContent(format!(
+            "留言內容不可超過 {CONTENT_MAX} 字"
+        ))
+        .into());
     }
 
     let name = normalize_optional(input.name);
@@ -35,9 +36,7 @@ pub async fn create(pool: &Pool<Postgres>, input: NewMessage) -> Result<Message,
 
     let email = normalize_optional(input.email);
     if let Some(e) = &email {
-        if e.chars().count() > EMAIL_MAX
-            || !e.contains('@')
-            || e.chars().any(|c| c.is_whitespace())
+        if e.chars().count() > EMAIL_MAX || !e.contains('@') || e.chars().any(|c| c.is_whitespace())
         {
             return Err(RequestError::UnprocessableContent("email 格式不正確".into()).into());
         }

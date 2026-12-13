@@ -33,4 +33,3 @@ pub struct NewComment {
     pub content: String,
     pub name: Option<String>,
 }
-

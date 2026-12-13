@@ -6,9 +6,9 @@ use crate::{
     structs::members::{ExchangeCodeRequest, OAuthUrlResponse, RefreshRequest, TokenResponse},
 };
 use axum::{
-    extract::{State},
+    extract::State,
     routing::{get, post},
-    Router
+    Router,
 };
 
 /// 全部公開、不需 auth / 限流 layer，所以不吃 state（state 由 `routes.rs` 統一注入）
@@ -41,7 +41,10 @@ async fn exchange_code(
     let (access_token, refresh_token) =
         oauth_service::exchange_code(&state, &provider, &payload.code, &payload.state).await?;
 
-    Ok(Json(TokenResponse { access_token, refresh_token }))
+    Ok(Json(TokenResponse {
+        access_token,
+        refresh_token,
+    }))
 }
 
 async fn refresh_token(
@@ -51,5 +54,8 @@ async fn refresh_token(
     let (access_token, refresh_token) =
         oauth_service::refresh_member_token(&state, &payload.refresh_token).await?;
 
-    Ok(Json(TokenResponse { access_token, refresh_token }))
+    Ok(Json(TokenResponse {
+        access_token,
+        refresh_token,
+    }))
 }

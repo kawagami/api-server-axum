@@ -15,7 +15,7 @@ use axum::{
     extract::{Extension, State},
     middleware,
     routing::get,
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {
@@ -30,7 +30,10 @@ pub fn new(state: AppState) -> Router<AppState> {
 
     let member_routes = Router::new()
         .route("/me", get(me))
-        .layer(middleware::from_fn_with_state(state, auth::authorize_member));
+        .layer(middleware::from_fn_with_state(
+            state,
+            auth::authorize_member,
+        ));
 
     admin_routes.merge(member_routes)
 }

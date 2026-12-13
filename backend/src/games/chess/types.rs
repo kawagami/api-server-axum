@@ -81,9 +81,13 @@ pub struct GameState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     Ongoing,
-    Checkmate { winner: Side },
+    Checkmate {
+        winner: Side,
+    },
     /// 困斃：被困方判負。
-    Stalemate { loser: Side },
+    Stalemate {
+        loser: Side,
+    },
     Draw,
 }
 

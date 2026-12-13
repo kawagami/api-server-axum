@@ -1,8 +1,8 @@
 use crate::{
     errors::{AppError, AuthError, SystemError},
     repositories::{members, redis},
-    state::Settings,
     state::AppState,
+    state::Settings,
     structs::auth::{Claims, RefreshClaims},
     structs::config::AppConfig,
     utils::reqwest::{read_json, send_checked, upstream_error},
@@ -38,7 +38,11 @@ impl OAuthProvider {
         }
     }
 
-    fn config_from(&self, config: &AppConfig, settings: &Settings) -> Result<OAuthConfig, AppError> {
+    fn config_from(
+        &self,
+        config: &AppConfig,
+        settings: &Settings,
+    ) -> Result<OAuthConfig, AppError> {
         let (client_secret, id_key, redirect_key, auth_url, token_url) = match self {
             Self::Google => (
                 &config.oauth_google.client_secret,
@@ -120,7 +124,12 @@ impl OAuthProvider {
     }
 }
 
-pub fn get_oauth_url(state_value: &str, provider: &OAuthProvider, config: &AppConfig, settings: &Settings) -> Result<String, AppError> {
+pub fn get_oauth_url(
+    state_value: &str,
+    provider: &OAuthProvider,
+    config: &AppConfig,
+    settings: &Settings,
+) -> Result<String, AppError> {
     let cfg = provider.config_from(config, settings)?;
 
     let scope = match provider {
@@ -257,7 +266,9 @@ fn decode_refresh_jwt(jwt: &str, jwt_secret: &str) -> Result<RefreshClaims, AppE
         .and_then(|key| decode::<RefreshClaims>(jwt, &key, &Validation::default()))
         .map(|t| t.claims)
         .map_err(|e| match e.kind() {
-            jsonwebtoken::errors::ErrorKind::ExpiredSignature => AppError::AuthError(AuthError::TokenExpired),
+            jsonwebtoken::errors::ErrorKind::ExpiredSignature => {
+                AppError::AuthError(AuthError::TokenExpired)
+            }
             _ => AppError::AuthError(AuthError::InvalidToken),
         })
 }
@@ -315,7 +326,10 @@ async fn fetch_user_info(
     }
 }
 
-async fn fetch_google_user(client: &reqwest::Client, access_token: &str) -> Result<OAuthUserInfo, AppError> {
+async fn fetch_google_user(
+    client: &reqwest::Client,
+    access_token: &str,
+) -> Result<OAuthUserInfo, AppError> {
     #[derive(Deserialize)]
     struct GoogleUser {
         sub: String,
@@ -342,7 +356,10 @@ async fn fetch_google_user(client: &reqwest::Client, access_token: &str) -> Resu
     })
 }
 
-async fn fetch_github_user(client: &reqwest::Client, access_token: &str) -> Result<OAuthUserInfo, AppError> {
+async fn fetch_github_user(
+    client: &reqwest::Client,
+    access_token: &str,
+) -> Result<OAuthUserInfo, AppError> {
     #[derive(Deserialize)]
     struct GitHubUser {
         id: i64,
@@ -366,7 +383,9 @@ async fn fetch_github_user(client: &reqwest::Client, access_token: &str) -> Resu
     let email = if user.email.is_some() {
         user.email
     } else {
-        fetch_github_primary_email(client, access_token).await.unwrap_or(None)
+        fetch_github_primary_email(client, access_token)
+            .await
+            .unwrap_or(None)
     };
 
     Ok(OAuthUserInfo {
@@ -399,10 +418,16 @@ async fn fetch_github_primary_email(
     )
     .await?;
 
-    Ok(emails.into_iter().find(|e| e.primary && e.verified).map(|e| e.email))
+    Ok(emails
+        .into_iter()
+        .find(|e| e.primary && e.verified)
+        .map(|e| e.email))
 }
 
-async fn fetch_line_user(client: &reqwest::Client, access_token: &str) -> Result<OAuthUserInfo, AppError> {
+async fn fetch_line_user(
+    client: &reqwest::Client,
+    access_token: &str,
+) -> Result<OAuthUserInfo, AppError> {
     #[derive(Deserialize)]
     struct LineProfile {
         #[serde(rename = "userId")]

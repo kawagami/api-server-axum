@@ -9,7 +9,6 @@ use std::time::Instant;
 // ② 單條連線用一個 while 迴圈灌訊息，每則都會去搶 hub 的 mutex 並廣播給大廳訂閱者。
 // 下面兩道各擋一個，都是純記憶體判斷（不打 Redis，握手路徑不能再多一次 IO）。
 
-
 /// 單一 IP 可同時保有的匿名 WS 連線數上限。
 ///
 /// 取 12：同一個 NAT 出口（辦公室 / 校園 / 手機基地台）後面可能有好幾個人，
@@ -39,7 +38,10 @@ pub struct MessageBudget {
 
 impl MessageBudget {
     pub fn new() -> Self {
-        MessageBudget { tokens: BURST, last: Instant::now() }
+        MessageBudget {
+            tokens: BURST,
+            last: Instant::now(),
+        }
     }
 
     /// 扣一格額度。回傳 false = 已超量（呼叫端負責收線）。

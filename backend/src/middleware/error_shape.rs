@@ -45,7 +45,10 @@ pub async fn error_shape(req: Request, next: Next) -> Response {
         Err(_) => String::new(),
     };
     let message = if text.is_empty() {
-        status.canonical_reason().unwrap_or("request failed").to_string()
+        status
+            .canonical_reason()
+            .unwrap_or("request failed")
+            .to_string()
     } else {
         text
     };

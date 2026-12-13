@@ -1,7 +1,4 @@
-use crate::{
-    errors::AppError,
-    structs::stocks::NewStockClosingPrice,
-};
+use crate::{errors::AppError, structs::stocks::NewStockClosingPrice};
 use chrono::NaiveDate;
 use sqlx::{Pool, Postgres, QueryBuilder};
 

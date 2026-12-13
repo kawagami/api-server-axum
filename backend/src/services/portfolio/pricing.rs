@@ -1,9 +1,13 @@
+use super::math::{build_history, compute_latest, DayClose, ExEvent};
 use crate::{
     errors::AppError,
     repositories::{
-        portfolio as portfolio_repo,
-        redis as redis_repo,
-        stocks::{find_ex_rights_checked, get_ex_rights_by_range, get_stock_closing_prices_by_date_range, get_stock_names_by_codes, upsert_ex_rights, upsert_ex_rights_checked, upsert_stock_closing_prices},
+        portfolio as portfolio_repo, redis as redis_repo,
+        stocks::{
+            find_ex_rights_checked, get_ex_rights_by_range, get_stock_closing_prices_by_date_range,
+            get_stock_names_by_codes, upsert_ex_rights, upsert_ex_rights_checked,
+            upsert_stock_closing_prices,
+        },
     },
     state::AppState,
     structs::{
@@ -25,7 +29,6 @@ use std::sync::{
 };
 use tokio::time::{Duration, Instant};
 use uuid::Uuid;
-use super::math::{DayClose, ExEvent, build_history, compute_latest};
 
 /// 除權息一次向 TWSE 查多長。TWT49U 沒有個股篩選、回的是全市場：實測一年約 250 KB / 5 秒，
 /// 四年多就要 25 秒、逼近 client 的 30 秒 timeout —— 長區間一定要切段。
@@ -104,10 +107,33 @@ pub async fn get_history(
     let today = crate::utils::date::taipei_today();
     let budget = UpstreamBudget::new();
 
-    let closes = fetch_all_closing_prices(pool, redis_pool, client, &entry.stock_code, entry.buy_date, today, &budget).await?;
-    let ex_events = fetch_ex_events(pool, redis_pool, client, &entry.stock_code, entry.buy_date, today, &budget).await?;
+    let closes = fetch_all_closing_prices(
+        pool,
+        redis_pool,
+        client,
+        &entry.stock_code,
+        entry.buy_date,
+        today,
+        &budget,
+    )
+    .await?;
+    let ex_events = fetch_ex_events(
+        pool,
+        redis_pool,
+        client,
+        &entry.stock_code,
+        entry.buy_date,
+        today,
+        &budget,
+    )
+    .await?;
 
-    Ok(build_history(entry.cost_per_share, entry.shares, closes, ex_events))
+    Ok(build_history(
+        entry.cost_per_share,
+        entry.shares,
+        closes,
+        ex_events,
+    ))
 }
 
 pub async fn get_summary(
@@ -142,8 +168,24 @@ pub async fn get_summary(
         let stock_name = names.get(&entry.stock_code).cloned();
         async move {
             let (closes, ex_events) = tokio::try_join!(
-                fetch_all_closing_prices(&pool, &redis_pool, &client, &entry.stock_code, entry.buy_date, today, &budget),
-                fetch_ex_events(&pool, &redis_pool, &client, &entry.stock_code, entry.buy_date, today, &budget),
+                fetch_all_closing_prices(
+                    &pool,
+                    &redis_pool,
+                    &client,
+                    &entry.stock_code,
+                    entry.buy_date,
+                    today,
+                    &budget
+                ),
+                fetch_ex_events(
+                    &pool,
+                    &redis_pool,
+                    &client,
+                    &entry.stock_code,
+                    entry.buy_date,
+                    today,
+                    &budget
+                ),
             )?;
 
             let latest = compute_latest(entry.cost_per_share, entry.shares, &closes, ex_events);
@@ -201,9 +243,16 @@ async fn fetch_closing_month(
             .and_then(|d| d.pred_opt())
             .unwrap_or(month);
 
-        let db_rows = get_stock_closing_prices_by_date_range(pool, stock_code, first_day, last_day).await?;
+        let db_rows =
+            get_stock_closing_prices_by_date_range(pool, stock_code, first_day, last_day).await?;
         if !db_rows.is_empty() {
-            let closes: Vec<DayClose> = db_rows.iter().map(|r| DayClose { date: r.date, close: r.close_price }).collect();
+            let closes: Vec<DayClose> = db_rows
+                .iter()
+                .map(|r| DayClose {
+                    date: r.date,
+                    close: r.close_price,
+                })
+                .collect();
             cache_set_json(redis_pool, &cache_key, &closes, ttl).await;
             return Ok(closes);
         }
@@ -221,7 +270,12 @@ async fn fetch_closing_month(
     let resp: TwseResponse = match twse::fetch_stock_day(client, stock_code, month).await {
         Ok(r) => r,
         Err(e) => {
-            tracing::warn!("TWSE STOCK_DAY fetch failed {}/{}: {}", stock_code, month.format("%Y%m"), e);
+            tracing::warn!(
+                "TWSE STOCK_DAY fetch failed {}/{}: {}",
+                stock_code,
+                month.format("%Y%m"),
+                e
+            );
             return Ok(vec![]);
         }
     };
@@ -231,7 +285,9 @@ async fn fetch_closing_month(
             .unwrap_or_default()
             .iter()
             .filter_map(|row| {
-                if row.len() < 7 { return None; }
+                if row.len() < 7 {
+                    return None;
+                }
                 let date = parse_roc_date(&row[0])?;
                 let close = twse::parse_f64(&row[6])?;
                 Some(DayClose { date, close })
@@ -245,7 +301,11 @@ async fn fetch_closing_month(
     if !closes.is_empty() {
         let prices: Vec<NewStockClosingPrice> = closes
             .iter()
-            .map(|d| NewStockClosingPrice { stock_no: stock_code.to_string(), date: d.date, close_price: d.close })
+            .map(|d| NewStockClosingPrice {
+                stock_no: stock_code.to_string(),
+                date: d.date,
+                close_price: d.close,
+            })
             .collect();
         if let Err(e) = upsert_stock_closing_prices(pool, &prices).await {
             tracing::warn!("upsert_stock_closing_prices failed {}: {}", stock_code, e);
@@ -300,7 +360,9 @@ async fn fetch_all_closing_prices(
     let end_month = NaiveDate::from_ymd_opt(to.year(), to.month(), 1).expect("每月必有 1 日");
     while current <= end_month {
         months.push(current);
-        let Some(next) = current.checked_add_months(Months::new(1)) else { break };
+        let Some(next) = current.checked_add_months(Months::new(1)) else {
+            break;
+        };
         current = next;
     }
 
@@ -345,7 +407,8 @@ async fn fetch_ex_events(
     //    舊設計是「DB 有任何一筆就直接用」，於是買進後第一次配息之後的每一次配息都補不進來。
     let mut next = match find_ex_rights_checked(pool, stock_code, from).await? {
         Some((until, checked_at))
-            if until >= to && (chrono::Utc::now() - checked_at).num_hours() < EX_RIGHTS_RECHECK_HOURS =>
+            if until >= to
+                && (chrono::Utc::now() - checked_at).num_hours() < EX_RIGHTS_RECHECK_HOURS =>
         {
             None
         }
@@ -363,10 +426,14 @@ async fn fetch_ex_events(
 
         // 逾預算必須在寫 checked 之前停 —— 那筆紀錄代表「這段已確認過」，沒真的問就寫等於騙自己
         if !budget.try_take() {
-            tracing::debug!("portfolio 上游預算已用盡，{stock_code} 的除權息停在 {start}，下次接著查");
+            tracing::debug!(
+                "portfolio 上游預算已用盡，{stock_code} 的除權息停在 {start}，下次接著查"
+            );
             break;
         }
-        let Some(events) = fetch_ex_chunk(client, stock_code, start, end).await else { break };
+        let Some(events) = fetch_ex_chunk(client, stock_code, start, end).await else {
+            break;
+        };
 
         if !events.is_empty() {
             let rows: Vec<StockExRight> = events
@@ -399,7 +466,11 @@ async fn fetch_ex_events(
     let events: Vec<ExEvent> = get_ex_rights_by_range(pool, stock_code, from, to)
         .await?
         .into_iter()
-        .map(|r| ExEvent { date: r.ex_date, close_before: r.close_before, ref_price: r.ref_price })
+        .map(|r| ExEvent {
+            date: r.ex_date,
+            close_before: r.close_before,
+            ref_price: r.ref_price,
+        })
         .collect();
 
     // 5. Redis：部分結果不快取，否則會蓋住下次請求的補抓
@@ -423,7 +494,13 @@ async fn fetch_ex_chunk(
     let resp = match twse::fetch_ex_rights(client, &start_str, &end_str).await {
         Ok(r) => r,
         Err(e) => {
-            tracing::warn!("TWSE TWT49U fetch failed {}/{}-{}: {}", stock_code, start_str, end_str, e);
+            tracing::warn!(
+                "TWSE TWT49U fetch failed {}/{}-{}: {}",
+                stock_code,
+                start_str,
+                end_str,
+                e
+            );
             return None;
         }
     };
@@ -470,7 +547,11 @@ fn parse_ex_rights(resp: &TwseResponse, stock_code: &str) -> Option<Vec<ExEvent>
         ) else {
             continue;
         };
-        events.push(ExEvent { date, close_before, ref_price });
+        events.push(ExEvent {
+            date,
+            close_before,
+            ref_price,
+        });
     }
     Some(events)
 }
@@ -480,26 +561,57 @@ mod tests {
     use super::*;
 
     const FIELDS: [&str; 11] = [
-        "資料日期", "股票代號", "股票名稱", "除權息前收盤價", "除權息參考價", "權值+息值",
-        "權/息", "漲停價格", "跌停價格", "開盤競價基準", "減除股利參考價",
+        "資料日期",
+        "股票代號",
+        "股票名稱",
+        "除權息前收盤價",
+        "除權息參考價",
+        "權值+息值",
+        "權/息",
+        "漲停價格",
+        "跌停價格",
+        "開盤競價基準",
+        "減除股利參考價",
     ];
 
     fn resp(stat: &str, fields: &[&str], rows: &[&[&str]]) -> TwseResponse {
         TwseResponse {
             stat: stat.to_string(),
             fields: fields.iter().map(|s| s.to_string()).collect(),
-            data: Some(rows.iter().map(|r| r.iter().map(|s| s.to_string()).collect()).collect()),
+            data: Some(
+                rows.iter()
+                    .map(|r| r.iter().map(|s| s.to_string()).collect())
+                    .collect(),
+            ),
         }
     }
 
     // 2026-09 實際打 TWT49U 取回的列（截到「減除股利參考價」）
     const TSMC: &[&str] = &[
-        "114年09月16日", "2330", "台積電", "1,255.00", "1,249.99", "5.000017",
-        "息", "1,370.00", "1,125.00", "1,250.00", "1,249.99",
+        "114年09月16日",
+        "2330",
+        "台積電",
+        "1,255.00",
+        "1,249.99",
+        "5.000017",
+        "息",
+        "1,370.00",
+        "1,125.00",
+        "1,250.00",
+        "1,249.99",
     ];
     const OTHER: &[&str] = &[
-        "115年09月29日", "2109", "華豐", "15.00", "14.50", "0.500000",
-        "息", "16.50", "13.50", "14.50", "14.50",
+        "115年09月29日",
+        "2109",
+        "華豐",
+        "15.00",
+        "14.50",
+        "0.500000",
+        "息",
+        "16.50",
+        "13.50",
+        "14.50",
+        "14.50",
     ];
 
     /// 快取格式是 serde 自動產生的，守住「寫進去的讀得回來」，日期不能被轉成別的形狀
@@ -511,16 +623,24 @@ mod tests {
         let back: Vec<DayClose> = serde_json::from_str(&json).expect("反序列化");
         assert_eq!((back[0].date, back[0].close), (date, 123.5));
 
-        let ev = ExEvent { date, close_before: 10.0, ref_price: 9.5 };
+        let ev = ExEvent {
+            date,
+            close_before: 10.0,
+            ref_price: 9.5,
+        };
         let back: Vec<ExEvent> =
             serde_json::from_str(&serde_json::to_string(&[ev]).expect("序列化")).expect("反序列化");
-        assert_eq!((back[0].date, back[0].close_before, back[0].ref_price), (date, 10.0, 9.5));
+        assert_eq!(
+            (back[0].date, back[0].close_before, back[0].ref_price),
+            (date, 10.0, 9.5)
+        );
 
         // 舊快取存的是 tuple。serde derive 的 struct 也吃陣列形式（依欄位順序），
         // 所以存量 key 不必換版本 —— 但 **DayClose / ExEvent 的欄位順序因此不能改**。
         let old: Vec<DayClose> = serde_json::from_str(r#"[["2026-01-02",123.5]]"#).expect("舊格式");
         assert_eq!((old[0].date, old[0].close), (date, 123.5));
-        let old: Vec<ExEvent> = serde_json::from_str(r#"[["2026-01-02",10.0,9.5]]"#).expect("舊格式");
+        let old: Vec<ExEvent> =
+            serde_json::from_str(r#"[["2026-01-02",10.0,9.5]]"#).expect("舊格式");
         assert_eq!((old[0].close_before, old[0].ref_price), (10.0, 9.5));
     }
 
@@ -529,14 +649,21 @@ mod tests {
         let ev = parse_ex_rights(&resp("OK", &FIELDS, &[OTHER, TSMC]), "2330").expect("可解析");
 
         assert_eq!(ev.len(), 1);
-        assert_eq!(ev[0].date, NaiveDate::from_ymd_opt(2025, 9, 16).expect("日期"));
+        assert_eq!(
+            ev[0].date,
+            NaiveDate::from_ymd_opt(2025, 9, 16).expect("日期")
+        );
         assert_eq!(ev[0].close_before, 1255.0);
         assert_eq!(ev[0].ref_price, 1249.99);
     }
 
     #[test]
     fn no_data_stat_is_a_confirmed_empty_result() {
-        let r = TwseResponse { stat: "很抱歉，沒有符合條件的資料!".into(), fields: vec![], data: None };
+        let r = TwseResponse {
+            stat: "很抱歉，沒有符合條件的資料!".into(),
+            fields: vec![],
+            data: None,
+        };
         assert_eq!(parse_ex_rights(&r, "2330").map(|v| v.len()), Some(0));
     }
 
@@ -549,7 +676,11 @@ mod tests {
     #[test]
     fn missing_field_name_is_not_trusted() {
         // 上游改版拿掉或改名欄位：依固定索引讀的話會靜默讀錯欄
-        let fields: Vec<&str> = FIELDS.iter().copied().filter(|f| *f != "減除股利參考價").collect();
+        let fields: Vec<&str> = FIELDS
+            .iter()
+            .copied()
+            .filter(|f| *f != "減除股利參考價")
+            .collect();
         assert!(parse_ex_rights(&resp("OK", &fields, &[TSMC]), "2330").is_none());
     }
 
@@ -564,6 +695,9 @@ mod tests {
     fn row_without_reference_price_is_skipped() {
         let mut row = TSMC.to_vec();
         row[10] = "--";
-        assert_eq!(parse_ex_rights(&resp("OK", &FIELDS, &[&row]), "2330").map(|v| v.len()), Some(0));
+        assert_eq!(
+            parse_ex_rights(&resp("OK", &FIELDS, &[&row]), "2330").map(|v| v.len()),
+            Some(0)
+        );
     }
 }

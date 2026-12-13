@@ -71,7 +71,11 @@ pub fn parse_roc_compact_date(s: &str) -> Option<NaiveDate> {
 /// 西元日期 → 無分隔民國日期（2026-06-25 → "1150625"），`parse_roc_compact_date` 的反向。
 /// 民國年補滿 3 碼（2010-01-05 → "0990105"），MOPS 庫藏股查詢吃的就是這個格式。
 pub fn to_roc_compact(date: NaiveDate) -> String {
-    format!("{:03}{}", date.year() - ROC_YEAR_OFFSET, date.format("%m%d"))
+    format!(
+        "{:03}{}",
+        date.year() - ROC_YEAR_OFFSET,
+        date.format("%m%d")
+    )
 }
 
 #[cfg(test)]
@@ -103,8 +107,14 @@ mod tests {
 
     #[test]
     fn parses_cjk_roc_date() {
-        assert_eq!(parse_roc_cjk_date("115年09月29日"), NaiveDate::from_ymd_opt(2026, 9, 29));
-        assert_eq!(parse_roc_cjk_date("99年1月5日"), NaiveDate::from_ymd_opt(2010, 1, 5));
+        assert_eq!(
+            parse_roc_cjk_date("115年09月29日"),
+            NaiveDate::from_ymd_opt(2026, 9, 29)
+        );
+        assert_eq!(
+            parse_roc_cjk_date("99年1月5日"),
+            NaiveDate::from_ymd_opt(2010, 1, 5)
+        );
     }
 
     #[test]
@@ -120,7 +130,10 @@ mod tests {
         assert_eq!(to_roc_compact(d), "1150625");
         assert_eq!(parse_roc_compact_date(&to_roc_compact(d)), Some(d));
         // 二位數民國年補 0
-        assert_eq!(to_roc_compact(NaiveDate::from_ymd_opt(2010, 1, 5).unwrap()), "0990105");
+        assert_eq!(
+            to_roc_compact(NaiveDate::from_ymd_opt(2010, 1, 5).unwrap()),
+            "0990105"
+        );
     }
 
     #[test]

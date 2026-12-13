@@ -30,8 +30,24 @@ pub fn has_kanji(word: &str) -> bool {
 
 /// 濁音 / 半濁音互換組(ぢ・づ太少見,不造)
 const VOICING: &[&str] = &[
-    "かが", "きぎ", "くぐ", "けげ", "こご", "さざ", "しじ", "すず", "せぜ", "そぞ", "ただ", "てで",
-    "とど", "はばぱ", "ひびぴ", "ふぶぷ", "へべぺ", "ほぼぽ",
+    "かが",
+    "きぎ",
+    "くぐ",
+    "けげ",
+    "こご",
+    "さざ",
+    "しじ",
+    "すず",
+    "せぜ",
+    "そぞ",
+    "ただ",
+    "てで",
+    "とど",
+    "はばぱ",
+    "ひびぴ",
+    "ふぶぷ",
+    "へべぺ",
+    "ほぼぽ",
 ];
 /// 後面可接「う」拉長的字:お段 + 拗音 ょ・ゅ
 const O_ROW: &str = "おこごそぞとどのほぼぽもよろょゅ";
@@ -220,9 +236,18 @@ mod tests {
 
     #[test]
     fn visible_affixes_split_okurigana() {
-        assert_eq!(visible_affixes("始まる", "はじまる"), ("".into(), "まる".into()));
-        assert_eq!(visible_affixes("お菓子", "おかし"), ("お".into(), "".into()));
-        assert_eq!(visible_affixes("食堂", "しょくどう"), ("".into(), "".into()));
+        assert_eq!(
+            visible_affixes("始まる", "はじまる"),
+            ("".into(), "まる".into())
+        );
+        assert_eq!(
+            visible_affixes("お菓子", "おかし"),
+            ("お".into(), "".into())
+        );
+        assert_eq!(
+            visible_affixes("食堂", "しょくどう"),
+            ("".into(), "".into())
+        );
     }
 
     #[test]

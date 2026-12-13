@@ -107,10 +107,7 @@ pub async fn set_role_permissions(
     Ok(())
 }
 
-pub async fn delete_role(
-    state: &AppState,
-    role_id: i32,
-) -> Result<(), AppError> {
+pub async fn delete_role(state: &AppState, role_id: i32) -> Result<(), AppError> {
     let pool = state.get_pool();
     let redis_pool = state.get_redis_pool();
     let ids = roles_repo::get_ids_by_role_id(pool, role_id).await?;

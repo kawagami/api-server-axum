@@ -2,7 +2,6 @@ use crate::errors::AppError;
 use crate::structs::system_metrics::SystemMetric;
 use sqlx::{Pool, Postgres};
 
-
 /// 採集當下的量測值(尚未寫入,無 id / created_at)。
 pub struct MetricSample {
     pub cpu_pct: f32,
@@ -85,13 +84,14 @@ pub async fn get_recent(pool: &Pool<Postgres>, hours: i64) -> Result<Vec<SystemM
     .await?)
 }
 
-
 /// 刪除 `created_at` 早於 N 天前的列（保留期政策在 service 層），回傳刪除筆數
 pub async fn delete_older_than(pool: &Pool<Postgres>, days: i32) -> Result<u64, AppError> {
-    let r = sqlx::query("DELETE FROM system_metrics WHERE created_at < now() - make_interval(days => $1)")
-        .bind(days)
-        .execute(pool)
-        .await?;
+    let r = sqlx::query(
+        "DELETE FROM system_metrics WHERE created_at < now() - make_interval(days => $1)",
+    )
+    .bind(days)
+    .execute(pool)
+    .await?;
     Ok(r.rows_affected())
 }
 

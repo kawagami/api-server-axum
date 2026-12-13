@@ -14,7 +14,7 @@ use axum::{
     extract::{Extension, State},
     http::StatusCode,
     routing::{get, put},
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {

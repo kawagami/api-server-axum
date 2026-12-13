@@ -3,7 +3,7 @@ use axum::{
     extract::{Extension, State},
     http::StatusCode,
     routing::{get, patch, put},
-    Router
+    Router,
 };
 use uuid::Uuid;
 
@@ -19,8 +19,8 @@ use crate::{
         },
         pagination::{PageQuery, Paginated},
         roles::Perm,
-        ws::WsEvent
-    }
+        ws::WsEvent,
+    },
 };
 
 pub fn new(state: AppState) -> Router<AppState> {
@@ -57,7 +57,10 @@ async fn put_blog(
 ) -> Result<StatusCode, AppError> {
     auth_user.require_permission(Perm::BlogUpdate)?;
     let title = blogs_service::upsert_blog(state.get_pool(), &auth_user, id, blog).await?;
-    state.broadcast(WsEvent::BlogCreated, serde_json::json!({ "id": id, "title": title }));
+    state.broadcast(
+        WsEvent::BlogCreated,
+        serde_json::json!({ "id": id, "title": title }),
+    );
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -69,7 +72,8 @@ async fn rename_tag(
 ) -> Result<Json<TagMutationResponse>, AppError> {
     auth_user.require_permission(Perm::BlogUpdate)?;
     let affected =
-        blogs_service::rename_tag(state.get_pool(), auth_user.owner_filter(), req.from, req.to).await?;
+        blogs_service::rename_tag(state.get_pool(), auth_user.owner_filter(), req.from, req.to)
+            .await?;
     Ok(Json(TagMutationResponse { affected }))
 }
 

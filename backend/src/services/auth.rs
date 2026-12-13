@@ -75,7 +75,11 @@ async fn identity_or_load(
         return Ok(None);
     };
 
-    let identity = CachedIdentity { name, is_super_admin, permissions };
+    let identity = CachedIdentity {
+        name,
+        is_super_admin,
+        permissions,
+    };
     // 回寫失敗不擋這次請求（值已經拿到了），但要留痕 —— 這條靜默失敗的症狀是
     // 「每個 /admin/* 請求都多兩次 DB 查詢」，在 log 上完全看不出原因
     if let Err(e) = redis::set_user_identity(redis_pool, user_id, &identity).await {
@@ -84,11 +88,7 @@ async fn identity_or_load(
     Ok(Some(identity))
 }
 
-pub async fn sign_in(
-    state: &AppState,
-    name: &str,
-    password: &str,
-) -> Result<String, AppError> {
+pub async fn sign_in(state: &AppState, name: &str, password: &str) -> Result<String, AppError> {
     let pool = state.get_pool();
     let (id, password_hash) = match users::get_credentials_by_name(pool, name).await? {
         Some(cred) => cred,
@@ -108,10 +108,7 @@ pub async fn sign_in(
 
 /// 身分驗證通過後的共同收尾（密碼與 passkey 登入共用）：
 /// Redis 寫 login key + 預熱身分快取 + 簽發 JWT。
-pub async fn complete_admin_login(
-    state: &AppState,
-    id: i64,
-) -> Result<String, AppError> {
+pub async fn complete_admin_login(state: &AppState, id: i64) -> Result<String, AppError> {
     let redis_pool = state.get_redis_pool();
     let jwt_secret = state.get_config().jwt_secret.as_str();
     redis::set_user_login(redis_pool, id).await?;
@@ -126,10 +123,7 @@ pub async fn complete_admin_login(
     encode_jwt(id, jwt_secret)
 }
 
-pub async fn refresh_admin_token(
-    state: &AppState,
-    id: i64,
-) -> Result<String, AppError> {
+pub async fn refresh_admin_token(state: &AppState, id: i64) -> Result<String, AppError> {
     let redis_pool = state.get_redis_pool();
     let jwt_secret = state.get_config().jwt_secret.as_str();
     redis::set_user_login(redis_pool, id).await?;
@@ -174,7 +168,12 @@ fn encode_jwt(id: i64, jwt_secret: &str) -> Result<String, AppError> {
     let iat = now.timestamp() as usize;
 
     // sub 存 user id（字串），與前台 member token 一致；顯示名 name 不進 token
-    let claim = Claims { iat, exp, sub: id.to_string(), role: "admin".to_string() };
+    let claim = Claims {
+        iat,
+        exp,
+        sub: id.to_string(),
+        role: "admin".to_string(),
+    };
 
     EncodingKey::from_secret(jwt_secret.as_ref())
         .and_then(|key| encode(&Header::default(), &claim, &key))
@@ -189,14 +188,18 @@ async fn dummy_verify_password(password: String) {
 async fn verify_password(password: String, hash: String) -> Result<bool, AppError> {
     tokio::task::spawn_blocking(move || verify(password, &hash))
         .await
-        .map_err(|_| AppError::SystemError(SystemError::Internal("密碼驗證 task 失敗".to_string())))?
+        .map_err(|_| {
+            AppError::SystemError(SystemError::Internal("密碼驗證 task 失敗".to_string()))
+        })?
         .map_err(|_| AppError::SystemError(SystemError::Internal("密碼驗證處理失敗".to_string())))
 }
 
 pub(crate) async fn hash_password(password: String) -> Result<String, AppError> {
     tokio::task::spawn_blocking(move || hash(password, DEFAULT_COST))
         .await
-        .map_err(|_| AppError::SystemError(SystemError::Internal("密碼 hash task 失敗".to_string())))?
+        .map_err(|_| {
+            AppError::SystemError(SystemError::Internal("密碼 hash task 失敗".to_string()))
+        })?
         .map_err(|_| AppError::SystemError(SystemError::Internal("密碼 hash 失敗".to_string())))
 }
 

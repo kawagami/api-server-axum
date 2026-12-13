@@ -31,7 +31,12 @@ pub async fn fetch_buyback_periods(state: &AppState) -> Result<(), AppError> {
 
     let html = get_buyback_stock_raw_html_string(state.get_http_client(), &start, &end).await?;
     let records = parse_buyback_stock_raw_html(html);
-    tracing::info!("parsed {} buyback records ({} ~ {})", records.len(), start, end);
+    tracing::info!(
+        "parsed {} buyback records ({} ~ {})",
+        records.len(),
+        start,
+        end
+    );
     let n = repo::bulk_insert_stock_buyback_periods(state.get_pool(), &records).await?;
     tracing::info!("bulk_insert_stock_buyback_periods inserted {} rows", n);
     Ok(())
@@ -56,7 +61,11 @@ pub async fn notify_new_future_buybacks(state: &AppState) {
         .iter()
         .map(|r| format!("{}: {} ~ {}", r.stock_no, r.start_date, r.end_date))
         .collect();
-    let body = format!("新增 {} 筆未來庫藏股：\n\n{}", new_records.len(), lines.join("\n"));
+    let body = format!(
+        "新增 {} 筆未來庫藏股：\n\n{}",
+        new_records.len(),
+        lines.join("\n")
+    );
 
     let settings = state.get_settings();
     // 沒有「已通知」欄可標，所以寄失敗這裡也無從補寄（`send_to` 已記 ERROR）。
@@ -86,7 +95,9 @@ pub async fn backfill_one_start_price(state: &AppState) {
         return;
     };
 
-    let avg_response = match get_stock_day_avg_or_none(client, &data.stock_no, data.start_date).await {
+    let avg_response = match get_stock_day_avg_or_none(client, &data.stock_no, data.start_date)
+        .await
+    {
         Ok(Some(r)) => r,
         // TWSE 確認這個月沒有（上櫃 / 轉上市前）：不記下來的話這筆每分鐘被重撿，
         // 排在後面的期間全部補不到。其他錯誤可能是暫時的，走下面那支、下一分鐘重試。
@@ -96,14 +107,26 @@ pub async fn backfill_one_start_price(state: &AppState) {
                 data.stock_no,
                 data.start_date
             );
-            if let Err(e) = repo::mark_buyback_start_price_unavailable(pool, &data.stock_no, data.start_date).await {
-                tracing::error!("mark_buyback_start_price_unavailable fail stock_no={}: {:?}", data.stock_no, e);
+            if let Err(e) =
+                repo::mark_buyback_start_price_unavailable(pool, &data.stock_no, data.start_date)
+                    .await
+            {
+                tracing::error!(
+                    "mark_buyback_start_price_unavailable fail stock_no={}: {:?}",
+                    data.stock_no,
+                    e
+                );
             }
             return;
         }
         Err(e) => {
             // `{:?}`：AppError 的 Display 只有分類字串，原因在 source 裡
-            tracing::error!("get_stock_day_avg fail stock_no={} date={}: {:?}", data.stock_no, data.start_date, e);
+            tracing::error!(
+                "get_stock_day_avg fail stock_no={} date={}: {:?}",
+                data.stock_no,
+                data.start_date,
+                e
+            );
             return;
         }
     };
@@ -111,11 +134,20 @@ pub async fn backfill_one_start_price(state: &AppState) {
     let new_stock_closing_prices = parse_stock_day_avg_response(avg_response, &data.stock_no);
 
     if let Err(e) = repo::upsert_stock_closing_prices(pool, &new_stock_closing_prices).await {
-        tracing::error!("upsert_stock_closing_prices fail stock_no={} date={}: {:?}", data.stock_no, data.start_date, e);
+        tracing::error!(
+            "upsert_stock_closing_prices fail stock_no={} date={}: {:?}",
+            data.stock_no,
+            data.start_date,
+            e
+        );
         return;
     }
 
-    tracing::info!("{} {} upsert_stock_closing_prices success", data.stock_no, data.start_date);
+    tracing::info!(
+        "{} {} upsert_stock_closing_prices success",
+        data.stock_no,
+        data.start_date
+    );
 }
 
 /// 消費一筆到期的 pending stock_change：算區間漲跌、寫回、廣播給後台。
@@ -138,8 +170,10 @@ pub async fn consume_one_pending_change(state: &AppState) {
     let stock_info = match get_stock_change_info(pool, client, &pending_stock).await {
         Ok(info) => info,
         Err(err) => {
-            let is_data_error =
-                matches!(&err, AppError::RequestError(RequestError::InvalidContent(_)));
+            let is_data_error = matches!(
+                &err,
+                AppError::RequestError(RequestError::InvalidContent(_))
+            );
             if is_data_error {
                 // 這一筆從此是 failed（不會再被 pending 迴圈撿起），而失敗的**原因**只存在
                 // 這個 err 裡 —— 不記的話 DB 只剩一個 status=failed，事後查不出為什麼。
@@ -149,7 +183,11 @@ pub async fn consume_one_pending_change(state: &AppState) {
                     err
                 );
                 if let Err(e) = repo::update_stock_change_failed(pool, &pending_stock).await {
-                    tracing::error!("update_stock_change_failed stock_no={}: {:?}", pending_stock.stock_no, e);
+                    tracing::error!(
+                        "update_stock_change_failed stock_no={}: {:?}",
+                        pending_stock.stock_no,
+                        e
+                    );
                 }
                 state.broadcast_to_admins(
                     WsEvent::StockFailed,
@@ -167,7 +205,11 @@ pub async fn consume_one_pending_change(state: &AppState) {
     };
 
     if let Err(err) = repo::upsert_stock_change(pool, &stock_info).await {
-        tracing::error!("failed to upsert stock_change stock_no={}: {:?}", stock_info.stock_no, err);
+        tracing::error!(
+            "failed to upsert stock_change stock_no={}: {:?}",
+            stock_info.stock_no,
+            err
+        );
         return;
     }
 

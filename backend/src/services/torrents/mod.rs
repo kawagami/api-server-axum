@@ -9,17 +9,17 @@
 //!
 //! 狀態流與不變式見 ARCHITECTURE.md「Torrent 下載」。
 
-mod manager;
-mod tasks;
-mod lifecycle;
-mod session;
 mod download_links;
-mod storage;
+mod lifecycle;
+mod manager;
 mod search;
+mod session;
+mod storage;
+mod tasks;
 
-pub use manager::*;
-pub use tasks::*;
-pub use lifecycle::*;
 pub use download_links::*;
-pub use storage::*;
+pub use lifecycle::*;
+pub use manager::*;
 pub use search::search;
+pub use storage::*;
+pub use tasks::*;

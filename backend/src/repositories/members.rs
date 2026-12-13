@@ -33,18 +33,20 @@ pub async fn count_members(pool: &Pool<Postgres>) -> Result<i64, AppError> {
 ///
 /// **兩支查詢，併發跑**：`member_oauth` 那支不依賴 `members`（會員不存在時它本來就回
 /// 空陣列），序列等待是白吃的延遲。
-pub async fn get_member_by_id(pool: &Pool<Postgres>, id: i64) -> Result<Option<MemberDetail>, AppError> {
+pub async fn get_member_by_id(
+    pool: &Pool<Postgres>,
+    id: i64,
+) -> Result<Option<MemberDetail>, AppError> {
     let member = sqlx::query_as::<_, (i64, String, Option<String>, Option<String>, DateTime<Utc>)>(
         "SELECT id, name, email, avatar_url, created_at FROM members WHERE id = $1",
     )
     .bind(id)
     .fetch_optional(pool);
 
-    let providers = sqlx::query_scalar::<_, String>(
-        "SELECT provider FROM member_oauth WHERE member_id = $1",
-    )
-    .bind(id)
-    .fetch_all(pool);
+    let providers =
+        sqlx::query_scalar::<_, String>("SELECT provider FROM member_oauth WHERE member_id = $1")
+            .bind(id)
+            .fetch_all(pool);
 
     let (member, providers) = tokio::try_join!(member, providers)?;
 
@@ -93,14 +95,12 @@ pub async fn find_or_create_by_oauth(
     .fetch_one(&mut *tx)
     .await?;
 
-    sqlx::query(
-        "INSERT INTO member_oauth (member_id, provider, provider_id) VALUES ($1, $2, $3)",
-    )
-    .bind(member_id)
-    .bind(provider)
-    .bind(provider_id)
-    .execute(&mut *tx)
-    .await?;
+    sqlx::query("INSERT INTO member_oauth (member_id, provider, provider_id) VALUES ($1, $2, $3)")
+        .bind(member_id)
+        .bind(provider)
+        .bind(provider_id)
+        .execute(&mut *tx)
+        .await?;
 
     tx.commit().await?;
     Ok(member_id)

@@ -7,13 +7,13 @@ use crate::{
         auth::AuthenticatedUser,
         gov_tenders::{GovTender, GovTenderListQuery},
         pagination::{PageQuery, Paginated},
-        roles::Perm
-    }
+        roles::Perm,
+    },
 };
 use axum::{
     extract::{Extension, State},
     routing::get,
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {

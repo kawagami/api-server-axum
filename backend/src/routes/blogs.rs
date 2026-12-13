@@ -5,7 +5,7 @@ use axum::{
     middleware,
     response::IntoResponse,
     routing::{get, post},
-    Router
+    Router,
 };
 use uuid::Uuid;
 
@@ -14,11 +14,11 @@ use crate::{
     middleware::{auth, rate_limit},
     services::blog_comments as comments_service,
     services::blogs as blogs_service,
+    state::AppState,
     structs::blog_comments::{BlogComment, NewComment},
     structs::blogs::{BlogFilter, TagCountFilter},
     structs::members::AuthenticatedMember,
     structs::pagination::{PageQuery, Paginated},
-    state::AppState
 };
 
 pub fn new(state: AppState) -> Router<AppState> {
@@ -62,9 +62,7 @@ async fn list_blogs(
     Ok((super::public_cache(), Json(blogs)))
 }
 
-async fn tags(
-    State(state): State<AppState>,
-) -> Result<impl IntoResponse, AppError> {
+async fn tags(State(state): State<AppState>) -> Result<impl IntoResponse, AppError> {
     let tags = blogs_service::get_tags(state.get_pool()).await?;
     Ok((super::public_cache(), Json(tags)))
 }

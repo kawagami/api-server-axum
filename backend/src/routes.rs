@@ -1,18 +1,18 @@
 mod admin;
 mod admin_blog_comments;
+mod admin_blogs;
 mod admin_games;
 mod admin_gov_tenders;
 mod admin_messages;
 mod admin_stats;
 mod admin_vocab;
 mod app_settings;
-mod admin_blogs;
 mod audit_logs;
 mod auth;
 mod blogs;
 mod food_log;
-mod logs;
 mod images;
+mod logs;
 mod members;
 mod messages;
 mod metrics;
@@ -42,7 +42,7 @@ use axum::{
     middleware::{self, Next},
     response::IntoResponse,
     routing::get,
-    Router
+    Router,
 };
 use std::{net::SocketAddr, time::Duration};
 use tokio::sync::mpsc;
@@ -191,15 +191,48 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
 
     Router::new()
         .nest("/admin", admin::new(state.clone()))
-        .nest("/blogs", with_feature(state.clone(), Feature::Blog, blogs::new(state.clone())))
-        .nest("/tools", with_feature(state.clone(), Feature::Tools, tools::new(state.clone())))
+        .nest(
+            "/blogs",
+            with_feature(state.clone(), Feature::Blog, blogs::new(state.clone())),
+        )
+        .nest(
+            "/tools",
+            with_feature(state.clone(), Feature::Tools, tools::new(state.clone())),
+        )
         .nest("/ws", ws::new(state.clone()))
-        .nest("/roster", with_feature(state.clone(), Feature::Roster, roster::new(state.clone())))
+        .nest(
+            "/roster",
+            with_feature(state.clone(), Feature::Roster, roster::new(state.clone())),
+        )
         .nest("/members", members::new(state.clone()))
-        .nest("/messages", with_feature(state.clone(), Feature::Message, messages::new(state.clone())))
-        .nest("/member/portfolio", with_feature(state.clone(), Feature::Portfolio, portfolio::new(state.clone())))
-        .nest("/member/food_log", with_feature(state.clone(), Feature::FoodLog, food_log::new(state.clone())))
-        .nest("/member/vocab", with_feature(state.clone(), Feature::Vocab, vocab::new(state.clone())))
+        .nest(
+            "/messages",
+            with_feature(
+                state.clone(),
+                Feature::Message,
+                messages::new(state.clone()),
+            ),
+        )
+        .nest(
+            "/member/portfolio",
+            with_feature(
+                state.clone(),
+                Feature::Portfolio,
+                portfolio::new(state.clone()),
+            ),
+        )
+        .nest(
+            "/member/food_log",
+            with_feature(
+                state.clone(),
+                Feature::FoodLog,
+                food_log::new(state.clone()),
+            ),
+        )
+        .nest(
+            "/member/vocab",
+            with_feature(state.clone(), Feature::Vocab, vocab::new(state.clone())),
+        )
         .nest("/oauth", oauth::new())
         .nest("/logs", logs::new(state.clone()))
         .nest("/metrics", metrics::new(state.clone()))
@@ -209,7 +242,10 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
         // app_settings.upload_base_url 設成 http://127.0.0.1:3000/uploads 就靠這行。
         .nest_service("/uploads", ServeDir::new(&upload_path))
         // 存活探針：不查 DB / Redis，純粹回報「行程活著且在收請求」，給外部 uptime 監控打
-        .route("/health", get(|| async { Json(serde_json::json!({ "status": "ok" })) }))
+        .route(
+            "/health",
+            get(|| async { Json(serde_json::json!({ "status": "ok" })) }),
+        )
         // fallback 需在 layer 之前註冊，否則不會被下面的 request_id / TraceLayer 包住（404 也要有追蹤 id）
         // 形狀刻意與 AppError 一致（含 request_id），全站錯誤只有一種格式；with_feature 的 404 同源
         .fallback(|| async { AppError::from(RequestError::NotFound) })
@@ -288,7 +324,8 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
                         .extensions()
                         .get::<ConnectInfo<SocketAddr>>()
                         .map(|ci| ci.0.ip());
-                    let ip = crate::utils::net::client_ip(trust_cf_header, req.headers(), socket_ip);
+                    let ip =
+                        crate::utils::net::client_ip(trust_cf_header, req.headers(), socket_ip);
                     tracing::info_span!(
                         "request",
                         method = %req.method(),

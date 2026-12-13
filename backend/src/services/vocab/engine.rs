@@ -422,7 +422,10 @@ mod tests {
     fn day_start_uses_taipei_midnight() {
         // UTC 12-09 20:00 = 台北 12-10 04:00 → 起點 UTC 12-09 16:00
         let now = Utc.with_ymd_and_hms(2026, 12, 9, 20, 0, 0).unwrap();
-        assert_eq!(day_start(now), Utc.with_ymd_and_hms(2026, 12, 9, 16, 0, 0).unwrap());
+        assert_eq!(
+            day_start(now),
+            Utc.with_ymd_and_hms(2026, 12, 9, 16, 0, 0).unwrap()
+        );
     }
 
     #[test]
@@ -437,7 +440,10 @@ mod tests {
     #[test]
     fn meanings_overlap_detects_shared_senses() {
         assert!(meanings_overlap("經濟的", "經濟的、節約的"));
-        assert!(meanings_overlap("採用、收養", "收養;領養"), "半形分號也要切");
+        assert!(
+            meanings_overlap("採用、收養", "收養;領養"),
+            "半形分號也要切"
+        );
         assert!(meanings_overlap("採用、收養", "收養"));
         assert!(!meanings_overlap("適應、改編", "採用、收養"));
         assert!(!meanings_overlap("影響", "效果、結果"));
@@ -543,9 +549,6 @@ mod tests {
             mask_sentence("Apples are red.", "apple").as_deref(),
             Some("_____s are red.")
         );
-        assert_eq!(
-            mask_sentence("I like tea.", "coffee"),
-            None
-        );
+        assert_eq!(mask_sentence("I like tea.", "coffee"), None);
     }
 }

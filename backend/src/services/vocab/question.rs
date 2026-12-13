@@ -1,3 +1,8 @@
+use super::engine::{
+    clamped_window, daily_kind, daily_seed, edit_distance, mask_sentence, meanings_overlap,
+    pick_kind,
+};
+use crate::structs::vocab::RunMode;
 use crate::{
     errors::{AppError, RequestError},
     repositories::vocab as vocab_repo,
@@ -6,11 +11,6 @@ use crate::{
     structs::vocab::{CurrentQuestion, Language, QuestionDto, QuestionKind, RunState, Word},
 };
 use rand::{seq::SliceRandom, Rng};
-use super::engine::{
-    clamped_window, daily_kind, daily_seed, edit_distance, mask_sentence, meanings_overlap,
-    pick_kind,
-};
-use crate::structs::vocab::RunMode;
 
 // ---------- 出題 ----------
 
@@ -167,7 +167,8 @@ async fn build_question_raw(
             near.retain(|w| usable(w, &[]));
             // 分數 = 編輯距離 + 詞性不同罰 1;取最近的 5 個再隨機挑,同一個字不會每次都配同一組
             near.sort_by_cached_key(|w| {
-                edit_distance(&w.word, &word.word) + usize::from(w.part_of_speech != word.part_of_speech)
+                edit_distance(&w.word, &word.word)
+                    + usize::from(w.part_of_speech != word.part_of_speech)
             });
             near.truncate(5);
             near.shuffle(&mut rand::rng());
@@ -305,12 +306,18 @@ pub(super) async fn next_question(
         &run.seen_word_ids,
     )
     .await?
-        .ok_or_else(|| {
-            AppError::RequestError(RequestError::UnprocessableContent(
-                "題庫沒有可出題的單字".to_string(),
-            ))
-        })?;
-    build_question(state, run, &word, pick_kind(run.answered, alt_kind(run, &word))).await
+    .ok_or_else(|| {
+        AppError::RequestError(RequestError::UnprocessableContent(
+            "題庫沒有可出題的單字".to_string(),
+        ))
+    })?;
+    build_question(
+        state,
+        run,
+        &word,
+        pick_kind(run.answered, alt_kind(run, &word)),
+    )
+    .await
 }
 
 /// 隨機出題模式的下一題:有到期的「錯字回頭」先出,否則照常抽字。

@@ -1,3 +1,8 @@
+use super::engine::{
+    day_start, exp_for_level, level_for_exp, period_start, streak_from_days, DAILY_TOTAL,
+};
+use super::run::daily_lock_key;
+use crate::repositories::redis;
 use crate::{
     errors::AppError,
     repositories::vocab as vocab_repo,
@@ -11,11 +16,6 @@ use crate::{
     },
 };
 use chrono::Utc;
-use super::engine::{
-    day_start, exp_for_level, level_for_exp, period_start, streak_from_days, DAILY_TOTAL,
-};
-use super::run::daily_lock_key;
-use crate::repositories::redis;
 
 pub async fn mistakes(
     state: &AppState,
@@ -71,9 +71,10 @@ pub async fn daily(
     let (me, played) = match member_id {
         Some(mid) => {
             let me = vocab_repo::daily_me(state.get_pool(), lang, from, mid).await?;
-            let locked = redis::cache_get(state.get_redis_pool(), &daily_lock_key(language, date, mid))
-                .await?
-                .is_some();
+            let locked =
+                redis::cache_get(state.get_redis_pool(), &daily_lock_key(language, date, mid))
+                    .await?
+                    .is_some();
             let played = locked || me.is_some();
             (me, played)
         }
@@ -91,11 +92,7 @@ pub async fn daily(
 /// 連續天數往回看幾天就好 —— 再長的紀錄對「連續」沒有意義,查詢也不該無界
 const STREAK_LOOKBACK_DAYS: i32 = 400;
 
-pub async fn me(
-    state: &AppState,
-    member_id: i64,
-    language: Language,
-) -> Result<VocabMe, AppError> {
+pub async fn me(state: &AppState, member_id: i64, language: Language) -> Result<VocabMe, AppError> {
     let lang = language.as_str();
     let exp = vocab_repo::vocab_exp(state.get_pool(), member_id, lang).await?;
     let level = level_for_exp(exp);

@@ -1,8 +1,7 @@
 use crate::state::Settings;
 use lettre::{
-    message::header::ContentType,
-    transport::smtp::authentication::Credentials,
-    AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
+    message::header::ContentType, transport::smtp::authentication::Credentials, AsyncSmtpTransport,
+    AsyncTransport, Message, Tokio1Executor,
 };
 use std::sync::{LazyLock, Mutex};
 
@@ -129,7 +128,9 @@ fn mailer_for(
     username: &str,
     password: &str,
 ) -> anyhow::Result<AsyncSmtpTransport<Tokio1Executor>> {
-    let mut cached = MAILER.lock().map_err(|_| anyhow::anyhow!("mailer lock poisoned"))?;
+    let mut cached = MAILER
+        .lock()
+        .map_err(|_| anyhow::anyhow!("mailer lock poisoned"))?;
     if let Some(current) = cached.as_ref() {
         if current.username == username && current.password == password {
             return Ok(current.transport.clone());

@@ -1,3 +1,7 @@
+use super::engine::{
+    daily_seed, level_for_exp, resolve_duration_minutes, DAILY_TOTAL, MAX_LIVES, START_ITEMS,
+};
+use super::question::{next_scored_question, pop_review_question};
 use crate::{
     errors::{AppError, RequestError},
     repositories::{redis, vocab as vocab_repo},
@@ -8,8 +12,6 @@ use crate::{
     },
 };
 use uuid::Uuid;
-use super::engine::{daily_seed, level_for_exp, resolve_duration_minutes, DAILY_TOTAL, MAX_LIVES, START_ITEMS};
-use super::question::{next_scored_question, pop_review_question};
 
 /// 複習模式單局最多出幾個錯字
 const REVIEW_BATCH: i64 = 20;
@@ -18,7 +20,11 @@ const RUN_TTL_SECS: u64 = 1800;
 /// 每日挑戰「今天開過局」鎖的 TTL:跨過午夜也要撐到隔天結束
 const DAILY_LOCK_TTL_SECS: u64 = 2 * 86_400;
 
-pub(super) fn daily_lock_key(language: Language, date: chrono::NaiveDate, member_id: i64) -> String {
+pub(super) fn daily_lock_key(
+    language: Language,
+    date: chrono::NaiveDate,
+    member_id: i64,
+) -> String {
     format!("vocab:daily:{}:{date}:{member_id}", language.as_str())
 }
 
@@ -26,9 +32,19 @@ pub(super) fn run_key(run_id: Uuid) -> String {
     format!("vocab:run:{run_id}")
 }
 
-pub(super) async fn save_run(state: &AppState, run_id: Uuid, run: &RunState) -> Result<(), AppError> {
+pub(super) async fn save_run(
+    state: &AppState,
+    run_id: Uuid,
+    run: &RunState,
+) -> Result<(), AppError> {
     let json = serde_json::to_string(run)?;
-    redis::cache_set(state.get_redis_pool(), &run_key(run_id), &json, RUN_TTL_SECS).await
+    redis::cache_set(
+        state.get_redis_pool(),
+        &run_key(run_id),
+        &json,
+        RUN_TTL_SECS,
+    )
+    .await
 }
 
 pub(super) async fn load_run(
@@ -110,9 +126,8 @@ pub async fn start_run(
                 vocab_repo::review_word_ids(state.get_pool(), mid, language.as_str(), REVIEW_BATCH)
                     .await?;
             let total = run.review_queue.len() as i32;
-            let (current, question) = pop_review_question(state, &mut run)
-                .await?
-                .ok_or_else(|| {
+            let (current, question) =
+                pop_review_question(state, &mut run).await?.ok_or_else(|| {
                     AppError::RequestError(RequestError::UnprocessableContent(
                         "目前沒有需要複習的錯字".to_string(),
                     ))
@@ -142,9 +157,8 @@ pub async fn start_run(
                 vocab_repo::daily_word_ids(state.get_pool(), language.as_str(), &seed, DAILY_TOTAL)
                     .await?;
             let total = run.review_queue.len() as i32;
-            let (current, question) = pop_review_question(state, &mut run)
-                .await?
-                .ok_or_else(|| {
+            let (current, question) =
+                pop_review_question(state, &mut run).await?.ok_or_else(|| {
                     AppError::RequestError(RequestError::UnprocessableContent(
                         "題庫沒有可出題的單字".to_string(),
                     ))
@@ -204,11 +218,17 @@ pub(super) async fn finalize(
         });
     };
 
-    let previous_best =
-        vocab_repo::best_run(state.get_pool(), mid, run.language.as_str(), run.mode.as_str())
-            .await?;
+    let previous_best = vocab_repo::best_run(
+        state.get_pool(),
+        mid,
+        run.language.as_str(),
+        run.mode.as_str(),
+    )
+    .await?;
     let new_best = is_new_best(
-        previous_best.as_ref().map(|b| (b.correct_count, b.max_combo)),
+        previous_best
+            .as_ref()
+            .map(|b| (b.correct_count, b.max_combo)),
         run.correct,
         run.max_combo,
     );
@@ -303,7 +323,8 @@ pub(super) fn respond(
 
 /// 標記題目「預計出現」的時間:伺服器現在 + 前端回饋停留秒數(速度加成以它起算)
 pub(super) fn stamp(q: &mut CurrentQuestion, delay_secs: f64) {
-    q.issued_at = Some(chrono::Utc::now() + chrono::Duration::milliseconds((delay_secs * 1000.0) as i64));
+    q.issued_at =
+        Some(chrono::Utc::now() + chrono::Duration::milliseconds((delay_secs * 1000.0) as i64));
 }
 
 /// 限時到時或玩家主動結束:結算並回結果。
@@ -318,7 +339,14 @@ pub async fn finish(
 ) -> Result<AnswerResponse, AppError> {
     let run = load_run(state, run_id, caller).await?;
     let result = finalize(state, run_id, &run).await?;
-    Ok(respond(&run, false, Reveal::default(), Gain::default(), None, Some(result)))
+    Ok(respond(
+        &run,
+        false,
+        Reveal::default(),
+        Gain::default(),
+        None,
+        Some(result),
+    ))
 }
 
 /// 這局是否刷新個人紀錄（先比答對數、同分再比最高連對）。

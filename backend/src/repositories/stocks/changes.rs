@@ -1,9 +1,7 @@
 use crate::{
     errors::AppError,
     structs::pagination::Paginated,
-    structs::stocks::{
-        Conditions, StockChange, StockChangeRef
-    }
+    structs::stocks::{Conditions, StockChange, StockChangeRef},
 };
 use sqlx::{Pool, Postgres, QueryBuilder, Row};
 
@@ -27,16 +25,9 @@ pub async fn get_all_stock_changes(
     data_query.push(" OFFSET ");
     data_query.push_bind(conditions.offset);
 
-    let total: i64 = count_query
-        .build()
-        .fetch_one(pool)
-        .await?
-        .get(0);
+    let total: i64 = count_query.build().fetch_one(pool).await?.get(0);
 
-    let data = data_query
-        .build_query_as()
-        .fetch_all(pool)
-        .await?;
+    let data = data_query.build_query_as().fetch_all(pool).await?;
 
     Ok(Paginated::new(data, total))
 }
@@ -137,7 +128,10 @@ pub async fn sync_buyback_periods_to_pending(pool: &Pool<Postgres>) -> Result<u6
     Ok(result.rows_affected())
 }
 
-pub async fn update_one_stock_change_pending(pool: &Pool<Postgres>, id: i32) -> Result<(), AppError> {
+pub async fn update_one_stock_change_pending(
+    pool: &Pool<Postgres>,
+    id: i32,
+) -> Result<(), AppError> {
     sqlx::query(
         r#"UPDATE stock_changes
         SET "status" = 'pending', stock_name = NULL, start_price = NULL,

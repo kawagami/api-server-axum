@@ -6,7 +6,7 @@ use crate::{
         AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogCover, BlogDetail, ListSummary,
         PublicBlogListItem, PutBlog, TagCount,
     },
-    structs::pagination::{PageQuery, Paginated}
+    structs::pagination::{PageQuery, Paginated},
 };
 use regex::Regex;
 use sqlx::{Pool, Postgres};
@@ -47,12 +47,16 @@ fn extract_image_urls(markdown: &str) -> Vec<String> {
 
 /// 內文第一張圖的 URL（列表縮圖用）。規則同 `extract_image_urls`，只取第一個
 fn first_image_url(markdown: &str) -> Option<String> {
-    md_image_re().captures(markdown).map(|cap| cap[1].to_string())
+    md_image_re()
+        .captures(markdown)
+        .map(|cap| cap[1].to_string())
 }
 
 /// markdown 圖片語法 `![alt](url)`，capture 1 = url
 fn md_image_re() -> &'static Regex {
-    MD_IMAGE_RE.get_or_init(|| Regex::new(r"!\[[^\]]*\]\(([^)]+)\)").expect("static regex is always valid"))
+    MD_IMAGE_RE.get_or_init(|| {
+        Regex::new(r"!\[[^\]]*\]\(([^)]+)\)").expect("static regex is always valid")
+    })
 }
 
 static MD_FENCE_RE: OnceLock<Regex> = OnceLock::new();
@@ -165,8 +169,9 @@ pub async fn backfill_summaries(pool: &Pool<Postgres>) {
 pub fn extract_toc_texts(markdown: &str) -> Vec<String> {
     let fence = MD_FENCE_RE
         .get_or_init(|| Regex::new(r"(?s)```.*?```").expect("static regex is always valid"));
-    let heading = MD_HEADING_RE
-        .get_or_init(|| Regex::new(r"(?m)^#{1,6}[ \t]+(.+)$").expect("static regex is always valid"));
+    let heading = MD_HEADING_RE.get_or_init(|| {
+        Regex::new(r"(?m)^#{1,6}[ \t]+(.+)$").expect("static regex is always valid")
+    });
     let trailer = MD_HEADING_TRAILER_RE
         .get_or_init(|| Regex::new(r"\s+#*\s*$").expect("static regex is always valid"));
 
@@ -223,7 +228,9 @@ pub async fn get_blogs(
     let ascending = sort.as_deref() == Some("oldest");
     let (total, data) = tokio::try_join!(
         blogs_repo::count_blogs(pool, tag_ref, author_ref, q_ref),
-        blogs_repo::get_blogs_with_pagination(pool, per_page, offset, tag_ref, author_ref, q_ref, ascending),
+        blogs_repo::get_blogs_with_pagination(
+            pool, per_page, offset, tag_ref, author_ref, q_ref, ascending
+        ),
     )?;
     // 縮圖：封面 URL 存檔時已算好（`cover_url`），整頁一次查 images 表拿版位與模糊預覽；
     // 查不到（外部圖、舊資料沒寬高）就不給
@@ -280,7 +287,12 @@ pub async fn get_blog(pool: &Pool<Postgres>, id: Uuid) -> Result<BlogDetail, App
             .map(|row| (row.url, row.placeholder))
             .collect()
     };
-    Ok(BlogDetail { blog, images, prev, next })
+    Ok(BlogDetail {
+        blog,
+        images,
+        prev,
+        next,
+    })
 }
 
 /// 後台管理列表（依擁有者過濾；super_admin 傳 None 看全部）。公開列表仍走 get_blogs。
@@ -292,7 +304,11 @@ pub async fn get_admin_blogs(
 ) -> Result<Paginated<AdminBlogListItem>, AppError> {
     let (per_page, offset) = page.to_limit_offset(50);
     // 空白字串視同無過濾（前端的空欄位會照送），排序走白名單列舉
-    let tag = filter.tag.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    let tag = filter
+        .tag
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
     let q = filter.q.as_deref().map(str::trim).filter(|s| !s.is_empty());
     validate_search(q)?;
     let sort = AdminBlogSort::from_query(filter.sort.as_deref());
@@ -333,7 +349,11 @@ pub async fn rename_tag(
 }
 
 /// 全站移除某 tag。owner 語意同 `rename_tag`。
-pub async fn delete_tag(pool: &Pool<Postgres>, owner: Option<i64>, tag: String) -> Result<u64, AppError> {
+pub async fn delete_tag(
+    pool: &Pool<Postgres>,
+    owner: Option<i64>,
+    tag: String,
+) -> Result<u64, AppError> {
     let tag = tag.trim();
     if tag.is_empty() {
         return Err(RequestError::UnprocessableContent("tag 不可為空".into()).into());
@@ -359,7 +379,12 @@ pub async fn upsert_blog(
     upsert_blog_inner(pool, id, blog, author_id).await
 }
 
-async fn upsert_blog_inner(pool: &Pool<Postgres>, id: Uuid, blog: PutBlog, author_id: i64) -> Result<String, AppError> {
+async fn upsert_blog_inner(
+    pool: &Pool<Postgres>,
+    id: Uuid,
+    blog: PutBlog,
+    author_id: i64,
+) -> Result<String, AppError> {
     let tocs = extract_toc_texts(&blog.markdown);
     let title = tocs.first().cloned().unwrap_or_default();
 
@@ -371,7 +396,10 @@ async fn upsert_blog_inner(pool: &Pool<Postgres>, id: Uuid, blog: PutBlog, autho
 
     let new_urls = extract_image_urls(&blog.markdown);
     let new_url_set: HashSet<&String> = new_urls.iter().collect();
-    let orphaned_urls: Vec<String> = old_urls.into_iter().filter(|u| !new_url_set.contains(u)).collect();
+    let orphaned_urls: Vec<String> = old_urls
+        .into_iter()
+        .filter(|u| !new_url_set.contains(u))
+        .collect();
 
     let orphaned_ids: Vec<i32> = if orphaned_urls.is_empty() {
         vec![]
@@ -388,7 +416,8 @@ async fn upsert_blog_inner(pool: &Pool<Postgres>, id: Uuid, blog: PutBlog, autho
     let summary = list_summary(&blog.markdown);
 
     let mut tx = pool.begin().await?;
-    blogs_repo::upsert_blog_in_tx(&mut tx, id, blog.markdown, tocs, tags, summary, author_id).await?;
+    blogs_repo::upsert_blog_in_tx(&mut tx, id, blog.markdown, tocs, tags, summary, author_id)
+        .await?;
     if !new_urls.is_empty() {
         images_repo::mark_images_active_by_urls_in_tx(&mut tx, &new_urls).await?;
     }
@@ -440,14 +469,17 @@ async fn delete_blog_with_images_inner(pool: &Pool<Postgres>, id: Uuid) -> Resul
 #[cfg(test)]
 mod tests {
     use super::{
-        extract_toc_texts, first_image_url, list_summary, make_excerpt, normalize_tags, validate_search,
-        EXCERPT_MAX_CHARS, MAX_SEARCH_LEN,
+        extract_toc_texts, first_image_url, list_summary, make_excerpt, normalize_tags,
+        validate_search, EXCERPT_MAX_CHARS, MAX_SEARCH_LEN,
     };
 
     #[test]
     fn first_image_url_takes_only_the_first() {
         let md = "# 標題\n\n文字\n\n![image](https://media.example/a.webp)\n![x](https://media.example/b.webp)";
-        assert_eq!(first_image_url(md).as_deref(), Some("https://media.example/a.webp"));
+        assert_eq!(
+            first_image_url(md).as_deref(),
+            Some("https://media.example/a.webp")
+        );
         assert_eq!(first_image_url("沒有圖"), None);
     }
 
@@ -470,8 +502,14 @@ mod tests {
     fn excerpt_skips_link_only_lines() {
         let md = "# 咖啡店\n* [google map](https://maps.app.goo.gl/x)\n\n# 圖片紀錄\n![image](https://m/a.webp)\n![image](https://m/b.webp)";
         assert_eq!(make_excerpt(md), "");
-        assert_eq!(make_excerpt("[單獨連結](https://a)\n\n1. [清單連結](https://b)"), "");
-        assert_eq!(make_excerpt("詳見[這裡](https://a)的說明"), "詳見這裡的說明");
+        assert_eq!(
+            make_excerpt("[單獨連結](https://a)\n\n1. [清單連結](https://b)"),
+            ""
+        );
+        assert_eq!(
+            make_excerpt("詳見[這裡](https://a)的說明"),
+            "詳見這裡的說明"
+        );
     }
 
     #[test]
@@ -490,12 +528,18 @@ mod tests {
         assert_eq!(out.chars().count(), EXCERPT_MAX_CHARS + 1);
         assert!(out.ends_with('…'));
         // 剛好上限不加省略號
-        assert_eq!(make_excerpt(&"字".repeat(EXCERPT_MAX_CHARS)), "字".repeat(EXCERPT_MAX_CHARS));
+        assert_eq!(
+            make_excerpt(&"字".repeat(EXCERPT_MAX_CHARS)),
+            "字".repeat(EXCERPT_MAX_CHARS)
+        );
     }
 
     #[test]
     fn excerpt_drops_table_separator() {
-        assert_eq!(make_excerpt("| a | b |\n|---|:-:|\n| 1 | 2 |"), "| a | b | | 1 | 2 |");
+        assert_eq!(
+            make_excerpt("| a | b |\n|---|:-:|\n| 1 | 2 |"),
+            "| a | b | | 1 | 2 |"
+        );
     }
 
     fn v(items: &[&str]) -> Vec<String> {
@@ -504,7 +548,10 @@ mod tests {
 
     #[test]
     fn trims_and_drops_empty() {
-        assert_eq!(normalize_tags(v(&["  rust ", "", "   ", "後端"])), v(&["rust", "後端"]));
+        assert_eq!(
+            normalize_tags(v(&["  rust ", "", "   ", "後端"])),
+            v(&["rust", "後端"])
+        );
     }
 
     #[test]
@@ -519,7 +566,10 @@ mod tests {
 
     #[test]
     fn preserves_order() {
-        assert_eq!(normalize_tags(v(&["b", "a", "c", "A"])), v(&["b", "a", "c"]));
+        assert_eq!(
+            normalize_tags(v(&["b", "a", "c", "A"])),
+            v(&["b", "a", "c"])
+        );
     }
 
     #[test]

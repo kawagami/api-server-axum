@@ -6,7 +6,10 @@ use crate::{
 use sqlx::{Pool, Postgres};
 use uuid::Uuid;
 
-pub async fn get_by_member(pool: &Pool<Postgres>, member_id: i64) -> Result<Vec<PortfolioEntry>, AppError> {
+pub async fn get_by_member(
+    pool: &Pool<Postgres>,
+    member_id: i64,
+) -> Result<Vec<PortfolioEntry>, AppError> {
     portfolio_repo::get_by_member(pool, member_id).await
 }
 

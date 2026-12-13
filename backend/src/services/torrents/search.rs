@@ -35,7 +35,10 @@ const MAX_QUERY_CHARS: usize = 200;
 /// 上游逾時：比全域 http_client 的 30 秒短，搜尋是人在等的互動操作
 const UPSTREAM_TIMEOUT: Duration = Duration::from_secs(15);
 
-pub async fn search(state: &AppState, query: &TorrentSearchQuery) -> Result<Vec<TorrentSearchResult>, AppError> {
+pub async fn search(
+    state: &AppState,
+    query: &TorrentSearchQuery,
+) -> Result<Vec<TorrentSearchResult>, AppError> {
     let url = build_url(query)?;
     let request = state.get_http_client().get(url).timeout(UPSTREAM_TIMEOUT);
     let body = send_checked(request).await?.text().await?;
@@ -48,7 +51,9 @@ fn build_url(query: &TorrentSearchQuery) -> Result<reqwest::Url, AppError> {
         return Err(RequestError::InvalidContent("搜尋關鍵字不可為空".into()).into());
     }
     if q.chars().count() > MAX_QUERY_CHARS {
-        return Err(RequestError::InvalidContent(format!("搜尋關鍵字最多 {MAX_QUERY_CHARS} 字")).into());
+        return Err(
+            RequestError::InvalidContent(format!("搜尋關鍵字最多 {MAX_QUERY_CHARS} 字")).into(),
+        );
     }
     let c = query.c.as_deref().unwrap_or("0_0");
     if !CATEGORIES.contains(&c) {
@@ -59,8 +64,11 @@ fn build_url(query: &TorrentSearchQuery) -> Result<reqwest::Url, AppError> {
         return Err(RequestError::InvalidContent(format!("未知的過濾條件: {f}")).into());
     }
     let f = f.to_string();
-    reqwest::Url::parse_with_params(SUKEBEI_BASE, [("page", "rss"), ("q", q), ("c", c), ("f", f.as_str())])
-        .map_err(|e| RequestError::InvalidContent(e.to_string()).into())
+    reqwest::Url::parse_with_params(
+        SUKEBEI_BASE,
+        [("page", "rss"), ("q", q), ("c", c), ("f", f.as_str())],
+    )
+    .map_err(|e| RequestError::InvalidContent(e.to_string()).into())
 }
 
 /// 把 RSS 的每個 `<item>` 收成「標籤名 → 文字」再轉型。
@@ -131,7 +139,10 @@ fn to_result(fields: &HashMap<String, String>) -> Option<TorrentSearchResult> {
 
     let title = get("title");
     let info_hash = get("nyaa:infoHash").to_ascii_lowercase();
-    if title.is_empty() || info_hash.len() != 40 || !info_hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if title.is_empty()
+        || info_hash.len() != 40
+        || !info_hash.bytes().all(|b| b.is_ascii_hexdigit())
+    {
         return None;
     }
 
@@ -235,7 +246,10 @@ mod tests {
         assert_eq!(it.category_id, "2_2");
         assert!(it.trusted && !it.remake);
         assert_eq!(it.view_url, "https://sukebei.nyaa.si/view/1");
-        assert_eq!(it.published_at.unwrap().to_rfc3339(), "2026-12-08T06:18:24+00:00");
+        assert_eq!(
+            it.published_at.unwrap().to_rfc3339(),
+            "2026-12-08T06:18:24+00:00"
+        );
     }
 
     #[test]
@@ -255,7 +269,11 @@ mod tests {
     }
 
     fn query(q: &str, c: Option<&str>, f: Option<u8>) -> TorrentSearchQuery {
-        TorrentSearchQuery { q: q.into(), c: c.map(Into::into), f }
+        TorrentSearchQuery {
+            q: q.into(),
+            c: c.map(Into::into),
+            f,
+        }
     }
 
     #[test]

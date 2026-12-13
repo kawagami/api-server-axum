@@ -89,13 +89,19 @@ impl AppJob {
 
     pub async fn run(&self, state: AppState) {
         match self {
-            AppJob::CleanupExpiredTorrents => crate::jobs::cleanup_expired_torrents::run(state).await,
+            AppJob::CleanupExpiredTorrents => {
+                crate::jobs::cleanup_expired_torrents::run(state).await
+            }
             AppJob::CleanupUnusedImages => crate::jobs::cleanup_unused_images::run(state).await,
             AppJob::FetchStockDayAll => crate::jobs::fetch_stock_day_all::run(state).await,
             AppJob::FetchBuybackPeriods => crate::jobs::fetch_buyback_periods::run(state).await,
             AppJob::FetchGovTenders => crate::jobs::fetch_gov_tenders::run(state).await,
-            AppJob::FetchHistoricalClosingPrices => crate::jobs::fetch_historical_closing_prices::run(state).await,
-            AppJob::ConsumePendingStockChange => crate::jobs::consume_pending_stock_change::run(state).await,
+            AppJob::FetchHistoricalClosingPrices => {
+                crate::jobs::fetch_historical_closing_prices::run(state).await
+            }
+            AppJob::ConsumePendingStockChange => {
+                crate::jobs::consume_pending_stock_change::run(state).await
+            }
             AppJob::SyncBuybackToPending => crate::jobs::sync_buyback_to_pending::run(state).await,
             AppJob::AggregateVisitors => crate::jobs::aggregate_visitors::run(state).await,
             AppJob::CollectSystemMetrics => crate::jobs::collect_system_metrics::run(state).await,

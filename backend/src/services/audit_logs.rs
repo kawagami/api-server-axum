@@ -1,7 +1,10 @@
 use crate::{
     errors::AppError,
     repositories::audit_logs,
-    structs::{audit_logs::{AuditLog, AuditLogQuery}, pagination::Paginated},
+    structs::{
+        audit_logs::{AuditLog, AuditLogQuery},
+        pagination::Paginated,
+    },
 };
 use sqlx::{Pool, Postgres};
 use tokio::sync::mpsc;

@@ -85,11 +85,8 @@ async fn rate_limit(
         .map(|ci| ci.0.ip());
 
     // 只有確定流量經 Cloudflare（TRUST_CF_HEADER=true）才信任 header，否則 header 可偽造繞過 rate limit
-    let ip = crate::utils::net::client_ip(
-        state.get_config().trust_cf_header,
-        req.headers(),
-        socket_ip,
-    );
+    let ip =
+        crate::utils::net::client_ip(state.get_config().trust_cf_header, req.headers(), socket_ip);
 
     let key = format!("rate_limit:{}:{}", scope, ip);
     let mut conn = state.get_redis_conn().await?;

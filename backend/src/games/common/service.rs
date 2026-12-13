@@ -65,8 +65,14 @@ fn push_hints<E: GameEngine>(game: &Game<E>, outbox: &mut Vec<(SocketAddr, Strin
 
 fn clock_json<E: GameEngine>(game: &Game<E>) -> Value {
     let mut m = Map::new();
-    m.insert(E::side_label(Side::First).to_string(), json!(game.clock_of(Side::First)));
-    m.insert(E::side_label(Side::Second).to_string(), json!(game.clock_of(Side::Second)));
+    m.insert(
+        E::side_label(Side::First).to_string(),
+        json!(game.clock_of(Side::First)),
+    );
+    m.insert(
+        E::side_label(Side::Second).to_string(),
+        json!(game.clock_of(Side::Second)),
+    );
     Value::Object(m)
 }
 
@@ -167,7 +173,10 @@ async fn join_table<E: GameEngine>(
             err1::<E>(state, who, "already_committed");
             return;
         }
-        let Some(table_id) = data.and_then(|d| d.get("table_id")).and_then(|v| v.as_u64()) else {
+        let Some(table_id) = data
+            .and_then(|d| d.get("table_id"))
+            .and_then(|v| v.as_u64())
+        else {
             err1::<E>(state, who, "bad_table_id");
             return;
         };
@@ -242,7 +251,10 @@ async fn join_queue<E: GameEngine>(hub: &GameHub<E>, state: &AppState, who: Sock
             );
             open_game(&mut h, id, a, b, &mut outbox);
         } else {
-            outbox.push((who, msg::<E>("queued", json!({ "position": h.queue.len() }))));
+            outbox.push((
+                who,
+                msg::<E>("queued", json!({ "position": h.queue.len() })),
+            ));
         }
     }
     flush(state, outbox);
@@ -261,7 +273,11 @@ fn open_game<E: GameEngine>(
     b: SocketAddr,
     outbox: &mut Vec<(SocketAddr, String)>,
 ) {
-    let (first, second) = if rand::random::<bool>() { (a, b) } else { (b, a) };
+    let (first, second) = if rand::random::<bool>() {
+        (a, b)
+    } else {
+        (b, a)
+    };
     let game = Game::<E>::new(first, second);
 
     match hub.tables.get_mut(&table_id) {
@@ -324,7 +340,13 @@ async fn handle_move<E: GameEngine>(
 
         let side = game.side_of(who).unwrap();
         if game.engine.turn() != side {
-            flush(state, vec![(who, msg::<E>("illegal_move", json!({ "reason": "NotYourTurn" })))]);
+            flush(
+                state,
+                vec![(
+                    who,
+                    msg::<E>("illegal_move", json!({ "reason": "NotYourTurn" })),
+                )],
+            );
             return;
         }
 
@@ -334,7 +356,13 @@ async fn handle_move<E: GameEngine>(
         let remaining = game.clock_of(side) - elapsed;
         if remaining <= 0 {
             game.set_clock(side, 0);
-            end_game(&mut h, table_id, Some(side.opponent()), "timeout", &mut outbox);
+            end_game(
+                &mut h,
+                table_id,
+                Some(side.opponent()),
+                "timeout",
+                &mut outbox,
+            );
             flush(state, outbox);
             return;
         }
@@ -342,7 +370,10 @@ async fn handle_move<E: GameEngine>(
         // 合法性 + 套用
         let applied = match game.engine.try_move(side, data) {
             Err(reason) => {
-                flush(state, vec![(who, msg::<E>("illegal_move", json!({ "reason": reason })))]);
+                flush(
+                    state,
+                    vec![(who, msg::<E>("illegal_move", json!({ "reason": reason })))],
+                );
                 return;
             }
             Ok(a) => a,
@@ -407,7 +438,13 @@ async fn resign<E: GameEngine>(hub: &GameHub<E>, state: &AppState, who: SocketAd
         let Some(side) = game.side_of(who) else {
             return;
         };
-        end_game(&mut h, table_id, Some(side.opponent()), "resign", &mut outbox);
+        end_game(
+            &mut h,
+            table_id,
+            Some(side.opponent()),
+            "resign",
+            &mut outbox,
+        );
     }
     flush(state, outbox);
 }
@@ -421,13 +458,18 @@ pub async fn handle_disconnect<E: GameEngine>(hub: &GameHub<E>, state: &AppState
         h.lobby.remove(&who);
 
         if let Some(&table_id) = h.conn_table.get(&who) {
-            let info: Option<(bool, Option<Side>)> = h.tables.get(&table_id).map(|t| match &t.state {
-                TableState::Waiting { .. } => (true, None),
-                TableState::Playing(g) => {
-                    let winner = if g.ended { None } else { g.side_of(who).map(|s| s.opponent()) };
-                    (false, winner)
-                }
-            });
+            let info: Option<(bool, Option<Side>)> =
+                h.tables.get(&table_id).map(|t| match &t.state {
+                    TableState::Waiting { .. } => (true, None),
+                    TableState::Playing(g) => {
+                        let winner = if g.ended {
+                            None
+                        } else {
+                            g.side_of(who).map(|s| s.opponent())
+                        };
+                        (false, winner)
+                    }
+                });
             match info {
                 Some((true, _)) => {
                     h.tables.remove(&table_id);
@@ -468,7 +510,10 @@ fn end_game<E: GameEngine>(
             Some(s) => json!(E::side_label(s)),
             None => Value::Null,
         };
-        let m = msg::<E>("game_over", json!({ "winner": winner_val, "reason": reason }));
+        let m = msg::<E>(
+            "game_over",
+            json!({ "winner": winner_val, "reason": reason }),
+        );
         outbox.push((seats[0], m.clone()));
         outbox.push((seats[1], m));
         hub.conn_table.remove(&seats[0]);
@@ -515,7 +560,13 @@ pub async fn timeout_watcher<E: GameEngine>(hub: GameHub<E>, state: AppState) {
                 if let Some(game) = playing_game_mut(&mut h, table_id) {
                     game.set_clock(side, 0);
                 }
-                end_game(&mut h, table_id, Some(side.opponent()), "timeout", &mut outbox);
+                end_game(
+                    &mut h,
+                    table_id,
+                    Some(side.opponent()),
+                    "timeout",
+                    &mut outbox,
+                );
             }
         }
         flush(&state, outbox);

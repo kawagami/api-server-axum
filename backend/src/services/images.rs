@@ -101,7 +101,11 @@ fn make_placeholder(img: &DynamicImage) -> ImagePlaceholder {
         }
     };
     // 單邊已被 MAX_DIMENSION（16383）擋住，轉 i32 不會溢位
-    ImagePlaceholder { width: img.width() as i32, height: img.height() as i32, blur_data_url }
+    ImagePlaceholder {
+        width: img.width() as i32,
+        height: img.height() as i32,
+        blur_data_url,
+    }
 }
 
 /// WebP 的 RIFF 結構是否乾淨到可以原檔保留：RIFF 長度與實際 bytes 完全吻合（無尾端夾帶），
@@ -116,13 +120,20 @@ fn is_clean_webp(data: &[u8]) -> bool {
     }
     let mut pos = 12;
     while pos < data.len() {
-        let Some(header) = data.get(pos..pos + 8) else { return false };
+        let Some(header) = data.get(pos..pos + 8) else {
+            return false;
+        };
         if !PASSTHROUGH_CHUNKS.iter().any(|c| &header[0..4] == *c) {
             return false;
         }
         let size = u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as usize;
         // chunk payload 補齊到偶數長度
-        let Some(next) = size.checked_add(size & 1).and_then(|s| s.checked_add(pos + 8)) else { return false };
+        let Some(next) = size
+            .checked_add(size & 1)
+            .and_then(|s| s.checked_add(pos + 8))
+        else {
+            return false;
+        };
         if next > data.len() {
             return false;
         }
@@ -145,12 +156,20 @@ fn is_clean_webp(data: &[u8]) -> bool {
 /// - 順手產生模糊預覽（`placeholder`），圖已 decode 在手，成本只剩一次縮圖。
 ///
 /// CPU 密集（decode + encode 可達秒級），caller 必須包在 `spawn_blocking` 執行。
-pub fn process_image(data: &[u8], quality: f32, passthrough_max_edge: u32) -> Result<ProcessedImage, AppError> {
+pub fn process_image(
+    data: &[u8],
+    quality: f32,
+    passthrough_max_edge: u32,
+) -> Result<ProcessedImage, AppError> {
     let (img, format) = decode_limited(data)?;
 
     // GIF 可能是動畫，重編碼會只剩第一幀；decode 已驗證合法，原檔直接保留
     if format == Some(ImageFormat::Gif) {
-        return Ok(ProcessedImage { bytes: data.to_vec(), ext: "gif", placeholder: make_placeholder(&img) });
+        return Ok(ProcessedImage {
+            bytes: data.to_vec(),
+            ext: "gif",
+            placeholder: make_placeholder(&img),
+        });
     }
 
     let (w, h) = (img.width(), img.height());
@@ -159,8 +178,13 @@ pub fn process_image(data: &[u8], quality: f32, passthrough_max_edge: u32) -> Re
     }
 
     let placeholder = make_placeholder(&img);
-    if format == Some(ImageFormat::WebP) && w.max(h) <= passthrough_max_edge && is_clean_webp(data) {
-        return Ok(ProcessedImage { bytes: data.to_vec(), ext: "webp", placeholder });
+    if format == Some(ImageFormat::WebP) && w.max(h) <= passthrough_max_edge && is_clean_webp(data)
+    {
+        return Ok(ProcessedImage {
+            bytes: data.to_vec(),
+            ext: "webp",
+            placeholder,
+        });
     }
 
     let quality = quality.clamp(1.0, 100.0);
@@ -171,7 +195,11 @@ pub fn process_image(data: &[u8], quality: f32, passthrough_max_edge: u32) -> Re
     }
     .map_err(|e| SystemError::Internal(format!("WebP 編碼失敗: {e:?}")))?;
 
-    Ok(ProcessedImage { bytes: webp.to_vec(), ext: "webp", placeholder })
+    Ok(ProcessedImage {
+        bytes: webp.to_vec(),
+        ext: "webp",
+        placeholder,
+    })
 }
 
 /// 圖片只有這兩種狀態（上傳預設 `unused`，被內容引用後轉 `active`）。
@@ -193,13 +221,14 @@ pub async fn list(
     images_repo::list(pool, status, owner_id, limit, offset).await
 }
 
-pub async fn summary(pool: &Pool<Postgres>, owner_id: Option<i64>) -> Result<ImageSummary, AppError> {
+pub async fn summary(
+    pool: &Pool<Postgres>,
+    owner_id: Option<i64>,
+) -> Result<ImageSummary, AppError> {
     images_repo::summary(pool, owner_id).await
 }
 
-pub async fn cleanup_unused_images(
-    state: &AppState,
-) {
+pub async fn cleanup_unused_images(state: &AppState) {
     let pool = state.get_pool();
     let storage = state.get_storage();
     let records = match images_repo::take_old_unused_images(pool).await {
@@ -211,7 +240,11 @@ pub async fn cleanup_unused_images(
     };
     for r in &records {
         if let Err(e) = storage.delete(&r.storage_key).await {
-            tracing::error!("cleanup_unused_images storage delete failed {}: {}", r.storage_key, e);
+            tracing::error!(
+                "cleanup_unused_images storage delete failed {}: {}",
+                r.storage_key,
+                e
+            );
         }
     }
 }
@@ -326,35 +359,51 @@ mod tests {
 
     fn make_png(w: u32, h: u32, alpha: bool) -> Vec<u8> {
         let img = if alpha {
-            DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(w, h, image::Rgba([200, 50, 50, 128])))
+            DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+                w,
+                h,
+                image::Rgba([200, 50, 50, 128]),
+            ))
         } else {
             DynamicImage::ImageRgb8(image::RgbImage::from_pixel(w, h, image::Rgb([200, 50, 50])))
         };
         let mut buf = Vec::new();
-        img.write_to(&mut Cursor::new(&mut buf), ImageFormat::Png).unwrap();
+        img.write_to(&mut Cursor::new(&mut buf), ImageFormat::Png)
+            .unwrap();
         buf
     }
 
     #[test]
     fn valid_png_becomes_webp() {
         for alpha in [false, true] {
-            let processed = process_image(&make_png(4, 4, alpha), DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap();
+            let processed = process_image(
+                &make_png(4, 4, alpha),
+                DEFAULT_WEBP_QUALITY,
+                DEFAULT_PASSTHROUGH_MAX_EDGE,
+            )
+            .unwrap();
             assert_eq!(processed.ext, "webp", "alpha={alpha}");
             // RIFF....WEBP 檔頭確認確實編成 WebP
             assert_eq!(&processed.bytes[0..4], b"RIFF", "alpha={alpha}");
             assert_eq!(&processed.bytes[8..12], b"WEBP", "alpha={alpha}");
             // 且輸出可被重新解碼回圖片
-            assert!(image::load_from_memory(&processed.bytes).is_ok(), "alpha={alpha}");
+            assert!(
+                image::load_from_memory(&processed.bytes).is_ok(),
+                "alpha={alpha}"
+            );
         }
     }
 
     #[test]
     fn gif_is_kept_as_original() {
-        let img = DynamicImage::ImageRgb8(image::RgbImage::from_pixel(4, 4, image::Rgb([10, 20, 30])));
+        let img =
+            DynamicImage::ImageRgb8(image::RgbImage::from_pixel(4, 4, image::Rgb([10, 20, 30])));
         let mut gif = Vec::new();
-        img.write_to(&mut Cursor::new(&mut gif), ImageFormat::Gif).unwrap();
+        img.write_to(&mut Cursor::new(&mut gif), ImageFormat::Gif)
+            .unwrap();
 
-        let processed = process_image(&gif, DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap();
+        let processed =
+            process_image(&gif, DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap();
         assert_eq!(processed.ext, "gif");
         assert_eq!(processed.bytes, gif); // 原檔 byte-for-byte 保留（動畫不被壓平）
     }
@@ -362,7 +411,9 @@ mod tests {
     /// 解開 data URL，回傳小圖的 (寬, 高)
     fn blur_dimensions(p: &ImagePlaceholder) -> (u32, u32) {
         let url = p.blur_data_url.as_deref().expect("應有模糊預覽");
-        let b64 = url.strip_prefix("data:image/webp;base64,").expect("data URL 前綴");
+        let b64 = url
+            .strip_prefix("data:image/webp;base64,")
+            .expect("data URL 前綴");
         let img = image::load_from_memory(&BASE64.decode(b64).unwrap()).unwrap();
         (img.width(), img.height())
     }
@@ -370,49 +421,87 @@ mod tests {
     #[test]
     fn placeholder_keeps_original_size_and_aspect() {
         for alpha in [false, true] {
-            let processed = process_image(&make_png(400, 100, alpha), DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap();
+            let processed = process_image(
+                &make_png(400, 100, alpha),
+                DEFAULT_WEBP_QUALITY,
+                DEFAULT_PASSTHROUGH_MAX_EDGE,
+            )
+            .unwrap();
             let p = &processed.placeholder;
             assert_eq!((p.width, p.height), (400, 100), "alpha={alpha}");
             // 長邊縮到 BLUR_MAX_EDGE，比例維持 4:1
-            assert_eq!(blur_dimensions(p), (BLUR_MAX_EDGE, BLUR_MAX_EDGE / 4), "alpha={alpha}");
+            assert_eq!(
+                blur_dimensions(p),
+                (BLUR_MAX_EDGE, BLUR_MAX_EDGE / 4),
+                "alpha={alpha}"
+            );
         }
     }
 
     #[test]
     fn gif_gets_placeholder_from_first_frame() {
-        let img = DynamicImage::ImageRgb8(image::RgbImage::from_pixel(30, 60, image::Rgb([10, 20, 30])));
+        let img = DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+            30,
+            60,
+            image::Rgb([10, 20, 30]),
+        ));
         let mut gif = Vec::new();
-        img.write_to(&mut Cursor::new(&mut gif), ImageFormat::Gif).unwrap();
+        img.write_to(&mut Cursor::new(&mut gif), ImageFormat::Gif)
+            .unwrap();
 
-        let p = process_image(&gif, DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap().placeholder;
+        let p = process_image(&gif, DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE)
+            .unwrap()
+            .placeholder;
         assert_eq!((p.width, p.height), (30, 60));
         assert_eq!(blur_dimensions(&p), (BLUR_MAX_EDGE / 2, BLUR_MAX_EDGE));
     }
 
     #[test]
     fn non_image_bytes_are_rejected() {
-        let err = process_image(b"this is definitely not an image", DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap_err();
-        assert!(matches!(err, AppError::RequestError(RequestError::InvalidContent(_))));
+        let err = process_image(
+            b"this is definitely not an image",
+            DEFAULT_WEBP_QUALITY,
+            DEFAULT_PASSTHROUGH_MAX_EDGE,
+        )
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            AppError::RequestError(RequestError::InvalidContent(_))
+        ));
     }
 
     #[test]
     fn truncated_image_is_rejected() {
         let mut png = make_png(8, 8, false);
         png.truncate(png.len() / 2); // 砍半 = 損毀
-        let err = process_image(&png, DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap_err();
-        assert!(matches!(err, AppError::RequestError(RequestError::InvalidContent(_))));
+        let err =
+            process_image(&png, DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap_err();
+        assert!(matches!(
+            err,
+            AppError::RequestError(RequestError::InvalidContent(_))
+        ));
     }
 
     #[test]
     fn oversized_dimension_is_rejected() {
         // 寬 > 16383（libwebp 上限），decode 階段就該以 400 擋下,而不是編碼時 500
-        let err = process_image(&make_png(MAX_DIMENSION + 1, 1, false), DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap_err();
-        assert!(matches!(err, AppError::RequestError(RequestError::InvalidContent(_))));
+        let err = process_image(
+            &make_png(MAX_DIMENSION + 1, 1, false),
+            DEFAULT_WEBP_QUALITY,
+            DEFAULT_PASSTHROUGH_MAX_EDGE,
+        )
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            AppError::RequestError(RequestError::InvalidContent(_))
+        ));
     }
 
     /// 漸層（非純色）lossy WebP，確保不同品質重編碼出來的 bytes 一定不同
     fn make_webp(w: u32, h: u32) -> Vec<u8> {
-        let img = image::RgbImage::from_fn(w, h, |x, y| image::Rgb([(x * 30) as u8, (y * 60) as u8, 100]));
+        let img = image::RgbImage::from_fn(w, h, |x, y| {
+            image::Rgb([(x * 30) as u8, (y * 60) as u8, 100])
+        });
         webp::Encoder::from_rgb(&img, w, h).encode(95.0).to_vec()
     }
 
@@ -451,10 +540,14 @@ mod tests {
     #[test]
     fn clean_webp_is_kept_as_original() {
         let webp = make_webp(8, 4);
-        let processed = process_image(&webp, DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap();
+        let processed =
+            process_image(&webp, DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap();
         assert_eq!(processed.ext, "webp");
         assert_eq!(processed.bytes, webp); // 不二次有損壓縮
-        assert_eq!((processed.placeholder.width, processed.placeholder.height), (8, 4));
+        assert_eq!(
+            (processed.placeholder.width, processed.placeholder.height),
+            (8, 4)
+        );
     }
 
     #[test]
@@ -473,11 +566,22 @@ mod tests {
             (b"VP8 ", vp8_payload(&simple)),
             (b"EXIF", b"Exif\0\0GPS-would-be-here"),
         ]);
-        assert!(image::load_from_memory(&with_exif).is_ok(), "測試素材本身要是合法 WebP");
+        assert!(
+            image::load_from_memory(&with_exif).is_ok(),
+            "測試素材本身要是合法 WebP"
+        );
 
-        let processed = process_image(&with_exif, DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap();
+        let processed = process_image(
+            &with_exif,
+            DEFAULT_WEBP_QUALITY,
+            DEFAULT_PASSTHROUGH_MAX_EDGE,
+        )
+        .unwrap();
         assert_eq!(processed.ext, "webp");
-        assert!(!processed.bytes.windows(4).any(|w| w == b"EXIF"), "EXIF 應被重編碼剝掉");
+        assert!(
+            !processed.bytes.windows(4).any(|w| w == b"EXIF"),
+            "EXIF 應被重編碼剝掉"
+        );
         assert!(is_clean_webp(&processed.bytes));
     }
 
@@ -487,14 +591,27 @@ mod tests {
         let vp8 = vp8_payload(&simple);
         assert!(is_clean_webp(&simple));
         // ICCP 在白名單內；奇數長度 payload 的補位要算對
-        assert!(is_clean_webp(&riff(&[(b"VP8X", &vp8x(0x20, 8, 4)), (b"ICCP", b"odd"), (b"VP8 ", vp8)])));
+        assert!(is_clean_webp(&riff(&[
+            (b"VP8X", &vp8x(0x20, 8, 4)),
+            (b"ICCP", b"odd"),
+            (b"VP8 ", vp8)
+        ])));
 
         let mut trailing = simple.clone();
         trailing.extend_from_slice(b"<html>"); // RIFF 長度之外夾帶資料
         assert!(!is_clean_webp(&trailing));
-        assert!(!is_clean_webp(&riff(&[(b"VP8 ", vp8), (b"XMP ", b"<x:xmpmeta/>")])));
-        assert!(!is_clean_webp(&riff(&[(b"VP8 ", vp8), (b"ZZZZ", b"anything")])));
-        assert!(!is_clean_webp(&riff(&[(b"VP8X", &vp8x(0x02, 8, 4)), (b"ANIM", &[0; 6])])));
+        assert!(!is_clean_webp(&riff(&[
+            (b"VP8 ", vp8),
+            (b"XMP ", b"<x:xmpmeta/>")
+        ])));
+        assert!(!is_clean_webp(&riff(&[
+            (b"VP8 ", vp8),
+            (b"ZZZZ", b"anything")
+        ])));
+        assert!(!is_clean_webp(&riff(&[
+            (b"VP8X", &vp8x(0x02, 8, 4)),
+            (b"ANIM", &[0; 6])
+        ])));
 
         let mut truncated = riff(&[(b"VP8 ", vp8)]);
         truncated.truncate(truncated.len() - 1);

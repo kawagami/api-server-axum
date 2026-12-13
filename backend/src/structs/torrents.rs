@@ -118,7 +118,6 @@ pub struct TorrentSearchResult {
     pub view_url: String,
 }
 
-
 /// 下載連結的短效 JWT claims（與 admin/member JWT 無關）
 #[derive(Serialize, Deserialize)]
 pub struct TorrentDownloadClaims {

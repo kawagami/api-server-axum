@@ -60,7 +60,9 @@ impl GameEngine for GomokuGame {
                 winner: to_common(stone),
                 reason: "five_in_row",
             },
-            Outcome::Draw => GameStatus::Draw { reason: "draw_full" },
+            Outcome::Draw => GameStatus::Draw {
+                reason: "draw_full",
+            },
         }
     }
 }

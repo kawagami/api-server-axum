@@ -4,7 +4,11 @@ use crate::{
     middleware::auth,
     services::{stats as stats_service, ws as ws_service},
     state::{AppState, DisplayTrackedConnection},
-    structs::{auth::AuthenticatedUser, roles::Perm, ws::{SendMessageRequest, SendMessageResponse, WsTicketResponse}},
+    structs::{
+        auth::AuthenticatedUser,
+        roles::Perm,
+        ws::{SendMessageRequest, SendMessageResponse, WsTicketResponse},
+    },
 };
 use axum::{
     extract::{connect_info::ConnectInfo, ws::WebSocketUpgrade, Extension, State},
@@ -12,11 +16,11 @@ use axum::{
     middleware,
     response::{IntoResponse, Response},
     routing::{any, get, post},
-    Router
+    Router,
 };
 use axum_extra::{headers, TypedHeader};
-use tracing::Instrument;
 use std::net::SocketAddr;
+use tracing::Instrument;
 
 // socket 生命週期（收訊迴圈、ping/pong、遊戲分派、斷線清理）在 `services::ws`；
 // 這裡只管握手（身分、per-IP 上限、到訪採集、span）與三支 admin HTTP 端點。
@@ -121,7 +125,8 @@ async fn ws_handler(
     );
 
     ws.on_upgrade(move |socket| {
-        ws_service::handle_socket(socket, addr, state, user_name, real_ip, user_agent).instrument(span)
+        ws_service::handle_socket(socket, addr, state, user_name, real_ip, user_agent)
+            .instrument(span)
     })
     .into_response()
 }

@@ -20,12 +20,12 @@ pub async fn passkeys_by_user_id(
     pool: &Pool<Postgres>,
     user_id: i64,
 ) -> Result<Vec<serde_json::Value>, AppError> {
-    Ok(sqlx::query_scalar(
-        "SELECT passkey FROM user_passkeys WHERE user_id = $1",
+    Ok(
+        sqlx::query_scalar("SELECT passkey FROM user_passkeys WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_all(pool)
+            .await?,
     )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?)
 }
 
 /// 回 false = credential_id 已存在（撞 UNIQUE，caller 回 409）。
@@ -51,11 +51,7 @@ pub async fn insert(
 }
 
 /// 只能刪自己的；回 false = 不存在或非本人（caller 回 404）。
-pub async fn delete_own(
-    pool: &Pool<Postgres>,
-    user_id: i64,
-    id: i64,
-) -> Result<bool, AppError> {
+pub async fn delete_own(pool: &Pool<Postgres>, user_id: i64, id: i64) -> Result<bool, AppError> {
     let result = sqlx::query("DELETE FROM user_passkeys WHERE id = $1 AND user_id = $2")
         .bind(id)
         .bind(user_id)
@@ -82,12 +78,10 @@ pub async fn touch_after_auth(
             .await?;
         }
         None => {
-            sqlx::query(
-                "UPDATE user_passkeys SET last_used_at = now() WHERE credential_id = $1",
-            )
-            .bind(credential_id)
-            .execute(pool)
-            .await?;
+            sqlx::query("UPDATE user_passkeys SET last_used_at = now() WHERE credential_id = $1")
+                .bind(credential_id)
+                .execute(pool)
+                .await?;
         }
     }
     Ok(())

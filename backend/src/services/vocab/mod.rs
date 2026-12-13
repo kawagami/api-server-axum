@@ -8,14 +8,14 @@
 //!
 //! 進行中對局存 Redis、正解只在 server 端；見 ARCHITECTURE.md「單字闖關」。
 
+mod admin;
+mod answer;
 mod engine;
 mod question;
 mod run;
-mod answer;
 mod stats;
-mod admin;
 
-pub use run::*;
-pub use answer::*;
-pub use stats::*;
 pub use admin::*;
+pub use answer::*;
+pub use run::*;
+pub use stats::*;

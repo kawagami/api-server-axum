@@ -1,20 +1,19 @@
 use crate::{
     errors::{AppError, RequestError},
+    repositories::stocks as stocks_repo,
     repositories::stocks::{
         get_stock_closing_prices_by_date_range, insert_stock_day_all_batch,
-        upsert_stock_closing_prices
+        upsert_stock_closing_prices,
     },
-    repositories::stocks as stocks_repo,
     state::AppState,
     structs::pagination::Paginated,
     structs::stocks::{
-        Conditions, GetStockDayAll, NewStockClosingPrice, StockBuybackMoreInfo,
-        StockBuybackPeriod, StockChange, StockChangeRef,
-        StockDayAll, StockDayAllInsertRow, StockDayAvgResponse,
-        BuybackRecord
+        BuybackRecord, Conditions, GetStockDayAll, NewStockClosingPrice, StockBuybackMoreInfo,
+        StockBuybackPeriod, StockChange, StockChangeRef, StockDayAll, StockDayAllInsertRow,
+        StockDayAvgResponse,
     },
     utils::date::{parse_roc_compact_date, parse_roc_date},
-    utils::reqwest::send_checked
+    utils::reqwest::send_checked,
 };
 use chrono::{Duration, NaiveDate};
 use regex::Regex;
@@ -83,7 +82,10 @@ pub fn parse_buyback_stock_raw_html(html: String) -> Vec<BuybackRecord> {
             res.class
                 .captures(&row[1])
                 .and_then(|c| {
-                    c.get(1).or_else(|| c.get(2)).or_else(|| c.get(3)).map(|m| m.as_str().to_string())
+                    c.get(1)
+                        .or_else(|| c.get(2))
+                        .or_else(|| c.get(3))
+                        .map(|m| m.as_str().to_string())
                 })
                 .is_some_and(|v| v.split_whitespace().any(|t| t == "odd" || t == "even"))
         })
@@ -98,7 +100,8 @@ pub fn parse_buyback_stock_raw_html(html: String) -> Vec<BuybackRecord> {
                 return None;
             }
 
-            let get_cell_text = |index: usize| -> String { cells.get(index).cloned().unwrap_or_default() };
+            let get_cell_text =
+                |index: usize| -> String { cells.get(index).cloned().unwrap_or_default() };
 
             let stock_no = get_cell_text(1);
             let start_raw = get_cell_text(9);
@@ -110,7 +113,9 @@ pub fn parse_buyback_stock_raw_html(html: String) -> Vec<BuybackRecord> {
             if stock_no.is_empty() || start_date.is_none() || end_date.is_none() {
                 tracing::warn!(
                     "parse_buyback_stock_raw_html: skipped row stock_no={:?} start={:?} end={:?}",
-                    stock_no, start_raw, end_raw
+                    stock_no,
+                    start_raw,
+                    end_raw
                 );
                 return None;
             }
@@ -229,8 +234,14 @@ pub fn get_stock_price_by_date(
         return Ok(price.clone());
     }
 
-    let less = stock_prices.iter().filter(|p| p.date < target_date).max_by_key(|p| p.date);
-    let greater = stock_prices.iter().filter(|p| p.date > target_date).min_by_key(|p| p.date);
+    let less = stock_prices
+        .iter()
+        .filter(|p| p.date < target_date)
+        .max_by_key(|p| p.date);
+    let greater = stock_prices
+        .iter()
+        .filter(|p| p.date > target_date)
+        .min_by_key(|p| p.date);
 
     if let Some(price) = less {
         Ok(price.clone())
@@ -312,9 +323,7 @@ pub fn round_to_n_decimal(value: f64, decimals: u32) -> f64 {
     (value * factor).round() / factor
 }
 
-pub async fn stock_day_all_service(
-    state: &AppState,
-) -> Result<(), AppError> {
+pub async fn stock_day_all_service(state: &AppState) -> Result<(), AppError> {
     let pool = state.get_pool();
     let client = state.get_http_client();
     let url = "https://www.twse.com.tw/exchangeReport/STOCK_DAY_ALL";
@@ -344,10 +353,18 @@ fn parse_stock_day_all_csv(body: &str) -> Result<Vec<StockDayAllInsertRow>, AppE
     }
 
     let parse_i64 = |s: &str| -> Option<i64> {
-        if s.is_empty() || s == "--" { None } else { s.trim().replace(',', "").parse().ok() }
+        if s.is_empty() || s == "--" {
+            None
+        } else {
+            s.trim().replace(',', "").parse().ok()
+        }
     };
     let parse_decimal = |s: &str| -> Option<Decimal> {
-        if s.is_empty() || s == "--" { None } else { s.trim().replace(',', "").parse().ok() }
+        if s.is_empty() || s == "--" {
+            None
+        } else {
+            s.trim().replace(',', "").parse().ok()
+        }
     };
 
     let rows = lines
@@ -404,7 +421,10 @@ pub async fn get_all_stock_changes(
     stocks_repo::get_all_stock_changes(pool, conditions).await
 }
 
-pub async fn update_one_stock_change_pending(pool: &Pool<Postgres>, id: i32) -> Result<(), AppError> {
+pub async fn update_one_stock_change_pending(
+    pool: &Pool<Postgres>,
+    id: i32,
+) -> Result<(), AppError> {
     stocks_repo::update_one_stock_change_pending(pool, id).await
 }
 
@@ -444,13 +464,16 @@ mod tests {
         let resp: StockDayAvgResponse =
             serde_json::from_str(r#"{"stat":"很抱歉，沒有符合條件的資料!"}"#).unwrap();
         let date = NaiveDate::from_ymd_opt(2026, 9, 1).unwrap();
-        assert!(classify_stock_day_avg(resp, "8908", date).unwrap().is_none());
+        assert!(classify_stock_day_avg(resp, "8908", date)
+            .unwrap()
+            .is_none());
     }
 
     #[test]
     fn stock_day_avg_other_stat_is_invalid_content_not_none() {
         // 其他非 OK 的 stat 可能是暫時的，不能被當成「確認過沒有」記下來
-        let resp: StockDayAvgResponse = serde_json::from_str(r#"{"stat":"查詢日期大於今日"}"#).unwrap();
+        let resp: StockDayAvgResponse =
+            serde_json::from_str(r#"{"stat":"查詢日期大於今日"}"#).unwrap();
         let date = NaiveDate::from_ymd_opt(2026, 9, 1).unwrap();
         match classify_stock_day_avg(resp, "8908", date) {
             Err(AppError::RequestError(RequestError::InvalidContent(msg))) => {
@@ -467,7 +490,9 @@ mod tests {
         )
         .unwrap();
         let date = NaiveDate::from_ymd_opt(2026, 10, 16).unwrap();
-        let resp = classify_stock_day_avg(resp, "8908", date).unwrap().expect("有資料");
+        let resp = classify_stock_day_avg(resp, "8908", date)
+            .unwrap()
+            .expect("有資料");
         assert_eq!(parse_stock_day_avg_response(resp, "8908").len(), 1);
     }
 
@@ -507,10 +532,19 @@ mod tests {
         assert_eq!(records.len(), 2, "tblHead 那列不該被算進來");
 
         assert_eq!(records[0].stock_no, "3708");
-        assert_eq!(records[0].start_date, NaiveDate::from_ymd_opt(2026, 2, 26).unwrap());
-        assert_eq!(records[0].end_date, NaiveDate::from_ymd_opt(2026, 4, 24).unwrap());
+        assert_eq!(
+            records[0].start_date,
+            NaiveDate::from_ymd_opt(2026, 2, 26).unwrap()
+        );
+        assert_eq!(
+            records[0].end_date,
+            NaiveDate::from_ymd_opt(2026, 4, 24).unwrap()
+        );
         assert_eq!(records[1].stock_no, "2101");
-        assert_eq!(records[1].start_date, NaiveDate::from_ymd_opt(2026, 2, 23).unwrap());
+        assert_eq!(
+            records[1].start_date,
+            NaiveDate::from_ymd_opt(2026, 2, 23).unwrap()
+        );
     }
 
     #[test]
@@ -563,7 +597,10 @@ mod tests {
         assert_eq!(tsmc.trade_amount, 9_876_543_210);
         assert_eq!(tsmc.close_price, "1005.00".parse::<Decimal>().unwrap());
         assert_eq!(tsmc.price_change, "-5.0000".parse::<Decimal>().unwrap());
-        assert_eq!(tsmc.trade_date, NaiveDate::from_ymd_opt(2026, 6, 25).unwrap());
+        assert_eq!(
+            tsmc.trade_date,
+            NaiveDate::from_ymd_opt(2026, 6, 25).unwrap()
+        );
     }
 
     #[test]
@@ -590,4 +627,3 @@ mod tests {
         assert_eq!(fields, vec!["a", "1,234", "b"]);
     }
 }
-

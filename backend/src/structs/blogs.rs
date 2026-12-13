@@ -214,12 +214,21 @@ mod tests {
     fn sort_query_falls_back_to_newest() {
         assert_eq!(AdminBlogSort::from_query(None), AdminBlogSort::Newest);
         assert_eq!(AdminBlogSort::from_query(Some("")), AdminBlogSort::Newest);
-        assert_eq!(AdminBlogSort::from_query(Some("created_at; DROP TABLE blogs")), AdminBlogSort::Newest);
+        assert_eq!(
+            AdminBlogSort::from_query(Some("created_at; DROP TABLE blogs")),
+            AdminBlogSort::Newest
+        );
     }
 
     #[test]
     fn sort_query_maps_known_values() {
-        assert_eq!(AdminBlogSort::from_query(Some("oldest")), AdminBlogSort::Oldest);
-        assert_eq!(AdminBlogSort::from_query(Some("updated")), AdminBlogSort::RecentlyUpdated);
+        assert_eq!(
+            AdminBlogSort::from_query(Some("oldest")),
+            AdminBlogSort::Oldest
+        );
+        assert_eq!(
+            AdminBlogSort::from_query(Some("updated")),
+            AdminBlogSort::RecentlyUpdated
+        );
     }
 }

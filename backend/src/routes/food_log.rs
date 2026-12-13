@@ -15,7 +15,7 @@ use axum::{
     extract::{Extension, State},
     http::StatusCode,
     routing::{get, post, put},
-    Router
+    Router,
 };
 use chrono::NaiveDate;
 
@@ -39,7 +39,9 @@ async fn list_days(
     State(state): State<AppState>,
     Query(query): Query<FoodLogDaysQuery>,
 ) -> Result<Json<Vec<FoodLogDay>>, AppError> {
-    Ok(Json(food_log_service::list_days(state.get_pool(), auth_member.member_id, &query).await?))
+    Ok(Json(
+        food_log_service::list_days(state.get_pool(), auth_member.member_id, &query).await?,
+    ))
 }
 
 async fn set_day_note(
@@ -67,7 +69,9 @@ async fn update(
     Path(id): Path<i64>,
     Json(req): Json<FoodLogEntryRequest>,
 ) -> Result<Json<FoodLogEntry>, AppError> {
-    Ok(Json(food_log_service::update(state.get_pool(), id, auth_member.member_id, req).await?))
+    Ok(Json(
+        food_log_service::update(state.get_pool(), id, auth_member.member_id, req).await?,
+    ))
 }
 
 async fn delete(
@@ -83,14 +87,18 @@ async fn suggestions(
     Extension(auth_member): Extension<AuthenticatedMember>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<FoodLogSuggestion>>, AppError> {
-    Ok(Json(food_log_service::suggestions(state.get_pool(), auth_member.member_id).await?))
+    Ok(Json(
+        food_log_service::suggestions(state.get_pool(), auth_member.member_id).await?,
+    ))
 }
 
 async fn summary(
     Extension(auth_member): Extension<AuthenticatedMember>,
     State(state): State<AppState>,
 ) -> Result<Json<FoodLogSummary>, AppError> {
-    Ok(Json(food_log_service::summary(state.get_pool(), auth_member.member_id).await?))
+    Ok(Json(
+        food_log_service::summary(state.get_pool(), auth_member.member_id).await?,
+    ))
 }
 
 async fn stats(
@@ -98,5 +106,7 @@ async fn stats(
     State(state): State<AppState>,
     Query(query): Query<FoodLogStatsQuery>,
 ) -> Result<Json<FoodLogStats>, AppError> {
-    Ok(Json(food_log_service::stats(state.get_pool(), auth_member.member_id, &query).await?))
+    Ok(Json(
+        food_log_service::stats(state.get_pool(), auth_member.member_id, &query).await?,
+    ))
 }

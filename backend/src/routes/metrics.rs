@@ -8,7 +8,7 @@ use crate::{
 use axum::{
     extract::{Extension, State},
     routing::get,
-    Router
+    Router,
 };
 use serde::Deserialize;
 
@@ -29,5 +29,7 @@ async fn list_metrics(
 ) -> Result<Json<Vec<SystemMetric>>, AppError> {
     auth_user.require_permission(Perm::MetricRead)?;
     let hours = query.hours.unwrap_or(24).clamp(1, 168);
-    Ok(Json(metrics_service::recent(state.get_pool(), hours).await?))
+    Ok(Json(
+        metrics_service::recent(state.get_pool(), hours).await?,
+    ))
 }

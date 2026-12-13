@@ -26,13 +26,22 @@ impl RoomKind for AvalonRoom {
 
     fn parse_options(data: Option<&Value>) -> Options {
         Options {
-            mordred: data.and_then(|d| d.pointer("/options/mordred")).and_then(|v| v.as_bool()).unwrap_or(false),
-            oberon: data.and_then(|d| d.pointer("/options/oberon")).and_then(|v| v.as_bool()).unwrap_or(false),
+            mordred: data
+                .and_then(|d| d.pointer("/options/mordred"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+            oberon: data
+                .and_then(|d| d.pointer("/options/oberon"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
         }
     }
 
     fn extend_room_snapshot(options: &Options, obj: &mut Map<String, Value>) {
-        obj.insert("options".into(), json!({ "mordred": options.mordred, "oberon": options.oberon }));
+        obj.insert(
+            "options".into(),
+            json!({ "mordred": options.mordred, "oberon": options.oberon }),
+        );
     }
 }
 

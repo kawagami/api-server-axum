@@ -122,12 +122,16 @@ fn parse_cpu_times(stat: &str) -> io::Result<CpuTimes> {
         .collect();
     // user nice system idle iowait irq softirq steal guest guest_nice
     if nums.len() < 5 {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "malformed /proc/stat"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "malformed /proc/stat",
+        ));
     }
     let at = |i: usize| nums.get(i).copied().unwrap_or(0);
 
     let idle = at(3) + at(4); // idle + iowait:兩者都代表 CPU 沒在算東西
     let steal = at(7); // 2.6.11 以前的 kernel 沒這欄
+
     // guest / guest_nice 刻意不加進 total:kernel 已把 guest 併入 user、guest_nice 併入 nice,
     // 整行加總會重複計算、讓分母虛胖(只有跑 KVM guest 的 host 非零,這裡恆為 0,但別留著等踩)。
     let total: u64 = nums.iter().take(8).sum();
@@ -159,7 +163,10 @@ fn read_mem() -> io::Result<(i32, i32)> {
 }
 
 fn parse_kb(s: &str) -> u64 {
-    s.split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0)
+    s.split_whitespace()
+        .next()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0)
 }
 
 /// 讀 /proc/self/status 的 VmRSS,回傳本行程常駐記憶體(MB)。
@@ -169,7 +176,9 @@ fn read_self_rss() -> io::Result<i32> {
     let rss_kb = status
         .lines()
         .find_map(|l| l.strip_prefix("VmRSS:").map(parse_kb))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "no VmRSS in /proc/self/status"))?;
+        .ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidData, "no VmRSS in /proc/self/status")
+        })?;
     Ok((rss_kb / 1024) as i32)
 }
 
@@ -185,8 +194,8 @@ fn read_loadavg() -> io::Result<(f32, f32, f32)> {
 
 /// statvfs 查磁碟,回傳 (used_mb, total_mb)。used = total - free。
 fn read_disk(path: &str) -> io::Result<(i32, i32)> {
-    let c_path = std::ffi::CString::new(path)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+    let c_path =
+        std::ffi::CString::new(path).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
     let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
     if unsafe { libc::statvfs(c_path.as_ptr(), &mut stat) } != 0 {
         return Err(io::Error::last_os_error());

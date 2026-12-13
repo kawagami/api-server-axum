@@ -83,8 +83,17 @@ impl Farm {
             fields: Vec::new(),
             pastures: Vec::new(),
             loose_stables: 0,
-            wood: 0, clay: 0, reed: 0, stone: 0, grain: 0, veg: 0,
-            sheep: 0, boar: 0, cattle: 0, food: 0, begging: 0,
+            wood: 0,
+            clay: 0,
+            reed: 0,
+            stone: 0,
+            grain: 0,
+            veg: 0,
+            sheep: 0,
+            boar: 0,
+            cattle: 0,
+            food: 0,
+            begging: 0,
         }
     }
 
@@ -119,16 +128,16 @@ pub enum Action {
     BoarPen,   // 豬
     CattlePen, // 牛
     // 固定格
-    GrainSeeds, // +1 穀
-    VegSeeds,   // +1 菜
-    Plow,       // +1 田
-    Sow,        // 播種
-    Fences,     // 圍牧場
-    BuildRooms, // 蓋房（+畜舍）
-    Renovate,   // 翻修房屋材質
+    GrainSeeds,   // +1 穀
+    VegSeeds,     // +1 菜
+    Plow,         // +1 田
+    Sow,          // 播種
+    Fences,       // 圍牧場
+    BuildRooms,   // 蓋房（+畜舍）
+    Renovate,     // 翻修房屋材質
     FamilyGrowth, // +1 家庭成員
-    DayLabor,   // +2 糧
-    StartPlayer, // 取先手 + 1 糧
+    DayLabor,     // +2 糧
+    StartPlayer,  // 取先手 + 1 糧
 }
 
 impl Action {
@@ -239,8 +248,14 @@ pub const ROUND_ACTIONS: [Action; 11] = [
 fn is_accumulation(a: Action) -> bool {
     matches!(
         a,
-        Action::Forest | Action::ClayPit | Action::Reed | Action::Quarry
-            | Action::River | Action::SheepPen | Action::BoarPen | Action::CattlePen
+        Action::Forest
+            | Action::ClayPit
+            | Action::Reed
+            | Action::Quarry
+            | Action::River
+            | Action::SheepPen
+            | Action::BoarPen
+            | Action::CattlePen
     )
 }
 
@@ -262,11 +277,11 @@ fn accum_increment(a: Action) -> u32 {
 /// 行動參數（依 action 取用對應欄位）。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Input {
-    pub grain_fields: u8,    // Sow：以穀播種的田數
-    pub veg_fields: u8,      // Sow：以菜播種的田數
-    pub rooms: u8,           // BuildRooms：蓋房數
-    pub stables: u8,         // BuildRooms：同時蓋畜舍數
-    pub pasture_tiles: u8,   // Fences：牧場格數
+    pub grain_fields: u8,     // Sow：以穀播種的田數
+    pub veg_fields: u8,       // Sow：以菜播種的田數
+    pub rooms: u8,            // BuildRooms：蓋房數
+    pub stables: u8,          // BuildRooms：同時蓋畜舍數
+    pub pasture_tiles: u8,    // Fences：牧場格數
     pub pasture_stable: bool, // Fences：是否含畜舍
 }
 
@@ -287,13 +302,13 @@ pub struct GameState {
     pub round: u8,
     pub phase: Phase,
     pub starting_player: usize,
-    order: Vec<usize>,           // 本輪放置順序（先手起）
-    cursor: usize,               // order 索引
-    workers_left: Vec<u8>,       // 本輪各家剩餘工人
-    occupied: Vec<(Action, usize)>, // 本輪已佔格（依放置順序，含放置者 seat）
-    unlocked: HashSet<Action>,   // 已揭示格
-    accum: HashMap<Action, u32>, // 累積格存量
-    next_start: Option<usize>,   // 本輪有人搶先手
+    order: Vec<usize>,               // 本輪放置順序（先手起）
+    cursor: usize,                   // order 索引
+    workers_left: Vec<u8>,           // 本輪各家剩餘工人
+    occupied: Vec<(Action, usize)>,  // 本輪已佔格（依放置順序，含放置者 seat）
+    unlocked: HashSet<Action>,       // 已揭示格
+    accum: HashMap<Action, u32>,     // 累積格存量
+    next_start: Option<usize>,       // 本輪有人搶先手
     last_action: Option<LastAction>, // 最近一次成功的放置（輪末換輪後仍保留，供前端紀錄/語音）
 }
 
@@ -417,7 +432,12 @@ pub fn workers_left(gs: &GameState) -> &[u8] {
 // ===== 動作執行 =====
 
 /// 玩家在 `action` 放工人。驗證 → 套用 → 推進輪次（必要時收穫/進下一輪）。
-pub fn take_action(gs: &mut GameState, player: usize, action: Action, input: Input) -> Result<(), &'static str> {
+pub fn take_action(
+    gs: &mut GameState,
+    player: usize,
+    action: Action,
+    input: Input,
+) -> Result<(), &'static str> {
     if gs.phase != Phase::Placing {
         return Err("game_over");
     }
@@ -445,7 +465,11 @@ pub fn take_action(gs: &mut GameState, player: usize, action: Action, input: Inp
         gs.next_start = Some(player);
     }
     gs.occupied.push((action, player));
-    gs.last_action = Some(LastAction { seat: player, action, amount: accum_amt });
+    gs.last_action = Some(LastAction {
+        seat: player,
+        action,
+        amount: accum_amt,
+    });
 
     // 推進
     gs.workers_left[player] -= 1;
@@ -461,7 +485,13 @@ fn animal_capacity(f: &Farm) -> u32 {
     let pasture_cap: u32 = f
         .pastures
         .iter()
-        .map(|p| if p.stable { p.tiles as u32 * 4 } else { p.tiles as u32 * 2 })
+        .map(|p| {
+            if p.stable {
+                p.tiles as u32 * 4
+            } else {
+                p.tiles as u32 * 2
+            }
+        })
         .sum();
     pasture_cap + f.loose_stables as u32 + 1 // 自宅可養 1
 }
@@ -493,7 +523,12 @@ fn gain_animals(f: &mut Farm, animal: Animal, amt: u32) {
     }
 }
 
-fn apply_action(f: &mut Farm, action: Action, accum: u32, input: Input) -> Result<(), &'static str> {
+fn apply_action(
+    f: &mut Farm,
+    action: Action,
+    accum: u32,
+    input: Input,
+) -> Result<(), &'static str> {
     match action {
         Action::Forest => f.wood += accum,
         Action::ClayPit => f.clay += accum,
@@ -550,7 +585,11 @@ fn apply_action(f: &mut Farm, action: Action, accum: u32, input: Input) -> Resul
                 return Err("no_wood");
             }
             f.wood -= cost;
-            f.pastures.push(Pasture { tiles: t, stable: input.pasture_stable, animal: None });
+            f.pastures.push(Pasture {
+                tiles: t,
+                stable: input.pasture_stable,
+                animal: None,
+            });
         }
         Action::BuildRooms => {
             let rc = input.rooms;
@@ -704,47 +743,69 @@ pub struct ScoreItem {
 /// 只送總分的話玩家看不出 -67 是怎麼來的（多半是乞討）。
 pub fn score_breakdown(f: &Farm) -> Vec<ScoreItem> {
     let grain_total = f.grain
-        + f.fields.iter().filter_map(|x| match x.crop {
-            Some((Crop::Grain, c)) => Some(c as u32),
-            _ => None,
-        }).sum::<u32>();
+        + f.fields
+            .iter()
+            .filter_map(|x| match x.crop {
+                Some((Crop::Grain, c)) => Some(c as u32),
+                _ => None,
+            })
+            .sum::<u32>();
     let veg_total = f.veg
-        + f.fields.iter().filter_map(|x| match x.crop {
-            Some((Crop::Vegetable, c)) => Some(c as u32),
-            _ => None,
-        }).sum::<u32>();
+        + f.fields
+            .iter()
+            .filter_map(|x| match x.crop {
+                Some((Crop::Vegetable, c)) => Some(c as u32),
+                _ => None,
+            })
+            .sum::<u32>();
     let fields = f.fields.len() as u32;
     let pastures = f.pastures.len() as u32;
     let stables = f.pastures.iter().filter(|p| p.stable).count() as u32;
-    let item = |item, count, points| ScoreItem { item, count, points };
+    let item = |item, count, points| ScoreItem {
+        item,
+        count,
+        points,
+    };
 
     vec![
         // 田數：0-1→-1,2→1,3→2,4→3,5+→4
-        item("fields", fields, match fields {
-            0 | 1 => -1,
-            2 => 1,
-            3 => 2,
-            4 => 3,
-            _ => 4,
-        }),
+        item(
+            "fields",
+            fields,
+            match fields {
+                0 | 1 => -1,
+                2 => 1,
+                3 => 2,
+                4 => 3,
+                _ => 4,
+            },
+        ),
         // 牧場數：0→-1,1→1,2→2,3→3,4+→4
-        item("pastures", pastures, match pastures {
-            0 => -1,
-            1 => 1,
-            2 => 2,
-            3 => 3,
-            _ => 4,
-        }),
+        item(
+            "pastures",
+            pastures,
+            match pastures {
+                0 => -1,
+                1 => 1,
+                2 => 2,
+                3 => 3,
+                _ => 4,
+            },
+        ),
         // 穀（含田上未收成的）：0→-1,1-3→1,4-5→2,6-7→3,8+→4
         item("grain", grain_total, bucket(grain_total, 4, 6, 8, 8)),
         // 菜（含田上未收成的）：0→-1,1→1,2→2,3→3,4+→4
-        item("veg", veg_total, match veg_total {
-            0 => -1,
-            1 => 1,
-            2 => 2,
-            3 => 3,
-            _ => 4,
-        }),
+        item(
+            "veg",
+            veg_total,
+            match veg_total {
+                0 => -1,
+                1 => 1,
+                2 => 2,
+                3 => 3,
+                _ => 4,
+            },
+        ),
         // 羊：1-3→1,4-5→2,6-7→3,8+→4
         item("sheep", f.sheep, bucket(f.sheep, 4, 6, 8, 8)),
         // 豬：1-2→1,3-4→2,5-6→3,7+→4
@@ -754,11 +815,15 @@ pub fn score_breakdown(f: &Farm) -> Vec<ScoreItem> {
         // 有圈畜舍：每個 +1
         item("stables", stables, stables as i32),
         // 房間材質：土 +1、石 +2（木 0）
-        item("rooms", f.rooms as u32, match f.house {
-            House::Wood => 0,
-            House::Clay => f.rooms as i32,
-            House::Stone => f.rooms as i32 * 2,
-        }),
+        item(
+            "rooms",
+            f.rooms as u32,
+            match f.house {
+                House::Wood => 0,
+                House::Clay => f.rooms as i32,
+                House::Stone => f.rooms as i32 * 2,
+            },
+        ),
         // 家庭成員 +3
         item("family", f.family as u32, f.family as i32 * 3),
         // 乞討 -3

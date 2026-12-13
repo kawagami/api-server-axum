@@ -90,7 +90,10 @@ impl GameEngine for BanqiGame {
             }),
         };
 
-        Ok(Applied { move_data, extra: Vec::new() })
+        Ok(Applied {
+            move_data,
+            extra: Vec::new(),
+        })
     }
 
     /// `{ flips: [[col,row]…], moves: { "col,row": [[col,row]…] } }`。
@@ -120,7 +123,10 @@ impl GameEngine for BanqiGame {
                                 if engine::apply_action(
                                     &mut probe,
                                     side,
-                                    Action::Move { from: (col, row), to: (tc, tr) },
+                                    Action::Move {
+                                        from: (col, row),
+                                        to: (tc, tr),
+                                    },
                                 )
                                 .is_ok()
                                 {
@@ -146,7 +152,9 @@ impl GameEngine for BanqiGame {
                 winner: to_common(winner),
                 reason,
             },
-            Outcome::Draw => GameStatus::Draw { reason: "draw_quiet" },
+            Outcome::Draw => GameStatus::Draw {
+                reason: "draw_quiet",
+            },
         }
     }
 }

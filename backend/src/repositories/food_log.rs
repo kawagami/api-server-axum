@@ -138,7 +138,11 @@ pub async fn upsert_day_note(
     Ok(())
 }
 
-pub async fn delete_day_note(pool: &Pool<Postgres>, member_id: i64, day: NaiveDate) -> Result<(), AppError> {
+pub async fn delete_day_note(
+    pool: &Pool<Postgres>,
+    member_id: i64,
+    day: NaiveDate,
+) -> Result<(), AppError> {
     sqlx::query("DELETE FROM food_log_days WHERE member_id = $1 AND day = $2")
         .bind(member_id)
         .bind(day)

@@ -51,6 +51,8 @@ pub enum Perm {
 }
 
 impl Perm {
+    // 對照表刻意對齊，方便逐行核對 permissions 表
+    #[rustfmt::skip]
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::RoleRead    => "role:read",
@@ -153,7 +155,11 @@ mod tests {
     /// 前端靠這欄藏刪除鈕、把權限晶片設成唯讀；少了它內建角色會顯示成可改
     #[test]
     fn role_serializes_built_in_flag() {
-        let role = |name: &str| Role { id: 1, name: name.into(), description: None };
+        let role = |name: &str| Role {
+            id: 1,
+            name: name.into(),
+            description: None,
+        };
         let json = |r: Role| serde_json::to_value(r).expect("序列化");
         assert_eq!(json(role("super_admin"))["built_in"], true);
         assert_eq!(json(role("editor"))["built_in"], false);

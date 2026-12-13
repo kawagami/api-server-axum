@@ -8,7 +8,7 @@ use crate::{
 use axum::{
     extract::{Extension, State},
     routing::get,
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {

@@ -7,15 +7,18 @@ use crate::{
         auth::AuthenticatedUser,
         pagination::{PageQuery, Paginated, StatusFilter},
         roles::Perm,
-        torrents::{CreateTorrent, DownloadLink, Torrent, TorrentDetail, TorrentSearchQuery, TorrentSearchResult, TorrentStorage}
-    }
+        torrents::{
+            CreateTorrent, DownloadLink, Torrent, TorrentDetail, TorrentSearchQuery,
+            TorrentSearchResult, TorrentStorage,
+        },
+    },
 };
 use axum::{
     extract::{Extension, Request, State},
     http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, patch, post},
-    Router
+    Router,
 };
 use serde::Deserialize;
 use tower::ServiceExt;
@@ -45,8 +48,13 @@ async fn create_torrent(
     Json(payload): Json<CreateTorrent>,
 ) -> Result<(StatusCode, Json<Torrent>), AppError> {
     auth_user.require_permission(Perm::TorrentCreate)?;
-    let torrent =
-        torrents_service::create(&state, &payload.magnet_uri, &auth_user.name, Some(auth_user.id)).await?;
+    let torrent = torrents_service::create(
+        &state,
+        &payload.magnet_uri,
+        &auth_user.name,
+        Some(auth_user.id),
+    )
+    .await?;
     Ok((StatusCode::CREATED, Json(torrent)))
 }
 
@@ -87,7 +95,9 @@ async fn torrent_detail(
     Path(id): Path<i32>,
 ) -> Result<Json<TorrentDetail>, AppError> {
     auth_user.require_permission(Perm::TorrentRead)?;
-    Ok(Json(torrents_service::detail(&state, &auth_user, id).await?))
+    Ok(Json(
+        torrents_service::detail(&state, &auth_user, id).await?,
+    ))
 }
 
 async fn reset_torrent_pending(
@@ -146,11 +156,18 @@ async fn download_file(
         .map_err(|e| crate::errors::SystemError::Internal(format!("serve file failed: {e}")))?
         .into_response();
 
-    let disposition = if query.inline && is_media(&response) { "inline" } else { "attachment" };
+    let disposition = if query.inline && is_media(&response) {
+        "inline"
+    } else {
+        "attachment"
+    };
     // RFC 5987 percent-encoding，檔名含中文/空白也安全
     let encoded: String = form_urlencoded::byte_serialize(filename.as_bytes()).collect();
-    if let Ok(value) = HeaderValue::from_str(&format!("{disposition}; filename*=UTF-8''{encoded}")) {
-        response.headers_mut().insert(header::CONTENT_DISPOSITION, value);
+    if let Ok(value) = HeaderValue::from_str(&format!("{disposition}; filename*=UTF-8''{encoded}"))
+    {
+        response
+            .headers_mut()
+            .insert(header::CONTENT_DISPOSITION, value);
     }
 
     Ok(response)

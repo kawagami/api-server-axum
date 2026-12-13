@@ -310,8 +310,10 @@ pub fn is_legal(state: &GameState, mv: Move) -> Result<(), IllegalReason> {
 
 /// 兩將同 column 且中間無子。
 fn generals_face(board: &Board) -> bool {
-    let (Some(r), Some(b)) = (find_general(board, Side::Red), find_general(board, Side::Black))
-    else {
+    let (Some(r), Some(b)) = (
+        find_general(board, Side::Red),
+        find_general(board, Side::Black),
+    ) else {
         return false;
     };
     r.col == b.col && pieces_between(board, r, b) == Some(0)

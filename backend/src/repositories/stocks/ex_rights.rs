@@ -2,7 +2,10 @@ use crate::{errors::AppError, structs::stocks::StockExRight};
 use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::{Pool, Postgres, QueryBuilder};
 
-pub async fn upsert_ex_rights(pool: &Pool<Postgres>, data: &[StockExRight]) -> Result<(), AppError> {
+pub async fn upsert_ex_rights(
+    pool: &Pool<Postgres>,
+    data: &[StockExRight],
+) -> Result<(), AppError> {
     if data.is_empty() {
         return Ok(());
     }

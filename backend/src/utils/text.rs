@@ -13,7 +13,10 @@ mod tests {
 
     #[test]
     fn trims_and_keeps_non_empty() {
-        assert_eq!(normalize_optional(Some("  kawa  ".into())), Some("kawa".into()));
+        assert_eq!(
+            normalize_optional(Some("  kawa  ".into())),
+            Some("kawa".into())
+        );
     }
 
     /// 空字串與純空白都要收成 None —— 否則 DB 裡「沒填」會有兩種表示法

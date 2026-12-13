@@ -13,7 +13,7 @@ use axum::{
     extract::{Extension, State},
     response::IntoResponse,
     routing::{get, patch},
-    Router
+    Router,
 };
 use std::collections::BTreeMap;
 
@@ -46,7 +46,9 @@ async fn list_settings(
 ) -> Result<Json<BTreeMap<String, Vec<AppSetting>>>, AppError> {
     auth_user.require_permission(Perm::SettingRead)?;
     let include_reserved = auth_user.has_permission(Perm::PlatformRead);
-    Ok(Json(settings_service::get_all(state.get_pool(), include_reserved).await?))
+    Ok(Json(
+        settings_service::get_all(state.get_pool(), include_reserved).await?,
+    ))
 }
 
 /// 平台保留 key（如 enabled_features）走 platform:update，一般設定走 setting:update
@@ -66,8 +68,7 @@ async fn update(
 ) -> Result<Json<AppSetting>, AppError> {
     require_update_permission(&auth_user, &key)?;
     Ok(Json(
-        settings_service::update(&state, &key, &payload.value)
-            .await?,
+        settings_service::update(&state, &key, &payload.value).await?,
     ))
 }
 
@@ -83,7 +84,6 @@ async fn update_many(
         require_update_permission(&auth_user, key)?;
     }
     Ok(Json(
-        settings_service::update_many(&state, &payload.values)
-            .await?,
+        settings_service::update_many(&state, &payload.values).await?,
     ))
 }

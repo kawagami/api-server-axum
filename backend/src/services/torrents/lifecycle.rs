@@ -1,3 +1,8 @@
+use super::manager::{
+    live_progress, max_active, setting, Slot, DEFAULT_METADATA_TIMEOUT_SECONDS, INIT_TIMEOUT,
+    MAX_METADATA_ATTEMPTS, POLL_INTERVAL,
+};
+use super::session::{purge_by_info_hash, remove_from_session};
 use crate::{
     repositories::torrents as torrents_repo,
     state::AppState,
@@ -8,8 +13,6 @@ use crate::{
 };
 use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, ManagedTorrent};
 use std::{sync::Arc, time::Duration};
-use super::manager::{DEFAULT_METADATA_TIMEOUT_SECONDS, INIT_TIMEOUT, MAX_METADATA_ATTEMPTS, POLL_INTERVAL, Slot, live_progress, max_active, setting};
-use super::session::{purge_by_info_hash, remove_from_session};
 
 /// 啟動失敗的分類 —— 讓位還有重試機會，其他錯誤直接判 failed
 enum StartFailure {
@@ -36,18 +39,16 @@ async fn sync_active_inner(state: AppState) {
     }
     // limit 要把已佔位的算進去 —— 它們也在 resumable 清單裡而且排在前面，
     // 只撈 max_active 筆會被自己佔滿、撈不到後面排隊的
-    let rows = match torrents_repo::list_resumable(
-        state.get_pool(),
-        (max_active + slots.len()) as i64,
-    )
-    .await
-    {
-        Ok(rows) => rows,
-        Err(e) => {
-            tracing::error!("sync_active db error: {e}");
-            return;
-        }
-    };
+    let rows =
+        match torrents_repo::list_resumable(state.get_pool(), (max_active + slots.len()) as i64)
+            .await
+        {
+            Ok(rows) => rows,
+            Err(e) => {
+                tracing::error!("sync_active db error: {e}");
+                return;
+            }
+        };
     let free = max_active - slots.len();
     let to_start: Vec<Torrent> = rows
         .into_iter()
@@ -117,7 +118,9 @@ async fn run_torrent(state: AppState, row: Torrent) {
     if retrying {
         tracing::warn!("torrent {id} {reason}");
         if let Err(e) = torrents_repo::set_retry_pending(state.get_pool(), id, &reason).await {
-            tracing::error!("torrent {id} set_retry_pending failed: {e}（狀態可能卡在 downloading）");
+            tracing::error!(
+                "torrent {id} set_retry_pending failed: {e}（狀態可能卡在 downloading）"
+            );
         }
         state.broadcast_to_admins(
             WsEvent::TorrentRetrying,
@@ -212,9 +215,7 @@ async fn start_torrent(
             if let Err(e) = manager.session.delete(handle.id().into(), true).await {
                 tracing::warn!("torrent {} 佔位格消失後回收 session 失敗: {}", row.id, e);
             }
-            return Err(StartFailure::Fatal(
-                "任務已於啟動期間被移除".to_string(),
-            ));
+            return Err(StartFailure::Fatal("任務已於啟動期間被移除".to_string()));
         }
     }
     tracing::info!("torrent {} ({}) started", row.id, row.info_hash);
@@ -263,9 +264,14 @@ async fn watch_torrent(state: AppState, id: i32, handle: Arc<ManagedTorrent>) {
             return;
         }
     };
-    if let Err(e) =
-        torrents_repo::set_downloading_metadata(state.get_pool(), id, &name, total_size, &files_json)
-            .await
+    if let Err(e) = torrents_repo::set_downloading_metadata(
+        state.get_pool(),
+        id,
+        &name,
+        total_size,
+        &files_json,
+    )
+    .await
     {
         tracing::error!("torrent {id} metadata db update failed: {e}");
     }
@@ -290,8 +296,12 @@ async fn watch_torrent(state: AppState, id: i32, handle: Arc<ManagedTorrent>) {
             last_percent = live.progress;
             state.broadcast_to_admins(
                 WsEvent::TorrentProgress,
-                serde_json::to_value(TorrentProgressEvent { id, name: &name, live })
-                    .unwrap_or_default(),
+                serde_json::to_value(TorrentProgressEvent {
+                    id,
+                    name: &name,
+                    live,
+                })
+                .unwrap_or_default(),
             );
         }
 

@@ -14,7 +14,7 @@ use axum::{
     extract::{Extension, Multipart, State},
     http::StatusCode,
     routing::{delete, get},
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {
@@ -36,7 +36,14 @@ async fn list_images(
     auth_user.require_permission(Perm::ImageRead)?;
     let (limit, offset) = page.to_limit_offset(60);
     let owner = auth_user.owner_filter();
-    let images = images_service::list(state.get_pool(), owner, filter.status.as_deref(), limit, offset).await?;
+    let images = images_service::list(
+        state.get_pool(),
+        owner,
+        filter.status.as_deref(),
+        limit,
+        offset,
+    )
+    .await?;
     Ok(Json(images))
 }
 
@@ -45,7 +52,9 @@ async fn image_summary(
     State(state): State<AppState>,
 ) -> Result<Json<ImageSummary>, AppError> {
     auth_user.require_permission(Perm::ImageRead)?;
-    Ok(Json(images_service::summary(state.get_pool(), auth_user.owner_filter()).await?))
+    Ok(Json(
+        images_service::summary(state.get_pool(), auth_user.owner_filter()).await?,
+    ))
 }
 
 async fn delete_image(

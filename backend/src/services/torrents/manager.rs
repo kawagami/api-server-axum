@@ -40,8 +40,9 @@ pub struct TorrentManager {
 
 impl TorrentManager {
     pub async fn new() -> Self {
-        let base_path =
-            PathBuf::from(std::env::var("TORRENT_PATH").unwrap_or_else(|_| "./torrents".to_string()));
+        let base_path = PathBuf::from(
+            std::env::var("TORRENT_PATH").unwrap_or_else(|_| "./torrents".to_string()),
+        );
         tokio::fs::create_dir_all(&base_path)
             .await
             .expect("failed to create TORRENT_PATH");
@@ -107,7 +108,11 @@ impl TorrentManager {
     }
 
     pub async fn get_handle(&self, id: i32) -> Option<Arc<ManagedTorrent>> {
-        self.active.lock().await.get(&id).and_then(|s| s.handle.clone())
+        self.active
+            .lock()
+            .await
+            .get(&id)
+            .and_then(|s| s.handle.clone())
     }
 }
 
@@ -147,7 +152,6 @@ pub(super) fn live_progress(stats: &librqbit::TorrentStats) -> TorrentLive {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,7 +188,10 @@ mod tests {
         println!("own udp4: {v4:#?}\nown udp6: {v6:#?}");
 
         // DHT 吃 `ipv4_only`，所以一定有一顆 v4 UDP socket。一顆都沒有 = 上游又改了預設。
-        assert!(!v4.is_empty(), "沒有任何 v4 UDP socket，`ipv4_only` 疑似沒生效");
+        assert!(
+            !v4.is_empty(),
+            "沒有任何 v4 UDP socket，`ipv4_only` 疑似沒生效"
+        );
 
         // LSD 不吃 `ipv4_only`，靠 `disable_local_service_discovery` 關掉。
         // 6771 = BitTorrent LSD 的多播埠;它出現代表那個開關失效或上游改名。

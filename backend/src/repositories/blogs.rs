@@ -1,6 +1,9 @@
 use crate::{
     errors::AppError,
-    structs::blogs::{AdminBlogListItem, AdminBlogSort, BlogNeighbor, DbBlog, ListSummary, PublicBlogRow, TagCount},
+    structs::blogs::{
+        AdminBlogListItem, AdminBlogSort, BlogNeighbor, DbBlog, ListSummary, PublicBlogRow,
+        TagCount,
+    },
 };
 use sqlx::{PgConnection, Pool, Postgres};
 
@@ -245,7 +248,11 @@ pub async fn rename_tag(
 }
 
 /// 全站移除某 tag（保留其餘 tag 順序）。owner 語意同 `rename_tag`。回傳受影響文章數。
-pub async fn delete_tag(pool: &Pool<Postgres>, owner: Option<i64>, tag: &str) -> Result<u64, AppError> {
+pub async fn delete_tag(
+    pool: &Pool<Postgres>,
+    owner: Option<i64>,
+    tag: &str,
+) -> Result<u64, AppError> {
     let result = sqlx::query(
         r#"
             UPDATE blogs
@@ -315,9 +322,11 @@ pub async fn upsert_blog_in_tx(
 pub async fn list_missing_summary(
     pool: &Pool<Postgres>,
 ) -> Result<Vec<(uuid::Uuid, String)>, AppError> {
-    Ok(sqlx::query_as("SELECT id, markdown FROM blogs WHERE excerpt IS NULL")
-        .fetch_all(pool)
-        .await?)
+    Ok(
+        sqlx::query_as("SELECT id, markdown FROM blogs WHERE excerpt IS NULL")
+            .fetch_all(pool)
+            .await?,
+    )
 }
 
 /// 回填一篇的摘要。`excerpt IS NULL` 條件讓它不會蓋掉回填期間剛存檔寫進去的新值。

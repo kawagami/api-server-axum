@@ -46,9 +46,7 @@ pub async fn read_json<T: DeserializeOwned>(response: Response) -> Result<T, App
 /// 上游回應的內容不可信也可能很長（整頁 HTML），不能讓它出站；但沒有它 log 又分不出
 /// 「對方暫時掛掉」還是「格式永久改了」。
 pub fn upstream_error(summary: impl Into<String>, body: &str) -> AppError {
-    AppError::UpstreamError(
-        anyhow::anyhow!("body: {}", body_snippet(body)).context(summary.into()),
-    )
+    AppError::UpstreamError(anyhow::anyhow!("body: {}", body_snippet(body)).context(summary.into()))
 }
 
 /// `host/path`，不含 query —— query 可能帶使用者輸入，這段會出站
@@ -147,7 +145,9 @@ mod tests {
         let counter = hits.clone();
         tokio::spawn(async move {
             loop {
-                let Ok((mut sock, _)) = listener.accept().await else { return };
+                let Ok((mut sock, _)) = listener.accept().await else {
+                    return;
+                };
                 counter.fetch_add(1, Ordering::SeqCst);
                 tokio::spawn(async move {
                     let mut buf = [0u8; 4096];
@@ -176,14 +176,23 @@ mod tests {
 
     #[tokio::test]
     async fn non_2xx_is_upstream_error_with_body_only_in_source() {
-        let (url, _) = fake_upstream(Some(http_reply("503 Service Unavailable", "<html> down </html>"))).await;
-        let err = send_checked(reqwest::Client::new().get(&url)).await.unwrap_err();
+        let (url, _) = fake_upstream(Some(http_reply(
+            "503 Service Unavailable",
+            "<html> down </html>",
+        )))
+        .await;
+        let err = send_checked(reqwest::Client::new().get(&url))
+            .await
+            .unwrap_err();
 
         assert!(matches!(err, AppError::UpstreamError(_)));
         let shown = err.to_string();
         assert!(shown.contains("127.0.0.1/api/x 回 503"), "{shown}");
         // 出站訊息不含 query 與上游 body
-        assert!(!shown.contains("secret") && !shown.contains("down"), "{shown}");
+        assert!(
+            !shown.contains("secret") && !shown.contains("down"),
+            "{shown}"
+        );
         // log（{:?}）看得到 body
         assert!(format!("{err:?}").contains("body: <html> down </html>"));
     }
@@ -191,7 +200,9 @@ mod tests {
     #[tokio::test]
     async fn success_passes_and_read_json_reports_snippet() {
         let (url, _) = fake_upstream(Some(http_reply("200 OK", "<html>blocked</html>"))).await;
-        let res = send_checked(reqwest::Client::new().get(&url)).await.unwrap();
+        let res = send_checked(reqwest::Client::new().get(&url))
+            .await
+            .unwrap();
         let err = read_json::<serde_json::Value>(res).await.unwrap_err();
 
         assert!(matches!(err, AppError::UpstreamError(_)));
@@ -217,7 +228,11 @@ mod tests {
     #[tokio::test]
     async fn connect_failure_is_retried() {
         // 綁了再放掉 = 一個確定沒人聽的 port（connection refused 屬 is_connect）
-        let addr = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
+        let addr = TcpListener::bind("127.0.0.1:0")
+            .await
+            .unwrap()
+            .local_addr()
+            .unwrap();
         let started = std::time::Instant::now();
         let err = send_checked(reqwest::Client::new().get(format!("http://{addr}/")))
             .await
@@ -225,7 +240,11 @@ mod tests {
 
         assert!(matches!(err, AppError::UpstreamError(_)));
         // 三次退避 250 + 500 + 1000ms 都等過了
-        assert!(started.elapsed() >= Duration::from_millis(1750), "{:?}", started.elapsed());
+        assert!(
+            started.elapsed() >= Duration::from_millis(1750),
+            "{:?}",
+            started.elapsed()
+        );
     }
 
     #[test]

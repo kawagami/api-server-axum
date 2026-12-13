@@ -119,8 +119,16 @@ pub enum Action {
 /// 一步套用後的效果，供外層產生事件。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Effect {
-    Flipped { col: i8, row: i8, piece: Piece },
-    Moved { from: (i8, i8), to: (i8, i8), captured: Option<Piece> },
+    Flipped {
+        col: i8,
+        row: i8,
+        piece: Piece,
+    },
+    Moved {
+        from: (i8, i8),
+        to: (i8, i8),
+        captured: Option<Piece>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,7 +140,15 @@ pub enum Outcome {
 
 fn full_deck() -> Vec<Piece> {
     use Kind::*;
-    let counts = [(King, 1), (Guard, 2), (Elephant, 2), (Rook, 2), (Horse, 2), (Cannon, 2), (Pawn, 5)];
+    let counts = [
+        (King, 1),
+        (Guard, 2),
+        (Elephant, 2),
+        (Rook, 2),
+        (Horse, 2),
+        (Cannon, 2),
+        (Pawn, 5),
+    ];
     let mut v = Vec::with_capacity(32);
     for color in [Color::Red, Color::Black] {
         for (kind, n) in counts {
@@ -406,13 +422,26 @@ pub fn status(state: &BanqiState) -> Outcome {
     let second_alive = count_color(state, color_of(state, Side::Second).unwrap());
     match (first_alive, second_alive) {
         (0, 0) => return Outcome::Draw,
-        (0, _) => return Outcome::Win { winner: Side::Second, reason: "elimination" },
-        (_, 0) => return Outcome::Win { winner: Side::First, reason: "elimination" },
+        (0, _) => {
+            return Outcome::Win {
+                winner: Side::Second,
+                reason: "elimination",
+            }
+        }
+        (_, 0) => {
+            return Outcome::Win {
+                winner: Side::First,
+                reason: "elimination",
+            }
+        }
         _ => {}
     }
     // 輪到方無步可走 → 判負
     if !has_action(state, state.turn) {
-        return Outcome::Win { winner: state.turn.opponent(), reason: "no_moves" };
+        return Outcome::Win {
+            winner: state.turn.opponent(),
+            reason: "no_moves",
+        };
     }
     if state.quiet >= QUIET_DRAW {
         return Outcome::Draw;

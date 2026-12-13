@@ -167,8 +167,14 @@ impl GameRegistry {
         m.insert(BanqiGame::NAME, AnyHub::Banqi(new_hub()));
         m.insert(WesternChessGame::NAME, AnyHub::WesternChess(new_hub()));
         m.insert(GoGame::NAME, AnyHub::Go(new_hub()));
-        m.insert(crate::games::avalon::NAME, AnyHub::Avalon(Arc::new(Mutex::new(Default::default()))));
-        m.insert(crate::games::farm::NAME, AnyHub::Farm(Arc::new(Mutex::new(Default::default()))));
+        m.insert(
+            crate::games::avalon::NAME,
+            AnyHub::Avalon(Arc::new(Mutex::new(Default::default()))),
+        );
+        m.insert(
+            crate::games::farm::NAME,
+            AnyHub::Farm(Arc::new(Mutex::new(Default::default()))),
+        );
         GameRegistry(m)
     }
 

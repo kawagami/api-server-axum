@@ -56,7 +56,12 @@ pub struct RoomHubInner<K: RoomKind> {
 // 手寫 Default：derive 會多要求 K: Default。
 impl<K: RoomKind> Default for RoomHubInner<K> {
     fn default() -> Self {
-        Self { rooms: HashMap::new(), conn_room: HashMap::new(), lobby: HashSet::new(), next_id: 0 }
+        Self {
+            rooms: HashMap::new(),
+            conn_room: HashMap::new(),
+            lobby: HashSet::new(),
+            next_id: 0,
+        }
     }
 }
 
@@ -116,7 +121,11 @@ pub fn err1<K: RoomKind>(state: &AppState, who: SocketAddr, reason: &str) {
 }
 
 /// 同一則訊息推給房內所有玩家。
-pub fn broadcast_to_room<K: RoomKind>(room: &Room<K>, m: String, outbox: &mut Vec<(SocketAddr, String)>) {
+pub fn broadcast_to_room<K: RoomKind>(
+    room: &Room<K>,
+    m: String,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) {
     for &p in &room.players {
         outbox.push((p, m.clone()));
     }
@@ -151,7 +160,10 @@ pub fn lobby_snapshot<K: RoomKind>(hub: &RoomHubInner<K>) -> Value {
     json!({ "rooms": list })
 }
 
-pub fn push_lobby_update<K: RoomKind>(hub: &RoomHubInner<K>, outbox: &mut Vec<(SocketAddr, String)>) {
+pub fn push_lobby_update<K: RoomKind>(
+    hub: &RoomHubInner<K>,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) {
     let m = msg::<K>("lobby_update", lobby_snapshot(hub));
     for &addr in &hub.lobby {
         outbox.push((addr, m.clone()));
@@ -228,7 +240,12 @@ pub async fn list_rooms<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, who: So
     state.send_to(who, snap);
 }
 
-pub async fn create_room<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, who: SocketAddr, data: Option<&Value>) {
+pub async fn create_room<K: RoomKind>(
+    hub: &RoomHub<K>,
+    state: &AppState,
+    who: SocketAddr,
+    data: Option<&Value>,
+) {
     let mut outbox = Vec::new();
     {
         let mut h = hub.lock().await;
@@ -253,7 +270,15 @@ pub async fn create_room<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, who: S
         let pname = nickname(data).unwrap_or_else(|| "玩家1".to_string()); // host = seat 0 → 顯示玩家1
         h.rooms.insert(
             id,
-            Room { id, name, players: vec![who], names: vec![pname], host: who, options, state: RoomState::Waiting },
+            Room {
+                id,
+                name,
+                players: vec![who],
+                names: vec![pname],
+                host: who,
+                options,
+                state: RoomState::Waiting,
+            },
         );
         h.conn_room.insert(who, id);
         outbox.push((who, msg::<K>("room_created", json!({ "room_id": id }))));
@@ -263,7 +288,12 @@ pub async fn create_room<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, who: S
     flush(state, outbox);
 }
 
-pub async fn join_room<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, who: SocketAddr, data: Option<&Value>) {
+pub async fn join_room<K: RoomKind>(
+    hub: &RoomHub<K>,
+    state: &AppState,
+    who: SocketAddr,
+    data: Option<&Value>,
+) {
     let mut outbox = Vec::new();
     {
         let mut h = hub.lock().await;
@@ -277,13 +307,23 @@ pub async fn join_room<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, who: Soc
         };
         let nick = nickname(data);
         match h.rooms.get_mut(&room_id) {
-            None => { err1::<K>(state, who, "room_not_found"); return; }
+            None => {
+                err1::<K>(state, who, "room_not_found");
+                return;
+            }
             Some(room) => {
-                if !matches!(room.state, RoomState::Waiting) { err1::<K>(state, who, "already_started"); return; }
-                if room.is_full() { err1::<K>(state, who, "room_full"); return; }
+                if !matches!(room.state, RoomState::Waiting) {
+                    err1::<K>(state, who, "already_started");
+                    return;
+                }
+                if room.is_full() {
+                    err1::<K>(state, who, "room_full");
+                    return;
+                }
                 let seat = room.players.len();
                 room.players.push(who);
-                room.names.push(nick.unwrap_or_else(|| format!("玩家{}", seat + 1)));
+                room.names
+                    .push(nick.unwrap_or_else(|| format!("玩家{}", seat + 1)));
             }
         }
         h.conn_room.insert(who, room_id);
@@ -326,12 +366,18 @@ pub async fn start_game<K: RoomKind>(
         let mut h = hub.lock().await;
         let room_id = match start_check(&h, who) {
             Ok(id) => id,
-            Err(e) => { err1::<K>(state, who, e); return; }
+            Err(e) => {
+                err1::<K>(state, who, e);
+                return;
+            }
         };
         let room = h.rooms.get_mut(&room_id).unwrap();
         let playing = match setup(room) {
             Ok(p) => p,
-            Err(e) => { err1::<K>(state, who, e); return; }
+            Err(e) => {
+                err1::<K>(state, who, e);
+                return;
+            }
         };
         room.state = RoomState::Playing(playing);
         on_started(room, &mut outbox);
@@ -355,7 +401,9 @@ pub fn playing_seat<K: RoomKind>(h: &RoomHubInner<K>, who: SocketAddr) -> Option
 
 /// host 開局前置檢查，通過回 room_id。
 pub fn start_check<K: RoomKind>(h: &RoomHubInner<K>, who: SocketAddr) -> Result<u64, &'static str> {
-    let Some(&room_id) = h.conn_room.get(&who) else { return Err("not_in_room") };
+    let Some(&room_id) = h.conn_room.get(&who) else {
+        return Err("not_in_room");
+    };
     let room = h.rooms.get(&room_id).unwrap();
     if room.host != who {
         return Err("not_host");
@@ -367,7 +415,11 @@ pub fn start_check<K: RoomKind>(h: &RoomHubInner<K>, who: SocketAddr) -> Result<
 }
 
 /// 對局結束解散房：移除房與所有連線對應，推大廳更新。
-pub fn dissolve_room<K: RoomKind>(h: &mut RoomHubInner<K>, room_id: u64, outbox: &mut Vec<(SocketAddr, String)>) {
+pub fn dissolve_room<K: RoomKind>(
+    h: &mut RoomHubInner<K>,
+    room_id: u64,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) {
     if let Some(room) = h.rooms.remove(&room_id) {
         for p in room.players {
             h.conn_room.remove(&p);
@@ -377,9 +429,17 @@ pub fn dissolve_room<K: RoomKind>(h: &mut RoomHubInner<K>, room_id: u64, outbox:
 }
 
 /// 離開房：等待中移除玩家（host 離開＝解散）；對局中＝中止整局並解散。
-pub fn remove_from_room<K: RoomKind>(h: &mut RoomHubInner<K>, who: SocketAddr, outbox: &mut Vec<(SocketAddr, String)>) {
-    let Some(&room_id) = h.conn_room.get(&who) else { return; };
-    let Some(room) = h.rooms.get(&room_id) else { return; };
+pub fn remove_from_room<K: RoomKind>(
+    h: &mut RoomHubInner<K>,
+    who: SocketAddr,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) {
+    let Some(&room_id) = h.conn_room.get(&who) else {
+        return;
+    };
+    let Some(room) = h.rooms.get(&room_id) else {
+        return;
+    };
     let playing = matches!(room.state, RoomState::Playing(_));
     let is_host = room.host == who;
 

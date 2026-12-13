@@ -3,8 +3,8 @@ use crate::{
     repositories::gov_tenders as repo,
     services::email,
     state::AppState,
-    structs::pagination::Paginated,
     structs::gov_tenders::{GovTender, GovTenderListQuery, NewGovTender},
+    structs::pagination::Paginated,
     utils::reqwest::{send_checked, upstream_error},
 };
 use chrono::NaiveDate;
@@ -81,25 +81,31 @@ pub async fn sync_and_notify(state: &AppState) -> Result<(), AppError> {
         && settings.get("smtp_password").is_some_and(|s| !s.is_empty());
     if !smtp_ready {
         // 不標 notified，待 SMTP 設定後下輪補寄
-        tracing::info!("smtp not configured, skip {} gov tender notifications", pending.len());
+        tracing::info!(
+            "smtp not configured, skip {} gov tender notifications",
+            pending.len()
+        );
         return Ok(());
     }
 
     let (subject, body) = compose_email(&pending);
-    if email::send_notification(&settings, &subject, body).await.is_err() {
+    if email::send_notification(&settings, &subject, body)
+        .await
+        .is_err()
+    {
         // 寄失敗**不標** notified —— 標了就永遠不會再寄，那幾筆公告等於永久遺失。
         // 留在未通知，下一輪（每日 UTC 23:00）自然補寄，與「SMTP 未設定」同一種處置。
-        tracing::warn!("gov tender 通知寄送失敗，{} 筆維持未通知待下輪補寄", pending.len());
+        tracing::warn!(
+            "gov tender 通知寄送失敗，{} 筆維持未通知待下輪補寄",
+            pending.len()
+        );
         return Ok(());
     }
     repo::mark_notified(pool, &ids).await
 }
 
 /// 以關鍵字搜尋標案公告（第 1 頁 100 筆，依公告日新到舊，足以涵蓋每日增量）
-async fn fetch_by_keyword(
-    client: &Client,
-    keyword: &str,
-) -> Result<Vec<NewGovTender>, AppError> {
+async fn fetch_by_keyword(client: &Client, keyword: &str) -> Result<Vec<NewGovTender>, AppError> {
     let request = client
         .get(SEARCH_URL)
         .query(&[("query", keyword), ("page", "1")]);
@@ -145,7 +151,10 @@ fn parse_records(text: &str, keyword: &str) -> Result<Vec<NewGovTender>, AppErro
     // 也不用 `?` 轉成 SystemError::Json：那個 Display 只有「JSON 處理錯誤」，serde 的具體原因
     // （missing field / expected value）和回應內容都會在 job log 裡消失。
     let resp: ApiResponse = serde_json::from_str(text).map_err(|e| {
-        upstream_error(format!("採購網 API 回應解析失敗（keyword={keyword}）: {e}"), text)
+        upstream_error(
+            format!("採購網 API 回應解析失敗（keyword={keyword}）: {e}"),
+            text,
+        )
     })?;
     let tenders = resp
         .records
@@ -261,7 +270,9 @@ mod tests {
 
     #[test]
     fn parse_records_rejects_non_json() {
-        let err = parse_records("<html>\n  oops\n</html>", "網站").err().unwrap();
+        let err = parse_records("<html>\n  oops\n</html>", "網站")
+            .err()
+            .unwrap();
         assert!(matches!(err, AppError::UpstreamError(_)));
         // job log（`{:?}`）要帶 serde 原因與回應開頭，才看得出對方回了什麼
         let msg = format!("{err:?}");

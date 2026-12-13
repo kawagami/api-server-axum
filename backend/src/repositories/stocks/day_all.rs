@@ -1,4 +1,7 @@
-use crate::{errors::AppError, structs::stocks::{StockDayAll, StockDayAllInsertRow}};
+use crate::{
+    errors::AppError,
+    structs::stocks::{StockDayAll, StockDayAllInsertRow},
+};
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use sqlx::{Pool, Postgres, QueryBuilder};
@@ -42,7 +45,10 @@ pub async fn get_stock_day_all(
     builder.push(" LIMIT ").push_bind(limit);
     builder.push(" OFFSET ").push_bind(offset);
 
-    Ok(builder.build_query_as::<StockDayAll>().fetch_all(pool).await?)
+    Ok(builder
+        .build_query_as::<StockDayAll>()
+        .fetch_all(pool)
+        .await?)
 }
 
 pub async fn count_stock_day_all(

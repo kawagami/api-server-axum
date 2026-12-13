@@ -109,7 +109,9 @@ fn period_change(
     last: &DayClose,
     target: NaiveDate,
 ) -> Option<PeriodChange> {
-    let idx = closes.partition_point(|d| d.date <= target).checked_sub(1)?;
+    let idx = closes
+        .partition_point(|d| d.date <= target)
+        .checked_sub(1)?;
     let base = &closes[idx];
     // 同一天沒有增減可言（`target` 落在最後一個交易日當天或之後）
     if base.date >= last.date {
@@ -194,7 +196,12 @@ mod tests {
     }
 
     fn closes(rows: &[(&str, f64)]) -> Vec<DayClose> {
-        rows.iter().map(|(dt, c)| DayClose { date: d(dt), close: *c }).collect()
+        rows.iter()
+            .map(|(dt, c)| DayClose {
+                date: d(dt),
+                close: *c,
+            })
+            .collect()
     }
 
     /// 從 `from` 起連續 n 個交易日（跳週末），收盤價逐日 +1
@@ -216,7 +223,11 @@ mod tests {
     fn day_change_is_relative_to_previous_trading_day() {
         // 週五 → 下週一：目標日（週日）沒開盤，基準自然落回週五
         let c = closes(&[("2026-09-04", 100.0), ("2026-09-07", 110.0)]);
-        let day = compute_latest(80.0, 1000, &c, vec![]).expect("有收盤價").changes.day.expect("有前一交易日");
+        let day = compute_latest(80.0, 1000, &c, vec![])
+            .expect("有收盤價")
+            .changes
+            .day
+            .expect("有前一交易日");
 
         assert_eq!(day.base_date, d("2026-09-04"));
         assert_eq!(day.base_close, 100.0);
@@ -228,7 +239,9 @@ mod tests {
     #[test]
     fn single_day_has_no_change_in_any_period() {
         let c = closes(&[("2026-09-07", 110.0)]);
-        let ch = compute_latest(80.0, 1000, &c, vec![]).expect("有收盤價").changes;
+        let ch = compute_latest(80.0, 1000, &c, vec![])
+            .expect("有收盤價")
+            .changes;
 
         assert!(ch.day.is_none());
         assert!(ch.week.is_none());
@@ -240,8 +253,16 @@ mod tests {
         // 前一日收 100、配息 5 元，除息日開平收 95：帳面是 -5，實際沒漲沒跌。
         // 少了基準價的還原，這天會顯示 -5%（增減數字最容易騙人的地方）。
         let c = closes(&[("2026-09-04", 100.0), ("2026-09-07", 95.0)]);
-        let ev = vec![ExEvent { date: d("2026-09-07"), close_before: 100.0, ref_price: 95.0 }];
-        let day = compute_latest(80.0, 1000, &c, ev).expect("有收盤價").changes.day.expect("有前一交易日");
+        let ev = vec![ExEvent {
+            date: d("2026-09-07"),
+            close_before: 100.0,
+            ref_price: 95.0,
+        }];
+        let day = compute_latest(80.0, 1000, &c, ev)
+            .expect("有收盤價")
+            .changes
+            .day
+            .expect("有前一交易日");
 
         assert_eq!(day.base_close, 95.0);
         assert_eq!(day.change, 0.0);
@@ -255,7 +276,9 @@ mod tests {
         let last = c.last().expect("有資料");
         assert_eq!(last.date, d("2026-09-11"));
 
-        let ch = compute_latest(80.0, 1000, &c, vec![]).expect("有收盤價").changes;
+        let ch = compute_latest(80.0, 1000, &c, vec![])
+            .expect("有收盤價")
+            .changes;
 
         // 一週前 = 09-04(五)，當天有開盤
         let w = ch.week.expect("有一週前");
@@ -273,7 +296,9 @@ mod tests {
     fn period_is_none_when_position_is_too_new() {
         // 只有三個交易日：有今日、沒有一週前與一個月前
         let c = daily_series("2026-09-09", 3, 100.0);
-        let ch = compute_latest(80.0, 1000, &c, vec![]).expect("有收盤價").changes;
+        let ch = compute_latest(80.0, 1000, &c, vec![])
+            .expect("有收盤價")
+            .changes;
 
         assert!(ch.day.is_some());
         assert!(ch.week.is_none());
@@ -297,7 +322,11 @@ mod tests {
         // 無償配股 10%（每股配 0.1 股）：參考價 = 100 / 1.1。持有人股數變多但帳上股數沒動，
         // 所以要把成本等比例降下來，否則除權日會憑空虧掉一成。
         let c = closes(&[("2026-09-04", 100.0), ("2026-09-07", 100.0 / 1.1)]);
-        let ev = vec![ExEvent { date: d("2026-09-07"), close_before: 100.0, ref_price: 100.0 / 1.1 }];
+        let ev = vec![ExEvent {
+            date: d("2026-09-07"),
+            close_before: 100.0,
+            ref_price: 100.0 / 1.1,
+        }];
         let latest = compute_latest(100.0, 1000, &c, ev).expect("有收盤價");
 
         assert!(latest.pnl.abs() < 1e-6, "pnl = {}", latest.pnl);
@@ -308,7 +337,11 @@ mod tests {
     fn event_without_prices_is_ignored() {
         // 參考價缺值（解析成 0）時不能把成本乘成 0
         let c = closes(&[("2026-09-07", 110.0)]);
-        let ev = vec![ExEvent { date: d("2026-09-07"), close_before: 100.0, ref_price: 0.0 }];
+        let ev = vec![ExEvent {
+            date: d("2026-09-07"),
+            close_before: 100.0,
+            ref_price: 0.0,
+        }];
         let latest = compute_latest(80.0, 1000, &c, ev).expect("有收盤價");
 
         assert_eq!(latest.pnl, 30_000.0);

@@ -48,9 +48,9 @@ pub async fn send_admin_message(
 ) -> Result<(), AppError> {
     // 這兩個分支不另外記 log：錯誤本身已經回給呼叫端，也已經由 errors.rs 統一記下
     // （帶 request_id），再印一行 info 只是同一件事的第二份，而且 info 不落地 logs 表。
-    let socket_addr = addr.parse::<SocketAddr>().map_err(|_| {
-        RequestError::InvalidContent(format!("無效的連線位址格式：{}", addr))
-    })?;
+    let socket_addr = addr
+        .parse::<SocketAddr>()
+        .map_err(|_| RequestError::InvalidContent(format!("無效的連線位址格式：{}", addr)))?;
 
     let outbox = state.outbox_of(socket_addr).ok_or(RequestError::NotFound)?;
 
@@ -64,7 +64,10 @@ pub async fn send_admin_message(
     // 成功 = 已進該連線的送出佇列（實際寫出由它的 writer task 負責）。
     // 送不進去 = 佇列已滿（對端不讀，已觸發收線）或連線正在收尾；清理交給 handle_socket。
     if !outbox.push(vec![Message::Text(payload.into())]) {
-        return Err(SystemError::Internal(format!("訊息送出失敗：{socket_addr} 的送出佇列已滿或連線已關閉")).into());
+        return Err(SystemError::Internal(format!(
+            "訊息送出失敗：{socket_addr} 的送出佇列已滿或連線已關閉"
+        ))
+        .into());
     }
 
     Ok(())

@@ -12,9 +12,9 @@ use std::{
 };
 use tokio::sync::{mpsc, Notify};
 
+use crate::batch_writer::CHANNEL_CAPACITY as AUDIT_CHANNEL_CAPACITY;
 use crate::games::registry::GameRegistry;
 use crate::repositories::audit_logs::AuditEntry;
-use crate::batch_writer::CHANNEL_CAPACITY as AUDIT_CHANNEL_CAPACITY;
 use crate::services::system_metrics::CpuTimes;
 use crate::services::torrents::TorrentManager;
 use crate::storage::Storage;
@@ -121,7 +121,14 @@ impl WsOutbox {
     pub fn new() -> (Self, mpsc::Receiver<Vec<Message>>, Arc<Notify>) {
         let (tx, rx) = mpsc::channel(WS_OUTBOX_CAPACITY);
         let kill = Arc::new(Notify::new());
-        (WsOutbox { tx, kill: kill.clone() }, rx, kill)
+        (
+            WsOutbox {
+                tx,
+                kill: kill.clone(),
+            },
+            rx,
+            kill,
+        )
     }
 
     /// 丟一批訊息進佇列。**一批 = channel 的一格**，writer 整批寫完才取下一批，
@@ -179,7 +186,10 @@ fn build_webauthn(map: &HashMap<String, String>) -> Option<webauthn_rs::Webauthn
     {
         Ok(webauthn) => Some(webauthn),
         Err(e) => {
-            tracing::error!("Webauthn 建構失敗（檢查 webauthn_rp_id / webauthn_rp_origin）: {:?}", e);
+            tracing::error!(
+                "Webauthn 建構失敗（檢查 webauthn_rp_id / webauthn_rp_origin）: {:?}",
+                e
+            );
             None
         }
     }
@@ -257,7 +267,11 @@ impl SettingsStore {
                 if let Some(level) = map.get("log_db_level") {
                     crate::logging::set_db_level(level);
                 }
-                let snapshot = Arc::new(SettingsSnapshot { map, enabled_features, webauthn });
+                let snapshot = Arc::new(SettingsSnapshot {
+                    map,
+                    enabled_features,
+                    webauthn,
+                });
                 *self.0.write().unwrap() = snapshot;
             }
             Err(e) => {
@@ -358,7 +372,9 @@ impl AppState {
         if msgs.is_empty() {
             return;
         }
-        let Some(outbox) = self.outbox_of(addr) else { return };
+        let Some(outbox) = self.outbox_of(addr) else {
+            return;
+        };
         if !outbox.push(msgs.into_iter().map(|m| Message::Text(m.into())).collect()) {
             tracing::debug!("send_to {addr} 未送出：佇列已滿或連線收尾中");
         }
@@ -445,11 +461,16 @@ mod tests {
     use super::*;
 
     fn addr(last: u8) -> SocketAddr {
-        format!("127.0.0.1:{}", 10000 + last as u16).parse().unwrap()
+        format!("127.0.0.1:{}", 10000 + last as u16)
+            .parse()
+            .unwrap()
     }
 
     fn out(pairs: &[(u8, &str)]) -> Vec<(SocketAddr, String)> {
-        pairs.iter().map(|(a, m)| (addr(*a), m.to_string())).collect()
+        pairs
+            .iter()
+            .map(|(a, m)| (addr(*a), m.to_string()))
+            .collect()
     }
 
     /// 同一收件人的訊息必須維持 push 順序 —— 這正是遊戲協定依賴的性質
@@ -484,4 +505,3 @@ mod tests {
         assert!(group_by_addr(vec![]).is_empty());
     }
 }
-

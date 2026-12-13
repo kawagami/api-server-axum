@@ -2,8 +2,8 @@ use crate::{
     errors::{AppError, RequestError},
     repositories::blog_comments as repo,
     structs::auth::AuthenticatedUser,
-    structs::pagination::Paginated,
     structs::blog_comments::{AdminBlogComment, BlogComment, NewComment},
+    structs::pagination::Paginated,
     utils::text::normalize_optional,
 };
 use sqlx::{Pool, Postgres};
@@ -26,9 +26,10 @@ pub async fn create(
         return Err(RequestError::UnprocessableContent("留言內容不可為空".into()).into());
     }
     if content.chars().count() > CONTENT_MAX {
-        return Err(
-            RequestError::UnprocessableContent(format!("留言內容不可超過 {CONTENT_MAX} 字")).into(),
-        );
+        return Err(RequestError::UnprocessableContent(format!(
+            "留言內容不可超過 {CONTENT_MAX} 字"
+        ))
+        .into());
     }
 
     if !repo::blog_exists(pool, blog_id).await? {
@@ -42,9 +43,10 @@ pub async fn create(
         let name = normalize_optional(input.name);
         if let Some(n) = &name {
             if n.chars().count() > NAME_MAX {
-                return Err(
-                    RequestError::UnprocessableContent(format!("名字不可超過 {NAME_MAX} 字")).into(),
-                );
+                return Err(RequestError::UnprocessableContent(format!(
+                    "名字不可超過 {NAME_MAX} 字"
+                ))
+                .into());
             }
         }
         name
@@ -74,7 +76,8 @@ pub async fn list_all(
     limit: i64,
     offset: i64,
 ) -> Result<Paginated<AdminBlogComment>, AppError> {
-    let (data, total) = tokio::try_join!(repo::list_all(pool, limit, offset), repo::count_all(pool))?;
+    let (data, total) =
+        tokio::try_join!(repo::list_all(pool, limit, offset), repo::count_all(pool))?;
     Ok(Paginated::new(data, total))
 }
 
@@ -82,7 +85,11 @@ pub async fn list_all(
 ///
 /// **與 blog 本體同一套 owner 隔離**：一般管理員只能刪自己文章下的留言。少了這道，
 /// blog 本體嚴格隔離、留言卻不設限，等於留了一個側門 —— 所以檢查跟刪除綁在同一支。
-pub async fn delete(pool: &Pool<Postgres>, actor: &AuthenticatedUser, id: i64) -> Result<(), AppError> {
+pub async fn delete(
+    pool: &Pool<Postgres>,
+    actor: &AuthenticatedUser,
+    id: i64,
+) -> Result<(), AppError> {
     let author = repo::get_blog_author(pool, id)
         .await?
         .ok_or(RequestError::NotFound)?;

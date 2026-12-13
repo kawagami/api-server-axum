@@ -3,7 +3,9 @@ use std::sync::Arc;
 use tokio_cron_scheduler::{Job as CronJob, JobScheduler};
 
 pub async fn initialize_scheduler(state: AppState) {
-    let scheduler = JobScheduler::new().await.expect("failed to create scheduler");
+    let scheduler = JobScheduler::new()
+        .await
+        .expect("failed to create scheduler");
 
     // 清單的單一來源在 AppJob::ALL，這裡不另抄一份（漏抄會靜默不執行）
     for job in AppJob::ALL {

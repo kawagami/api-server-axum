@@ -7,8 +7,8 @@ use crate::{
         month_start, same_period_last_month, week_start, FoodLogDailySpend, FoodLogDay,
         FoodLogDayNote, FoodLogDayNoteRequest, FoodLogDayTotal, FoodLogDaysQuery, FoodLogEntry,
         FoodLogEntryRequest, FoodLogMonthlySpend, FoodLogStats, FoodLogStatsQuery,
-        FoodLogSuggestion, FoodLogSummary, MAX_DAY_NOTE_LEN, STATS_RANKING_LIMIT,
-        STATS_TREND_DAYS, STATS_TREND_MONTHS, SUGGESTION_LIMIT, SUGGESTION_LOOKBACK_DAYS,
+        FoodLogSuggestion, FoodLogSummary, MAX_DAY_NOTE_LEN, STATS_RANKING_LIMIT, STATS_TREND_DAYS,
+        STATS_TREND_MONTHS, SUGGESTION_LIMIT, SUGGESTION_LOOKBACK_DAYS,
     },
     utils::date::taipei_today,
 };
@@ -34,7 +34,12 @@ pub async fn list_days(
 /// 只有備註、沒有品項的日子也要出現（那天可能只記了「跑步」）。
 fn group_days(entries: Vec<FoodLogEntry>, notes: Vec<FoodLogDayNote>) -> Vec<FoodLogDay> {
     let mut days: BTreeMap<NaiveDate, FoodLogDay> = BTreeMap::new();
-    let day = |date| FoodLogDay { date, note: None, total: 0, entries: Vec::new() };
+    let day = |date| FoodLogDay {
+        date,
+        note: None,
+        total: 0,
+        entries: Vec::new(),
+    };
     for e in entries {
         let d = days.entry(e.eaten_on).or_insert_with(|| day(e.eaten_on));
         d.total += i64::from(e.amount.unwrap_or(0));
@@ -46,7 +51,9 @@ fn group_days(entries: Vec<FoodLogEntry>, notes: Vec<FoodLogDayNote>) -> Vec<Foo
     days.into_values().rev().collect()
 }
 
-fn validate(req: FoodLogEntryRequest) -> Result<crate::structs::food_log::ValidFoodLogEntry, AppError> {
+fn validate(
+    req: FoodLogEntryRequest,
+) -> Result<crate::structs::food_log::ValidFoodLogEntry, AppError> {
     req.validate(taipei_today())
         .map_err(|e| RequestError::UnprocessableContent(e).into())
 }
@@ -92,14 +99,24 @@ pub async fn set_day_note(
     food_log_repo::upsert_day_note(pool, member_id, day, note).await
 }
 
-pub async fn suggestions(pool: &Pool<Postgres>, member_id: i64) -> Result<Vec<FoodLogSuggestion>, AppError> {
+pub async fn suggestions(
+    pool: &Pool<Postgres>,
+    member_id: i64,
+) -> Result<Vec<FoodLogSuggestion>, AppError> {
     let since = taipei_today() - Duration::days(SUGGESTION_LOOKBACK_DAYS);
     food_log_repo::suggestions(pool, member_id, since, SUGGESTION_LIMIT).await
 }
 
 pub async fn summary(pool: &Pool<Postgres>, member_id: i64) -> Result<FoodLogSummary, AppError> {
     let today = taipei_today();
-    food_log_repo::summary(pool, member_id, today, week_start(today), month_start(today)).await
+    food_log_repo::summary(
+        pool,
+        member_id,
+        today,
+        week_start(today),
+        month_start(today),
+    )
+    .await
 }
 
 pub async fn stats(
@@ -108,7 +125,9 @@ pub async fn stats(
     query: &FoodLogStatsQuery,
 ) -> Result<FoodLogStats, AppError> {
     let today = taipei_today();
-    let from = query.resolve(today).map_err(RequestError::UnprocessableContent)?;
+    let from = query
+        .resolve(today)
+        .map_err(RequestError::UnprocessableContent)?;
     let this_month = month_start(today);
     let trend_from = today - Duration::days(STATS_TREND_DAYS - 1);
     let first_month = this_month
@@ -118,7 +137,13 @@ pub async fn stats(
     let (daily, monthly, month_compare, overview, stores, items) = tokio::try_join!(
         food_log_repo::daily_totals(pool, member_id, trend_from, today),
         food_log_repo::monthly_totals(pool, member_id, first_month, today),
-        food_log_repo::month_compare(pool, member_id, today, this_month, same_period_last_month(today)),
+        food_log_repo::month_compare(
+            pool,
+            member_id,
+            today,
+            this_month,
+            same_period_last_month(today)
+        ),
         food_log_repo::range_overview(pool, member_id, from, today),
         food_log_repo::store_stats(pool, member_id, from, today, STATS_RANKING_LIMIT),
         food_log_repo::item_stats(pool, member_id, from, today, STATS_RANKING_LIMIT),
@@ -141,22 +166,40 @@ fn fill_days(from: NaiveDate, to: NaiveDate, rows: Vec<FoodLogDayTotal>) -> Vec<
     from.iter_days()
         .take_while(|d| *d <= to)
         .map(|date| match totals.get(&date) {
-            Some(&total) => FoodLogDailySpend { date, total, recorded: true },
-            None => FoodLogDailySpend { date, total: 0, recorded: false },
+            Some(&total) => FoodLogDailySpend {
+                date,
+                total,
+                recorded: true,
+            },
+            None => FoodLogDailySpend {
+                date,
+                total: 0,
+                recorded: false,
+            },
         })
         .collect()
 }
 
 /// 從 `first`（某月 1 日）起連續 `n` 個月每月一列（舊到新），沒紀錄的月份補 0
-fn fill_months(first: NaiveDate, n: u32, rows: Vec<FoodLogMonthlySpend>) -> Vec<FoodLogMonthlySpend> {
+fn fill_months(
+    first: NaiveDate,
+    n: u32,
+    rows: Vec<FoodLogMonthlySpend>,
+) -> Vec<FoodLogMonthlySpend> {
     let mut by_month: HashMap<NaiveDate, FoodLogMonthlySpend> =
         rows.into_iter().map(|r| (r.month, r)).collect();
     (0..n)
-        .map(|i| first.checked_add_months(Months::new(i)).expect("月份不會溢位"))
+        .map(|i| {
+            first
+                .checked_add_months(Months::new(i))
+                .expect("月份不會溢位")
+        })
         .map(|month| {
-            by_month
-                .remove(&month)
-                .unwrap_or(FoodLogMonthlySpend { month, total: 0, recorded_days: 0 })
+            by_month.remove(&month).unwrap_or(FoodLogMonthlySpend {
+                month,
+                total: 0,
+                recorded_days: 0,
+            })
         })
         .collect()
 }
@@ -197,16 +240,28 @@ mod tests {
             ],
             vec![],
         );
-        assert_eq!(days.iter().map(|d| d.date).collect::<Vec<_>>(), [date("2026-10-04"), date("2026-10-03")]);
+        assert_eq!(
+            days.iter().map(|d| d.date).collect::<Vec<_>>(),
+            [date("2026-10-04"), date("2026-10-03")]
+        );
         // 同一天內維持 SQL 給的順序（餐別、id），不在這裡重排
-        assert_eq!(days[0].entries.iter().map(|e| e.id).collect::<Vec<_>>(), [3, 1]);
+        assert_eq!(
+            days[0].entries.iter().map(|e| e.id).collect::<Vec<_>>(),
+            [3, 1]
+        );
         assert_eq!(days[0].total, 173);
     }
 
     /// 點數兌換（amount = NULL）不算進合計
     #[test]
     fn total_skips_entries_without_amount() {
-        let days = group_days(vec![entry(1, "2026-10-04", Some(45)), entry(2, "2026-10-04", None)], vec![]);
+        let days = group_days(
+            vec![
+                entry(1, "2026-10-04", Some(45)),
+                entry(2, "2026-10-04", None),
+            ],
+            vec![],
+        );
         assert_eq!(days[0].total, 45);
     }
 
@@ -215,8 +270,14 @@ mod tests {
         let days = group_days(
             vec![entry(1, "2026-10-03", Some(120))],
             vec![
-                FoodLogDayNote { day: date("2026-10-04"), note: "跑步".into() },
-                FoodLogDayNote { day: date("2026-10-03"), note: "換牙刷刷頭".into() },
+                FoodLogDayNote {
+                    day: date("2026-10-04"),
+                    note: "跑步".into(),
+                },
+                FoodLogDayNote {
+                    day: date("2026-10-03"),
+                    note: "換牙刷刷頭".into(),
+                },
             ],
         );
         assert_eq!(days.len(), 2);
@@ -233,22 +294,31 @@ mod tests {
             date("2026-10-01"),
             date("2026-10-04"),
             vec![
-                FoodLogDayTotal { date: date("2026-10-04"), total: 120 },
-                FoodLogDayTotal { date: date("2026-10-02"), total: 0 },
+                FoodLogDayTotal {
+                    date: date("2026-10-04"),
+                    total: 120,
+                },
+                FoodLogDayTotal {
+                    date: date("2026-10-02"),
+                    total: 0,
+                },
             ],
         );
-        assert_eq!(days.iter().map(|d| d.date).collect::<Vec<_>>(), [
-            date("2026-10-01"),
-            date("2026-10-02"),
-            date("2026-10-03"),
-            date("2026-10-04"),
-        ]);
-        assert_eq!(days.iter().map(|d| (d.total, d.recorded)).collect::<Vec<_>>(), [
-            (0, false),
-            (0, true),
-            (0, false),
-            (120, true),
-        ]);
+        assert_eq!(
+            days.iter().map(|d| d.date).collect::<Vec<_>>(),
+            [
+                date("2026-10-01"),
+                date("2026-10-02"),
+                date("2026-10-03"),
+                date("2026-10-04"),
+            ]
+        );
+        assert_eq!(
+            days.iter()
+                .map(|d| (d.total, d.recorded))
+                .collect::<Vec<_>>(),
+            [(0, false), (0, true), (0, false), (120, true),]
+        );
     }
 
     #[test]
@@ -256,12 +326,31 @@ mod tests {
         let months = fill_months(
             date("2025-11-01"),
             3,
-            vec![FoodLogMonthlySpend { month: date("2026-01-01"), total: 900, recorded_days: 5 }],
+            vec![FoodLogMonthlySpend {
+                month: date("2026-01-01"),
+                total: 900,
+                recorded_days: 5,
+            }],
         );
-        assert_eq!(months, [
-            FoodLogMonthlySpend { month: date("2025-11-01"), total: 0, recorded_days: 0 },
-            FoodLogMonthlySpend { month: date("2025-12-01"), total: 0, recorded_days: 0 },
-            FoodLogMonthlySpend { month: date("2026-01-01"), total: 900, recorded_days: 5 },
-        ]);
+        assert_eq!(
+            months,
+            [
+                FoodLogMonthlySpend {
+                    month: date("2025-11-01"),
+                    total: 0,
+                    recorded_days: 0
+                },
+                FoodLogMonthlySpend {
+                    month: date("2025-12-01"),
+                    total: 0,
+                    recorded_days: 0
+                },
+                FoodLogMonthlySpend {
+                    month: date("2026-01-01"),
+                    total: 900,
+                    recorded_days: 5
+                },
+            ]
+        );
     }
 }

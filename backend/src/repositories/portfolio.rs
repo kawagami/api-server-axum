@@ -25,7 +25,10 @@ pub async fn get_by_id_for_member(
     row.ok_or(AppError::RequestError(RequestError::NotFound))
 }
 
-pub async fn get_by_member(pool: &Pool<Postgres>, member_id: i64) -> Result<Vec<PortfolioEntry>, AppError> {
+pub async fn get_by_member(
+    pool: &Pool<Postgres>,
+    member_id: i64,
+) -> Result<Vec<PortfolioEntry>, AppError> {
     let rows = sqlx::query_as(&format!(
         "SELECT {} FROM portfolio WHERE member_id = $1 ORDER BY buy_date DESC, created_at DESC",
         COLS

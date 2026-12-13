@@ -17,11 +17,11 @@ pub struct AvalonState {
     pub n: usize,
     pub sizes: [usize; 5],
     pub leader: usize,
-    pub round: usize,        // 當前任務序（0..5）
-    pub results: Vec<bool>,  // 已完成任務結果（true=成功）
-    pub rejects: usize,      // 連續否決次數
+    pub round: usize,       // 當前任務序（0..5）
+    pub results: Vec<bool>, // 已完成任務結果（true=成功）
+    pub rejects: usize,     // 連續否決次數
     pub phase: Phase,
-    pub team: Vec<usize>,    // 提名/上場座位
+    pub team: Vec<usize>,         // 提名/上場座位
     pub votes: Vec<Option<bool>>, // 組隊投票（每座位）
     pub cards: Vec<Option<bool>>, // 任務牌（僅上場者）
     pub winner: Option<Alignment>,
@@ -87,7 +87,11 @@ fn in_range(s: &AvalonState, seat: usize) -> bool {
 }
 
 /// 隊長提名上場隊伍。
-pub fn propose_team(s: &mut AvalonState, leader: usize, team: &[usize]) -> Result<(), &'static str> {
+pub fn propose_team(
+    s: &mut AvalonState,
+    leader: usize,
+    team: &[usize],
+) -> Result<(), &'static str> {
     if s.phase != Phase::TeamBuilding {
         return Err("wrong_phase");
     }
@@ -110,7 +114,11 @@ pub fn propose_team(s: &mut AvalonState, leader: usize, team: &[usize]) -> Resul
 }
 
 /// 組隊投票。回傳 None 表尚未投完；Some 表已結算。
-pub fn team_vote(s: &mut AvalonState, seat: usize, approve: bool) -> Result<Option<VoteTally>, &'static str> {
+pub fn team_vote(
+    s: &mut AvalonState,
+    seat: usize,
+    approve: bool,
+) -> Result<Option<VoteTally>, &'static str> {
     if s.phase != Phase::TeamVote {
         return Err("wrong_phase");
     }
@@ -144,7 +152,11 @@ pub fn team_vote(s: &mut AvalonState, seat: usize, approve: bool) -> Result<Opti
 }
 
 /// 任務暗投。好人不得投失敗。回傳 None 表尚未投完；Some 表任務結算。
-pub fn quest_card(s: &mut AvalonState, seat: usize, success: bool) -> Result<Option<QuestTally>, &'static str> {
+pub fn quest_card(
+    s: &mut AvalonState,
+    seat: usize,
+    success: bool,
+) -> Result<Option<QuestTally>, &'static str> {
     if s.phase != Phase::Quest {
         return Err("wrong_phase");
     }
@@ -159,12 +171,20 @@ pub fn quest_card(s: &mut AvalonState, seat: usize, success: bool) -> Result<Opt
         return Ok(None);
     }
 
-    let fails = s.team.iter().filter(|&&t| s.cards[t] == Some(false)).count();
+    let fails = s
+        .team
+        .iter()
+        .filter(|&&t| s.cards[t] == Some(false))
+        .count();
     let req = roles::fails_required(s.n, s.round);
     let success_quest = fails < req;
     s.results.push(success_quest);
 
-    let tally = QuestTally { round: s.round, fails, success: success_quest };
+    let tally = QuestTally {
+        round: s.round,
+        fails,
+        success: success_quest,
+    };
 
     let successes = s.results.iter().filter(|&&r| r).count();
     let failures = s.results.len() - successes;
@@ -184,7 +204,11 @@ pub fn quest_card(s: &mut AvalonState, seat: usize, success: bool) -> Result<Opt
 }
 
 /// 刺客猜梅林。
-pub fn assassinate(s: &mut AvalonState, seat: usize, target: usize) -> Result<AssassinResult, &'static str> {
+pub fn assassinate(
+    s: &mut AvalonState,
+    seat: usize,
+    target: usize,
+) -> Result<AssassinResult, &'static str> {
     if s.phase != Phase::Assassinate {
         return Err("wrong_phase");
     }
@@ -195,8 +219,16 @@ pub fn assassinate(s: &mut AvalonState, seat: usize, target: usize) -> Result<As
         return Err("bad_target");
     }
     let correct = s.roles[target] == Role::Merlin;
-    s.winner = Some(if correct { Alignment::Evil } else { Alignment::Good });
-    s.reason = if correct { "evil_assassinate" } else { "good_assassin_miss" };
+    s.winner = Some(if correct {
+        Alignment::Evil
+    } else {
+        Alignment::Good
+    });
+    s.reason = if correct {
+        "evil_assassinate"
+    } else {
+        "good_assassin_miss"
+    };
     s.phase = Phase::GameOver;
     Ok(AssassinResult { target, correct })
 }

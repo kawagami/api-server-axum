@@ -9,15 +9,15 @@ use crate::{
         roles::Perm,
         stocks::{
             Conditions, GetStockDayAll, StockBuybackMoreInfo, StockBuybackPeriod, StockChange,
-            StockDayAll
-        }
-    }
+            StockDayAll,
+        },
+    },
 };
 use axum::{
     extract::{Extension, State},
     http::StatusCode,
     routing::{get, patch},
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {
@@ -40,8 +40,14 @@ async fn list_stock_changes(
 ) -> Result<Json<Paginated<StockChange>>, AppError> {
     auth_user.require_permission(Perm::StockRead)?;
     let (limit, offset) = page.to_limit_offset(50);
-    let conditions = Conditions { status: filter.status, limit, offset };
-    Ok(Json(stocks_service::get_all_stock_changes(state.get_pool(), conditions).await?))
+    let conditions = Conditions {
+        status: filter.status,
+        limit,
+        offset,
+    };
+    Ok(Json(
+        stocks_service::get_all_stock_changes(state.get_pool(), conditions).await?,
+    ))
 }
 
 async fn reset_stock_change_pending(
@@ -62,7 +68,9 @@ async fn stock_day_all(
 ) -> Result<Json<Paginated<StockDayAll>>, AppError> {
     auth_user.require_permission(Perm::StockRead)?;
     let (limit, offset) = page.to_limit_offset(100);
-    Ok(Json(stocks_service::get_stock_day_all_list(state.get_pool(), payload, limit, offset).await?))
+    Ok(Json(
+        stocks_service::get_stock_day_all_list(state.get_pool(), payload, limit, offset).await?,
+    ))
 }
 
 async fn buyback_price_gaps(
@@ -70,7 +78,9 @@ async fn buyback_price_gaps(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<StockBuybackMoreInfo>>, AppError> {
     auth_user.require_permission(Perm::StockRead)?;
-    Ok(Json(stocks_service::get_active_buyback_prices(state.get_pool()).await?))
+    Ok(Json(
+        stocks_service::get_active_buyback_prices(state.get_pool()).await?,
+    ))
 }
 
 async fn buyback_periods(
@@ -78,5 +88,7 @@ async fn buyback_periods(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<StockBuybackPeriod>>, AppError> {
     auth_user.require_permission(Perm::StockRead)?;
-    Ok(Json(stocks_service::get_stock_buyback_periods(state.get_pool()).await?))
+    Ok(Json(
+        stocks_service::get_stock_buyback_periods(state.get_pool()).await?,
+    ))
 }

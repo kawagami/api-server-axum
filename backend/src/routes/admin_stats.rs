@@ -12,7 +12,7 @@ use crate::{
 use axum::{
     extract::{Extension, State},
     routing::get,
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {
@@ -26,5 +26,7 @@ async fn visitors_stats(
     Query(query): Query<VisitorsQuery>,
 ) -> Result<Json<VisitorsStats>, AppError> {
     auth_user.require_permission(Perm::StatRead)?;
-    Ok(Json(stats_service::visitors_stats(&state, query.days).await?))
+    Ok(Json(
+        stats_service::visitors_stats(&state, query.days).await?,
+    ))
 }

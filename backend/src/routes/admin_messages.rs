@@ -8,20 +8,19 @@ use crate::{
         batch::{BatchDeleted, IdsQuery},
         messages::Message,
         pagination::{PageQuery, Paginated},
-        roles::Perm
-    }
+        roles::Perm,
+    },
 };
 use axum::{
     extract::{Extension, State},
     routing::get,
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {
     super::with_auth(
         state,
-        Router::new()
-            .route("/", get(list_messages).delete(delete_messages)),
+        Router::new().route("/", get(list_messages).delete(delete_messages)),
     )
 }
 
@@ -37,7 +36,6 @@ async fn list_messages(
         messages_service::list(state.get_pool(), limit, offset).await?,
     ))
 }
-
 
 /// 刪除留言（`?ids=1,2,3`，單筆也走這支）。ids 放 query 是為了讓稽核記得到刪了哪幾筆，見 `structs/batch.rs`
 async fn delete_messages(

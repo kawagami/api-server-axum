@@ -68,7 +68,10 @@ fn diagonal_five_wins() {
 #[test]
 fn four_in_row_not_win() {
     let mut s = initial_state();
-    place_seq(&mut s, &[(0, 0), (0, 5), (1, 0), (1, 5), (2, 0), (2, 5), (3, 0)]);
+    place_seq(
+        &mut s,
+        &[(0, 0), (0, 5), (1, 0), (1, 5), (2, 0), (2, 5), (3, 0)],
+    );
     assert_eq!(status(&s), Outcome::Continue);
 }
 

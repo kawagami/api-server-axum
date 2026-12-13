@@ -1,3 +1,9 @@
+use super::engine::{
+    answer_exp, item_earned, level_for_exp, regains_life, revenge_bonus, revenge_delay,
+    speed_bonus, FEEDBACK_SECS_CORRECT, FEEDBACK_SECS_WRONG,
+};
+use super::question::{next_scored_question, pop_review_question};
+use super::run::{finalize, load_run, respond, run_key, save_run, stamp, Gain, Reveal};
 use crate::{
     errors::{AppError, AuthError, RequestError},
     repositories::{redis, vocab as vocab_repo},
@@ -10,12 +16,6 @@ use crate::{
 };
 use rand::{seq::SliceRandom, Rng};
 use uuid::Uuid;
-use super::engine::{
-    answer_exp, item_earned, level_for_exp, regains_life, revenge_bonus, revenge_delay,
-    speed_bonus, FEEDBACK_SECS_CORRECT, FEEDBACK_SECS_WRONG,
-};
-use super::question::{next_scored_question, pop_review_question};
-use super::run::{finalize, load_run, respond, run_key, save_run, stamp, Gain, Reveal};
 
 /// 點選題固定四個選項
 const CHOICE_OPTIONS: usize = 4;
@@ -38,7 +38,14 @@ pub async fn answer(
         if let Some(dl) = run.deadline {
             if now >= dl {
                 let result = finalize(state, run_id, &run).await?;
-                return Ok(respond(&run, false, Reveal::default(), Gain::default(), None, Some(result)));
+                return Ok(respond(
+                    &run,
+                    false,
+                    Reveal::default(),
+                    Gain::default(),
+                    None,
+                    Some(result),
+                ));
             }
         }
     }
@@ -106,7 +113,11 @@ pub async fn answer(
             base /= 2;
         }
         let speed = elapsed_secs.map_or(0, |e| speed_bonus(base, question_kind, e));
-        let revenge = if question_revenge { revenge_bonus(base) } else { 0 };
+        let revenge = if question_revenge {
+            revenge_bonus(base)
+        } else {
+            0
+        };
         let gained = base + speed + revenge;
         run.exp += gained;
         if run.mode.has_lives() && regains_life(run.combo, run.lives, run.lives_regained) {
@@ -116,7 +127,11 @@ pub async fn answer(
         if run.mode.has_extras() && item_earned(run.combo, run.items) {
             run.items += 1;
         }
-        Gain { gained, speed, revenge }
+        Gain {
+            gained,
+            speed,
+            revenge,
+        }
     } else {
         run.combo = 0;
         if run.mode.has_lives() {
@@ -153,7 +168,11 @@ pub async fn answer(
     };
     stamp(
         &mut current,
-        if correct { FEEDBACK_SECS_CORRECT } else { FEEDBACK_SECS_WRONG },
+        if correct {
+            FEEDBACK_SECS_CORRECT
+        } else {
+            FEEDBACK_SECS_WRONG
+        },
     );
     run.current = current;
     save_run(state, run_id, &run).await?;
@@ -177,7 +196,14 @@ async fn answer_review(
     if let Some((current, question)) = pop_review_question(state, &mut run).await? {
         run.current = current;
         save_run(state, run_id, &run).await?;
-        return Ok(respond(&run, correct, reveal, Gain::default(), Some(question), None));
+        return Ok(respond(
+            &run,
+            correct,
+            reveal,
+            Gain::default(),
+            Some(question),
+            None,
+        ));
     }
 
     redis::cache_del(state.get_redis_pool(), &run_key(run_id)).await?;
@@ -198,7 +224,14 @@ async fn answer_review(
         new_best: false,
         graduated: Some(graduated),
     };
-    Ok(respond(&run, correct, reveal, Gain::default(), None, Some(result)))
+    Ok(respond(
+        &run,
+        correct,
+        reveal,
+        Gain::default(),
+        None,
+        Some(result),
+    ))
 }
 
 /// 用道具:刪去兩個錯誤選項 / 跳過這題。只有隨機出題的三種模式有道具
@@ -208,7 +241,8 @@ pub async fn assist(
     caller: Option<i64>,
     kind: AssistKind,
 ) -> Result<AssistResponse, AppError> {
-    let reject = |msg: &str| AppError::RequestError(RequestError::UnprocessableContent(msg.to_string()));
+    let reject =
+        |msg: &str| AppError::RequestError(RequestError::UnprocessableContent(msg.to_string()));
     let mut run = load_run(state, run_id, caller).await?;
     if !run.mode.has_extras() {
         return Err(reject("這個模式不能用道具"));
@@ -223,7 +257,9 @@ pub async fn assist(
             if current.kind == QuestionKind::Spelling || current.fifty_used {
                 return Err(reject("這題不能刪去選項"));
             }
-            let answer = current.answer_index.ok_or_else(|| reject("這題不能刪去選項"))?;
+            let answer = current
+                .answer_index
+                .ok_or_else(|| reject("這題不能刪去選項"))?;
             let mut wrong: Vec<usize> = (0..CHOICE_OPTIONS).filter(|&i| i != answer).collect();
             wrong.shuffle(&mut rand::rng());
             let mut removed: Vec<usize> = wrong.into_iter().take(2).collect();

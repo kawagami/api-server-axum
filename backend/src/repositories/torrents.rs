@@ -1,7 +1,7 @@
 use crate::{
     errors::{AppError, RequestError},
     structs::pagination::Paginated,
-    structs::torrents::{Torrent, STATUS_DOWNLOADING, STATUS_PENDING}
+    structs::torrents::{Torrent, STATUS_DOWNLOADING, STATUS_PENDING},
 };
 use sqlx::{Pool, Postgres};
 
@@ -46,12 +46,12 @@ pub async fn get_by_id(pool: &Pool<Postgres>, id: i32) -> Result<Torrent, AppErr
 
 /// 資料隔離用：取某任務的擁有者 id；任務不存在回 NotFound。
 pub async fn get_owner(pool: &Pool<Postgres>, id: i32) -> Result<Option<i64>, AppError> {
-    let row: Option<(Option<i64>,)> =
-        sqlx::query_as("SELECT owner_id FROM torrents WHERE id = $1")
-            .bind(id)
-            .fetch_optional(pool)
-            .await?;
-    row.map(|(owner,)| owner).ok_or_else(|| RequestError::NotFound.into())
+    let row: Option<(Option<i64>,)> = sqlx::query_as("SELECT owner_id FROM torrents WHERE id = $1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+    row.map(|(owner,)| owner)
+        .ok_or_else(|| RequestError::NotFound.into())
 }
 
 /// `owner_id = None` → 不過濾（super_admin 看全部）；`Some(id)` → 只列該擁有者。
@@ -123,7 +123,11 @@ pub async fn mark_attempt(pool: &Pool<Postgres>, id: i32) -> Result<i32, AppErro
 }
 
 /// metadata 逾時但還有重試額度：留在 pending（已被 mark_attempt 排到隊尾），只記下原因
-pub async fn set_retry_pending(pool: &Pool<Postgres>, id: i32, error: &str) -> Result<(), AppError> {
+pub async fn set_retry_pending(
+    pool: &Pool<Postgres>,
+    id: i32,
+    error: &str,
+) -> Result<(), AppError> {
     sqlx::query("UPDATE torrents SET status = 'pending', error = $2 WHERE id = $1")
         .bind(id)
         .bind(error)
@@ -206,7 +210,10 @@ pub async fn total_size_sum(pool: &Pool<Postgres>) -> Result<i64, AppError> {
 }
 
 /// 逾期任務：completed 超過保留天數，或 failed 超過保留天數（以 created_at 計）
-pub async fn list_expired(pool: &Pool<Postgres>, retention_days: i64) -> Result<Vec<Torrent>, AppError> {
+pub async fn list_expired(
+    pool: &Pool<Postgres>,
+    retention_days: i64,
+) -> Result<Vec<Torrent>, AppError> {
     Ok(sqlx::query_as::<_, Torrent>(&format!(
         "SELECT {COLUMNS} FROM torrents
          WHERE (status = 'completed' AND completed_at < now() - ($1 || ' days')::interval)

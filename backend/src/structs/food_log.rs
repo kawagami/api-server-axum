@@ -177,7 +177,9 @@ impl FoodLogDaysQuery {
     /// 回 `(from, to)`，兩端皆含。`to` 預設今天、`from` 預設往回 `DEFAULT_DAYS_SPAN` 天。
     pub fn resolve(&self, today: NaiveDate) -> Result<(NaiveDate, NaiveDate), String> {
         let to = self.to.unwrap_or(today);
-        let from = self.from.unwrap_or(to - Duration::days(DEFAULT_DAYS_SPAN - 1));
+        let from = self
+            .from
+            .unwrap_or(to - Duration::days(DEFAULT_DAYS_SPAN - 1));
         if from > to {
             return Err("from 不可晚於 to".to_string());
         }
@@ -261,7 +263,9 @@ pub fn month_start(today: NaiveDate) -> NaiveDate {
 pub fn same_period_last_month(today: NaiveDate) -> (NaiveDate, NaiveDate) {
     let one = Months::new(1);
     (
-        month_start(today).checked_sub_months(one).expect("2000 年後必有上個月"),
+        month_start(today)
+            .checked_sub_months(one)
+            .expect("2000 年後必有上個月"),
         today.checked_sub_months(one).expect("2000 年後必有上個月"),
     )
 }
@@ -460,19 +464,34 @@ mod tests {
 
     #[test]
     fn days_query_defaults_to_last_week() {
-        let q = FoodLogDaysQuery { from: None, to: None };
-        assert_eq!(q.resolve(date(TODAY)).unwrap(), (date("2026-09-28"), date(TODAY)));
+        let q = FoodLogDaysQuery {
+            from: None,
+            to: None,
+        };
+        assert_eq!(
+            q.resolve(date(TODAY)).unwrap(),
+            (date("2026-09-28"), date(TODAY))
+        );
     }
 
     #[test]
     fn days_query_rejects_inverted_and_oversized_ranges() {
-        let q = FoodLogDaysQuery { from: Some(date("2026-10-05")), to: Some(date(TODAY)) };
+        let q = FoodLogDaysQuery {
+            from: Some(date("2026-10-05")),
+            to: Some(date(TODAY)),
+        };
         assert!(q.resolve(date(TODAY)).is_err());
-        let q = FoodLogDaysQuery { from: Some(date("2026-01-01")), to: Some(date(TODAY)) };
+        let q = FoodLogDaysQuery {
+            from: Some(date("2026-01-01")),
+            to: Some(date(TODAY)),
+        };
         assert!(q.resolve(date(TODAY)).is_err());
         // 剛好 MAX_DAYS_SPAN 天（含頭尾）要收
         let to = date(TODAY);
-        let q = FoodLogDaysQuery { from: Some(to - Duration::days(MAX_DAYS_SPAN - 1)), to: Some(to) };
+        let q = FoodLogDaysQuery {
+            from: Some(to - Duration::days(MAX_DAYS_SPAN - 1)),
+            to: Some(to),
+        };
         assert!(q.resolve(to).is_ok());
     }
 
@@ -486,12 +505,24 @@ mod tests {
 
     #[test]
     fn same_period_last_month_clamps_to_month_end() {
-        assert_eq!(same_period_last_month(date("2026-10-17")), (date("2026-09-01"), date("2026-09-17")));
+        assert_eq!(
+            same_period_last_month(date("2026-10-17")),
+            (date("2026-09-01"), date("2026-09-17"))
+        );
         // 9 月沒有 31 日：整個 9 月
-        assert_eq!(same_period_last_month(date("2026-10-31")), (date("2026-09-01"), date("2026-09-30")));
-        assert_eq!(same_period_last_month(date("2026-03-31")), (date("2026-02-01"), date("2026-02-28")));
+        assert_eq!(
+            same_period_last_month(date("2026-10-31")),
+            (date("2026-09-01"), date("2026-09-30"))
+        );
+        assert_eq!(
+            same_period_last_month(date("2026-03-31")),
+            (date("2026-02-01"), date("2026-02-28"))
+        );
         // 跨年
-        assert_eq!(same_period_last_month(date("2026-01-15")), (date("2025-12-01"), date("2025-12-15")));
+        assert_eq!(
+            same_period_last_month(date("2026-01-15")),
+            (date("2025-12-01"), date("2025-12-15"))
+        );
     }
 
     #[test]

@@ -44,7 +44,10 @@ pub async fn admin_update_word(
         let normalized = vocab_ja::normalize_reading(reading);
         let accepted = req.accepted_readings.get_or_insert_with(Vec::new);
         accepted.retain(|r| !r.trim().is_empty());
-        if !accepted.iter().any(|r| vocab_ja::normalize_reading(r) == normalized) {
+        if !accepted
+            .iter()
+            .any(|r| vocab_ja::normalize_reading(r) == normalized)
+        {
             accepted.insert(0, reading.to_string());
         }
     }

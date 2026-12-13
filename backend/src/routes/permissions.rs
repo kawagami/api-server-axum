@@ -3,12 +3,15 @@ use crate::{
     errors::AppError,
     services::roles as roles_service,
     state::AppState,
-    structs::{auth::AuthenticatedUser, roles::{Perm, Permission}},
+    structs::{
+        auth::AuthenticatedUser,
+        roles::{Perm, Permission},
+    },
 };
 use axum::{
     extract::{Extension, State},
     routing::get,
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {
@@ -20,5 +23,7 @@ async fn list_permissions(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Permission>>, AppError> {
     auth_user.require_permission(Perm::RoleRead)?;
-    Ok(Json(roles_service::get_permissions(state.get_pool()).await?))
+    Ok(Json(
+        roles_service::get_permissions(state.get_pool()).await?,
+    ))
 }

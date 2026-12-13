@@ -1,7 +1,10 @@
 use crate::{
     errors::AppError,
     repositories::logs as logs_repo,
-    structs::{logs::{Log, LogQuery}, pagination::Paginated},
+    structs::{
+        logs::{Log, LogQuery},
+        pagination::Paginated,
+    },
 };
 use sqlx::{Pool, Postgres};
 

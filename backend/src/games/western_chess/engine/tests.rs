@@ -16,11 +16,17 @@ fn put(s: &mut State, c: i8, r: i8, kind: PieceKind, color: Color) {
 }
 
 fn m(from: (i8, i8), to: (i8, i8)) -> Move {
-    Move { from, to, promo: None }
+    Move {
+        from,
+        to,
+        promo: None,
+    }
 }
 
 fn has_move(s: &State, from: (i8, i8), to: (i8, i8)) -> bool {
-    legal_moves(s).iter().any(|mv| mv.from == from && mv.to == to)
+    legal_moves(s)
+        .iter()
+        .any(|mv| mv.from == from && mv.to == to)
 }
 
 #[test]
@@ -39,6 +45,7 @@ fn pawn_double_then_en_passant_capture() {
     s.turn = Color::Black;
     apply(&mut s, m((3, 6), (3, 4))); // d7-d5 (double)
     assert_eq!(s.ep, Some((3, 5))); // ep target d6
+
     // 白 e5 過路吃 d6
     let info = apply(&mut s, m((4, 4), (3, 5)));
     assert_eq!(info.ep_capture, Some((3, 4)));
@@ -83,7 +90,14 @@ fn pawn_promotion_to_queen() {
         .filter(|mv| mv.from == (0, 6) && mv.to == (0, 7))
         .collect();
     assert_eq!(promos.len(), 4);
-    apply(&mut s, Move { from: (0, 6), to: (0, 7), promo: Some(PieceKind::Queen) });
+    apply(
+        &mut s,
+        Move {
+            from: (0, 6),
+            to: (0, 7),
+            promo: Some(PieceKind::Queen),
+        },
+    );
     assert_eq!(s.board[7][0].unwrap().kind, PieceKind::Queen);
 }
 
@@ -95,7 +109,12 @@ fn fools_mate_is_checkmate() {
     apply(&mut s, m((6, 1), (6, 3))); // g4
     apply(&mut s, m((3, 7), (7, 3))); // Qh4#
     assert!(is_in_check(&s, Color::White));
-    assert_eq!(status(&s), Outcome::Checkmate { winner: Color::Black });
+    assert_eq!(
+        status(&s),
+        Outcome::Checkmate {
+            winner: Color::Black
+        }
+    );
 }
 
 #[test]

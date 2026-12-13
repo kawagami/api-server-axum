@@ -6,8 +6,8 @@
 //! 預算、併發上限與除權息的坑見 ARCHITECTURE.md「持股損益」。
 
 mod crud;
-mod pricing;
 mod math;
+mod pricing;
 
 pub use crud::*;
 pub use pricing::*;

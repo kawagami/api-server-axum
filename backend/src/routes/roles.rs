@@ -12,7 +12,7 @@ use axum::{
     extract::{Extension, State},
     http::StatusCode,
     routing::{delete, get, put},
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {
@@ -50,8 +50,7 @@ async fn set_permissions(
     Json(body): Json<SetRolePermissions>,
 ) -> Result<StatusCode, AppError> {
     auth_user.require_permission(Perm::RoleUpdate)?;
-    roles_service::set_role_permissions(&state, &auth_user, id, body)
-    .await?;
+    roles_service::set_role_permissions(&state, &auth_user, id, body).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -16,13 +16,22 @@ use crate::state::AppState;
 
 pub async fn handle(hub: &AvalonHub, state: &AppState, who: SocketAddr, value: &Value) {
     let data = value.get("data");
-    let Some(typ) = value.get("type").and_then(|v| v.as_str()) else { return };
+    let Some(typ) = value.get("type").and_then(|v| v.as_str()) else {
+        return;
+    };
     if room::handle_common(hub, state, who, typ, data).await {
         return;
     }
     match typ {
         "start_game" => {
-            room::start_game(hub, state, who, |r| engine::setup(r.players.len(), r.options), announce_start).await
+            room::start_game(
+                hub,
+                state,
+                who,
+                |r| engine::setup(r.players.len(), r.options),
+                announce_start,
+            )
+            .await
         }
         "chat" => chat(hub, state, who, data).await,
         "propose_team" => propose_team(hub, state, who, data).await,
@@ -46,42 +55,70 @@ fn err1(state: &AppState, who: SocketAddr, reason: &str) {
 /// 開局推送：先逐座位私有推 `role_assigned`（自己的角色 + known），再公開 `phase_changed`。
 /// 順序是協定的一部分（前端 `your_seat` 只從前者取），同一批 outbox 送出故有保證。
 fn announce_start(room: &Room, outbox: &mut Vec<(SocketAddr, String)>) {
-    let RoomState::Playing(st) = &room.state else { return; };
+    let RoomState::Playing(st) = &room.state else {
+        return;
+    };
     let n = room.players.len();
-    let players: Vec<Value> = room.names.iter().enumerate()
-        .map(|(i, name)| json!({ "seat": i, "name": name })).collect();
+    let players: Vec<Value> = room
+        .names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| json!({ "seat": i, "name": name }))
+        .collect();
     // 各輪需幾張失敗票才算任務失敗（7 人以上第 4 輪 = 2）；整局固定，跟 sizes 一起開局給，前端只拿來顯示
-    let fails_required: Vec<usize> = (0..st.sizes.len()).map(|r| roles::fails_required(n, r)).collect();
+    let fails_required: Vec<usize> = (0..st.sizes.len())
+        .map(|r| roles::fails_required(n, r))
+        .collect();
     for seat in 0..n {
         let role = st.roles[seat];
         let known = roles::known_seats(&st.roles, seat);
         outbox.push((
             room.players[seat],
-            msg("role_assigned", json!({
-                "your_seat": seat,
-                "your_role": role.as_str(),
-                "known": known,
-                "n": n,
-                "sizes": st.sizes,
-                "fails_required": fails_required,
-                "players": players,
-            })),
+            msg(
+                "role_assigned",
+                json!({
+                    "your_seat": seat,
+                    "your_role": role.as_str(),
+                    "known": known,
+                    "n": n,
+                    "sizes": st.sizes,
+                    "fails_required": fails_required,
+                    "players": players,
+                }),
+            ),
         ));
     }
     broadcast_phase(room, outbox);
 }
 
 async fn chat(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: Option<&Value>) {
-    let text = data.and_then(|d| d.get("text")).and_then(|v| v.as_str()).unwrap_or("").trim();
-    if text.is_empty() { return; }
+    let text = data
+        .and_then(|d| d.get("text"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    if text.is_empty() {
+        return;
+    }
     let text: String = text.chars().take(500).collect();
     let mut outbox = Vec::new();
     {
         let h = hub.lock().await;
-        let Some(&room_id) = h.conn_room.get(&who) else { return; };
+        let Some(&room_id) = h.conn_room.get(&who) else {
+            return;
+        };
         let room = h.rooms.get(&room_id).unwrap();
-        let Some(seat) = room.seat_of(who) else { return; };
-        room::broadcast_to_room(room, msg("chat", json!({ "seat": seat, "name": room.names[seat], "text": text })), &mut outbox);
+        let Some(seat) = room.seat_of(who) else {
+            return;
+        };
+        room::broadcast_to_room(
+            room,
+            msg(
+                "chat",
+                json!({ "seat": seat, "name": room.names[seat], "text": text }),
+            ),
+            &mut outbox,
+        );
     }
     room::flush(state, outbox);
 }
@@ -90,38 +127,79 @@ async fn chat(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: Option<&
 
 async fn propose_team(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: Option<&Value>) {
     let team: Vec<usize> = match data.and_then(|d| d.get("team")).and_then(|v| v.as_array()) {
-        Some(arr) => arr.iter().filter_map(|x| x.as_u64().map(|u| u as usize)).collect(),
-        None => { err1(state, who, "bad_team"); return; }
+        Some(arr) => arr
+            .iter()
+            .filter_map(|x| x.as_u64().map(|u| u as usize))
+            .collect(),
+        None => {
+            err1(state, who, "bad_team");
+            return;
+        }
     };
     let mut outbox = Vec::new();
     {
         let mut h = hub.lock().await;
-        let Some((room_id, seat)) = room::playing_seat(&h, who) else { err1(state, who, "not_in_game"); return; };
+        let Some((room_id, seat)) = room::playing_seat(&h, who) else {
+            err1(state, who, "not_in_game");
+            return;
+        };
         let room = h.rooms.get_mut(&room_id).unwrap();
-        let RoomState::Playing(st) = &mut room.state else { return; };
-        if let Err(e) = engine::propose_team(st, seat, &team) { err1(state, who, e); return; }
-        room::broadcast_to_room(room, msg("team_proposed", json!({ "team": team, "leader": seat })), &mut outbox);
+        let RoomState::Playing(st) = &mut room.state else {
+            return;
+        };
+        if let Err(e) = engine::propose_team(st, seat, &team) {
+            err1(state, who, e);
+            return;
+        }
+        room::broadcast_to_room(
+            room,
+            msg("team_proposed", json!({ "team": team, "leader": seat })),
+            &mut outbox,
+        );
         broadcast_phase(room, &mut outbox);
     }
     room::flush(state, outbox);
 }
 
 async fn team_vote(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: Option<&Value>) {
-    let Some(approve) = data.and_then(|d| d.get("approve")).and_then(|v| v.as_bool()) else {
-        err1(state, who, "bad_vote"); return;
+    let Some(approve) = data
+        .and_then(|d| d.get("approve"))
+        .and_then(|v| v.as_bool())
+    else {
+        err1(state, who, "bad_vote");
+        return;
     };
     let mut outbox = Vec::new();
     {
         let mut h = hub.lock().await;
-        let Some((room_id, seat)) = room::playing_seat(&h, who) else { err1(state, who, "not_in_game"); return; };
+        let Some((room_id, seat)) = room::playing_seat(&h, who) else {
+            err1(state, who, "not_in_game");
+            return;
+        };
         let room = h.rooms.get_mut(&room_id).unwrap();
-        let RoomState::Playing(st) = &mut room.state else { return; };
+        let RoomState::Playing(st) = &mut room.state else {
+            return;
+        };
         match engine::team_vote(st, seat, approve) {
-            Err(e) => { err1(state, who, e); return; }
+            Err(e) => {
+                err1(state, who, e);
+                return;
+            }
             Ok(None) => {} // 尚未投完，靜默
             Ok(Some(tally)) => {
-                let votes: Vec<Value> = tally.votes.iter().map(|(s, a)| json!({ "seat": s, "approve": a })).collect();
-                room::broadcast_to_room(room, msg("vote_result", json!({ "votes": votes, "approved": tally.approved })), &mut outbox);
+                let votes: Vec<Value> = tally
+                    .votes
+                    .iter()
+                    .map(|(s, a)| json!({ "seat": s, "approve": a }))
+                    .collect();
+                room::broadcast_to_room(
+                    room,
+                    msg(
+                        "vote_result",
+                        json!({ "votes": votes, "approved": tally.approved }),
+                    ),
+                    &mut outbox,
+                );
                 push_transition(&mut h, room_id, &mut outbox);
             }
         }
@@ -130,22 +208,37 @@ async fn team_vote(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: Opt
 }
 
 async fn quest_card(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: Option<&Value>) {
-    let Some(success) = data.and_then(|d| d.get("success")).and_then(|v| v.as_bool()) else {
-        err1(state, who, "bad_card"); return;
+    let Some(success) = data
+        .and_then(|d| d.get("success"))
+        .and_then(|v| v.as_bool())
+    else {
+        err1(state, who, "bad_card");
+        return;
     };
     let mut outbox = Vec::new();
     {
         let mut h = hub.lock().await;
-        let Some((room_id, seat)) = room::playing_seat(&h, who) else { err1(state, who, "not_in_game"); return; };
+        let Some((room_id, seat)) = room::playing_seat(&h, who) else {
+            err1(state, who, "not_in_game");
+            return;
+        };
         let room = h.rooms.get_mut(&room_id).unwrap();
-        let RoomState::Playing(st) = &mut room.state else { return; };
+        let RoomState::Playing(st) = &mut room.state else {
+            return;
+        };
         match engine::quest_card(st, seat, success) {
-            Err(e) => { err1(state, who, e); return; }
+            Err(e) => {
+                err1(state, who, e);
+                return;
+            }
             Ok(None) => {}
             Ok(Some(tally)) => {
-                let m = msg("quest_result", json!({
-                    "round": tally.round, "fails": tally.fails, "success": tally.success,
-                }));
+                let m = msg(
+                    "quest_result",
+                    json!({
+                        "round": tally.round, "fails": tally.fails, "success": tally.success,
+                    }),
+                );
                 room::broadcast_to_room(room, m, &mut outbox);
                 push_transition(&mut h, room_id, &mut outbox);
             }
@@ -155,16 +248,29 @@ async fn quest_card(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: Op
 }
 
 async fn assassinate(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: Option<&Value>) {
-    let Some(target) = data.and_then(|d| d.get("target")).and_then(|v| v.as_u64()).map(|u| u as usize) else {
-        err1(state, who, "bad_target"); return;
+    let Some(target) = data
+        .and_then(|d| d.get("target"))
+        .and_then(|v| v.as_u64())
+        .map(|u| u as usize)
+    else {
+        err1(state, who, "bad_target");
+        return;
     };
     let mut outbox = Vec::new();
     {
         let mut h = hub.lock().await;
-        let Some((room_id, seat)) = room::playing_seat(&h, who) else { err1(state, who, "not_in_game"); return; };
+        let Some((room_id, seat)) = room::playing_seat(&h, who) else {
+            err1(state, who, "not_in_game");
+            return;
+        };
         let room = h.rooms.get_mut(&room_id).unwrap();
-        let RoomState::Playing(st) = &mut room.state else { return; };
-        if let Err(e) = engine::assassinate(st, seat, target) { err1(state, who, e); return; }
+        let RoomState::Playing(st) = &mut room.state else {
+            return;
+        };
+        if let Err(e) = engine::assassinate(st, seat, target) {
+            err1(state, who, e);
+            return;
+        }
         push_transition(&mut h, room_id, &mut outbox); // phase 已 GameOver → 推 game_over + 解散
     }
     room::flush(state, outbox);
@@ -203,16 +309,25 @@ fn broadcast_phase(room: &Room, outbox: &mut Vec<(SocketAddr, String)>) {
 /// 動作後依 phase 推 phase_changed，或 GameOver → 推 game_over（含全角色揭露）並解散房。
 fn push_transition(h: &mut AvalonHubInner, room_id: u64, outbox: &mut Vec<(SocketAddr, String)>) {
     let room = h.rooms.get(&room_id).unwrap();
-    let RoomState::Playing(st) = &room.state else { return; };
+    let RoomState::Playing(st) = &room.state else {
+        return;
+    };
     if st.phase == Phase::GameOver {
-        let roles_reveal: Vec<Value> = st.roles.iter().enumerate()
-            .map(|(i, r)| json!({ "seat": i, "role": r.as_str() })).collect();
+        let roles_reveal: Vec<Value> = st
+            .roles
+            .iter()
+            .enumerate()
+            .map(|(i, r)| json!({ "seat": i, "role": r.as_str() }))
+            .collect();
         let winner = match st.winner {
             Some(Alignment::Good) => json!("good"),
             Some(Alignment::Evil) => json!("evil"),
             None => Value::Null,
         };
-        let m = msg("game_over", json!({ "winner": winner, "reason": st.reason, "roles": roles_reveal }));
+        let m = msg(
+            "game_over",
+            json!({ "winner": winner, "reason": st.reason, "roles": roles_reveal }),
+        );
         room::broadcast_to_room(room, m, outbox);
         room::dissolve_room(h, room_id, outbox);
     } else {

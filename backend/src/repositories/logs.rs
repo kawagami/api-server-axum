@@ -1,8 +1,7 @@
 use crate::errors::AppError;
-use crate::structs::logs::LogQuery;
 use crate::structs::logs::Log;
+use crate::structs::logs::LogQuery;
 use sqlx::{Pool, Postgres};
-
 
 /// list 與 by_request 共用（欄位清單抄兩份就是下一個會長歪的地方）
 const LOG_COLUMNS: &str = "id, level, message, target, file, line, request_id, fields, created_at";
@@ -51,16 +50,15 @@ pub async fn get_logs(
 }
 
 pub async fn count_logs(pool: &Pool<Postgres>, filter: &LogQuery) -> Result<i64, AppError> {
-    let (total,): (i64,) =
-        sqlx::query_as(&format!("SELECT COUNT(*) FROM logs WHERE {LOG_FILTER}"))
-            .bind(filter.levels())
-            .bind(&filter.q)
-            .bind(&filter.target)
-            .bind(&filter.request_id)
-            .bind(filter.from)
-            .bind(filter.to)
-            .fetch_one(pool)
-            .await?;
+    let (total,): (i64,) = sqlx::query_as(&format!("SELECT COUNT(*) FROM logs WHERE {LOG_FILTER}"))
+        .bind(filter.levels())
+        .bind(&filter.q)
+        .bind(&filter.target)
+        .bind(&filter.request_id)
+        .bind(filter.from)
+        .bind(filter.to)
+        .fetch_one(pool)
+        .await?;
 
     Ok(total)
 }

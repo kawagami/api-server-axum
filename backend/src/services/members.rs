@@ -1,7 +1,10 @@
 use crate::{
     errors::AppError,
     repositories::members as members_repo,
-    structs::{members::{Member, MemberDetail}, pagination::Paginated},
+    structs::{
+        members::{Member, MemberDetail},
+        pagination::Paginated,
+    },
 };
 use sqlx::{Pool, Postgres};
 
@@ -18,6 +21,9 @@ pub async fn get_members(
     Ok(Paginated::new(data, total))
 }
 
-pub async fn get_member_by_id(pool: &Pool<Postgres>, id: i64) -> Result<Option<MemberDetail>, AppError> {
+pub async fn get_member_by_id(
+    pool: &Pool<Postgres>,
+    id: i64,
+) -> Result<Option<MemberDetail>, AppError> {
     members_repo::get_member_by_id(pool, id).await
 }

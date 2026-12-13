@@ -12,7 +12,7 @@ use axum::{
     extract::{Extension, State},
     http::StatusCode,
     routing::get,
-    Router
+    Router,
 };
 use uuid::Uuid;
 
@@ -33,7 +33,9 @@ async fn list(
     Extension(auth_member): Extension<AuthenticatedMember>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<PortfolioEntry>>, AppError> {
-    Ok(Json(portfolio_service::get_by_member(state.get_pool(), auth_member.member_id).await?))
+    Ok(Json(
+        portfolio_service::get_by_member(state.get_pool(), auth_member.member_id).await?,
+    ))
 }
 
 async fn create(
@@ -51,7 +53,9 @@ async fn update(
     Path(id): Path<Uuid>,
     Json(req): Json<PortfolioRequest>,
 ) -> Result<Json<PortfolioEntry>, AppError> {
-    Ok(Json(portfolio_service::update(state.get_pool(), id, auth_member.member_id, &req).await?))
+    Ok(Json(
+        portfolio_service::update(state.get_pool(), id, auth_member.member_id, &req).await?,
+    ))
 }
 
 async fn delete(
@@ -67,7 +71,9 @@ async fn summary(
     Extension(auth_member): Extension<AuthenticatedMember>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<PortfolioSummaryEntry>>, AppError> {
-    Ok(Json(portfolio_service::get_summary(&state, auth_member.member_id).await?))
+    Ok(Json(
+        portfolio_service::get_summary(&state, auth_member.member_id).await?,
+    ))
 }
 
 async fn history(
@@ -75,5 +81,7 @@ async fn history(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Vec<HistoryRecord>>, AppError> {
-    Ok(Json(portfolio_service::get_history(&state, id, auth_member.member_id).await?))
+    Ok(Json(
+        portfolio_service::get_history(&state, id, auth_member.member_id).await?,
+    ))
 }

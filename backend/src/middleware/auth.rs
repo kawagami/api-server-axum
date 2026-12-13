@@ -61,7 +61,8 @@ pub async fn authorize_member(
         .parse()
         .map_err(|_| AppError::AuthError(AuthError::InvalidToken))?;
 
-    req.extensions_mut().insert(AuthenticatedMember { member_id });
+    req.extensions_mut()
+        .insert(AuthenticatedMember { member_id });
 
     Ok(next.run(req).await)
 }
@@ -96,7 +97,9 @@ pub(crate) fn extract_token(req: &Request) -> Result<String, AppError> {
 
     let mut parts = auth_header.split_whitespace();
     match (parts.next(), parts.next()) {
-        (Some(scheme), Some(token)) if scheme.eq_ignore_ascii_case("Bearer") && !token.is_empty() => {
+        (Some(scheme), Some(token))
+            if scheme.eq_ignore_ascii_case("Bearer") && !token.is_empty() =>
+        {
             Ok(token.to_string())
         }
         _ => Err(AppError::AuthError(AuthError::InvalidHeader)),
@@ -170,10 +173,19 @@ mod tests {
 
     #[test]
     fn extracts_bearer_token_case_insensitively() {
-        assert_eq!(extract_token(&req_auth("Bearer abc.def.ghi")).unwrap(), "abc.def.ghi");
-        assert_eq!(extract_token(&req_auth("bearer abc.def.ghi")).unwrap(), "abc.def.ghi");
+        assert_eq!(
+            extract_token(&req_auth("Bearer abc.def.ghi")).unwrap(),
+            "abc.def.ghi"
+        );
+        assert_eq!(
+            extract_token(&req_auth("bearer abc.def.ghi")).unwrap(),
+            "abc.def.ghi"
+        );
         // 多餘空白由 split_whitespace 吸收
-        assert_eq!(extract_token(&req_auth("Bearer   abc.def.ghi")).unwrap(), "abc.def.ghi");
+        assert_eq!(
+            extract_token(&req_auth("Bearer   abc.def.ghi")).unwrap(),
+            "abc.def.ghi"
+        );
     }
 
     /// 沒帶 header 與帶了壞 header 必須是不同錯誤：前端靠 401 的訊息決定
@@ -191,7 +203,14 @@ mod tests {
     /// 這幾種都不該被當成有效憑證放進 decode_jwt
     #[test]
     fn malformed_authorization_headers_are_rejected() {
-        for bad in ["Bearer", "Bearer ", "abc.def.ghi", "Basic abc", "BearerX abc", ""] {
+        for bad in [
+            "Bearer",
+            "Bearer ",
+            "abc.def.ghi",
+            "Basic abc",
+            "BearerX abc",
+            "",
+        ] {
             assert!(
                 matches!(
                     extract_token(&req_auth(bad)),

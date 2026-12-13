@@ -13,7 +13,7 @@ use axum::{
     extract::{Extension, State},
     http::StatusCode,
     routing::{delete, get},
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {
@@ -45,8 +45,7 @@ async fn create_user(
     if !user.role_ids.is_empty() {
         auth_user.require_permission(Perm::RoleAssign)?;
     }
-    let created =
-        users_service::create_user(&state, &auth_user, user).await?;
+    let created = users_service::create_user(&state, &auth_user, user).await?;
     Ok((StatusCode::CREATED, Json(created)))
 }
 
@@ -66,7 +65,9 @@ async fn user_roles(
     Path(user_id): Path<i64>,
 ) -> Result<Json<Vec<Role>>, AppError> {
     auth_user.require_permission(Perm::RoleRead)?;
-    Ok(Json(users_service::get_user_roles(state.get_pool(), user_id).await?))
+    Ok(Json(
+        users_service::get_user_roles(state.get_pool(), user_id).await?,
+    ))
 }
 
 async fn set_user_roles(
@@ -76,7 +77,6 @@ async fn set_user_roles(
     Json(body): Json<SetUserRoles>,
 ) -> Result<StatusCode, AppError> {
     auth_user.require_permission(Perm::RoleAssign)?;
-    users_service::set_user_roles(&state, &auth_user, user_id, body.role_ids)
-    .await?;
+    users_service::set_user_roles(&state, &auth_user, user_id, body.role_ids).await?;
     Ok(StatusCode::NO_CONTENT)
 }

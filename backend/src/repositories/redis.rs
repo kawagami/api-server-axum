@@ -85,7 +85,10 @@ pub async fn get_login_and_identity(
         .get(identity_key(user_id))
         .query_async(&mut *conn)
         .await?;
-    Ok((logged_in, identity.and_then(|v| serde_json::from_str(&v).ok())))
+    Ok((
+        logged_in,
+        identity.and_then(|v| serde_json::from_str(&v).ok()),
+    ))
 }
 
 // ---- 認證身分快取 ----
@@ -135,7 +138,8 @@ pub async fn set_oauth_state(
 ) -> Result<(), crate::errors::AppError> {
     let mut conn = get_redis_conn(pool).await?;
     let key = format!("oauth:state:{}", state_value);
-    conn.set_ex::<_, _, ()>(key, "1", OAUTH_STATE_TTL_SECS).await?;
+    conn.set_ex::<_, _, ()>(key, "1", OAUTH_STATE_TTL_SECS)
+        .await?;
     Ok(())
 }
 
@@ -156,7 +160,8 @@ pub async fn set_member_refresh_token(
 ) -> Result<(), crate::errors::AppError> {
     let mut conn = get_redis_conn(pool).await?;
     let key = format!("member:refresh:{}", member_id);
-    conn.set_ex::<_, _, ()>(key, jti, MEMBER_REFRESH_TTL_SECS).await?;
+    conn.set_ex::<_, _, ()>(key, jti, MEMBER_REFRESH_TTL_SECS)
+        .await?;
     Ok(())
 }
 
@@ -215,7 +220,10 @@ pub async fn consume_ws_ticket(
 ) -> Result<Option<String>, crate::errors::AppError> {
     let mut conn = get_redis_conn(pool).await?;
     let key = format!("ws:ticket:{}", ticket);
-    let value: Option<String> = redis::cmd("GETDEL").arg(&key).query_async(&mut *conn).await?;
+    let value: Option<String> = redis::cmd("GETDEL")
+        .arg(&key)
+        .query_async(&mut *conn)
+        .await?;
     Ok(value)
 }
 
@@ -243,7 +251,10 @@ pub async fn cache_getdel(
     key: &str,
 ) -> Result<Option<String>, crate::errors::AppError> {
     let mut conn = get_redis_conn(pool).await?;
-    let value: Option<String> = redis::cmd("GETDEL").arg(key).query_async(&mut *conn).await?;
+    let value: Option<String> = redis::cmd("GETDEL")
+        .arg(key)
+        .query_async(&mut *conn)
+        .await?;
     Ok(value)
 }
 
@@ -355,7 +366,10 @@ mod tests {
         let Some(p) = pool().await else { return };
         let k = uniq("setnx");
         assert!(cache_set_nx(&p, &k, "a", 60).await.unwrap(), "第一次應寫入");
-        assert!(!cache_set_nx(&p, &k, "b", 60).await.unwrap(), "已存在不可覆寫");
+        assert!(
+            !cache_set_nx(&p, &k, "b", 60).await.unwrap(),
+            "已存在不可覆寫"
+        );
         assert_eq!(cache_get(&p, &k).await.unwrap(), Some("a".into()));
         cache_del(&p, &k).await.unwrap();
     }
@@ -377,7 +391,9 @@ mod tests {
     async fn ws_ticket_is_one_shot() {
         let Some(p) = pool().await else { return };
         let ticket = uuid::Uuid::new_v4().to_string();
-        set_ws_ticket(&p, &ticket, "admin@example.com").await.unwrap();
+        set_ws_ticket(&p, &ticket, "admin@example.com")
+            .await
+            .unwrap();
         assert_eq!(
             consume_ws_ticket(&p, &ticket).await.unwrap(),
             Some("admin@example.com".into())

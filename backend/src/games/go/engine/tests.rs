@@ -85,8 +85,7 @@ fn two_passes_end_game_white_wins_empty_by_komi() {
     let mut s = st();
     pass(&mut s); // 黑虛手
     assert_eq!(status(&s), Outcome::Continue);
-    pass(&mut s); // 白虛手 → 終局
-    // 空盤 0:0，白 +7.5 → 白勝
+    pass(&mut s); // 白虛手 → 終局；空盤 0:0，白 +7.5 → 白勝
     assert_eq!(status(&s), Outcome::Win(Stone::White));
 }
 

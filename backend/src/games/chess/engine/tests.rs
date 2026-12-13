@@ -50,7 +50,10 @@ fn rook_moves_straight_and_blocks() {
     assert_eq!(is_legal(&s, mv(0, 0, 1, 1)), Err(IllegalReason::BadMove));
     // 路徑有子 → 阻擋
     put(&mut s.board, 0, 3, PieceKind::Soldier, Side::Red);
-    assert_eq!(is_legal(&s, mv(0, 0, 0, 5)), Err(IllegalReason::BlockedPath));
+    assert_eq!(
+        is_legal(&s, mv(0, 0, 0, 5)),
+        Err(IllegalReason::BlockedPath)
+    );
 }
 
 #[test]
@@ -60,7 +63,10 @@ fn horse_leg_blocked() {
     assert!(is_legal(&s, mv(1, 0, 2, 2)).is_ok());
     // 蹩馬腳：(1,1) 有子擋住直走方向
     put(&mut s.board, 1, 1, PieceKind::Soldier, Side::Red);
-    assert_eq!(is_legal(&s, mv(1, 0, 2, 2)), Err(IllegalReason::BadHorseLeg));
+    assert_eq!(
+        is_legal(&s, mv(1, 0, 2, 2)),
+        Err(IllegalReason::BadHorseLeg)
+    );
 }
 
 #[test]
@@ -71,7 +77,10 @@ fn cannon_needs_screen_to_capture() {
     // 黑將在 (3,9)，移到同列須 col 一致；放敵子在 (4,8)
     put(&mut s.board, 4, 8, PieceKind::Soldier, Side::Black);
     // 直接吃 (4,8)：中間無炮架 → 非法
-    assert_eq!(is_legal(&s, mv(4, 1, 4, 8)), Err(IllegalReason::BlockedPath));
+    assert_eq!(
+        is_legal(&s, mv(4, 1, 4, 8)),
+        Err(IllegalReason::BlockedPath)
+    );
     // 加炮架 (4,4)
     put(&mut s.board, 4, 4, PieceKind::Soldier, Side::Black);
     assert!(is_legal(&s, mv(4, 1, 4, 8)).is_ok());
@@ -103,7 +112,10 @@ fn advisor_and_general_confined_to_palace() {
     let mut s = bare_kings(Side::Red);
     put(&mut s.board, 3, 0, PieceKind::Advisor, Side::Red);
     assert!(is_legal(&s, mv(3, 0, 4, 1)).is_ok());
-    assert_eq!(is_legal(&s, mv(3, 0, 2, 1)), Err(IllegalReason::OutOfPalace));
+    assert_eq!(
+        is_legal(&s, mv(3, 0, 2, 1)),
+        Err(IllegalReason::OutOfPalace)
+    );
     // 將橫走出宮
     assert_eq!(is_legal(&s, mv(4, 0, 4, 3)), Err(IllegalReason::BadMove)); // 一次走兩格
     assert!(is_legal(&s, mv(4, 0, 4, 1)).is_ok());

@@ -7,14 +7,14 @@ use crate::{
         auth::AuthenticatedUser,
         blog_comments::AdminBlogComment,
         pagination::{PageQuery, Paginated},
-        roles::Perm
-    }
+        roles::Perm,
+    },
 };
 use axum::{
     extract::{Extension, State},
     http::StatusCode,
     routing::get,
-    Router
+    Router,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {

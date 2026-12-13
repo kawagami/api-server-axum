@@ -1,8 +1,8 @@
+use crate::errors::AppError;
+use crate::structs::stats::DailyVisitorStat;
 use bb8::Pool as RedisPool;
 use bb8_redis::RedisConnectionManager;
 use chrono::{Datelike, NaiveDate};
-use crate::errors::AppError;
-use crate::structs::stats::DailyVisitorStat;
 use sqlx::{Pool, Postgres};
 
 use super::redis::get_redis_conn;
@@ -22,16 +22,17 @@ static PFADD_WITH_TTL: std::sync::LazyLock<redis::Script> = std::sync::LazyLock:
 const KEY_TTL_SECS: i64 = 40 * 24 * 3600;
 
 fn day_key(date: NaiveDate) -> String {
-    format!("visitors:{:04}-{:02}-{:02}", date.year(), date.month(), date.day())
+    format!(
+        "visitors:{:04}-{:02}-{:02}",
+        date.year(),
+        date.month(),
+        date.day()
+    )
 }
 
 /// 記一次到訪：以 hash(ip|ua) 為去重元素 PFADD 進當日 HLL，並確保 key 有 TTL。
 /// best-effort，失敗只記 warn 不影響連線。
-pub async fn record_visit(
-    pool: &RedisPool<RedisConnectionManager>,
-    ip: &str,
-    user_agent: &str,
-) {
+pub async fn record_visit(pool: &RedisPool<RedisConnectionManager>, ip: &str, user_agent: &str) {
     if let Err(e) = record_visit_inner(pool, ip, user_agent).await {
         tracing::warn!("record_visit failed: {}", e);
     }
@@ -102,12 +103,8 @@ pub async fn upsert_daily(
     Ok(())
 }
 
-
 /// 歷史每日不重複到訪，近 limit 天，新到舊
-pub async fn history(
-    pool: &Pool<Postgres>,
-    limit: i64,
-) -> Result<Vec<DailyVisitorStat>, AppError> {
+pub async fn history(pool: &Pool<Postgres>, limit: i64) -> Result<Vec<DailyVisitorStat>, AppError> {
     Ok(sqlx::query_as::<_, DailyVisitorStat>(
         r#"SELECT date, unique_visitors
            FROM daily_visitor_stats

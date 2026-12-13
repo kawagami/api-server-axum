@@ -30,10 +30,12 @@ pub async fn get_roles(pool: &Pool<Postgres>) -> Result<Vec<RoleWithPermissions>
 
     let mut by_role: HashMap<i32, Vec<Permission>> = HashMap::new();
     for (role_id, id, resource, action, description) in rows {
-        by_role
-            .entry(role_id)
-            .or_default()
-            .push(Permission { id, resource, action, description });
+        by_role.entry(role_id).or_default().push(Permission {
+            id,
+            resource,
+            action,
+            description,
+        });
     }
 
     Ok(roles
@@ -95,10 +97,12 @@ pub async fn get_role_ids_by_names(
     pool: &Pool<Postgres>,
     names: &[String],
 ) -> Result<Vec<i32>, AppError> {
-    Ok(sqlx::query_scalar("SELECT id FROM roles WHERE name = ANY($1)")
-        .bind(names)
-        .fetch_all(pool)
-        .await?)
+    Ok(
+        sqlx::query_scalar("SELECT id FROM roles WHERE name = ANY($1)")
+            .bind(names)
+            .fetch_all(pool)
+            .await?,
+    )
 }
 
 pub async fn get_user_permission_strings_by_id(
@@ -123,7 +127,10 @@ pub async fn get_user_permission_strings_by_id(
             sqlx::query_as("SELECT resource, action FROM permissions")
                 .fetch_all(pool)
                 .await?;
-        return Ok(rows.into_iter().map(|(r, a)| format!("{}:{}", r, a)).collect());
+        return Ok(rows
+            .into_iter()
+            .map(|(r, a)| format!("{}:{}", r, a))
+            .collect());
     }
 
     let rows: Vec<(String, String)> = sqlx::query_as(
@@ -139,18 +146,17 @@ pub async fn get_user_permission_strings_by_id(
     .fetch_all(pool)
     .await?;
 
-    Ok(rows.into_iter().map(|(r, a)| format!("{}:{}", r, a)).collect())
+    Ok(rows
+        .into_iter()
+        .map(|(r, a)| format!("{}:{}", r, a))
+        .collect())
 }
 
-pub async fn get_ids_by_role_id(
-    pool: &Pool<Postgres>,
-    role_id: i32,
-) -> Result<Vec<i64>, AppError> {
-    let rows: Vec<(i64,)> =
-        sqlx::query_as("SELECT user_id FROM user_roles WHERE role_id = $1")
-            .bind(role_id)
-            .fetch_all(pool)
-            .await?;
+pub async fn get_ids_by_role_id(pool: &Pool<Postgres>, role_id: i32) -> Result<Vec<i64>, AppError> {
+    let rows: Vec<(i64,)> = sqlx::query_as("SELECT user_id FROM user_roles WHERE role_id = $1")
+        .bind(role_id)
+        .fetch_all(pool)
+        .await?;
     Ok(rows.into_iter().map(|(id,)| id).collect())
 }
 
@@ -207,9 +213,9 @@ pub async fn ensure_not_built_in(pool: &Pool<Postgres>, role_id: i32) -> Result<
         .await?;
 
     if is_built_in_role(&name) {
-        return Err(AppError::RequestError(
-            RequestError::InvalidContent(format!("內建角色 {name} 不可修改")),
-        ));
+        return Err(AppError::RequestError(RequestError::InvalidContent(
+            format!("內建角色 {name} 不可修改"),
+        )));
     }
     Ok(())
 }

@@ -108,10 +108,13 @@ impl GameEngine for WesternChessGame {
             md.insert("promo".into(), json!(promo_str(k)));
         }
         if let Some(castle) = info.castle {
-            md.insert("castle".into(), json!(match castle {
-                Castle::King => "king",
-                Castle::Queen => "queen",
-            }));
+            md.insert(
+                "castle".into(),
+                json!(match castle {
+                    Castle::King => "king",
+                    Castle::Queen => "queen",
+                }),
+            );
         }
         if let Some((c, r)) = info.ep_capture {
             md.insert("ep_capture".into(), json!([c, r]));
@@ -121,10 +124,16 @@ impl GameEngine for WesternChessGame {
         if matches!(engine::status(&self.0), engine::Outcome::Continue)
             && engine::is_in_check(&self.0, self.0.turn)
         {
-            extra.push(("check", json!({ "side": Self::side_label(to_common(self.0.turn)) })));
+            extra.push((
+                "check",
+                json!({ "side": Self::side_label(to_common(self.0.turn)) }),
+            ));
         }
 
-        Ok(Applied { move_data: Value::Object(md), extra })
+        Ok(Applied {
+            move_data: Value::Object(md),
+            extra,
+        })
     }
 
     /// `{ moves: { "col,row": [[col,row]…] } }`。同一個 (from,to) 的多個升變目標
@@ -151,7 +160,9 @@ impl GameEngine for WesternChessGame {
                 winner: to_common(winner),
                 reason: "checkmate",
             },
-            engine::Outcome::Stalemate => GameStatus::Draw { reason: "stalemate" },
+            engine::Outcome::Stalemate => GameStatus::Draw {
+                reason: "stalemate",
+            },
             engine::Outcome::Draw => GameStatus::Draw { reason: "draw" },
         }
     }

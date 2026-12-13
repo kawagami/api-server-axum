@@ -13,8 +13,14 @@ pub fn initial_state() -> State {
     for (c, &kind) in back.iter().enumerate() {
         board[0][c] = Some(Piece { kind, color: White });
         board[7][c] = Some(Piece { kind, color: Black });
-        board[1][c] = Some(Piece { kind: Pawn, color: White });
-        board[6][c] = Some(Piece { kind: Pawn, color: Black });
+        board[1][c] = Some(Piece {
+            kind: Pawn,
+            color: White,
+        });
+        board[6][c] = Some(Piece {
+            kind: Pawn,
+            color: Black,
+        });
     }
     State {
         board,
@@ -50,7 +56,16 @@ fn find_king(state: &State, color: Color) -> Option<(i8, i8)> {
     None
 }
 
-const KNIGHT: [(i8, i8); 8] = [(1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2)];
+const KNIGHT: [(i8, i8); 8] = [
+    (1, 2),
+    (2, 1),
+    (2, -1),
+    (1, -2),
+    (-1, -2),
+    (-2, -1),
+    (-2, 1),
+    (-1, 2),
+];
 const DIAG: [(i8, i8); 4] = [(1, 1), (1, -1), (-1, 1), (-1, -1)];
 const ORTHO: [(i8, i8); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
@@ -106,7 +121,15 @@ pub fn is_attacked(state: &State, sq: (i8, i8), by: Color) -> bool {
 }
 
 /// 從 (c,r) 沿 (dc,dr) 滑動，遇到的第一子若為 by 方且為 `line_kind` 或 Queen → 命中。
-fn slide_hits(state: &State, c: i8, r: i8, dc: i8, dr: i8, by: Color, line_kind: PieceKind) -> bool {
+fn slide_hits(
+    state: &State,
+    c: i8,
+    r: i8,
+    dc: i8,
+    dr: i8,
+    by: Color,
+    line_kind: PieceKind,
+) -> bool {
     let (mut cc, mut rr) = (c + dc, r + dr);
     while (0..8).contains(&cc) && (0..8).contains(&rr) {
         if let Some(p) = state.board[rr as usize][cc as usize] {
@@ -170,7 +193,11 @@ fn push_if_target(state: &State, fc: i8, fr: i8, tc: i8, tr: i8, me: Color, out:
     }
     match at(state, tc, tr) {
         Some(p) if p.color == me => {} // 自己子，不可
-        _ => out.push(Move { from: (fc, fr), to: (tc, tr), promo: None }),
+        _ => out.push(Move {
+            from: (fc, fr),
+            to: (tc, tr),
+            promo: None,
+        }),
     }
 }
 
@@ -179,10 +206,18 @@ fn slide_moves(state: &State, c: i8, r: i8, me: Color, dirs: &[(i8, i8)], out: &
         let (mut cc, mut rr) = (c + dc, r + dr);
         while (0..8).contains(&cc) && (0..8).contains(&rr) {
             match at(state, cc, rr) {
-                None => out.push(Move { from: (c, r), to: (cc, rr), promo: None }),
+                None => out.push(Move {
+                    from: (c, r),
+                    to: (cc, rr),
+                    promo: None,
+                }),
                 Some(p) => {
                     if p.color != me {
-                        out.push(Move { from: (c, r), to: (cc, rr), promo: None });
+                        out.push(Move {
+                            from: (c, r),
+                            to: (cc, rr),
+                            promo: None,
+                        });
                     }
                     break;
                 }
@@ -203,11 +238,24 @@ fn pawn_moves(state: &State, c: i8, r: i8, me: Color, out: &mut Vec<Move>) {
 
     let push = |from: (i8, i8), to: (i8, i8), out: &mut Vec<Move>| {
         if to.1 == promo_rank {
-            for k in [PieceKind::Queen, PieceKind::Rook, PieceKind::Bishop, PieceKind::Knight] {
-                out.push(Move { from, to, promo: Some(k) });
+            for k in [
+                PieceKind::Queen,
+                PieceKind::Rook,
+                PieceKind::Bishop,
+                PieceKind::Knight,
+            ] {
+                out.push(Move {
+                    from,
+                    to,
+                    promo: Some(k),
+                });
             }
         } else {
-            out.push(Move { from, to, promo: None });
+            out.push(Move {
+                from,
+                to,
+                promo: None,
+            });
         }
     };
 
@@ -216,7 +264,11 @@ fn pawn_moves(state: &State, c: i8, r: i8, me: Color, out: &mut Vec<Move>) {
         push((c, r), (c, r + dir), out);
         // 前進兩格
         if r == start_rank && at(state, c, r + 2 * dir).is_none() {
-            out.push(Move { from: (c, r), to: (c, r + 2 * dir), promo: None });
+            out.push(Move {
+                from: (c, r),
+                to: (c, r + 2 * dir),
+                promo: None,
+            });
         }
     }
     // 斜吃 + 過路兵
@@ -229,7 +281,11 @@ fn pawn_moves(state: &State, c: i8, r: i8, me: Color, out: &mut Vec<Move>) {
             Some(p) if p.color != me => push((c, r), (tc, tr), out),
             _ => {
                 if state.ep == Some((tc, tr)) {
-                    out.push(Move { from: (c, r), to: (tc, tr), promo: None });
+                    out.push(Move {
+                        from: (c, r),
+                        to: (tc, tr),
+                        promo: None,
+                    });
                 }
             }
         }
@@ -254,7 +310,11 @@ fn castling_moves(state: &State, c: i8, r: i8, me: Color, out: &mut Vec<Move>) {
         && !is_attacked(state, (5, home_r), opp)
         && !is_attacked(state, (6, home_r), opp)
     {
-        out.push(Move { from: (4, home_r), to: (6, home_r), promo: None });
+        out.push(Move {
+            from: (4, home_r),
+            to: (6, home_r),
+            promo: None,
+        });
     }
     // 后翼：b,c,d 空，王經 e->d->c 不被攻擊
     if state.castling[qside]
@@ -264,7 +324,11 @@ fn castling_moves(state: &State, c: i8, r: i8, me: Color, out: &mut Vec<Move>) {
         && !is_attacked(state, (3, home_r), opp)
         && !is_attacked(state, (2, home_r), opp)
     {
-        out.push(Move { from: (4, home_r), to: (2, home_r), promo: None });
+        out.push(Move {
+            from: (4, home_r),
+            to: (2, home_r),
+            promo: None,
+        });
     }
 }
 
@@ -272,7 +336,9 @@ fn castling_moves(state: &State, c: i8, r: i8, me: Color, out: &mut Vec<Move>) {
 pub fn apply(state: &mut State, mv: Move) -> ApplyInfo {
     let (fc, fr) = mv.from;
     let (tc, tr) = mv.to;
-    let mut piece = state.board[fr as usize][fc as usize].take().expect("from empty");
+    let mut piece = state.board[fr as usize][fc as usize]
+        .take()
+        .expect("from empty");
     let me = piece.color;
     let captured = state.board[tr as usize][tc as usize].is_some();
     let mut info = ApplyInfo::default();
@@ -389,7 +455,9 @@ fn insufficient_material(state: &State) -> bool {
 pub fn status(state: &State) -> Outcome {
     if legal_moves(state).is_empty() {
         return if is_in_check(state, state.turn) {
-            Outcome::Checkmate { winner: state.turn.opponent() }
+            Outcome::Checkmate {
+                winner: state.turn.opponent(),
+            }
         } else {
             Outcome::Stalemate
         };

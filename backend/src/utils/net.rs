@@ -41,12 +41,18 @@ mod tests {
     /// 不信任 CF header 時，偽造的 header 必須完全無效 —— 這是防繞過限流的那道
     #[test]
     fn forged_cf_header_is_ignored_when_untrusted() {
-        assert_eq!(client_ip(false, &headers_with_cf("1.2.3.4"), socket()), "10.0.0.1");
+        assert_eq!(
+            client_ip(false, &headers_with_cf("1.2.3.4"), socket()),
+            "10.0.0.1"
+        );
     }
 
     #[test]
     fn cf_header_wins_when_trusted() {
-        assert_eq!(client_ip(true, &headers_with_cf("1.2.3.4"), socket()), "1.2.3.4");
+        assert_eq!(
+            client_ip(true, &headers_with_cf("1.2.3.4"), socket()),
+            "1.2.3.4"
+        );
     }
 
     /// 信任 CF 但這個請求沒帶 header（直連 origin）→ 退回 socket，不是 unknown

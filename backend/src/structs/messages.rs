@@ -19,4 +19,3 @@ pub struct NewMessage {
     pub email: Option<String>,
     pub content: String,
 }
-

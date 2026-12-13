@@ -42,4 +42,3 @@ pub struct GovTenderListQuery {
     /// 標案名稱 / 機關名稱模糊搜尋
     pub q: Option<String>,
 }
-

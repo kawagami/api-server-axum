@@ -8,8 +8,9 @@ use crate::{
         members::AuthenticatedMember,
         pagination::PageQuery,
         vocab::{
-            AnswerRequest, AnswerResponse, AssistRequest, AssistResponse, DailyResponse, Language, LeaderboardPeriod, LeaderboardResponse,
-            MistakeListQuery, MistakesResponse, StartRunRequest, StartRunResponse, VocabMe,
+            AnswerRequest, AnswerResponse, AssistRequest, AssistResponse, DailyResponse, Language,
+            LeaderboardPeriod, LeaderboardResponse, MistakeListQuery, MistakesResponse,
+            StartRunRequest, StartRunResponse, VocabMe,
         },
     },
 };
@@ -18,7 +19,7 @@ use axum::{
     http::StatusCode,
     middleware,
     routing::{get, post},
-    Router
+    Router,
 };
 use uuid::Uuid;
 
@@ -73,7 +74,9 @@ async fn finish(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<AnswerResponse>, AppError> {
-    Ok(Json(vocab_service::finish(&state, id, caller(member)).await?))
+    Ok(Json(
+        vocab_service::finish(&state, id, caller(member)).await?,
+    ))
 }
 
 async fn answer(
@@ -104,7 +107,9 @@ async fn daily(
     State(state): State<AppState>,
     Query(q): Query<LangQuery>,
 ) -> Result<Json<DailyResponse>, AppError> {
-    Ok(Json(vocab_service::daily(&state, caller(member), q.language).await?))
+    Ok(Json(
+        vocab_service::daily(&state, caller(member), q.language).await?,
+    ))
 }
 
 /// 排行榜 query(?language=ja&period=monthly),缺省 en + weekly

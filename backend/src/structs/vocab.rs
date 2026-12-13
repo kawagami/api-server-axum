@@ -81,7 +81,10 @@ impl RunMode {
     }
     /// 有道具、錯字回頭再考的模式(隨機出題的三種;複習 / 每日挑戰題目固定,不給)
     pub fn has_extras(self) -> bool {
-        matches!(self, RunMode::Survival | RunMode::Timed | RunMode::TimedSurvival)
+        matches!(
+            self,
+            RunMode::Survival | RunMode::Timed | RunMode::TimedSurvival
+        )
     }
     pub fn has_lives(self) -> bool {
         matches!(self, RunMode::Survival | RunMode::TimedSurvival)
