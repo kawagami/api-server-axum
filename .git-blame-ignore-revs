@@ -1,0 +1,5 @@
+# git blame 略過的純格式化 commit。本機啟用：git config blame.ignoreRevsFile .git-blame-ignore-revs
+# （GitHub 網頁的 blame 會自動讀這個檔）
+
+# style(backend): cargo fmt 全面套用預設格式
+2349b437c7fffe9e75e862346c7195fa4504463d
