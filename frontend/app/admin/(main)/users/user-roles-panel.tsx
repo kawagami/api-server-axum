@@ -13,9 +13,11 @@ interface Props {
     userName: string;
     initialRoles: Role[];
     allRoles: Role[];
+    /** 沒有 role:assign 時只列出角色名稱，不給展開編輯 */
+    editable: boolean;
 }
 
-export default function UserRolesPanel({ userId, userName, initialRoles, allRoles }: Props) {
+export default function UserRolesPanel({ userId, userName, initialRoles, allRoles, editable }: Props) {
     const [expanded, setExpanded] = useState(false);
     const [assignedIds, setAssignedIds] = useState<number[]>(initialRoles.map(r => r.id));
     const [isPending, startTransition] = useTransition();
@@ -39,6 +41,10 @@ export default function UserRolesPanel({ userId, userName, initialRoles, allRole
                 setError(res.message ?? '角色變更失敗，請稍後再試');
             }
         });
+    }
+
+    if (!editable) {
+        return <span className="text-sm text-neutral-700 dark:text-neutral-300">{assignedNames || '無角色'}</span>;
     }
 
     return (

@@ -11,6 +11,7 @@ import { ADMIN_INPUT } from "@/libs/input-styles";
 import type { Role } from "@/types";
 
 interface Props {
+    /** 空陣列 = 沒有 role:assign：不顯示角色區，送空陣列由後端套用 `new_user_default_roles` */
     allRoles: Role[];
     defaultRoleIds: number[];
 }
@@ -100,29 +101,31 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
                 />
             </div>
 
-            <div>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-1.5">角色</p>
-                <div className="flex flex-wrap gap-1">
-                    {allRoles.map(role => {
-                        const active = roleIds.includes(role.id);
-                        return (
-                            <button
-                                key={role.id}
-                                type="button"
-                                onClick={() => toggleRole(role.id)}
-                                aria-pressed={active}
-                                className={`px-2.5 py-1.5 text-xs rounded-full border transition-colors ${
-                                    active
-                                        ? "bg-primary-100 border-primary-400 text-primary-700 dark:bg-primary-900 dark:border-primary-500 dark:text-primary-300"
-                                        : "bg-neutral-100 border-neutral-300 text-neutral-600 dark:bg-neutral-800 dark:border-neutral-600 dark:text-neutral-400"
-                                }`}
-                            >
-                                {roleLabel(role.name)}
-                            </button>
-                        );
-                    })}
+            {allRoles.length > 0 && (
+                <div>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-1.5">角色（都不勾＝套用平台設定的預設角色）</p>
+                    <div className="flex flex-wrap gap-1">
+                        {allRoles.map(role => {
+                            const active = roleIds.includes(role.id);
+                            return (
+                                <button
+                                    key={role.id}
+                                    type="button"
+                                    onClick={() => toggleRole(role.id)}
+                                    aria-pressed={active}
+                                    className={`px-2.5 py-1.5 text-xs rounded-full border transition-colors ${
+                                        active
+                                            ? "bg-primary-100 border-primary-400 text-primary-700 dark:bg-primary-900 dark:border-primary-500 dark:text-primary-300"
+                                            : "bg-neutral-100 border-neutral-300 text-neutral-600 dark:bg-neutral-800 dark:border-neutral-600 dark:text-neutral-400"
+                                    }`}
+                                >
+                                    {roleLabel(role.name)}
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
-            </div>
+            )}
 
             {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 

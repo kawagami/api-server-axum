@@ -112,6 +112,7 @@ export default function ImageManager({ initialPage, initialFilter, initialSummar
                     <button
                         key={tab.key}
                         onClick={() => changeFilter(tab.key)}
+                        aria-pressed={filter === tab.key}
                         className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
                             filter === tab.key
                                 ? 'bg-primary-700 text-white'
