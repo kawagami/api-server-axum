@@ -134,7 +134,7 @@ fi
 
 echo
 echo "── 圖片最佳化健檢（不同 w 的 size 必須不同）"
-# 列表端點不含內文（只有 id / tocs / tags / excerpt …），圖片網址只在單篇的 markdown 裡，
+# 列表端點不含內文（只有 id / title / tags / excerpt …），圖片網址只在單篇的 markdown 裡，
 # 所以從列表拿 id、逐篇抓內容找第一張 media 圖。曾經直接 grep 列表，結果永遠「找不到取樣圖片」
 # 而靜默跳過整個健檢（2026-11-06 發現）。
 IMG=""

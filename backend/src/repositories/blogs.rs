@@ -19,9 +19,15 @@ const PUBLIC_FILTER: &str = "($1::text IS NULL OR b.tags @> ARRAY[$1])
               AND ($3::text IS NULL OR b.markdown ILIKE '%' || $3 || '%'
                    OR EXISTS (SELECT 1 FROM unnest(b.tags) AS t WHERE t ILIKE '%' || $3 || '%'))";
 
+/// 對外的文章標題：`tocs` 的第一個標題，去頭尾空白；沒有標題或全是空白就是 NULL。
+/// 存檔時由 `services::blogs::extract_toc_texts` 從 markdown 解析，**標題只在這裡定義**，
+/// 列表、內文、前後篇都 SELECT 這一段（Postgres 陣列從 1 起算），呼叫端只決定沒標題時要顯示什麼。
+/// 表一律 alias 成 `b`。
+const TITLE: &str = "NULLIF(TRIM(b.tocs[1]), '') AS title";
+
 /// 後台列表的篩選條件（$1..$3）。被 `list_for_owner` 與 `count_for_owner` 共用 ——
 /// **兩邊 bind 順序必須一致**（理由同 `PUBLIC_FILTER`：條件寫兩份就是 `total` 與 `data` 對不上的來源）。
-/// 沒有 users JOIN，故不帶 alias。
+/// 沒有 users JOIN，欄位不加 alias（`list_for_owner` 的表 alias 成 `b`、`count_for_owner` 沒有，兩邊都吃得下）。
 /// 關鍵字同樣比對內文與標籤（同 `PUBLIC_FILTER`）。
 const OWNER_FILTER: &str = "($1::bigint IS NULL OR author_id = $1)
               AND ($2::text IS NULL OR tags @> ARRAY[$2])
@@ -41,7 +47,7 @@ pub async fn get_blogs_with_pagination(
     let order = if ascending { "ASC" } else { "DESC" };
     let sql = format!(
         r#"
-            SELECT b.id, b.tocs, b.tags, b.excerpt, b.cover_url, b.image_count, b.created_at, b.updated_at,
+            SELECT b.id, {TITLE}, b.tags, b.excerpt, b.cover_url, b.image_count, b.created_at, b.updated_at,
                    u.name AS author_name
             FROM blogs b
             LEFT JOIN users u ON u.id = b.author_id
@@ -90,8 +96,8 @@ pub async fn list_for_owner(
     let order_by = sort.order_by();
     sqlx::query_as(&format!(
         r#"
-            SELECT id, tocs, tags, created_at, updated_at
-            FROM blogs
+            SELECT b.id, {TITLE}, b.tags, b.created_at, b.updated_at
+            FROM blogs b
             WHERE {OWNER_FILTER}
             ORDER BY {order_by}
             LIMIT $4 OFFSET $5
@@ -123,14 +129,14 @@ pub async fn count_for_owner(
 }
 
 pub async fn get_blog_by_id(pool: &Pool<Postgres>, id: uuid::Uuid) -> Result<DbBlog, AppError> {
-    sqlx::query_as(
+    sqlx::query_as(&format!(
         r#"
-            SELECT b.id, b.markdown, b.tocs, b.tags, b.created_at, b.updated_at, u.name AS author_name
+            SELECT b.id, b.markdown, {TITLE}, b.tags, b.created_at, b.updated_at, u.name AS author_name
             FROM blogs b
             LEFT JOIN users u ON u.id = b.author_id
             WHERE b.id = $1
-            "#,
-    )
+            "#
+    ))
     .bind(id)
     .fetch_one(pool)
     .await
@@ -149,11 +155,11 @@ pub async fn get_neighbor(
     let (cmp, order) = if newer { (">", "ASC") } else { ("<", "DESC") };
     let sql = format!(
         r#"
-            SELECT n.id, n.tocs[1] AS title
+            SELECT b.id, {TITLE}
             FROM blogs cur
-            JOIN blogs n ON (n.created_at, n.id) {cmp} (cur.created_at, cur.id)
+            JOIN blogs b ON (b.created_at, b.id) {cmp} (cur.created_at, cur.id)
             WHERE cur.id = $1
-            ORDER BY n.created_at {order}, n.id {order}
+            ORDER BY b.created_at {order}, b.id {order}
             LIMIT 1
             "#,
     );
@@ -199,7 +205,7 @@ pub async fn get_all_tags(pool: &Pool<Postgres>) -> Result<Vec<String>, AppError
     .map_err(AppError::from)
 }
 
-/// 每個 tag 的文章數（公開列表側欄用）；依 tag 字母排序
+/// 每個 tag 的文章數（公開列表側欄用）；篇數多到少、同篇數依名稱
 /// author=Some(name) → 只算該 admin（users.name）的文章（作者頁側欄用，條件同 `PUBLIC_FILTER` 的 $2）
 pub async fn get_tag_counts(
     pool: &Pool<Postgres>,
@@ -213,7 +219,7 @@ pub async fn get_tag_counts(
             CROSS JOIN LATERAL unnest(b.tags) AS tag
             WHERE ($1::text IS NULL OR u.name = $1)
             GROUP BY tag
-            ORDER BY tag
+            ORDER BY count DESC, tag
             "#,
     )
     .bind(author)

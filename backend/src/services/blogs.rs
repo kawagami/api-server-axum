@@ -4,7 +4,7 @@ use crate::{
     structs::auth::AuthenticatedUser,
     structs::blogs::{
         AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogCover, BlogDetail, ListSummary,
-        PublicBlogListItem, PutBlog, TagCount,
+        PublicBlogListItem, PutBlog, TagCounts,
     },
     structs::pagination::{PageQuery, Paginated},
 };
@@ -259,7 +259,7 @@ pub async fn get_blogs(
                 Some(BlogCover { url, placeholder })
             }),
             id: b.id,
-            tocs: b.tocs,
+            title: b.title,
             tags: b.tags,
             created_at: b.created_at,
             updated_at: b.updated_at,
@@ -323,11 +323,18 @@ pub async fn get_tags(pool: &Pool<Postgres>) -> Result<Vec<String>, AppError> {
     blogs_repo::get_all_tags(pool).await
 }
 
+/// 側欄用：各標籤篇數 + 範圍內的文章總數（`total` 與公開列表同一份 `count_blogs`，
+/// 數字才會跟「沒選標籤時的列表總數」對得上）
 pub async fn get_tag_counts(
     pool: &Pool<Postgres>,
     author: Option<String>,
-) -> Result<Vec<TagCount>, AppError> {
-    blogs_repo::get_tag_counts(pool, author.as_deref()).await
+) -> Result<TagCounts, AppError> {
+    let author = author.as_deref();
+    let (total, tags) = tokio::try_join!(
+        blogs_repo::count_blogs(pool, None, author, None),
+        blogs_repo::get_tag_counts(pool, author),
+    )?;
+    Ok(TagCounts { total, tags })
 }
 
 /// 全站改名/合併 tag。owner=None → super_admin 動全部；Some(id) → 只動自己的文章。

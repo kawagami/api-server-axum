@@ -378,7 +378,7 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 - **`excerpt` / `cover_url` / `image_count` 是 `blogs` 表欄位，存檔時算**（`services/blogs.rs::list_summary` 是唯一算法）。列表查詢因此不撈 markdown。摘要規則：標題行、「整行只有一個連結」的行不進摘要，code block 先剝；只有圖片的文章摘要為空，前端改顯示「N 張照片」。
 - `excerpt IS NULL` = 尚未算過，啟動時 `backfill_summaries` 補算。⚠️ **改了摘要演算法、或用 SQL 直接改寫 `blogs.markdown` 時，要另寫 migration 把 `excerpt` 設回 NULL**，否則列表一直顯示舊值。
 - `GET /blogs/{id}` 回 `BlogDetail` = 文章 + `images`（markdown 圖片 URL → 寬高與模糊預覽，只收站內圖）+ `prev` / `next`（依 `(created_at, id)`）。
-- **後台文章管理的擁有者只由 session 決定**（不吃 author 參數）：列表、修改、刪除、tag 批次改名 / 移除都只動自己的文章，super_admin 全站。後台列表項（`AdminBlogListItem`）不含 markdown；PUT 只收 `{ markdown, tags }`，tocs 由後端解析。
+- **後台文章管理的擁有者只由 session 決定**（不吃 author 參數）：列表、修改、刪除、tag 批次改名 / 移除都只動自己的文章，super_admin 全站。後台列表項（`AdminBlogListItem`）不含 markdown；PUT 只收 `{ markdown, tags }`，tocs 由後端解析。**對外只給 `title`**（`repositories/blogs.rs` 的 `TITLE`：`tocs[1]` 去空白、空就 NULL），列表、內文、前後篇共用這段 SQL，不送整串 tocs。
 - 公開與後台列表的 `q` 同時比對內文與標籤；標籤那半吃不到 trgm 索引、整個條件退成循序掃描，文章數百篇等級無感。
 
 ## 環境變數

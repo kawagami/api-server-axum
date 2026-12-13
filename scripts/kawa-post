@@ -287,7 +287,7 @@ def cmd_list(args):
     body = api(conf, "GET", f"/admin/blogs?per_page={args.limit}&page=1")
     rows = body.get("data", []) if isinstance(body, dict) else []
     for row in rows:
-        title = (row.get("tocs") or [""])[0]
+        title = row.get("title") or ""
         tags = ",".join(row.get("tags") or [])
         print(f"{row['id']}  {row.get('updated_at', '')[:10]}  {title}  [{tags}]")
     sys.stdout.flush()

@@ -81,12 +81,13 @@ impl AdminBlogSort {
 
 /// 後台列表的一列。
 ///
-/// **刻意不含 `markdown`** —— 清單只顯示 `tocs[0]`、tags 與時間，但 `DbBlog` 帶全文，
+/// **刻意不含 `markdown`** —— 清單只顯示標題、tags 與時間，但 `DbBlog` 帶全文，
 /// 一頁 50 篇就等於把那 50 篇的完整內容塞進 SSR payload（1 核 1G 的 VPS 上很有感）。
 #[derive(Serialize, FromRow)]
 pub struct AdminBlogListItem {
     pub id: Uuid,
-    pub tocs: Vec<String>,
+    /// 文章標題，見 `repositories::blogs::TITLE`
+    pub title: Option<String>,
     pub tags: Vec<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -100,7 +101,8 @@ pub struct AdminBlogListItem {
 #[derive(Serialize)]
 pub struct PublicBlogListItem {
     pub id: Uuid,
-    pub tocs: Vec<String>,
+    /// 文章標題，見 `repositories::blogs::TITLE`
+    pub title: Option<String>,
     pub tags: Vec<String>,
     pub excerpt: String,
     pub created_at: DateTime<Utc>,
@@ -128,6 +130,17 @@ pub struct TagCount {
     pub count: i64,
 }
 
+/// `GET /blogs/tags/counts` 的回應。
+///
+/// `total` 是範圍內（全站或該作者）的**文章**總數，不是各標籤篇數加總 ——
+/// 一篇多個標籤會重複算、沒標籤的文章不會算到，側欄的「全部」要的是這個數。
+/// `tags` 依篇數多到少、同篇數依名稱排（側欄直接照順序顯示）。
+#[derive(Serialize)]
+pub struct TagCounts {
+    pub total: i64,
+    pub tags: Vec<TagCount>,
+}
+
 /// 後台改名/合併 tag 請求
 #[derive(Deserialize)]
 pub struct RenameTagRequest {
@@ -151,7 +164,8 @@ pub struct TagMutationResponse {
 pub struct DbBlog {
     pub id: Uuid,
     pub markdown: String,
-    pub tocs: Vec<String>,
+    /// 文章標題，見 `repositories::blogs::TITLE`
+    pub title: Option<String>,
     pub tags: Vec<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -165,7 +179,7 @@ pub struct DbBlog {
 #[derive(FromRow)]
 pub struct PublicBlogRow {
     pub id: Uuid,
-    pub tocs: Vec<String>,
+    pub title: Option<String>,
     pub tags: Vec<String>,
     /// None = 尚未回填（啟動時的 `backfill_summaries` 還沒跑到這篇），對外當空字串
     pub excerpt: Option<String>,
@@ -199,7 +213,7 @@ pub struct BlogDetail {
     pub next: Option<BlogNeighbor>,
 }
 
-/// 文章底部前後篇導覽的一筆：id + 標題（`tocs[0]`，沒有標題時 null）
+/// 文章底部前後篇導覽的一筆：id + 標題（見 `repositories::blogs::TITLE`）
 #[derive(Serialize, FromRow)]
 pub struct BlogNeighbor {
     pub id: Uuid,
