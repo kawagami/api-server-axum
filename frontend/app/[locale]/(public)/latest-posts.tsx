@@ -38,7 +38,7 @@ export default async function LatestPosts() {
 
             <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {blogs.map((blog, i) => {
-                    const title = blog.tocs[0] || t("latest.untitled");
+                    const title = blog.title ?? t("latest.untitled");
                     return (
                         <li key={blog.id} className={i < DEFAULT_SHOWN ? "flex" : "hidden sm:flex lg:hidden"}>
                             <Link

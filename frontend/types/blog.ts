@@ -5,19 +5,20 @@ export interface Blog {
   id: string;
   markdown: string;
   tags: string[];
-  tocs: string[];
+  /** 文章標題（後端從 markdown 解析的第一個標題，去頭尾空白）；沒有標題時 null，顯示文字由呼叫端決定 */
+  title: string | null;
   created_at?: string;
   updated_at?: string;
   author_name?: string | null;
   /** 內文站內圖片的版位與模糊預覽（後端 BlogDetail.images，key = markdown 裡的圖片 URL）。
    *  外部圖不在其中；只有 `GET /blogs/{id}` 會帶 */
   images?: Record<string, ImagePlaceholder>;
-  /** 前一篇（較舊）／下一篇（較新），全站依建立時間；只有 `GET /blogs/{id}` 會帶（後端 BlogDetail，2026-12-11 起） */
+  /** 前一篇（較舊）／下一篇（較新），全站依建立時間；只有 `GET /blogs/{id}` 會帶（後端 BlogDetail） */
   prev?: BlogNeighbor | null;
   next?: BlogNeighbor | null;
 }
 
-/** 文章底部前後篇導覽的一筆（後端 BlogNeighbor）。title = 文章標題（tocs[0]），沒標題時 null */
+/** 文章底部前後篇導覽的一筆（後端 BlogNeighbor）。title 同 `Blog.title` */
 export interface BlogNeighbor {
   id: string;
   title: string | null;
@@ -34,15 +35,16 @@ export interface ImagePlaceholder {
 // 改帶後端算好的 `excerpt`（純文字、不含標題行與整行連結、上限 120 字；只有圖片的相簿文是空字串）
 export interface PublicBlogListItem {
   id: string;
-  tocs: string[];
+  /** 文章標題（後端從 markdown 解析的第一個標題，去頭尾空白）；沒有標題時 null，顯示文字由呼叫端決定 */
+  title: string | null;
   tags: string[];
   excerpt: string;
   created_at: string;
   updated_at: string;
   author_name: string | null;
-  /** 內文圖片數（含外部圖）。摘要為空的相簿文，卡片改顯示「N 張照片」（2026-12-11 起） */
+  /** 內文圖片數（含外部圖）。摘要為空的相簿文，卡片改顯示「N 張照片」 */
   image_count: number;
-  /** 列表縮圖：內文第一張圖且是站內上傳才有（後端 BlogCover，2026-12-01 起） */
+  /** 列表縮圖：內文第一張圖且是站內上傳才有（後端 BlogCover） */
   cover?: BlogCover | null;
 }
 
@@ -56,12 +58,20 @@ export interface TagCount {
   count: number;
 }
 
+/** `GET /blogs/tags/counts`：`total` = 範圍內（全站或該作者）的文章總數（不是各標籤加總），
+ *  `tags` 已依篇數多到少、同篇數依名稱排好 */
+export interface TagCounts {
+  total: number;
+  tags: TagCount[];
+}
+
 // 後台列表的一列（`GET /admin/blogs`）。**沒有 markdown** ——
-// 清單只顯示 tocs[0] / tags / 時間，帶全文等於把整站文章內容塞進 SSR payload
+// 清單只顯示標題 / tags / 時間，帶全文等於把整站文章內容塞進 SSR payload
 // （後端 structs/blogs.rs 的 AdminBlogListItem）
 export interface AdminBlogListItem {
   id: string;
-  tocs: string[];
+  /** 文章標題（後端從 markdown 解析的第一個標題，去頭尾空白）；沒有標題時 null，顯示文字由呼叫端決定 */
+  title: string | null;
   tags: string[];
   created_at: string;
   updated_at: string;
@@ -69,13 +79,10 @@ export interface AdminBlogListItem {
 
 export type AdminBlogPaginatedResponse = PaginatedResponse<AdminBlogListItem>;
 
-// 後端 2026-08-03 起回 `Paginated<T>`（`{ data, total }`）；原本另有 page / per_page，
-// 但那兩欄只是把 request 參數回抄給 client，全站無人讀，已隨後端一起移除
 export type BlogPaginatedResponse = PaginatedResponse<PublicBlogListItem>;
 
-// PUT /admin/blogs/:id 的 body。**沒有 tocs** ——
-// 標題與目錄由後端從 markdown 解析（services/blogs.rs 的 extract_toc_texts），
-// 原本由編輯器自己 parse 一份送上去，等於讓 client 決定文章標題
+// PUT /admin/blogs/:id 的 body。**沒有標題欄** ——
+// 標題由後端從 markdown 解析（services/blogs.rs 的 extract_toc_texts），讓 client 送等於讓它決定文章標題
 export interface BlogInput {
   markdown: string;
   tags: string[];

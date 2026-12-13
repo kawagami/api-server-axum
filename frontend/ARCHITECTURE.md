@@ -192,7 +192,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 - **導覽**：`< lg` 沒有右側目錄欄，在 h1 後面放收合的 `<details>` 目錄（只有一個小節不放）。底部有前後篇（後端 `prev` / `next`，`rel="prev|next"`）與「回文章列表」
 - **點圖放大 `components/blogs/image-lightbox.tsx`**：`MarkdownImage` 給了 `zoomLabel` 就把圖包成 `<button data-zoom-*>`（只有前台文章頁給），外層 `ImageLightbox` 用**事件委派**接點擊、點開當下從 DOM 收集整篇的圖 —— 整篇 markdown 不必變成 client component。大圖走 next/image `sizes="100vw"`、先鋪 blur 預覽。**別加 `quality={85}` 之類的值**：Next 16 預設 `images.qualities` 只有 75，其他值會被拒
 - **列表卡片是 stretched link**（`blog-list-card.tsx`）：標題 `Link` 的 `::after` 撐滿整張卡，作者連結 `relative z-10` 疊在上面（anchor 不可巢狀）。卡片不自帶 margin，間距由 `BlogList` 的 `gap-4` 給。摘要空白（相簿文）時顯示「N 張照片」。篩選中（tag / q）列表頂端有「標籤「X」／搜尋「Y」共 N 篇」＋清除
-- **文章列表 / 作者頁**（`components/blogs/blog-list.tsx`）：`?page=` 在 BlogList 內正規化（非正整數 → 1，否則後端 400 整頁掉錯誤頁）。側欄標籤計數帶 `author`；「全部」的數字是範圍內真正的文章總數（沒選標籤／關鍵字時用本頁 `total`，有選時另打一次 `per_page=1`），**不要拿各標籤篇數加總**（多標籤重複算、沒標籤漏算）。側欄依篇數排（後端回字母序）
+- **文章列表 / 作者頁**（`components/blogs/blog-list.tsx`）：`?page=` 在 BlogList 內正規化（非正整數 → 1，否則後端 400 整頁掉錯誤頁）。側欄標籤計數帶 `author`；「全部」用 `GET /blogs/tags/counts` 回的 `total`（範圍內真正的文章總數），**不要拿各標籤篇數加總**（多標籤重複算、沒標籤漏算）。標籤順序後端已依篇數排好，照用
   - ⚠️ 作者頁的動態參數解碼狀態不一致：`generateMetadata` 拿到已解碼、頁面元件拿到原始編碼 —— 用 `authorFromParam`（解不開就用原值），不要直接 `decodeURIComponent`（作者名含 `%` 時會丟 URIError）；組 canonical / og 網址時再 `encodeURIComponent`
 - **文章編輯器存檔後留在原頁**（`blog-component.tsx`）：Ctrl/⌘+S 掛在 window（一律擋掉瀏覽器另存網頁），右側 `role="status"` 顯示「有未存檔的變更」／「已存檔 HH:MM」。未存檔判斷的基準在 `useBlogDraft` 的 `saved` state，存檔成功用 `markSaved(送出的內容)` 換基準（存檔期間又打的字仍算未存檔）。新文章的 id 是前端產的，離頁確認見上方「編輯器離開確認」
 
@@ -340,7 +340,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - 分頁參數全站統一 `page`（從 1 起算）/ `per_page`（上限 200），回 `{ data, total }`（後端 `Paginated<T>`，**不回 `page` / `per_page`**）。唯一多欄的是錯題本 `GET /member/vocab/mistakes`（多 `reviewable`）
 - 建立類（`POST /admin/roles`、`POST /admin/users`、`POST /member/portfolio`）回 201 + entity；純寫入回 204
 - `GET /blogs/` — 文章列表，`page`（預設 1）/ `per_page`（預設 10）/ `tag` / `author` / `q` / `sort`。**列表項沒有 `markdown`，改帶後端算好的 `excerpt`**（規則在後端 `services/blogs.rs::make_excerpt`；全文走 `GET /blogs/:id`）。另帶 `cover`（內文第一張站內圖 + 寬高 + 模糊預覽，沒有就 null）、`image_count`；`q` 同時比對內文與標籤。卡片只顯示到日、更新日不同天（台北）才另外標；作者只在同一頁出現兩位以上作者時顯示
-- `GET /blogs/tags`（去重、字母排序）、`GET /blogs/tags/counts`（`TagCount[]`，可選 `author`）—— 與文章同吃 `tags: ['blogs']` 快取標籤
+- `GET /blogs/tags`（去重、字母排序）、`GET /blogs/tags/counts`（`{ total, tags: TagCount[] }`，tags 依篇數多到少，可選 `author`）—— 與文章同吃 `tags: ['blogs']` 快取標籤
 - `GET /blogs/:id` — 全文另帶 `images`：`{ [markdown 圖片 URL]: { width, height, blur_data_url } }`（給模糊預覽；外部圖不在其中），以及 `prev` / `next`：`{ id, title } | null`
 - `GET /admin/auth/me` — `{ id, name, permissions, is_super_admin }`（`getCurrentAdmin` 以 `cache()` 去重）
 - `POST /admin/auth` / `POST /admin/auth/refresh` 都回 `{ access_token }`。三支登入類 Route Handler（`app/api/auth/{login,refresh,passkey/login/finish}`）的 cookie 寫法與錯誤對應收在 `libs/admin-session.ts`：**429 原樣透傳**（否則使用者看不出是「試太多次」），passkey 的 410 也透傳
@@ -362,8 +362,8 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 ### Blog 注意事項
 
-- `GET /blogs/` 的 `data[].tocs` 是 `string[]`（純文字標題）
-- **`tocs` 由後端從 markdown 解析**（`services/blogs.rs` 的 `extract_toc_texts`），`PUT` body 只有 `{ markdown, tags }` —— 讓 client 送等於讓它決定文章標題（`tocs[0]` 會進列表卡片 / WS 廣播 / SEO title）。後端規則對齊 `libs/blog-markdown.ts` 的 `extractHeadings`
+- 列表、單篇、前後篇都帶 **`title: string | null`**（第一個標題去頭尾空白，沒有就 null）；沒標題時顯示什麼由呼叫端決定（前台 `untitled`、後台「未命名文章 · id 前 8 碼」）
+- **標題由後端從 markdown 解析**（`services/blogs.rs` 的 `extract_toc_texts`），`PUT` body 只有 `{ markdown, tags }` —— 讓 client 送等於讓它決定文章標題（會進列表卡片 / WS 廣播 / SEO title）。後端規則對齊 `libs/blog-markdown.ts` 的 `extractHeadings`
 - `PUT /admin/blogs/:id` 是 upsert，UUID 不存在時自動新建
 - **快取**：`getBlogs` / `getBlog` / `getBlogTags` 走 Next Data Cache（`next: { revalidate, tags: ['blogs', \`blog:${id}\`] }`），**不用 `no-store`**（public layout 讀 `cookies()` 強制動態渲染，只能靠 fetch data cache 去重後端請求）。`putBlog` / `deleteBlog` 寫入後 `updateTag('blogs')` + `updateTag(\`blog:${id}\`)`
 - ⚠️ **Server Action 的寫入路徑一律用 `updateTag(tag)`，不要用 `revalidateTag(tag, 'max')`**：Next 16 的 `revalidateTag` 帶非 `expire:0` 的 profile 時刻意不設 `pathWasRevalidated`，連帶**不失效瀏覽器 Router Cache**，症狀是存檔後重新進編輯頁看到舊內容、只有 hard reload 才更新。`revalidateTag` 只留給 Route Handler（那裡不能用 `updateTag`）。設定同理：`getPublicSettings` 標 `libs/cache-tags.ts` 的 `SETTINGS_TAG`，設定寫入一律 `updateTag`

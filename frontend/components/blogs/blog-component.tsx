@@ -71,8 +71,8 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
         setIsSaving(true);
         setSaveError(null);
         try {
-            // tocs（含文章標題）由後端從 markdown 解析，不再由編輯器算好送上去
-            // 存完留在編輯器（以前直接跳回列表，寫到一半想先存一下就被帶走）；
+            // 文章標題由後端從 markdown 解析，這裡只送 markdown 與 tags。
+            // 存完留在編輯器（寫到一半想先存一下不該被帶回列表）；
             // refresh 讓麵包屑標題、圖片清單等伺服器資料跟上，編輯中的內容是 client state 不受影響
             const sent = { markdown, tags };
             const res = await callAction(() => putBlog(id, sent));

@@ -7,6 +7,7 @@ import { resolveImageCompressConfig } from "@/libs/image-config";
 import type { Blog } from "@/types";
 import { notFound } from "next/navigation";
 import { isBlogId } from "@/libs/blog-existence";
+import { apiErrorStatus } from "@/libs/api-error";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -19,8 +20,8 @@ export default async function BlogPage({ params }: { params: Promise<{ id: strin
     // 新增與編輯共用此頁（新文章的 id 是前端產的 UUID）；非 UUID 後端回 400，以前整頁崩成 Next 內建錯誤頁
     if (!isBlogId(id)) notFound();
     const [blogResult, allTags, publicSettings] = await Promise.all([
-        getBlog(id).catch((e: Error): Blog => {
-            if (e.message.includes('API 404')) return { id, markdown: '', tags: [], tocs: [] };
+        getBlog(id).catch((e: unknown): Blog => {
+            if (apiErrorStatus(e) === 404) return { id, markdown: '', tags: [], title: null };
             throw e;
         }),
         getBlogTags(),

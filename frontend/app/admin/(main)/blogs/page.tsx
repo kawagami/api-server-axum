@@ -17,7 +17,7 @@ export default async function BlogsPage() {
     // 建立/存檔與 tag 改名都需要 blog:update；刪除另有 blog:delete（沒權限就不要給按了才 403 的按鈕）
     const canManageTags = permissions.includes("blog:update");
     // tag 篇數為全站統計；只有具改名/刪除權限時才載入與顯示管理面板（篩選下拉沿用同一份）
-    const tags = canManageTags ? await getBlogTagCounts() : [];
+    const tags = canManageTags ? (await getBlogTagCounts()).tags : [];
 
     // 外層 padding 與寬度由 admin layout 給，這裡不要再包一層 padding / 底色。
     // BlogsClient 讀 useSearchParams（?q=&tag=&sort=）當初始條件，需要 Suspense 邊界

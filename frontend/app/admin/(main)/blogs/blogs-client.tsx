@@ -31,7 +31,7 @@ const defaultFilters: Filters = { q: '', tag: '', sort: '' };
 
 /** 沒有任何 h1 的文章（草稿、只有內文）在清單裡全長一樣，補 id 前 8 碼才分得出是哪一篇 */
 function blogTitle(blog: AdminBlogListItem): string {
-    return blog.tocs[0]?.trim() || `未命名文章 · ${blog.id.slice(0, 8)}`;
+    return blog.title ?? `未命名文章 · ${blog.id.slice(0, 8)}`;
 }
 
 export default function BlogsClient({

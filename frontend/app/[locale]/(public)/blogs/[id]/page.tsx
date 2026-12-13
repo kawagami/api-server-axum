@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { getBlog } from "@/api/blogs";
 import { apiErrorStatus } from "@/libs/api-error";
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     const blog = await fetchBlog(id);
     // 404 的 metadata 不重要，但 generateMetadata 先於頁面執行，這裡不擋就會 crash
     if (!blog) return { title: "404" };
-    const title = blog.tocs[0] ?? "Blog";
+    const title = blog.title ?? (await getTranslations({ locale, namespace: "BlogArticle" }))("untitled");
     const description = extractExcerpt(blog.markdown);
     const image = firstImageUrl(blog.markdown);
     const url = `/${locale}/blogs/${id}`;
@@ -62,16 +63,17 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default async function BlogPage({ params }: { params: Params }) {
-    const { id } = await params;
+    const { id, locale } = await params;
     const blog = await fetchBlog(id);
     if (!blog) notFound();
+    const t = await getTranslations({ locale, namespace: "BlogArticle" });
     // 訪客(無 access_token)也能留言,登入會員留言則綁身分;此處僅判斷是否顯示訪客名欄
     const isMember = !!(await cookies()).get("access_token")?.value;
 
     const jsonLd = {
         "@context": "https://schema.org",
         "@type": "BlogPosting",
-        headline: blog.tocs[0] ?? "Blog",
+        headline: blog.title ?? t("untitled"),
         description: extractExcerpt(blog.markdown),
         datePublished: blog.created_at,
         dateModified: blog.updated_at,
@@ -83,7 +85,7 @@ export default async function BlogPage({ params }: { params: Params }) {
         <>
             {/*
                 `<` 必須 escape：JSON.stringify 不會處理它，而 headline / description /
-                keywords 三者都來自 PUT /admin/blogs/:id 的 body（tocs 是原封存下來的，
+                keywords 三者都來自 PUT /admin/blogs/:id 的 body（title 是 markdown 標題原文，
                 markdown 經 markdownToPlainText 也不去角括號）。作者塞一個 `</script>`
                 就能跳出這個元素、在公開文章頁執行任意 script。
                 JSON 字串裡 `<` 與 `<` 等價，schema.org 解析不受影響。

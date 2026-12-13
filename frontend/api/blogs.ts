@@ -1,7 +1,7 @@
 import "server-only";
 
 import { adminApi, path, publicApi } from "@/libs/backend";
-import type { AdminBlogPaginatedResponse, Blog, BlogInput, BlogPaginatedResponse, TagCount } from "@/types";
+import type { AdminBlogPaginatedResponse, Blog, BlogInput, BlogPaginatedResponse, TagCounts } from "@/types";
 
 interface GetBlogsParams {
     page?: number;
@@ -53,7 +53,7 @@ export async function getBlogTags(): Promise<string[]> {
 }
 
 // 公開列表側欄用：每個 tag 附文章數。author＝作者頁，只算該作者的文章
-export async function getBlogTagCounts(author?: string | null): Promise<TagCount[]> {
+export async function getBlogTagCounts(author?: string | null): Promise<TagCounts> {
     return publicApi.get("/blogs/tags/counts", { query: { author }, next: { tags: ['blogs'] } });
 }
 
