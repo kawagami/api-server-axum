@@ -36,7 +36,7 @@ function CommentAuthor({ c }: { c: AdminBlogComment }) {
     );
 }
 
-/** 以前只有「查看」兩字，要點開才知道是哪篇；圖示 inline-block 跟在最後一行後面（標題會折行，不用 inline-flex） */
+/** 連結直接寫文章標題（只寫「查看」要點開才知道是哪篇）；圖示 inline-block 跟在最後一行後面（標題會折行，不用 inline-flex） */
 function CommentBlogLink({ c, className = '' }: { c: AdminBlogComment; className?: string }) {
     return (
         <Link
@@ -58,7 +58,7 @@ function excerpt(text: string): string {
 }
 
 export default function BlogCommentsClient({ canDelete }: { canDelete: boolean }) {
-    const { items: comments, hasMore, isPending, failed, load, loadMore, setItems } =
+    const { items: comments, hasMore, isPending, failed, load, loadMore, removeItems } =
         usePagedList<AdminBlogComment>();
     const [deletingId, setDeletingId] = useState<number | null>(null);
     const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -81,7 +81,7 @@ export default function BlogCommentsClient({ canDelete }: { canDelete: boolean }
             setDeleteError(res.message ?? DELETE_FAILED);
             return;
         }
-        setItems(prev => prev.filter(c => c.id !== id));
+        removeItems(c => c.id === id, 1);
     }
 
     const colSpan = canDelete ? 5 : 4;
@@ -98,7 +98,7 @@ export default function BlogCommentsClient({ canDelete }: { canDelete: boolean }
                         <thead>
                             <AdminHeadRow>
                                 {/* 手機（< md）只留 內容／刪除，時間・來自・文章收成內容上方一行小字：
-                                    以前「來自」被擠成一字一行（會／員／2），內容還被推出畫面 */}
+                                    全部攤開的話「來自」被擠成一字一行（會／員／2），內容還被推出畫面 */}
                                 <AdminTh className="whitespace-nowrap hidden md:table-cell">時間</AdminTh>
                                 <AdminTh className="whitespace-nowrap hidden md:table-cell">來自</AdminTh>
                                 <AdminTh className="md:min-w-[16rem]">內容</AdminTh>

@@ -6,12 +6,14 @@ import { getSystemMetrics } from "@/libs/admin-queries";
 import type { SystemMetric } from "@/types";
 import PageHeader from "@/components/admin/page-header";
 import usePolling from "@/hooks/usePolling";
+import useFilterUrl from "@/hooks/useFilterUrl";
 import { ADMIN_LOCALE, ADMIN_TIME_ZONE } from "@/libs/admin-datetime";
 import { plainSpaces } from "@/libs/intl-spaces";
 import MetricsTrendChart, { type TimeRange } from "./metrics-trend-chart";
 import MetricsAuditPanel from "./metrics-audit-panel";
+import { DEFAULT_HOURS, HOUR_OPTIONS } from "./hours";
 
-const HOUR_OPTIONS = [24, 72, 168];
+const URL_DEFAULTS = { hours: String(DEFAULT_HOURS) };
 const POLL_MS = 60_000; // 後端定時採樣，每分鐘輪詢拉最新
 
 function pct(v: number) {
@@ -36,7 +38,7 @@ const snapshotFmt = new Intl.DateTimeFormat(ADMIN_LOCALE, {
 function fmtSnapshotTime(iso: string) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    // SSR 也會算這串：Node ICU 在日期與時間之間放 U+2009，瀏覽器放一般空格 → 不過 plainSpaces 就 #418（2026-12-06 巡檢實測）
+    // SSR 也會算這串：Node ICU 在日期與時間之間放 U+2009，瀏覽器放一般空格 → 不過 plainSpaces 就 #418
     return plainSpaces(snapshotFmt.format(d));
 }
 
@@ -97,6 +99,9 @@ export default function MetricsView({
     /** 有 audit:read 才啟用「拖曳選區間 → 看操作紀錄」 */
     canReadAudit: boolean;
 }) {
+    // 首屏由 server 依 URL 抓好，這裡只負責之後把範圍寫回 URL。
+    // 拖曳選區不進 URL：它對應的是當下的時間桶，資料每分鐘往前滾；要分享就用面板的「在操作紀錄開啟」
+    const { write } = useFilterUrl(URL_DEFAULTS);
     const [hours, setHours] = useState(initialHours);
     const [metrics, setMetrics] = useState(initial);
     const [loading, setLoading] = useState(false);
@@ -126,13 +131,14 @@ export default function MetricsView({
         async (h: number) => {
             if (h === hoursRef.current) return;
             setHours(h);
+            write({ hours: String(h) });
             // 換範圍等於換資料集，舊選區的時間戳可能已不在圖上
             setRange(null);
             setLoading(true);
             await refresh(h);
             setLoading(false);
         },
-        [refresh],
+        [refresh, write],
     );
 
     // 每分鐘輪詢當前範圍（拉最新採樣）；分頁在背景時不打，切回來若已過期就補一次

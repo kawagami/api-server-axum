@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useImageManager, type ManagedImage } from '@/hooks/useImageManager';
 import usePagedList from '@/hooks/usePagedList';
+import useFilterUrl from '@/hooks/useFilterUrl';
 import UploadSection from '@/components/images/upload-section';
 import ImageGrid from '@/components/images/image-grid';
 import DeleteConfirmModal from '@/components/images/delete-confirm-modal';
@@ -13,26 +14,31 @@ import { getImages } from '@/libs/admin-queries';
 import type { ImageCompressConfig } from '@/libs/image-config';
 import { applyImageToSummary } from '@/libs/image-summary';
 import { formatBytes } from '@/libs/format-bytes';
-import type { Image, ImageStatus, ImageSummary, PaginatedResponse } from '@/types';
+import type { Image, ImageSummary, PaginatedResponse } from '@/types';
+import type { ImageFilter as Filter } from '@/libs/image-filter';
 
-type Filter = 'all' | ImageStatus;
+const URL_DEFAULTS = { status: 'all' as string };
 
 const fetcherFor = (filter: Filter) => (page: number) =>
     getImages({ status: filter === 'all' ? undefined : filter, page });
 
 interface Props {
     initialPage: PaginatedResponse<Image>;
+    /** 首屏的分類（page.tsx 依 `?status=` 決定，initialPage 就是這一類的第一頁） */
+    initialFilter: Filter;
     initialSummary: ImageSummary;
     compressConfig: ImageCompressConfig;
 }
 
 // 列表分頁（新到舊），頂端張數 / 容量來自後端 summary，上傳 / 刪除後就地增減
-export default function ImageManager({ initialPage, initialSummary, compressConfig }: Props) {
-    const [filter, setFilter] = useState<Filter>('all');
+export default function ImageManager({ initialPage, initialFilter, initialSummary, compressConfig }: Props) {
+    // 首屏由 server 依 URL 抓好，這裡只負責之後把分類寫回 URL
+    const { write } = useFilterUrl(URL_DEFAULTS);
+    const [filter, setFilter] = useState<Filter>(initialFilter);
     const [summary, setSummary] = useState(initialSummary);
     const [pendingDelete, setPendingDelete] = useState<ManagedImage | null>(null);
     const { items: images, prependItems, removeItems, hasMore, isPending, failed, load, loadMore } = usePagedList<Image>(
-        { items: initialPage.data, total: initialPage.total, fetcher: fetcherFor('all') },
+        { items: initialPage.data, total: initialPage.total, fetcher: fetcherFor(initialFilter) },
         { keyOf: i => i.id },
     );
 
@@ -55,6 +61,7 @@ export default function ImageManager({ initialPage, initialSummary, compressConf
     const changeFilter = (next: Filter) => {
         if (next === filter) return;
         setFilter(next);
+        write({ status: next });
         load(fetcherFor(next));
     };
 
