@@ -6,7 +6,8 @@ import { Link } from "@/i18n/navigation";
 import { ChartColumn, LayoutDashboard } from "lucide-react";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
-import { addDays, taipeiToday } from "./model";
+import { addDays } from "./model";
+import { taipeiDate } from "@/libs/public-datetime";
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getTranslations("FoodLog");
@@ -20,7 +21,7 @@ const HEADER_LINK =
     "flex items-center gap-1 text-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-500 dark:hover:text-primary-400 transition-colors";
 
 export default async function FoodLogPage() {
-    const today = taipeiToday();
+    const today = taipeiDate();
     const from = addDays(today, -(PAGE_DAYS - 1));
     const [overview, t, tHeader] = await Promise.all([
         getFoodLogOverview(from, today),

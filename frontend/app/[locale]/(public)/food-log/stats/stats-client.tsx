@@ -8,6 +8,7 @@ import { getFoodLogStats } from "@/api/food-log.actions";
 import { callAction } from "@/libs/api-error";
 import type { FoodLogStats } from "@/types";
 import { dateWithWeekday } from "@/libs/intl-spaces";
+import { formatSiteDate } from "@/libs/public-datetime";
 import { formatAmount } from "../model";
 import SpendChart, { type SpendBar } from "./spend-chart";
 import Ranking from "./ranking";
@@ -46,8 +47,6 @@ export default function StatsClient({ initial, initialDays }: Props) {
     // 日期字串沒有時區：取台北正午格式化，避免任何時區換算跨日（同 day-card.tsx）
     // 日期與星期分開格式化再組（一起格式化時 server 與瀏覽器 ICU 輸出不同，見 libs/intl-spaces.ts）
     const dayLabel = (d: Date) => dateWithWeekday(locale, d, { month: "numeric", day: "numeric" });
-    const monthFmt = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "Asia/Taipei" });
-    const monthLongFmt = new Intl.DateTimeFormat(locale, { year: "numeric", month: "long", timeZone: "Asia/Taipei" });
     const noon = (date: string) => new Date(`${date}T12:00:00+08:00`);
 
     const { daily, monthly, month_compare: compare, overview } = stats;
@@ -67,10 +66,10 @@ export default function StatsClient({ initial, initialDays }: Props) {
     });
 
     const monthlyBars: SpendBar[] = monthly.map(m => {
-        const month = monthLongFmt.format(noon(m.month));
+        const month = formatSiteDate(noon(m.month), locale, { year: "numeric", month: "long" });
         return {
             key: m.month,
-            label: monthFmt.format(noon(m.month)),
+            label: formatSiteDate(noon(m.month), locale, { month: "short" }),
             value: m.total,
             unrecorded: m.recorded_days === 0,
             detail: m.recorded_days === 0

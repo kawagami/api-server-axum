@@ -3,6 +3,7 @@ import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { Images } from "lucide-react";
 import ShowClientTime from "@/components/blogs/show-client-time";
+import { taipeiDate } from "@/libs/public-datetime";
 import type { BlogCover } from "@/types";
 
 interface Props {
@@ -19,13 +20,11 @@ interface Props {
     image_count?: number;
 }
 
-/** 台北時間的日期（yyyy-mm-dd），只拿來判斷「是不是同一天」，不顯示 */
-const taipeiDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" });
 function sameTaipeiDay(a: string, b: string): boolean {
     const da = new Date(a);
     const db = new Date(b);
     if (Number.isNaN(da.getTime()) || Number.isNaN(db.getTime())) return true;
-    return taipeiDay.format(da) === taipeiDay.format(db);
+    return taipeiDate(da) === taipeiDate(db);
 }
 
 export default function BlogListCard({ id, toc, excerpt, tags, created_at, updated_at, author_name, cover, image_count = 0 }: Props) {
@@ -36,8 +35,8 @@ export default function BlogListCard({ id, toc, excerpt, tags, created_at, updat
 
     return (
         // 整張卡可點：標題連結的 ::after 撐滿卡片（stretched link）。作者是另一個連結（anchor 不可巢狀），
-        // 疊在上層（relative z-10）才點得到 —— 以前作者只能放在 Link 外面另起一行，卡片底部多出一大塊空白（2026-12-11 巡檢）
-        // 卡片間距由 BlogList 的 gap 給：以前自帶 m-4，卡片比上面的搜尋框左右各窄 16px、對不齊
+        // 疊在上層（relative z-10）才點得到 —— 放在 Link 外面另起一行的話，卡片底部多出一大塊空白
+        // 卡片間距由 BlogList 的 gap 給：自帶 margin 的話，卡片比上面的搜尋框左右各窄、對不齊
         <article className="relative flex gap-4 p-5 bg-white dark:bg-neutral-800 shadow-md rounded-xl hover:shadow-lg hover:scale-[1.01] transition-all duration-300 has-[.card-link:focus-visible]:ring-2 has-[.card-link:focus-visible]:ring-primary-500">
             <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-semibold text-neutral-800 dark:text-neutral-100 mb-2 line-clamp-2">

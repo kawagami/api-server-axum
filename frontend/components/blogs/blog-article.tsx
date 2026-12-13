@@ -4,7 +4,7 @@ import rehypeSlug from 'rehype-slug';
 import rehypeHighlight from 'rehype-highlight';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
-import { plainSpaces } from '@/libs/intl-spaces';
+import { formatSiteDate } from '@/libs/public-datetime';
 import { ChevronLeft, ChevronRight, Clock, Images } from 'lucide-react';
 import { countImages, extractHeadings, readingMinutes, rehypeBlogTidy, tocHeadings, type Heading } from '@/libs/blog-markdown';
 import PageShell from '@/components/page-shell';
@@ -12,11 +12,6 @@ import MarkdownImage from '@/components/blogs/markdown-image';
 import ImageLightbox from '@/components/blogs/image-lightbox';
 import type { BlogNeighbor, ImagePlaceholder } from '@/types';
 import 'highlight.js/styles/github-dark.css';   // 深色高亮主題，配 prose 的深色 pre 底（亮/暗模式皆一致）
-
-/** 文章頁只顯示到日；更新日與發佈日同一天（台北時間）就不另外列 */
-function dayFormatter(locale: string) {
-    return new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Taipei' });
-}
 
 /** 相簿型文章（照片多、字少）：日期列改顯示照片張數 */
 const PHOTO_POST_MIN_IMAGES = 3;
@@ -54,8 +49,11 @@ export default async function BlogArticle({ markdown, images, comments, createdA
     const headings = tocHeadings(allHeadings);
     const title = allHeadings[0]?.level === 1 ? allHeadings[0].text : undefined;
     const t = await getTranslations('BlogArticle');
-    const fmt = dayFormatter(await getLocale());
-    const day = (iso?: string) => (iso && !Number.isNaN(Date.parse(iso)) ? plainSpaces(fmt.format(new Date(iso))) : null);
+    const locale = await getLocale();
+    // 文章頁只顯示到日；更新日與發佈日同一天（台北時間）就不另外列
+    const day = (iso?: string) => (iso && !Number.isNaN(Date.parse(iso))
+        ? formatSiteDate(iso, locale, { year: 'numeric', month: '2-digit', day: '2-digit' })
+        : null);
     const created = day(createdAt);
     const updated = day(updatedAt);
     const minutes = readingMinutes(markdown);
@@ -63,7 +61,7 @@ export default async function BlogArticle({ markdown, images, comments, createdA
     // 字夠多就顯示閱讀時間；字很少但照片多（相簿文）改顯示張數
     const photoCount = minutes === null && imageCount >= PHOTO_POST_MIN_IMAGES ? imageCount : null;
     const untitled = t('untitled');
-    // 手機／平板沒有右側目錄欄：長文在標題下放一個收合的目錄（2026-12-11 巡檢）。
+    // 手機／平板沒有右側目錄欄：長文在標題下放一個收合的目錄。
     // 只有一個小節（相簿文的「圖片紀錄」）時沒有導覽價值，不放。
     // 標題是 markdown 裡的 h1，所以掛在 h1 後面（rehypeBlogTidy 保證只剩一個 h1）；文章沒有 h1 才放在最前面
     const mobileToc = headings.length >= 2 ? (
@@ -145,7 +143,7 @@ export default async function BlogArticle({ markdown, images, comments, createdA
                 )}
             </div>
 
-            {/* 讀完的下一步：以前文章底部只有留言區，看完只能離開（2026-12-11 巡檢） */}
+            {/* 讀完的下一步：前後篇與回列表，不然看完只能離開 */}
             {(prev || next) && (
                 <nav aria-label={t('postNav')} className="max-w-prose mt-12 border-t border-neutral-200 dark:border-neutral-700 pt-6">
                     <div className="grid gap-3 sm:grid-cols-2">

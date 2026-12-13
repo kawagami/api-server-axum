@@ -7,6 +7,7 @@ import { GraduationCap, LayoutDashboard } from "lucide-react";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
 import MemberAvatar from "@/components/member-avatar";
+import { formatSiteDate } from "@/libs/public-datetime";
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getTranslations("Profile");
@@ -90,7 +91,7 @@ export default async function ProfilePage() {
 
                 <div className="flex flex-col gap-2 text-sm text-neutral-500 dark:text-neutral-400 border-t border-neutral-100 dark:border-neutral-700 pt-4">
                     {/* timeZone 必填：server component 跑在容器裡（UTC），少了會與 client 差一天 */}
-                    <span>{t("joinedAt")}{new Date(member.created_at).toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Taipei" })}</span>
+                    <span>{t("joinedAt")}{formatSiteDate(member.created_at, locale, { year: "numeric", month: "long", day: "numeric" })}</span>
                 </div>
 
                 {member.providers.length > 0 && (

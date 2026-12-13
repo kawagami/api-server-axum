@@ -6,6 +6,7 @@ import PageTitle from "@/components/page-title";
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { WsNotifyEventType } from "@/types";
+import { formatSiteDate } from "@/libs/public-datetime";
 
 const EVENT_TYPES: WsNotifyEventType[] = [
     'stock_completed',
@@ -51,17 +52,10 @@ export default function NotificationFeed() {
     const [entries, setEntries] = useState<FeedEntry[]>([]);
 
     useEffect(() => {
-        // 時區釘死台北、locale 跟隨語系（裸 toLocaleTimeString 會跟著瀏覽器跑，同一份資料各人不同）
-        const timeFmt = new Intl.DateTimeFormat(locale, {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-            timeZone: "Asia/Taipei",
-        });
         const handlers = EVENT_TYPES.map(type => {
             const fn = (data: unknown) => {
                 setEntries(prev =>
-                    [{ key: ++seq, type, data, ts: timeFmt.format(new Date()) }, ...prev].slice(0, 100)
+                    [{ key: ++seq, type, data, ts: formatSiteDate(new Date(), locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" }) }, ...prev].slice(0, 100)
                 );
             };
             subscribe(type, fn);
@@ -84,7 +78,7 @@ export default function NotificationFeed() {
                 </>
             ) : (
                 entries.map(entry => {
-                    // 以前直接印事件代號（blog_created）加 JSON，像除錯畫面；改成和右下角 toast（ws-toast.tsx）同一套說法
+                    // 不印事件代號（blog_created）加 JSON（像除錯畫面），和右下角 toast（ws-toast.tsx）同一套說法
                     const text = describeEntry(entry, t);
                     if (!text) return null;
                     return (

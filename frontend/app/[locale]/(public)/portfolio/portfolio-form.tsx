@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { PublicPendingButton } from "@/components/pending-button";
 import type { ActionResult } from "@/libs/api-error";
+import { taipeiDate } from "@/libs/public-datetime";
 import type { PortfolioEntry, PortfolioEntryInput } from "@/types";
 
 interface Props {
@@ -18,11 +19,6 @@ interface Props {
 // 打錯一個世紀會變成上萬次查詢，讓使用者當場看到比吞成通用「儲存失敗」好。
 const MIN_BUY_DATE = '1992-01-01';
 
-// 台北日，與後端的 taipei_today() 對齊；用瀏覽器當地日會讓 UTC+9 以東的使用者
-// 選到後端眼中的「明天」而被 422。en-CA 的輸出剛好是 YYYY-MM-DD。
-function taipeiToday(): string {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
-}
 
 export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
     const t = useTranslations('Portfolio');
@@ -76,7 +72,7 @@ export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
                         onChange={e => setBuyDate(e.target.value)}
                         required
                         min={MIN_BUY_DATE}
-                        max={taipeiToday()}
+                        max={taipeiDate() /* 不用瀏覽器當地日：UTC+9 以東會選到後端眼中的「明天」而被 422 */}
                         className="border rounded-sm px-3 py-2 text-sm dark:bg-neutral-700 dark:border-neutral-600"
                     />
                 </div>

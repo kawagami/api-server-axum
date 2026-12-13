@@ -1,14 +1,10 @@
 import type { FoodLogOverview } from "@/api/food-log";
 import type { FoodLogEntry, FoodLogSuggestion, FoodLogSummary, Meal } from "@/types";
 import { formatInt } from "../../../../libs/format-number";
+import { SITE_TIME_ZONE } from "../../../../libs/public-datetime";
 
 /** 一天之內的顯示順序，與後端 `Meal::ALL` 相同 */
 export const MEALS: readonly Meal[] = ["breakfast", "lunch", "dinner", "snack", "late_night", "other"];
-
-/** 台北日 YYYY-MM-DD（與後端 taipei_today() 對齊；en-CA 的輸出剛好是這個格式） */
-export function taipeiToday(now: Date = new Date()): string {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(now);
-}
 
 /** YYYY-MM-DD 加減天數（用 UTC 算，避開本地時區的 DST） */
 export function addDays(date: string, days: number): string {
@@ -24,7 +20,7 @@ export function minDate(a: string, b: string): string {
 /** 依台北時間猜現在是哪一餐：補記別天的紀錄時再手動切 */
 export function defaultMeal(now: Date = new Date()): Meal {
     const parts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Taipei",
+        timeZone: SITE_TIME_ZONE,
         hour: "2-digit",
         minute: "2-digit",
         hourCycle: "h23",
