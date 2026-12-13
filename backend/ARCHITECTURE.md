@@ -340,10 +340,10 @@ guest / member / admin / super_admin 不可刪、不可改權限組（`repositor
 ### 新增 permission
 
 1. 新 migration 在 `permissions` 插入（`resource`, `action`）
-2. `structs/roles.rs` 的 `Perm` 加 variant + `as_str()`（字串打錯 = 靜默 403，目前沒有 round-trip 測試）
+2. `structs/roles.rs` 的 `perms!` 對照表加一行 `YourVariant => "resource:action"`（enum、`as_str`、測試用 `ALL` 都由這張表產生）
 3. handler 用 `Perm::YourVariant`
 
-**`permissions` 表與 `Perm` 必須一一對應**：功能移除時，variant 與權限列（新 migration DELETE）一起刪，否則後台勾得到、勾了卻沒作用。
+**`permissions` 表與 `Perm` 必須一一對應**：功能移除時，variant 與權限列（新 migration DELETE）一起刪，否則後台勾得到、勾了卻沒作用。測試 `perm_strings_match_seeded_permissions` 依序掃 migrations 算出表內剩下的權限、與 `Perm::ALL` 雙向比對（字串打錯 = 靜默 403、孤兒權限都會紅）。它只認 INSERT 的 `('res', 'act'` 元組與 DELETE 的元組 / `resource = '…' AND action = '…'` 兩種寫法，新 migration 照這兩種寫
 
 ### 身分快取：一把 key 裝齊三件事
 
@@ -584,9 +584,8 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
 - ⚠️ **`services/portfolio/math.rs` 有無償配股時金額算錯**（未修，要先確認語意）：`ex_adjust_factor` 只把成本往下調，`shares` 沒跟著放大，所以 `current_value` / `pnl` / `value_change` 這幾個金額欄位被低估，`pnl_pct` 因分子分母約掉反而對。要決定的是 `shares` 是否預期由使用者自己改。難點：TWT49U 只給權值+息值合計，要放大股數得另找配股率來源。現有測試 `stock_dividend_scales_cost_down` 只驗除權當日 `pnl ≈ 0`，沒覆蓋這個 bug。
 - **sqlx 全走 runtime query，SQL 沒有編譯期驗證**，改欄位名或型別要到 runtime 才炸。要補走 `cargo sqlx prepare` offline 模式（`.sqlx/` 進版控、編譯時 `SQLX_OFFLINE=true`；⚠️ CI 只有 valkey 沒有 PG）。
 - **遊戲共用框架零測試**：`games/common/room.rs` + `common/service.rs` 約 940 行，7 個遊戲共用，一個 bug = 7 個遊戲一起壞。IO 已用 `outbox: Vec<(SocketAddr, String)>` 隔開，測試不需要真 WS。
-- **其他測試空缺**：`structs/roles.rs` 的 `Perm::as_str`（缺 round-trip 測試，字串打錯 = 靜默 403）；`services/twse.rs`；`services/vocab/engine.rs` 的 `resolve_duration_minutes`；`portfolio/math.rs` 的 `build_history`（逐日還原成本那條路徑）。
+- **其他測試空缺**：`services/twse.rs`；`services/vocab/engine.rs` 的 `resolve_duration_minutes`；`portfolio/math.rs` 的 `build_history`（逐日還原成本那條路徑）。
 - **`tokio-cron-scheduler` 可換成自寫排程，省 10 個獨占 crate**：11 個 job 的 cron 秒數全是 0、形狀只有三種（每分鐘 / 每小時 `:mm` / 每日 UTC `hh:mm`），next-fire 可以變成可單測的純函式。**沒做的理由**：失敗形式是「某個 job 靜默不跑」，單元測試證明不了準時觸發（要本機實跑 + 上線觀察一天）。搬時三件語意不能掉：`tokio::spawn(...).await` 接 panic、功能開關每次觸發時檢查、防重疊跳過時記 WARN。
-- `games/common/room.rs` 的 `start_check` 用 `h.rooms.get(&room_id).unwrap()`，同檔 `remove_from_room` 對同一查詢用 `let Some(...) else { return }`。invariant 成立故不可達，但兩種寫法並存。
 - migration 命名有兩套：多數是手寫整點時間戳（`HHMMSS = 000000`），`20260710155453_vocab_seed_ja_pilot` / `20260710162925_vocab_seed_ja_n5n4` 是 `sqlx migrate add` 生成的秒級時間戳。排序無害；新 migration 照手寫整點格式。
 - `migrations/20260713000000_logs_retention.up.sql` 的註解引用已改名的 `jobs/cleanup_logs.rs`。**不能改**：已套用 migration 的內容（含註解）動了 checksum 就起不來。
 

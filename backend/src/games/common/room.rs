@@ -411,7 +411,10 @@ pub fn start_check<K: RoomKind>(h: &RoomHubInner<K>, who: SocketAddr) -> Result<
     let Some(&room_id) = h.conn_room.get(&who) else {
         return Err("not_in_room");
     };
-    let room = h.rooms.get(&room_id).unwrap();
+    // conn_room 與 rooms 在同一把鎖下同步增刪，理論上查得到；查不到一樣當作不在房內，不 panic 拖垮整個 hub
+    let Some(room) = h.rooms.get(&room_id) else {
+        return Err("not_in_room");
+    };
     if room.host != who {
         return Err("not_host");
     }
