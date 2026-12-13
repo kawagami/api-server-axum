@@ -27,6 +27,12 @@ INSERT INTO messages (name, content, created_at) VALUES
     ('路人', '測試訊息一', now()),
     ('路人', '測試訊息二', now());
 
+-- 圖片：使用中、未使用各一（只測分類切換，網址不必真的存在）
+INSERT INTO images (storage_key, url, status, owner_id, size_bytes, created_at, updated_at)
+SELECT key, 'https://media.kawa.homes/' || key, status, id, 1000, now(), now()
+FROM users, (VALUES ('e2e-active.webp', 'active'), ('e2e-unused.webp', 'unused')) AS i (key, status)
+WHERE name = 'tester';
+
 -- 會員（fixtures.ts 用 JWT_SECRET 自簽 access_token，sub 指向這筆）
 INSERT INTO members (name, created_at, exp) VALUES ('會員甲', now(), 0);
 INSERT INTO portfolio (id, member_id, stock_code, buy_date, cost_per_share, shares, created_at, updated_at)

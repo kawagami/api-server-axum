@@ -45,20 +45,47 @@ function delKeys(pattern: string) {
     redis("eval", "for _, k in ipairs(redis.call('keys', ARGV[1])) do redis.call('del', k) end", "0", pattern);
 }
 
+const adminGrant = (resource: string, action: string) => `role_id = (select id from roles where name = 'admin')
+    and permission_id = (select id from permissions where resource = '${resource}' and action = '${action}')`;
+
+function grantAdmin(resource: string, action: string) {
+    sql(`insert into role_permissions (role_id, permission_id)
+         select (select id from roles where name = 'admin'),
+                (select id from permissions where resource = '${resource}' and action = '${action}')`);
+}
+
+function revokeAdmin(resource: string, action: string): boolean {
+    return sql(`delete from role_permissions where ${adminGrant(resource, action)} returning 1`) === "1";
+}
+
 /** 暫時拔掉 admin 角色的某個權限（editor 是 admin），跑完 fn 一定補回去 */
 export async function withoutAdminPermission(resource: string, action: string, fn: () => Promise<void>) {
-    const where = `role_id = (select id from roles where name = 'admin')
-        and permission_id = (select id from permissions where resource = '${resource}' and action = '${action}')`;
-    if (sql(`delete from role_permissions where ${where} returning 1`) !== "1") {
+    if (!revokeAdmin(resource, action)) {
         throw new Error(`admin 角色本來就沒有 ${resource}:${action}，測試前提不成立`);
     }
     dropIdentityCache();
     try {
         await fn();
     } finally {
-        sql(`insert into role_permissions (role_id, permission_id)
-             select (select id from roles where name = 'admin'),
-                    (select id from permissions where resource = '${resource}' and action = '${action}')`);
+        grantAdmin(resource, action);
+        dropIdentityCache();
+    }
+}
+
+/** 暫時給 admin 角色加權限（`resource:action` 字串），跑完 fn 一定拔掉 */
+export async function withAdminPermissions(permissions: string[], fn: () => Promise<void>) {
+    const pairs = permissions.map((p) => p.split(":") as [string, string]);
+    for (const [resource, action] of pairs) {
+        if (sql(`select count(*) from role_permissions where ${adminGrant(resource, action)}`) !== "0") {
+            throw new Error(`admin 角色本來就有 ${resource}:${action}，測試前提不成立`);
+        }
+        grantAdmin(resource, action);
+    }
+    dropIdentityCache();
+    try {
+        await fn();
+    } finally {
+        for (const [resource, action] of pairs) revokeAdmin(resource, action);
         dropIdentityCache();
     }
 }
@@ -89,6 +116,9 @@ export async function loginMember(context: BrowserContext) {
     await context.addCookies([{ name: "access_token", value: token, url: env("E2E_BASE_URL") }]);
 }
 
+/** 1×1 透明 PNG */
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+
 // ── fixtures ────────────────────────────────────────────────────────────────
 type Fixtures = {
     /** `actions.drop()` 之後所有 Server Action 請求都會被攔掉（模擬沒送達），`actions.restore()` 恢復 */
@@ -98,6 +128,8 @@ type Fixtures = {
 export const test = base.extend<Fixtures>({
     // 每個測試結束時檢查頁面沒有未捕捉例外（client 端 throw、hydration 失敗都會落在這）
     page: async ({ page }, provide) => {
+        // 圖片最佳化一律回 1×1：seed 的圖片網址不存在，放行的話 next 會去抓外部網址、404 記進 next.log 被 run.sh 判失敗
+        await page.route("**/_next/image**", (route) => route.fulfill({ contentType: "image/png", body: PIXEL }));
         const errors: string[] = [];
         page.on("pageerror", (e) => errors.push(e.message));
         await provide(page);

@@ -1,4 +1,4 @@
-import { adminId, count, expect, loginAdmin, redis, test, withoutAdminPermission } from "./fixtures";
+import { adminId, count, expect, loginAdmin, redis, test, withAdminPermissions, withoutAdminPermission } from "./fixtures";
 
 // 一般 admin（editor）：後端 403 的原因要原樣顯示，不能被通用文案蓋掉；session 被撤銷要導回登入頁
 test.beforeEach(async ({ page }) => {
@@ -53,4 +53,22 @@ test("session 被撤銷：下一個寫入導回登入頁並帶 redirect", async 
     redis("del", `user:login:${adminId("editor")}`);
     await toggle.click();
     await expect(page).toHaveURL(/\/admin\/login\?redirect=%2Fadmin%2Fvocab/);
+});
+
+test("管理員頁：只有 user:read 照樣能看清單，缺的權限對應的欄位與按鈕不出現", async ({ page }) => {
+    // 用會重試的斷言：loading.tsx 的骨架表格也有 thead，載入完才會換成真的
+    const headers = page.locator("thead th");
+    await withAdminPermissions(["user:read"], async () => {
+        await page.goto("/admin/users");
+        await expect(page.getByRole("cell", { name: "editor", exact: true })).toBeVisible();
+        await expect(headers).toHaveText(["ID", "名稱", "Email"]);
+        await expect(page.getByRole("button", { name: "新增管理員" })).toBeHidden();
+    });
+    // 有 role:read 才看得到角色，沒有 role:assign 只能看、不能展開編輯
+    await withAdminPermissions(["user:read", "role:read"], async () => {
+        await page.goto("/admin/users");
+        await expect(headers).toHaveText(["ID", "名稱", "Email", "角色"]);
+        await expect(page.getByRole("row", { name: /tester/ })).toContainText("超級管理員");
+        await expect(page.getByRole("button", { name: /的角色：/ })).toHaveCount(0);
+    });
 });
