@@ -38,7 +38,7 @@ forbid 'types/ 一律從 barrel `@/types` 引入' "from ['\"]@/types/"
 # client 元件直接呼叫 api/*.ts 的讀取（get*）＝讀取走 Server Action：client 端一次只送一個，
 # 會和其他讀取、寫入互相排隊（`Promise.all` 也是逐筆送）。新的讀取改走 Route Handler + client 端 fetch
 # （後台範本：app/api/admin/** + libs/admin-queries.ts），或由 Server Component 讀好當 props 傳下去。
-# 下列是 2026-12-08 盤點時既有的「單次手動觸發、排隊影響小」用法；搬走就從清單刪掉（過期項目同樣會擋）。
+# 下列是既有的「單次手動觸發、排隊影響小」用法，不准再加；搬走就從清單刪掉（過期項目同樣會擋）。
 CLIENT_READ_ALLOW="
 app/[locale]/(public)/food-log/food-log-client.tsx getFoodLogDays
 app/[locale]/(public)/food-log/stats/stats-client.tsx getFoodLogStats

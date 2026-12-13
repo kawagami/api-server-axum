@@ -2,7 +2,7 @@ import { BOARD_INK } from './BoardWood';
 
 // 五子棋 / 圍棋的座標：欄用字母（跳過 I，避免和 1 / l 混淆 —— 圍棋通行慣例，五子棋跟著用同一套）、
 // 列用數字（row 0 在下 = 1）。盤邊刻度、結局「最後幾手」、格子的 aria-label 三處共用，
-// 以前三處都是「8,8」這種從 1 起算的座標，盤面又沒有刻度，對照不起來。
+// 三處各寫「8,8」這種座標的話，盤面又沒有刻度，對照不起來。
 const LETTERS = 'ABCDEFGHJKLMNOPQRST';
 
 export function gridCoord(col: number, row: number): string {

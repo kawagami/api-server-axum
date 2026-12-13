@@ -100,8 +100,8 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 - **後端回的資料標籤同理**：中文常數標籤不要直接渲染，一律用 value 當 i18n key、後端 label 只當未知 key 的 fallback
 - `app/layout.tsx` 的 metadata 走 `generateMetadata` + `getTranslations('Home')`：**不要寫死 description**（沒自帶 description 的頁面會繼承它）。`WsProvider` 掛在 `NextIntlClientProvider` 之外拿不到 `useTranslations`，斷線橫幅文案由 root layout 以 `lostLabel` prop 餵進去（同 `ThemeButton` 的 `labels`）
 - `<html lang>` 用 `getLocale()`，**不要寫死 `zh-TW`**。`(public)/not-found.tsx`（有 Header/Footer）只接頁面裡呼叫的 `notFound()`（HTTP 200，見下方「`notFound()` 在 (public) 下回 200」）；**打錯的網址與 proxy 判定不存在的頁面都落到 `app/not-found.tsx`**（真 404、沒有 Header/Footer，是最常被看到的那一頁）。它走 `getTranslations('NotFound')`，語系靠 intl middleware 的 header；只有根層 not-found 能 export metadata
-- **前台日期顯示**：`Intl.DateTimeFormat(locale, { …, timeZone: 'Asia/Taipei' })`，locale 跟隨語系、時區固定台北，**不要**寫死 `toLocaleString('zh-TW')`
-  - ⚠️ **SSR 過、client 又重算的時間字串要過 `libs/intl-spaces.ts` 的 `plainSpaces`**：Node 與瀏覽器的 ICU 版本不同，同一組參數吐出的空白字元不一樣（U+2009 / U+202F / 一般空格），差一個字元 React 就報 #418，時區與 locale 釘死也擋不住
+- **前台日期顯示**：一律用 `libs/public-datetime.ts`（`formatSiteDate(value, locale, options)` 時區釘死台北、輸出已過 `plainSpaces`；`taipeiDate()` 給台北日 `YYYY-MM-DD`，與後端 `taipei_today()` 對齊，判斷同一天也用它）。locale 跟隨語系，**不要**寫死 `toLocaleString('zh-TW')`，也不要自己 `new Intl.DateTimeFormat(…, { timeZone })`
+  - ⚠️ **SSR 過、client 又重算的時間字串要過 `plainSpaces`**（`formatSiteDate` 已內含）：Node 與瀏覽器的 ICU 版本不同，同一組參數吐出的空白字元不一樣（U+2009 / U+202F / 一般空格），差一個字元 React 就報 #418，時區與 locale 釘死也擋不住
   - **日期＋星期不能一起格式化**：Node 與舊 Chromium 差在有沒有空白，`plainSpaces` 救不了，用 `dateWithWeekday` 分開格式化再組成「12月3日（週四）」
   - **client component 的 state 初始值不要 `new Date()`**（server 在 UTC、瀏覽器在當地，算出的時刻不同就 #418）；要用 `useSyncExternalStore` + server snapshot 回 null（例：`hooks/useAlarm.ts`）
   - blog 卡片共用 `components/blogs/show-client-time.tsx`
@@ -231,7 +231,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 - **時間顯示**：一律用 `libs/admin-datetime.ts`（`formatDateTime` / `formatDateTimeSeconds` / `formatDate` / `formatTimeOfDay` / `formatDuration` / `formatElapsed`，釘死 `zh-TW` + `Asia/Taipei`）。**禁止 `new Date(x).toLocaleString()`**（lint 擋）：server component 跑在 UTC 容器裡會少 8 小時。特殊格式用該檔匯出的 `ADMIN_LOCALE` / `ADMIN_TIME_ZONE` 自建
 - **錯誤呈現**：頁面層級用 `components/admin/error-banner.tsx` 的 `<ErrorBanner>`（`LOAD_FAILED` / `DELETE_FAILED`，`role="alert"`）；欄位驗證訊息留在欄位旁
 - **骨架屏**：每個 route 都要有 `loading.tsx`，形狀對齊實際頁面
-- **清單篩選一律進 URL**：`hooks/useFilterUrl.ts`（`{ initial, write }`）—— 初始值從 query 讀、變更用 `history.replaceState` 寫回。**不要用 `router.replace`**（清單已在 client 抓好，再跑一次 server render 是白工，還會動捲軸）；replace 而非 push 避免每改一個下拉就堆一筆「上一頁」。讀 `useSearchParams` 的 client 元件，page 要用 `<Suspense>` 包住。`audit_logs` 的 `from`/`to` 在 URL 上是 ISO（與 `/admin/metrics` 選區產生的連結同格式）
+- **清單篩選一律進 URL**：`hooks/useFilterUrl.ts`（`{ initial, write }`）—— 初始值從 query 讀、變更用 `history.replaceState` 寫回。**不要用 `router.replace`**（清單已在 client 抓好，再跑一次 server render 是白工，還會動捲軸）；replace 而非 push 避免每改一個下拉就堆一筆「上一頁」。讀 `useSearchParams` 的 client 元件，page 要用 `<Suspense>` 包住。**首屏由 server 抓的頁面**（圖片的 `?status=`、指標的 `?hours=`）：page.tsx 讀 `searchParams` 決定首屏、以 prop 傳入初始值，client 只用 `write`；解析函式要放在非 `"use client"` 的模組（`libs/image-filter.ts`、`metrics/hours.ts`），server 呼叫不到 client 模組匯出的函式。指標圖的拖曳選區不進 URL（對應的時間桶每分鐘往前滾），分享用面板的「在操作紀錄開啟」`audit_logs` 的 `from`/`to` 在 URL 上是 ISO（與 `/admin/metrics` 選區產生的連結同格式）
 - **多選 / 批次操作**：狀態用 `hooks/useSelection.ts`（選取結果在 render 時與畫面上的 id 取交集，列被刪或重載後自動不算；支援 shift 範圍選取），UI 用 `components/admin/bulk-select.tsx`（`SelectAllCheckbox` / `RowCheckbox` / `BulkActionBar`）。**`BulkActionBar` 放 `PageHeader` 的 `actions`**（勾第一筆時表格才不會被往下推）。「全選」只選已載入的列。單次上限 `MAX_BATCH_IDS`（100，對齊後端 `structs/batch.rs`）。api 函式拼 `?ids=` 前要先過濾成正整數（Server Action 參數不可信）
 - **定時輪詢一律用 `hooks/usePolling.ts`**（`usePolling(cb, intervalMs, enabled?)`），**不要自己寫 `setInterval` 打 API**；讀取函式從 `libs/admin-queries.ts` 取。它在 `document.hidden` 時跳過、回到前景且已過一個週期才補一次 —— 瀏覽器只把背景分頁的 timer 節流到 ≥1 分鐘、**不會**停掉 fetch。純顯示用的 tick（連線時長、對局時鐘）不打 API，維持 `setInterval`
 - **「載入更多」分頁清單**：`hooks/usePagedList.ts`（`usePagedList<T>()`，或 `usePagedList<T>({ items, total, fetcher })` seed 第 1 頁）。`load(fetcher)` 重設、`loadMore()` 下一頁
@@ -351,8 +351,8 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - ⚠️ `GET /admin/stocks/day_all` 的價格欄位是後端 `Decimal`，**序列化成字串**（`types/stock.ts` 照實宣告 `string | null`），要算數先 `Number()`
 - `GET /logs` — query `level`（逗號分隔多值）/ `q` / `target` / `request_id` / `from` / `to`；`Log` 的 `fields.self` 才是真正的錯誤細節，`message` 只是固定字串。`GET /logs/request/:request_id` 回單一請求的完整軌跡（不分頁）
 - `GET /admin/audit_logs` — query `actor` / `method` / `path` / `from` / `to` / `actor_type`（`admin` / `member`；member 只記非 GET，且較早的列只有 admin）
-- `GET /settings/public` — 公開設定白名單。**值已是該有的型別**（`theme_rotation` 物件、`home_features` / `enabled_features` 陣列或 `"all"`、`image_client_compress` 布林、數字類是數字）。**後端轉不動的值會原樣退回字串**，所以各 resolver 仍要吃得下字串形；`PublicSettings` 欄位型別刻意寫 `unknown`，收斂責任在各 resolver
-- `PATCH /admin/settings/:key` body `{ value }`，非法值 422；`PATCH /admin/settings` 批次 `{ values: {...} }` 一次原子寫入
+- `GET /settings/public` — 公開設定白名單。**值已是該有的型別**（`theme_rotation` 物件、`home_features` / `enabled_features` 陣列或 `"all"`、`image_client_compress` 布林、數字類是數字）。DB 值壞掉時後端原樣退回字串，所以 `PublicSettings` 欄位型別刻意寫 `unknown`，各 resolver 遇到型別不對一律走預設（**不要再 `JSON.parse` 字串**：後端 parse 不了的，前端也 parse 不了）
+- `GET /admin/settings` 的 `value` 與 `PATCH` 的 body 用**同一組型別**（`SettingValue`：整數、布林、物件／陣列，其餘字串），**寫入前不要 `JSON.stringify`**。`PATCH /admin/settings/:key` body `{ value }`，非法值 422；`PATCH /admin/settings` 批次 `{ values: {...} }` 一次原子寫入。從分類清單取單一 key 用 `api/settings.ts` 的 `findSetting`；通用設定表單的欄位型別（`field-config.ts` 的 `number` / `boolean`）決定送出時轉成什麼
 - `GET /member/portfolio/summary` — 持股 + 市價 + 盈虧 + `changes: { day, week, month }`（`PeriodChange` 或 `null`：新持股、行情沒補齊、或基準日太舊時寧可 null）。基準價已還原除權息，**前端不要自己算**。端點沒有 `period` 參數，切換是純前端（`portfolio/period-tabs.tsx`）
 - **飲食紀錄** `GET /member/food_log/days?from=&to=`（台北日、兩端皆含、最多 92 天）/ `suggestions` / `summary` / `stats?days=`，寫入 `POST /entries`（201）/ `PUT|DELETE /entries/:id` / `PUT /days/:date`（空白＝刪除）
   - `getFoodLogOverview(from, to)` 在 server 端**併發**打前三支；**寫入 action 都回 `ActionResult<FoodLogOverview>`（寫完順手重抓整份）**，因為 Server Action 一次只送一個，寫入後再分開讀三支會排成四趟
@@ -533,7 +533,6 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 只列**還沒處理**的項目，做完就刪掉（過程寫在 commit message）。下列都已確認存在、有具體落點，不必重新調查。
 
 ### 可抽共用
-- **缺公開端的日期 formatter**：`Intl.DateTimeFormat(locale, {... Asia/Taipei})` 逐字重複 3 份、「今天（台北）」2 份。admin 側已有 `libs/admin-datetime.ts`
 - 2 個後端契約型別（`PublicSettings` / `RosterResponse`）住在 `api/` 而非 `types/`
 - **avalon 與 farm 之間約 150–170 行可抽「N 人房」層**：`AvalonLobby` ↔ `FarmLobby` 實質差異只有 avalon 多兩個 checkbox；玩家列表區塊逐字相同；`avalon-types.ts` / `farm-types.ts` 各自定義了 7 個逐字相同的 room 型別
 - **`games/page.tsx` 與 `tools/page.tsx` 完全同構**（diff 只有 8 處、每處一行），可抽 `<NavHubPage>`
@@ -543,7 +542,6 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - 最大的單檔是 `admin/(main)/vocab/vocab-admin-client.tsx` 與 `components/header.tsx`（各約 350 行），都還在單一關注點內，未動
 
 ### UI 一致性
-- `useFilterUrl` 覆蓋不足：`messages-client` / `blog-comments-client` / `metrics-audit-panel` / 圖片頁有 filter 卻沒同步 URL
 - admin 有 8 個 `loading.tsx` 沒用 `components/loading/*`。**刻意不再收**：後台只有管理員在用，各自對齊自家版型；其中 `games` / `ws` / `members/[id]` 手抄了 `table-skeleton` 的形狀
 - `fixed inset-0` 還剩 7 個檔案（抽屜、選單、遊戲遮罩等非置中浮層，`Modal` 刻意不收）
 

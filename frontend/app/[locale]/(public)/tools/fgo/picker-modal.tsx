@@ -184,7 +184,7 @@ export default function PickerModal({
                 {t("includeJp")}
             </label>
             {/* 職階一排、星數一排，各自有「全部」；allClasses 三語都是通用的「全部」，兩排共用 */}
-            {/* 手機上每種篩選只佔一行、左右滑：以前職階就折成四排，從者清單只剩下半個螢幕（2026-12-12 巡檢） */}
+            {/* 手機上每種篩選只佔一行、左右滑：折行的話光職階就四排，從者清單只剩下半個螢幕 */}
             {withClassFilter && (
                 <ScrollFade>
                 <div className={CHIP_ROW}>

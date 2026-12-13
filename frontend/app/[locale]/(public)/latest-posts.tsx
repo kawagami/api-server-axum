@@ -5,7 +5,7 @@ import { Link } from "@/i18n/navigation";
 import ShowClientTime from "@/components/blogs/show-client-time";
 import { getBlogs } from "@/api/blogs";
 
-// 抓 4 篇：手機與桌機（3 欄）只顯示 3 篇，平板兩欄才顯示第 4 篇 —— 3 篇排兩欄會剩一張孤兒（2026-12-11 巡檢）
+// 抓 4 篇：手機與桌機（3 欄）只顯示 3 篇，平板兩欄才顯示第 4 篇 —— 3 篇排兩欄會剩一張孤兒
 const LIMIT = 4;
 const DEFAULT_SHOWN = 3;
 

@@ -12,7 +12,7 @@ import type { TagCount } from "@/types";
 
 // 後台全站 tag 管理：改名/合併、刪除。一般 admin 只影響自己的文章，super_admin 全站（後端 owner scope 決定）。
 //
-// 位置刻意在清單**上方**且預設收合：這個面板原本排在文章清單之後，一頁 50 篇的話
+// 位置刻意在清單**上方**且預設收合：排在文章清單之後的話，一頁 50 篇
 // 要捲過整份清單才看得到，等於實質不可達。
 export default function TagManager({ tags, onChanged }: { tags: TagCount[]; onChanged?: () => void }) {
     const router = useRouter();

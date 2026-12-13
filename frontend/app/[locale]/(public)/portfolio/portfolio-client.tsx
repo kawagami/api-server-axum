@@ -89,7 +89,7 @@ export default function PortfolioClient({ initialEntries }: Props) {
         setArmedDelete(null);
         setDeleteError(false);
         setMutating(true);
-        // 以前沒接失敗：刪不掉時畫面毫無反應，只在 console 留一筆未處理的 rejection
+        // 失敗要接：不接的話刪不掉時畫面毫無反應，只在 console 留一筆未處理的 rejection
         const res = await callAction(() => deletePortfolio(id));
         setMutating(false);
         if (!res.ok) {

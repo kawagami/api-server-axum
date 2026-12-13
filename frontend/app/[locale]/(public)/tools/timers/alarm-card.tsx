@@ -73,8 +73,7 @@ export default function AlarmCard() {
                     />
                 </div>
                 <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400 text-center">
-                    {/* 設定的時刻今天已過 → 會響在明天，要講出來：以前預設就是「現在」，按下去變成明天同一時刻、
-                        倒數顯示 23:59 卻沒說是明天（2026-12-11 巡檢） */}
+                    {/* 設定的時刻今天已過 → 會響在明天，要講出來：不講的話倒數顯示 23:59 卻看不出是明天 */}
                     {t(isTomorrow ? 'setAtTomorrow' : 'setAt', { time: hour === null || minute === null ? '--:--' : `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` })}
                 </p>
                 <button type="submit" className="hidden" />

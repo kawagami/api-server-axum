@@ -55,7 +55,7 @@ export default function ChangePasswordPage() {
         <div className="w-full max-w-2xl flex flex-col gap-4">
             <PageHeader title="修改密碼" />
             {/* onSubmit 手動呼叫 formAction，而不是 <form action>：action 送完 React 會自動清空欄位，
-                打錯目前密碼就得三格全部重打（2026-12-05 巡檢）。成功時由上面的 effect 自己 reset */}
+                打錯目前密碼就得三格全部重打。成功時由上面的 effect 自己 reset */}
             <form
                 ref={formRef}
                 onSubmit={(e) => {

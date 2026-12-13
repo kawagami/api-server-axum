@@ -77,7 +77,7 @@ export default function ConvertText() {
     };
 
     // 反轉方向並把結果丟回輸入 = 一鍵「再轉回去」
-    // 以前交換後結果清空、要再按一次「轉換」（2026-12-11 巡檢）：有文字就自動轉
+    // 交換後有文字就自動轉，不必再按一次「轉換」
     const handleSwap = () => {
         const nextInput = result || inputText;
         setDirection(prev => (prev === "s2t" ? "t2s" : "s2t"));
@@ -222,7 +222,7 @@ export default function ConvertText() {
                     readOnly
                     aria-labelledby="convert-result-heading"
                     value={result}
-                    // 跟輸入框同底色：以前是更亮的灰底，看起來像停用欄位（2026-12-11 巡檢）
+                    // 跟輸入框同底色：更亮的灰底看起來像停用欄位
                     placeholder={t("resultPlaceholder")}
                     className={`${textareaBase} ${inputBg} ${neutralBorder} placeholder:text-neutral-400`}
                 />

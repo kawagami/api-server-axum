@@ -37,7 +37,7 @@ async function adminGet<T>(path: string, params: Params = {}): Promise<T> {
     const url = qs.size ? `${path}?${qs}` : path;
 
     // manual：登入失效時 route 回 307 → /admin/login。跟隨它只會白抓一份登入頁 HTML，
-    // 這裡改成自己導頁（與 adminApi 的 401 行為一致：帶 redirect 回原頁）。
+    // 所以自己導頁（與 adminApi 的 401 行為一致：帶 redirect 回原頁）。
     const res = await fetch(url, { cache: "no-store", redirect: "manual" });
     if (res.type === "opaqueredirect") {
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- session 已失效，刻意整頁重載清掉 client 端狀態

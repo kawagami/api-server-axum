@@ -7,6 +7,6 @@ import * as stocks from "@/api/stocks";
 export async function patchStockPendingAction(formData: FormData): Promise<void> {
     await stocks.patchStockChangePending(Number(formData.get('id')));
     // Server Action 裡呼叫 revalidatePath 會讓回應附上「當前頁」的重新渲染，清單即時更新。
-    // 以前寫 revalidatePath("/")：清單照樣會更新（靠的就是上面這條），但失效對象寫成了前台首頁
+    // 失效對象要寫這頁，不是 "/"（那是前台首頁；清單照樣會更新只是靠上面那條，看不出寫錯）
     revalidatePath("/admin/stocks/list");
 }

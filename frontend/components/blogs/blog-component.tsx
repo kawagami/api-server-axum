@@ -62,7 +62,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
 
     const handleSave = async () => {
         if (isSaving) return;
-        // 空白內容不送：以前會直接建出一篇「未命名文章」（新增文章按存檔就中，清單裡多一筆空殼）
+        // 空白內容不送：否則會直接建出一篇「未命名文章」（新增文章按存檔就中，清單裡多一筆空殼）
         if (!markdown.trim()) {
             setSaveError('內容是空的，寫點東西再存檔');
             textareaRef.current?.focus();

@@ -19,7 +19,7 @@ type ErrorKey = "empty" | "rateLimit" | "invalid" | "failed";
 export default function CommentSection({ blogId, isMember }: { blogId: string; isMember: boolean }) {
     const t = useTranslations("BlogComments");
     // keyOf：還沒載完時送出的新留言會先插在已載入的最後面，之後「載入更多」拿到同一則時以 server 那筆為準
-    // （以前會重複出現一次，順序也錯）
+    // （不給 keyOf 的話會重複出現一次，順序也錯）
     const { items: comments, total, hasMore, isPending, failed, load, loadMore, appendItems } =
         usePagedList<BlogComment>(undefined, { keyOf: (c) => c.id });
     const [content, setContent] = useState("");
@@ -68,7 +68,7 @@ export default function CommentSection({ blogId, isMember }: { blogId: string; i
             <h2 className="flex items-center gap-2 text-lg font-semibold text-neutral-800 dark:text-neutral-100 mb-6">
                 <MessageSquare className="w-5 h-5" />
                 {t("title")}
-                {/* 總數不是已載入筆數：超過一頁（50 則）時以前只顯示 50 */}
+                {/* 總數不是已載入筆數：超過一頁（50 則）時要顯示真正的總數 */}
                 {loaded && total > 0 && (
                     <span className="text-sm font-normal text-neutral-500 dark:text-neutral-400">
                         ({total})

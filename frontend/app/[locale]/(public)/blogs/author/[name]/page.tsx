@@ -10,8 +10,8 @@ interface Props {
 
 /**
  * 動態參數的解碼狀態不一致（Next 16.4 實測）：`generateMetadata` 拿到的已解碼（「100% 作者」），
- * 頁面元件拿到的卻是原始編碼（「100%25%20%E4%BD%9C%E8%80%85」）。以前兩邊都直接 decodeURIComponent，
- * 作者名含 `%` 時 metadata 那邊對已解碼字串再解一次 → URIError，整頁崩掉（2026-12-06 巡檢）。
+ * 頁面元件拿到的卻是原始編碼（「100%25%20%E4%BD%9C%E8%80%85」）。兩邊都直接 decodeURIComponent 的話，
+ * 作者名含 `%` 時 metadata 那邊對已解碼字串再解一次 → URIError，整頁崩掉。
  * 所以解不開就用原值；組網址時再編碼回去
  */
 function authorFromParam(raw: string): string {

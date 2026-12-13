@@ -40,7 +40,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     const [lastMode, setLastMode] = useState<VocabRunMode | null>(null);
     const [busy, setBusy] = useState(false);
     const [quitArmed, setQuitArmed] = useState(false);
-    // 結算卡標題用：只有倒數歸零才是「時間到」（以前看模式判斷，限時生存命用完也寫時間到）
+    // 結算卡標題用：只有倒數歸零才是「時間到」（不能看模式判斷：限時生存命用完不是時間到）
     const [endedByTime, setEndedByTime] = useState(false);
     const [error, setError] = useState(false);
     const [canTts, setCanTts] = useState(false);

@@ -1,6 +1,6 @@
 import coreWebVitals from 'eslint-config-next/core-web-vitals';
 
-// 專案慣例改由 lint 守（2026-09-25）。原本只寫在 ARCHITECTURE.md，漏用沒有任何執行期徵兆。
+// 專案慣例由 lint 守：只寫在 ARCHITECTURE.md 的話，漏用沒有任何執行期徵兆。
 // 管不到的（Tailwind class、檔案層級的規則）在 scripts/check-conventions.sh，CI 兩者都跑。
 
 /** 公開頁：導航一律走 locale-aware 的 `@/i18n/navigation`，否則換頁會掉 locale prefix */

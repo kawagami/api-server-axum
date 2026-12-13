@@ -21,7 +21,7 @@ export default async function MembersPage() {
                 title="會員列表"
                 description={members.length < total ? `共 ${total} 位會員，列出最新 ${members.length} 位` : `共 ${total} 位會員`}
             />
-            {/* 手機版藏 ID 與 Email（點名稱進詳情頁看得到），以前 Email 被不換行的註冊時間擠成一字母一行 */}
+            {/* 手機版藏 ID 與 Email（點名稱進詳情頁看得到），不藏的話 Email 被不換行的註冊時間擠成一字母一行 */}
             <AdminTableContainer stickyHead fill>
                 <AdminTable>
                     <thead>

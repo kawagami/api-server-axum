@@ -68,7 +68,7 @@ export function createBlogExistenceChecker({ head, now = Date.now }: BlogExisten
 
 // ===== 作者頁 =====
 // `/{locale}/blogs/author/{name}` 的作者一篇文章都沒有（打錯名字、改名、帳號刪了）時回真 404 ——
-// 以前是 200 + 空列表，搜尋引擎照樣收錄一堆空頁。判斷方式：`GET /blogs?author=&per_page=1` 的 total。
+// 回 200 + 空列表的話，搜尋引擎照樣收錄一堆空頁。判斷方式：`GET /blogs?author=&per_page=1` 的 total。
 // 成本與容錯規則同文章：有文章的作者記 TTL、後端錯誤 / 逾時一律放行
 
 /** `/{locale}/blogs/author/{name}` 才回（解碼後的）作者名，其餘回 null */

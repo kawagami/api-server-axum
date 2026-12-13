@@ -2,7 +2,7 @@ import Link from "next/link";
 
 /**
  * 後台的錯誤頁 / 404 共用外觀（`app/admin/error.tsx`、`app/admin/(main)/error.tsx`、`app/admin/(main)/not-found.tsx`）。
- * 後台以前完全沒有 error boundary：任何一頁打 API 失敗就掉到 Next 內建的英文「This page couldn't load」，
+ * 沒有這層的話，任何一頁打 API 失敗就掉到 Next 內建的英文「This page couldn't load」，
  * 404 則落到前台的 404（沒側欄、「回首頁」把人帶去前台）。
  * fullscreen：layout 本身就掛了（拿不到管理員 / 公開設定）時沒有側欄可依附，要自己撐滿畫面置中。
  */

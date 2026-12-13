@@ -123,7 +123,7 @@ export default function AuditLogsClient() {
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                {/* 筆數比照系統日誌放進 description：以前只有「載入更多」，看不出符合條件的共有幾筆 */}
+                {/* 筆數比照系統日誌放進 description：只有「載入更多」的話看不出符合條件的共有幾筆 */}
                 <PageHeader
                     title="操作紀錄"
                     description={`後台 API 的寫入與讀取紀錄，以及會員的寫入操作・共 ${total} 筆，已載入 ${logs.length} 筆`}
@@ -222,7 +222,7 @@ export default function AuditLogsClient() {
                             而 Query 的長字串不可斷、反過來把寬度全吃走，連狀態欄都被推出右邊。
                             固定配寬讓路徑吃剩餘空間，Query 截斷後靠 title 看全文。 */}
                         {/* 手機（< md）收掉時間與方法兩欄：方法 badge 併到路徑前、時間放路徑下方。
-                            以前 min-w-3xl 讓手機只看得到時間和方法 */}
+                            min-w-3xl 只在 md 以上套用，否則手機只看得到時間和方法 */}
                         <AdminTable className="text-sm table-fixed md:min-w-3xl">
                             <thead>
                                 <AdminHeadRow>

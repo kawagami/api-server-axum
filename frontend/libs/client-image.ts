@@ -9,8 +9,8 @@ import { DEFAULT_IMAGE_COMPRESS, type ImageCompressConfig } from './image-config
 // 這只是最佳化,不是信任邊界——後端 process_image 照樣 decode 驗證,送什麼都會被驗。
 // 這裡產出的乾淨 WebP(長邊 ≤ image_client_max_edge)後端會原檔保留,這是唯一一次有損壓縮;
 // 其他情況(jpeg/png/原檔)後端重編成 WebP(**不縮圖**,原尺寸照存)。
-// 壓縮失敗會退回原檔交給後端,但回報 `compressFailed` —— 2026-11-29 Android 10 手機實測:
-// 記憶體吃緊時連續壓縮失敗、默默改送數 MB 的原檔,行動網路上傳大檔中斷,整批跟著停。
+// 壓縮失敗會退回原檔交給後端,但回報 `compressFailed` —— 手機記憶體吃緊時會連續壓縮失敗,
+// 默默改送數 MB 的原檔,在行動網路上傳大檔容易中斷,整批跟著停。
 // 小檔壓縮效益低,跳過以免多一次失真
 const SKIP_BYTES = 512 * 1024;
 // 第一次失敗後改用較小的長邊再試一次（2560 → 1920），需要的記憶體約剩 56%

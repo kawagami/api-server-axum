@@ -509,7 +509,7 @@ export function npPercent(np: number): string {
 /**
  * 同名從者的區分標記：隊伍裡有兩格以上同名（例：自己的＋助戰的斯卡蒂、Caster 與 Ruler 版同名）時，
  * 那幾格回傳 `#格子號`（1 起算，前排 1–3、後排 4–6），其餘回傳 null。
- * 以前選技能對象、施放順序、回合結束 NP 都只印名字，兩隻同名就分不出誰是誰（2026-12-12 巡檢）。
+ * 選技能對象、施放順序、回合結束 NP 只印名字的話，兩隻同名就分不出誰是誰。
  */
 export function duplicateTags(names: readonly (string | null | undefined)[]): (string | null)[] {
     const count = new Map<string, number>();

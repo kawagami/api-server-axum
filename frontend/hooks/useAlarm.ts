@@ -14,12 +14,12 @@ const nowMinuteOfDay = () => {
     return d.getHours() * 60 + d.getMinutes();
 };
 const MINUTES_PER_DAY = 24 * 60;
-/** 預設鬧鐘時刻 = 現在＋1 小時。以前預設「現在」，直接按設定就變成明天同一時刻（2026-12-11 巡檢） */
+/** 預設鬧鐘時刻 = 現在＋1 小時（預設「現在」的話，直接按設定就變成明天同一時刻） */
 const DEFAULT_OFFSET_MIN = 60;
 
 export default function useAlarm() {
     // 預設帶「現在」的時刻，但**不能**在 useState 初始值裡 new Date()：server 跑在 UTC、瀏覽器是當地時間，
-    // 兩邊算出的時刻不同就 hydration 失敗（React #418，2026-11-30 在 /tools/timers 實測到）。
+    // 兩邊算出的時刻不同就 hydration 失敗（React #418）。
     // server snapshot 回 null → 第一次 hydration 兩邊一致（顯示空白），之後才換成瀏覽器的當地時間
     const now = useSyncExternalStore(minuteSubscribe, nowMinuteOfDay, () => null);
     const [picked, setPicked] = useState<{ hour?: number; minute?: number }>({});

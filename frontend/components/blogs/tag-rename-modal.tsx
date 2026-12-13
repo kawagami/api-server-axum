@@ -9,7 +9,7 @@ import PendingButton from "@/components/pending-button";
 const tagKey = (tag: string) => tag.trim().toLowerCase();
 
 /**
- * tag 改名 / 合併。取代原本的 `window.prompt` —— prompt 除了樣式不受控，
+ * tag 改名 / 合併。不用 `window.prompt` —— prompt 除了樣式不受控，
  * 還無法在送出前告訴使用者「這個目標 tag 已經存在，按下去是合併不是改名」，
  * 而合併是不可逆的（合併後兩個 tag 的文章再也分不開）。
  */

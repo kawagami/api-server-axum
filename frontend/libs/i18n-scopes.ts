@@ -3,7 +3,7 @@
  *
  * `app/[locale]/layout.tsx` 送給 client 的 messages **扣掉這裡列的全部 namespace**；
  * 各 segment 的 `layout.tsx` 用 `<ScopedMessages segment="…">` 把自己那幾個補回來。
- * 以前每一頁都夾帶整份字典（zh-TW 約 67KB、ja 約 87KB，Colony 一個就占 1/7），扣掉後根層只剩約 8KB。
+ * 整份字典每頁都送的話 zh-TW 約 67KB、ja 約 87KB（Colony 一個就占 1/7），分送後根層只剩約 8KB。
  *
  * 新增 client 元件用到的 namespace 時：
  * - 全站共用（Header / Common / Pagination …）→ 什麼都不用做，不在這裡的 namespace 預設全站都有

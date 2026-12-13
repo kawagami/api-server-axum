@@ -66,7 +66,7 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
         setSavingId(w.id);
         const res = await callAction(() => updateAdminVocabWord(w.id, { ...pickUpdate(w), enabled: !w.enabled }));
         setSavingId(null);
-        // 以前失敗時毫無反應(只能靠「狀態沒變」猜),現在跟其他後台操作一樣走 ErrorBanner
+        // 失敗跟其他後台操作一樣走 ErrorBanner，不能只靠「狀態沒變」讓人猜
         if (!res.ok) {
             setToggleError(res.message ?? '上下架失敗，請稍後再試');
             return;
@@ -147,7 +147,7 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
                             <thead>
                                 <AdminHeadRow>
                                     {/* 手機（< md）只留 表記／釋義／操作：讀音與詞性收進表記下方，其餘欄位桌機才看；
-                                        以前 9 欄在手機要橫捲兩屏才摸得到編輯鈕。下架的列本來就半透明、按鈕也寫「上架」，狀態不會看不出來 */}
+                                        9 欄全留的話手機要橫捲兩屏才摸得到編輯鈕。下架的列本來就半透明、按鈕也寫「上架」，狀態不會看不出來 */}
                                     <AdminTh className="whitespace-nowrap hidden md:table-cell">語言</AdminTh>
                                     <AdminTh className="whitespace-nowrap">表記</AdminTh>
                                     <AdminTh className="whitespace-nowrap hidden md:table-cell">讀音</AdminTh>
@@ -278,7 +278,7 @@ function EditModal({ word, onClose, onSaved }: {
             difficulty: form.difficulty,
             enabled: form.enabled,
         };
-        // 以前顯示 (e as Error).message:production 下那是 Next 的通用英文錯誤句,不是後端原因
+        // 不要顯示 (e as Error).message：production 下那是 Next 的通用英文錯誤句，不是後端原因
         const res = await callAction(() => updateAdminVocabWord(word.id, input));
         if (!res.ok) {
             setError(res.message ?? '儲存失敗');

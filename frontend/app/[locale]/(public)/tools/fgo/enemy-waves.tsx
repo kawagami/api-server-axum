@@ -25,7 +25,7 @@ function EnemyRow({ enemy, backRow, onChange, onRemove }: { enemy: EnemyInput; b
     const t = useTranslations("FgoPlanner");
     const locale = useLocale();
     const set = (patch: Partial<EnemyInput>) => onChange({ ...enemy, ...patch });
-    // 從關卡匯入的敵人（有名字）預設收成一行：通常不用改，9 張完整表單會把「回合」推到好幾個螢幕外（2026-12-12 巡檢）。
+    // 從關卡匯入的敵人（有名字）預設收成一行：通常不用改，9 張完整表單會把「回合」推到好幾個螢幕外。
     // 手動新增的（沒名字）本來就是要填的，維持展開
     const [open, setOpen] = useState(!enemy.name);
     return (

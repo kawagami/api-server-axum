@@ -1,7 +1,7 @@
 import AdminStatusView from "@/components/admin/admin-status-view";
 
 // 後台頁面裡的 notFound()（查無會員、文章 id 格式不對…）與打錯的後台網址（[...missing]）都走這裡，
-// 保留側欄；以前落到前台的 404，「回首頁」會把人帶去前台
+// 保留側欄；落到前台的 404 的話，「回首頁」會把人帶去前台
 export default function AdminNotFound() {
     return (
         <AdminStatusView

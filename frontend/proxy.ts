@@ -196,7 +196,7 @@ async function pageExists(rest: string): Promise<boolean> {
 /**
  * 沒有任何路由對應的路徑：走 `app/not-found.tsx`，是**真的** HTTP 404。
  * 不能指向 `(public)` 底下的頁面再 notFound()：那邊被 `(public)/loading.tsx` 包著，
- * 就算同步丟也已經開始串流，只會拿到 200 + noindex（2026-11-30 用 production build 實測過）
+ * 就算同步丟也已經開始串流，只會拿到 200 + noindex（production build 實測過）
  */
 const MISSING_PATH = '__missing';
 

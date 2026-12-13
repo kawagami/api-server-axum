@@ -107,7 +107,7 @@ export function GameFrame({
                             onClick={actions.backToLobby}
                             className="mt-2 flex items-center gap-2 rounded-lg bg-primary-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-800"
                         >
-                            {/* 這顆是回大廳（backToLobby），不是跟同一個對手再下一局；字樣以前寫「再來一局」 */}
+                            {/* 這顆是回大廳（backToLobby），不是跟同一個對手再下一局，字樣別寫成「再來一局」 */}
                             <ArrowLeft className="h-4 w-4" />{t('backToLobby')}
                         </button>
                     </div>
@@ -151,7 +151,7 @@ export function GameFrame({
 
             {/* 狀態提示 */}
             <p aria-live="polite" className="flex-none text-sm text-neutral-500 dark:text-neutral-400">
-                {/* 對局結束後不再顯示上一步的錯誤（以前結局畫面下方還掛著「這個子不能這樣走」） */}
+                {/* 對局結束後不再顯示上一步的錯誤（否則結局畫面下方還掛著「這個子不能這樣走」） */}
                 {moveError && phase === 'playing'
                     ? <span className="font-medium text-red-600 dark:text-red-400">{t(moveError)}</span>
                     : phase === 'playing' && (myTurn ? t('yourTurn') : t('opponentTurn'))}

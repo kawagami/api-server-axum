@@ -148,7 +148,7 @@ export default function TurnCard({
                                 dead && "opacity-40",
                             )}
                         >
-                            {/* 名稱可折兩行：手機上三欄很窄，單行截斷只剩「ワイバ…」（2026-12-12 巡檢） */}
+                            {/* 名稱可折兩行：手機上三欄很窄，單行截斷只剩「ワイバ…」 */}
                             <span className="flex min-w-0 items-start gap-1 font-medium">
                                 {selected && !dead && <Crosshair size={12} className="mt-0.5 shrink-0 text-primary-700 dark:text-primary-400" />}
                                 {e.spec.face && <AtlasImg src={e.spec.face} size={20} />}
@@ -175,7 +175,7 @@ export default function TurnCard({
                     const npOrder = plan.nps.indexOf(slot);
                     const targeted = allyTarget === slot;
                     return (
-                        // 手機上 NP 擺到頭像下方：並排時「NP 100.0%」會折行，把寶具鈕擠到下一行（2026-12-12 巡檢）
+                        // 手機上 NP 擺到頭像下方：並排時「NP 100.0%」會折行，把寶具鈕擠到下一行
                         <div key={slot} className="flex items-center gap-2">
                             <div className="flex w-16 shrink-0 flex-col items-center gap-0.5 sm:w-auto sm:flex-row sm:gap-2">
                                 <button
@@ -259,8 +259,8 @@ export default function TurnCard({
                 {plan.skills.map((a, i) => {
                     const spec = skillOf(a);
                     const who = a.kind === "mc" ? t("mysticCode") : slotName(a.unit);
-                    // 以前印「斯卡薩哈=斯卡蒂 S1 → 阿周那」，長名字把目標截掉；改成頭像＋技能名＋目標頭像，
-                    // 完整文字放 title／aria-label（2026-12-12 巡檢）。技能名也順便解決手機看不到 title 的問題
+                    // 不印「斯卡薩哈=斯卡蒂 S1 → 阿周那」這種全文（長名字會把目標截掉），畫頭像＋技能名＋目標頭像，
+                    // 完整文字放 title／aria-label。技能名也順便解決手機看不到 title 的問題
                     const full = `${who} ${spec?.name ?? `S${a.skill + 1}`}${a.ally !== undefined ? ` → ${slotName(a.ally)}` : ""}${a.swap ? ` ${slotName(a.swap.out)} ⇄ ${slotName(a.swap.in)}` : ""}`;
                     const face = (slot: number) => (
                         <span className="relative shrink-0">

@@ -96,7 +96,7 @@ export default function MessagesClient({ canDelete }: { canDelete: boolean }) {
                 <AdminTableContainer stickyHead fill>
                     {/* table-fixed：auto layout 下一則垃圾訊息就會把內容欄撐成整個視窗高，
                         時間／來自欄反而被壓到最窄。固定配寬讓內容吃剩下的寬度，行數由 line-clamp 控。 */}
-                    {/* 手機（< md）收掉時間／來自兩欄、改在內容上方一行小字：以前 min-w-4xl 讓手機要橫捲才看得到內容 */}
+                    {/* 手機（< md）收掉時間／來自兩欄、改在內容上方一行小字：整張表 min-w-4xl 的話手機要橫捲才看得到內容 */}
                     <AdminTable className="text-sm table-fixed md:min-w-4xl">
                         <thead>
                             <AdminHeadRow>

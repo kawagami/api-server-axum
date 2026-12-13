@@ -34,8 +34,8 @@ export default async function ProjectIntro() {
 
     return (
         <PageShell width="wide" className="flex flex-col gap-10">
-            {/* Hero：只留標題＋一句介紹。以前另有大 logo（左上角導覽列已有一個，同畫面出現兩次）
-                與「前端 Next.js、後端 Rust Axum」一行（訪客不在意，/about 的技術棧區已列）—— 2026-12-11 巡檢拿掉 */}
+            {/* Hero：只留標題＋一句介紹。不放大 logo（左上角導覽列已有一個，同畫面會出現兩次），
+                也不寫技術棧（訪客不在意，/about 的技術棧區已列） */}
             <section className="flex flex-col items-center gap-4 pt-4 sm:pt-10">
                 <PageTitle variant="hero" title={t("title")} description={t("tagline")} />
             </section>

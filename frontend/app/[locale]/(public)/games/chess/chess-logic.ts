@@ -89,7 +89,7 @@ export function pieceAt(board: Board, col: number, row: number): Piece | undefin
 export const opponent = (s: Side): Side => (s === 'red' ? 'black' : 'red');
 
 // ===== 傳統記法（炮二平五、馬８進７）=====
-// 結局畫面「最後幾手」用。以前直接印絕對座標「2,3→5,3」，盤面沒有座標刻度，沒人看得懂。
+// 結局畫面「最後幾手」用。不印絕對座標（「2,3→5,3」）：盤面沒有座標刻度，沒人看得懂。
 // 規則：
 // - 路數從各自的右手邊數起：紅方 col 8 = 一路（中文數字），黑方 col 0 = １路（全形阿拉伯數字）
 // - 進＝往對方、退＝往自己、平＝橫走

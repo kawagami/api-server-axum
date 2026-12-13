@@ -10,7 +10,7 @@ interface FeatureCardProps {
     loginBadge?: string;
     /**
      * 手機（< sm）只留 icon＋標題、不顯示描述，給兩欄網格用。
-     * 首頁 6 張卡全寬直排約 800px，最新文章被擠到第二、三屏（2026-12-11 巡檢）
+     * 首頁 6 張卡全寬直排約 800px，最新文章會被擠到第二、三屏
      */
     compactOnMobile?: boolean;
 }

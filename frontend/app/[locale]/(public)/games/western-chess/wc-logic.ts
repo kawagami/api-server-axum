@@ -28,7 +28,7 @@ export function initialBoard(): WBoard {
 }
 
 // 給螢幕閱讀器的棋子名稱（格子 aria-label、升變選子鈕）。盤面畫的是 WcPiece 的 SVG，不用這些字符。
-// 黑白要分開（白方用空心 ♔…）：以前一律實心，白王念成「黑王」—— Unicode 的 ♚ 名稱就是 BLACK CHESS KING
+// 黑白要分開（白方用空心 ♔…）：一律實心的話白王會念成「黑王」—— Unicode 的 ♚ 名稱就是 BLACK CHESS KING
 const GLYPH: Record<WKind, string> = {
     king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟',
 };

@@ -22,7 +22,7 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-busy" | "aria-d
  * 同一表單裡跟著停用的次要按鈕（取消、上下移）照舊用 `disabled`。
  *
  * 為什麼不用 `disabled`：停用的按鈕會失去焦點、螢幕閱讀器也跳過它，鍵盤使用者按完 Enter
- * 焦點直接掉到 body，而且灰掉的按鈕在慢網路下看起來像「沒點到」。這裡改成
+ * 焦點直接掉到 body，而且灰掉的按鈕在慢網路下看起來像「沒點到」。所以用
  * `aria-disabled` + `aria-busy`，按鈕保持可聚焦，重複點擊在 onClick 擋掉。
  *
  * 版面 class（`inline-flex items-center gap-*`）由呼叫端給 —— `libs/cn.ts` 不處理 Tailwind 衝突，

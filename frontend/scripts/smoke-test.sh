@@ -5,9 +5,9 @@
 #   scripts/smoke-test.sh [BASE_URL]     # 預設 http://127.0.0.1:3000
 #
 # 檢查項目（都是實際踩過、`next build` 抓不到的坑，見 next.config.mjs 的 outputFileTracingIncludes 註解）：
-# 1. server 起得來、首頁回 200 —— 2026-08-16 standalone 缺 @swc/helpers/esm，
+# 1. server 起得來、首頁回 200 —— standalone 缺 @swc/helpers/esm 時，
 #    一啟動就 MODULE_NOT_FOUND 崩潰迴圈，全站 521/522
-# 2. /_next/image 真的有在縮圖 —— 2026-07-25 standalone 缺 libvips，image-optimizer
+# 2. /_next/image 真的有在縮圖 —— standalone 缺 libvips 時，image-optimizer
 #    靜默 fallback 回原圖（不報錯、不改狀態碼），只能靠「不同 w 回傳大小不同」判斷
 #    測試圖用 app/opengraph-image.tsx（1200×630 PNG，app 自己產生，不依賴後端或外部網路）
 #

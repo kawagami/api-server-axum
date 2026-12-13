@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 export default async function BlogPage({ params }: { params: Promise<{ id: string }> }) {
     const id = (await params).id;
-    // 新增與編輯共用此頁（新文章的 id 是前端產的 UUID）；非 UUID 後端回 400，以前整頁崩成 Next 內建錯誤頁
+    // 新增與編輯共用此頁（新文章的 id 是前端產的 UUID）；非 UUID 後端回 400，不先擋會整頁崩成 Next 內建錯誤頁
     if (!isBlogId(id)) notFound();
     const [blogResult, allTags, publicSettings] = await Promise.all([
         getBlog(id).catch((e: unknown): Blog => {

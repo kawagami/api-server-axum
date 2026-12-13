@@ -11,7 +11,7 @@ export interface GetLogsParams {
     per_page?: number;
 }
 
-/** `GET /logs` 回 `{ data, total }`（2026-08-03 起，原本是裸陣列） */
+/** `GET /logs` 回 `{ data, total }` */
 export async function getLogs({
     level,
     q,

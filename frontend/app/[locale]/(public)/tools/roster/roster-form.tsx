@@ -13,7 +13,7 @@ const RULE_LABEL_KEYS: Record<RosterRule, string> = {
     night_heavy: "ruleNight",
 };
 
-// 卡片、欄位、按鈕跟其他工具同一套（以前是半透明大圓角卡＋漸層按鈕，2026-12-11 巡檢收斂）
+// 卡片、欄位、按鈕跟其他工具同一套（見 ARCHITECTURE「/tools 各頁同一套外觀」）
 const fieldClass = `w-full ${PUBLIC_INPUT}`;
 const labelClass = "text-sm font-medium text-neutral-700 dark:text-neutral-300";
 

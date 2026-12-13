@@ -95,7 +95,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
         setRoles(prev => [...prev, { ...res.data, permissions: [] }]);
     }
 
-    // 以前按垃圾桶就直接刪，沒有任何確認（2026-12-05 巡檢）
+    // 刪除角色不可復原，先確認
     async function confirmDelete() {
         if (!deleteTarget) return;
         const id = deleteTarget.id;
@@ -174,7 +174,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
                                             <span className="rounded-sm bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">內建</span>
                                         </>
                                     )}
-                                    {/* 收合時也看得到權限多寡：以前 admin 說明寫「後台全功能」，展開才發現只有 7 項 */}
+                                    {/* 收合時也看得到權限多寡：只看說明（例如「後台全功能」）會誤判，展開才知道實際幾項 */}
                                     <span className="rounded-sm bg-primary-50 px-1.5 py-0.5 text-xs text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">
                                         {role.name === 'super_admin' ? '全部權限' : `${role.permissions?.length ?? 0} 項權限`}
                                     </span>

@@ -214,7 +214,7 @@ export default function BlogsClient({
                                     <AdminRow key={blog.id}>
                                         <AdminTd>
                                             {/* 標題本身就是編輯連結：中鍵開新分頁、複製連結、hover 看網址都要靠真的 <a>。
-                                                最多兩行（以前單行 truncate，手機上只剩「Docker 多…」幾個字） */}
+                                                最多兩行（單行 truncate 的話手機上只剩「Docker 多…」幾個字） */}
                                             <Link
                                                 href={`/admin/blogs/${blog.id}`}
                                                 title={blogTitle(blog)}

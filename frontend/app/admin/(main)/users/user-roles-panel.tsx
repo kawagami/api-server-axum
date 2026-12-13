@@ -43,7 +43,7 @@ export default function UserRolesPanel({ userId, userName, initialRoles, allRole
 
     return (
         <div>
-            {/* 收合時直接列出角色名稱：以前只寫「1 role(s)」，要一列一列展開才知道誰是什麼角色 */}
+            {/* 收合時直接列出角色名稱：只寫「1 role(s)」的話要一列一列展開才知道誰是什麼角色 */}
             <button
                 onClick={() => setExpanded(prev => !prev)}
                 aria-expanded={expanded}

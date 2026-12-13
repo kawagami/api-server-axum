@@ -157,8 +157,7 @@
 
 /* ===== 全站統一焦點樣式 =====
    互動元素不逐一寫 focus-visible:ring，一律由這條規則提供可見焦點 ——
-   純鍵盤操作必須看得出游標在哪，而逐一補 class 一定會漏（前台 163 個 button 只有 51 處有 ring）。
-   原本只套 .admin-shell，現在提到全域，前後台一致。
+   純鍵盤操作必須看得出游標在哪，而逐一補 class 一定會漏。前後台共用這一條。
    :focus-visible 只在鍵盤操作時出現，滑鼠點擊不會有框，所以不影響既有觀感。
    特異度（0,1,1）高於 Tailwind 的 .focus\:outline-none:focus（0,1,0），
    所以元件自帶的 outline-none 不會把它蓋掉。outline 會自動跟隨元素的 border-radius。 */
@@ -184,7 +183,7 @@ svg [tabindex]:focus:not(:focus-visible) {
   outline: none;
 }
 
-/* 盤面格子的鍵盤焦點：全站那條 2px primary-500 細框落在木紋上幾乎看不見（2026-12-06 實測），
+/* 盤面格子的鍵盤焦點：全站那條 2px primary-500 細框落在木紋上幾乎看不見，
    改成 3px 近黑框 —— 淺色木紋約 9:1、深色模式壓暗後的木紋仍有約 4:1。特異度（0,2,1）高於上面全站那條 */
 svg [tabindex]:focus-visible {
   outline: 3px solid #1c1917;
@@ -224,8 +223,8 @@ html {
 
 /* ===== 後台長清單的黏住表頭 =====
    兩個前提，缺一不可：
-   1) sticky 要下在 <th> 上（不是 thead/tr —— 舊寫法下在 thead 上其實從未生效）
-   2) 捲動容器必須有高度上限。原本的 `overflow-x-auto` wrapper 高度等於內容，
+   1) sticky 要下在 <th> 上（下在 thead/tr 上不會生效）
+   2) 捲動容器必須有高度上限。只有 `overflow-x-auto` 的 wrapper 高度等於內容，
       而 overflow-x:auto 會讓 overflow-y 計算成 auto，sticky 於是無處可黏。
    所以呼叫端要一起給 `admin-sticky-head overflow-auto max-h-[...]`（見 AdminTableContainer 的 stickyHead）。
    background-color: inherit 是為了繼承 AdminHeadRow 掛在 <tr> 上的底色（亮/暗自動跟著走），

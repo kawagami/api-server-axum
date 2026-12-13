@@ -62,8 +62,8 @@ export function isNavigationError(err: unknown): boolean {
 }
 
 /**
- * 值得自動重試的失敗：action 呼叫本身丟錯（網路中斷，請求沒到 origin —— 2026-11-29 手機行動網路
- * 實際發生的就是這種）、或後端 5xx / 後端連不上。**逾時不重試**：Server Action 一次只送一個且無法取消，
+ * 值得自動重試的失敗：action 呼叫本身丟錯（網路中斷，請求沒到 origin —— 手機行動網路最常見的就是這種）、
+ * 或後端 5xx / 後端連不上。**逾時不重試**：Server Action 一次只送一個且無法取消，
  * 卡住的那個還佔著佇列，重試只會排在它後面再等一輪。4xx（壞圖、超限）重試也不會變。
  */
 export function isRetryableUploadError(err: unknown): boolean {

@@ -29,8 +29,8 @@ export async function submitMessageAction(
         });
         return { status: "success", messageKey: "success" };
     } catch (e) {
-        // 用真正的狀態碼判斷。原本是比對錯誤訊息字串（`msg.includes("429")`），
-        // 因為當時的公開端 fetch 封裝不附 status —— 那種寫法在訊息改文案的當下就靜默失效
+        // 用真正的狀態碼判斷，不要比對錯誤訊息字串（`msg.includes("429")`）——
+        // 訊息一改文案就靜默失效
         switch (apiErrorStatus(e)) {
             case 429:
                 return { status: "error", messageKey: "rateLimit" };

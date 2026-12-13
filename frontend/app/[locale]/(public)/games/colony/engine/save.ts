@@ -4,7 +4,7 @@
 import { BUILDINGS, EFFECTS, EXPEDITION_TEAM_MAX, EXPEDITIONS, GOALS, PERK_DEFS, PERKS, RAID_CHOICES, RELIC_MAX, RELICS, RESEARCH, RESOURCES, SKILLS, TARGET_UNLIMITED, THOUGHTS, TRAITS, WORKS, PRIORITY_VALUES } from './defs';
 import { emptyLegacy, type ColonyState } from './state';
 
-/** 2：加 state.legacy（新一輪拓荒，2026-12-07）；3：加貨品 goods（工藝改做貨品給商隊收購，2026-12-07） */
+/** 2：加 state.legacy（新一輪拓荒）；3：加貨品 goods（工藝改做貨品給商隊收購） */
 export const SAVE_VERSION = 3;
 
 export interface SaveFile {

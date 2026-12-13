@@ -30,7 +30,7 @@ export function Lobby({
 
     if (phase === 'connecting') {
         return (
-            // 連線約要 2～3 秒，期間至少讓人知道自己在哪個遊戲（以前整頁只有轉圈、沒有標題）
+            // 連線約要 2～3 秒，期間至少讓人知道自己在哪個遊戲（不能整頁只有轉圈、沒有標題）
             <Centered>
                 <h1 className="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{title}</h1>
                 <Loader2 className="h-10 w-10 animate-spin text-primary-500" />
@@ -69,7 +69,7 @@ export function Lobby({
     const waiting = tables.filter(tb => tb.status === 'waiting');
     return (
         <div className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 py-6">
-            {/* px-4：main 沒有左右留白，不加的話手機上整個大廳頂到螢幕邊緣（2026-12-02 巡檢） */}
+            {/* px-4：main 沒有左右留白，不加的話手機上整個大廳頂到螢幕邊緣 */}
             <h1 className="text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100">{title}</h1>
             <HowToPlayButton title={title} rules={rules} />
 

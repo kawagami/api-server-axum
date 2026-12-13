@@ -29,6 +29,6 @@ const BTN_BASE = "w-full px-6 py-3 font-semibold rounded-lg transition-colors";
 export const PRIMARY_BTN = `${BTN_BASE} text-white shadow-md bg-primary-700 hover:bg-primary-800`;
 /**
  * 次要動作（暫停、跳過、重置、取消、停止）：中性外框。
- * 以前是黃／紅／綠實心大色塊，紅色「重置」看起來像危險操作，也跟全站主色不搭（2026-12-11 巡檢）
+ * 不用黃／紅／綠實心大色塊：紅色「重置」看起來像危險操作，也跟全站主色不搭
  */
 export const SECONDARY_BTN = `${BTN_BASE} border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-700`;

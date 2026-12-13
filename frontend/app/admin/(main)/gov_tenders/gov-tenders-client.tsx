@@ -117,8 +117,8 @@ export default function GovTendersClient() {
 
                 <div className={`flex min-h-0 flex-1 flex-col transition-opacity ${isPending ? 'opacity-60' : ''}`}>
                     <AdminTableContainer stickyHead fill>
-                        {/* table-fixed：原本只有標案名稱有 min-w / max-w，其餘四欄任 auto layout
-                            按 min-content 分配。視窗一窄（側欄收起、瀏覽器放大）表格就被撐過容器寬度，
+                        {/* table-fixed：只有標案名稱設 min-w / max-w、其餘四欄任 auto layout 的話，
+                            會按 min-content 分配。視窗一窄（側欄收起、瀏覽器放大）表格就被撐過容器寬度，
                             把關鍵字欄推出右邊。固定配寬讓標案名稱吃剩餘空間，其餘欄不再互搶。 */}
                         <AdminTable className="text-sm table-fixed min-w-160">
                             <thead>

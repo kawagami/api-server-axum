@@ -36,7 +36,7 @@ export default function CreateUserForm({ allRoles, defaultRoleIds }: Props) {
         setRoleIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
     }
 
-    // 包成 <form>：以前三個欄位沒有 form，填完按 Enter 不會送出
+    // 包成 <form>：填完按 Enter 才會送出
     function submit(e: React.FormEvent) {
         e.preventDefault();
         if (isPending || !name.trim() || !password) return;

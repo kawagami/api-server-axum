@@ -35,7 +35,6 @@ const SWIPE_PX = 50;
  * 圖片清單在點開當下從 DOM 收集，順序＝內文順序。
  *
  * 操作：← → 換張、Esc 關閉（useDialog）、手機左右滑、點黑底關閉。
- * 2026-12-11 巡檢：相簿文 13～29 張圖只能一路往下捲，看不了大圖。
  */
 export default function ImageLightbox({ children, className }: { children: React.ReactNode; className?: string }) {
     const t = useTranslations("BlogArticle");

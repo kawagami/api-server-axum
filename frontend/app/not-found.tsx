@@ -7,7 +7,7 @@ import { getTranslations } from "next-intl/server";
 // 但文案仍走 messages —— 不寫死中文，三語系共用同一份 key。
 // 打錯的網址與不存在的文章（proxy rewrite）實際上都是這一頁，是最常被看到的 404。
 
-// 只有根層 not-found 支援 metadata；以前沒給，分頁標題只剩站名
+// 只有根層 not-found 支援 metadata；不給的話分頁標題只剩站名
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getTranslations("NotFound");
     return { title: t("title") };
@@ -18,7 +18,7 @@ export default async function NotFound() {
 
     return (
         <main className="flex flex-col items-center justify-center min-h-[80svh] gap-4 text-center px-4">
-            {/* 大字 404 是視覺主體；h1 給螢幕閱讀器與大綱一個真正的標題（以前 h1 只有「404」三個字） */}
+            {/* 大字 404 是視覺主體；h1 給螢幕閱讀器與大綱一個真正的標題（不能只有「404」三個字） */}
             <p className="text-6xl font-bold text-neutral-300 dark:text-neutral-600" aria-hidden="true">404</p>
             <h1 className="text-xl font-semibold text-neutral-800 dark:text-neutral-100">{t("title")}</h1>
             <p className="text-neutral-500 dark:text-neutral-400">{t("description")}</p>

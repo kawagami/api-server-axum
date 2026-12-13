@@ -16,7 +16,7 @@ const BASE = "https://kawa.homes";
 
 // 需登入的會員頁（portfolio / dashboard / profile）不進 sitemap。
 // 功能開關由 libs/feature-routes.ts 依路徑判斷（與 proxy 回 404 的規則同一份）——
-// 以前各自標 feature，/tools、/games 漏標，功能關掉時 sitemap 仍列出會 404 的頁
+// 不要在這裡各自標 feature：漏標的話功能關掉時 sitemap 仍列出會 404 的頁
 const CORE_PATHS: { path: string; priority: number }[] = [
     { path: "", priority: 1 },
     { path: "/blogs", priority: 0.9 },
@@ -65,7 +65,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (isFeatureEnabled(enabled, "blog")) {
         try {
             // 後端 per_page 上限 200（structs/pagination.rs 的 MAX_PER_PAGE），要多少就得翻頁 ——
-            // 以前一次要 500，被夾成 200 後第 201 篇起就靜默從 sitemap 消失。
+            // 一次要超過上限會被夾成 200，第 201 篇起就靜默從 sitemap 消失。
             // 中途失敗時已抓到的頁照樣收進去
             for (let page = 1, seen = 0; page <= SITEMAP_MAX_BLOG_PAGES; page++) {
                 const { data: blogs, total } = await getBlogs({ page, per_page: SITEMAP_BLOG_PAGE_SIZE });

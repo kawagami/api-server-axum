@@ -6,7 +6,7 @@ import { cn } from '@/libs/cn';
 import type { GameOverData } from './farm-types';
 
 /// 結算（不可關閉的結局遮罩，不走 Modal）：名次 + 計分明細表（列＝計分項、欄＝玩家）。
-/// 以前只有總分，看不出 -67 是怎麼來的。名次＝分數比我高的人數 + 1（同分同名次，和語音同算法）
+/// 明細表讓人看得出 -67 是怎麼來的。名次＝分數比我高的人數 + 1（同分同名次，和語音同算法）
 export function FarmGameOver({ gameOver, mySeat, seatName, onBack }: {
     gameOver: GameOverData;
     mySeat: number | null;

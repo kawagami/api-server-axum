@@ -29,7 +29,7 @@ export function setAdminSessionCookie(cookies: CookieWriter, tokens: AdminTokens
 /**
  * 登入類端點的錯誤 → 給登入頁看的 `{ error }` + 狀態碼。
  *
- * 429（限流）要原樣透傳：以前一律轉成 500「伺服器錯誤 (429)」，使用者看不出是「試太多次」。
+ * 429（限流）要原樣透傳：轉成 500「伺服器錯誤 (429)」的話，使用者看不出是「試太多次」。
  * 帳密 / passkey 錯誤的文案由呼叫端給（兩者用詞不同）。
  */
 export async function loginFailure(response: Response, unauthorizedMessage: string): Promise<{ error: string; status: number }> {

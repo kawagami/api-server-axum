@@ -41,7 +41,7 @@ export function assertApiPath(p: string): ApiPath {
 }
 
 /**
- * 路徑 + query。`null` / `undefined` / 空字串視同沒給（各 api 函式原本的 `if (x) params.set(...)`）；
+ * 路徑 + query。`null` / `undefined` / 空字串視同沒給（等同 `if (x) params.set(...)`）；
  * `0` 與 `false` 照送 —— 要「false 就不送」請在呼叫端傳 `x || undefined`。
  */
 export function withQuery(p: ApiPath, query?: Query): string {

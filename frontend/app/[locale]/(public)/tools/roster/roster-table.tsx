@@ -62,7 +62,7 @@ export default function RosterTable({ entries, startDate, onToggle }: Props) {
     const stickyCell = "sticky left-0 whitespace-nowrap bg-white dark:bg-neutral-800";
 
     return (
-        // 31 天在手機上一定要橫捲：右緣漸層提示還有內容（2026-12-11 巡檢）
+        // 31 天在手機上一定要橫捲：右緣漸層提示還有內容
         <ScrollFade>
             <table className="w-full text-left border-collapse">
                 <caption className="sr-only">{t("resultHeading")}</caption>

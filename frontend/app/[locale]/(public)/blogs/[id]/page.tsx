@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     const url = `/${locale}/blogs/${id}`;
 
     return {
-        // 站名由 app/layout.tsx 的 title.template 補上，這裡不要再加（曾經是「標題 | Kawa's Blog｜Kawa's Homes」）
+        // 站名由 app/layout.tsx 的 title.template 補上，這裡不要再加（會變成「標題 | Kawa's Blog｜Kawa's Homes」）
         title,
         description,
         alternates: localeAlternates(locale, `/blogs/${id}`),

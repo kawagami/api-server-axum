@@ -2,8 +2,8 @@
 // 功能關掉的頁面回**真的** HTTP 404。
 //
 // 為什麼在 proxy：`(public)/loading.tsx` 讓整個前台一開始就以 200 串流，頁面裡的 `notFound()`
-// 只能補 noindex（soft 404，見 ARCHITECTURE「notFound() 在 (public) 下回 200」）。而且以前只有
-// /contact 在頁面裡檢查開關，其他功能被關掉時頁面照樣渲染、打 API 拿到 404 後直接掉進錯誤頁。
+// 只能補 noindex（soft 404，見 ARCHITECTURE「notFound() 在 (public) 下回 200」）。而且靠各頁自己
+// 檢查開關一定會漏：漏掉的頁面在功能關掉時照樣渲染、打 API 拿到 404 後直接掉進錯誤頁。
 //
 // 與 site-nav.ts / home-features.ts 的 `feature` 欄一致（有測試對照，新增頁面兩邊一起加）。
 

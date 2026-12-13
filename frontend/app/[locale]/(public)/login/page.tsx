@@ -7,7 +7,7 @@ import PageShell from '@/components/page-shell'
 import PageTitle from '@/components/page-title'
 import { PublicPendingButton } from '@/components/pending-button'
 
-/** 取 OAuth 授權網址；失敗回 false（呼叫端顯示錯誤，以前是靜默 return、按了完全沒反應） */
+/** 取 OAuth 授權網址；失敗回 false（呼叫端顯示錯誤，不能靜默 return、按了完全沒反應） */
 async function handleLogin(provider: string, redirectTo: string | null): Promise<boolean> {
     const qs = redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : ''
     try {

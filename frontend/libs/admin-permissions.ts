@@ -16,7 +16,7 @@ export async function getMyPermissions(): Promise<string[]> {
 
 /**
  * 頁面 guard：缺對應權限就導回後台首頁（避免直接打 URL 繞過選單過濾）。
- * 帶 `?denied=權限` 讓儀表板說明為什麼被帶回來 —— 以前無聲跳回，看不出是沒權限還是壞掉（2026-12-11 巡檢）。
+ * 帶 `?denied=權限` 讓儀表板說明為什麼被帶回來 —— 無聲跳回的話看不出是沒權限還是壞掉。
  */
 export async function requirePermission(permission: string): Promise<void> {
     const permissions = await getMyPermissions();

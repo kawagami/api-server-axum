@@ -36,7 +36,7 @@ export default async function AdminMainLayout({ children }: { children: React.Re
                 colorMode={colorMode}
                 defaultIsDark={defaultIsDark}
             />
-            {/* <main> landmark：螢幕閱讀器可直接跳到內容區、略過側欄（以前整頁沒有 main） */}
+            {/* <main> landmark：螢幕閱讀器可直接跳到內容區、略過側欄 */}
             <main id="admin-main" className="flex-1 overflow-auto px-4 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
                 {/* 內容寬度的單一來源：頁面不要再自己加 max-w / mx-auto，否則切頁時卡片會左右跳。
                     表單、詳情這類窄版頁在自己的最外層用 max-w-2xl（靠左，不置中）。 */}

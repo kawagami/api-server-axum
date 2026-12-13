@@ -1,10 +1,10 @@
 /**
  * 密碼產生的單一來源。**刻意跑在瀏覽器**，不打後端。
  *
- * 原本這頁是 `GET /tools/new_password`（Rust 端 `rand::rng()` 產生後回傳），品質沒問題，
+ * 刻意不走後端（例如 Rust 端 `rand::rng()` 產生後回傳）：品質沒問題，
  * 問題在傳輸：一組明文密碼要走 瀏覽器 → Next server action → nginx → Rust 三跳、
  * 經過兩台機器的記憶體，還可能落在任何一層的存取紀錄裡。密碼沒有任何理由離開產生它的裝置。
- * 改成 `crypto.getRandomValues` 後順帶：零延遲、離線可用、不吃 1 核 1G VPS 的 tools rate limit。
+ * `crypto.getRandomValues` 還順帶：零延遲、離線可用、不吃 1 核 1G VPS 的 tools rate limit。
  * 後端那支端點已隨之移除（唯一呼叫端就是這頁）。
  */
 

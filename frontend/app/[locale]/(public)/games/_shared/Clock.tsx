@@ -16,7 +16,7 @@ const TICK = 250;
 // **顯示值是算出來的，不是累減的**：`baseMs - (now - baseAt)`。
 // 累減（每 250ms 減 250）在背景分頁會失準 —— 瀏覽器把背景 timer 節流到 ≥1 秒一次，
 // 回到前景時少扣掉的時間就永久留在畫面上，玩家看到的剩餘時間比實際多。
-// 這樣寫也不需要父層用 key 重新掛載來重設（原本的做法，換一個時鐘值就整個元件重建）。
+// 這樣寫也不需要父層用 key 重新掛載來重設（那會換一個時鐘值就整個元件重建）。
 // 判輸仍由 server 權威（timeout_watcher）。
 export function Clock({
     label, dotClass, baseMs, baseAt, running,

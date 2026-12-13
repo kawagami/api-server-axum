@@ -21,8 +21,8 @@ interface HeaderProps {
     enabledFeatures: string[] | null
 }
 
-// 桌面導覽從 lg（1024）起才出現，以下用漢堡選單：以前 md（768）就展開，820px 寬時語言切換被擠成「繁／中」兩行，
-// 日文版在 768～1024、英文版在 768～820 整排超出畫面（2026-12-11 巡檢實測）。
+// 桌面導覽從 lg（1024）起才出現，以下用漢堡選單：md（768）就展開的話，820px 寬時語言切換被擠成「繁／中」兩行，
+// 日文版在 768～1024、英文版在 768～820 整排超出畫面。
 // lg～xl 每項左右只留 px-2.5，日文版在 1024 才放得下；xl 起恢復 px-4
 const navLinkClass = "block px-2.5 xl:px-4 rounded-sm hover:text-primary-700 dark:hover:text-primary-300 hover:underline underline-offset-4 whitespace-nowrap";
 const navTriggerClass = navLinkClass.replace('block', 'inline-flex items-center gap-1');
@@ -44,7 +44,7 @@ function DesktopDropdown({ isOpen, align = 'left', children }: { isOpen: boolean
 
 /**
  * 桌面下拉：滑鼠移入開、移出關；點按鈕切換（鍵盤 Enter / 觸控）。
- * 以前用 onMouseEnter + onClick toggle：滑鼠移到按鈕上先打開，緊接著那一下 click 又切回關閉，
+ * 不能用 onMouseEnter + onClick toggle：滑鼠移到按鈕上先打開，緊接著那一下 click 又切回關閉，
  * 用滑鼠「點」選單鈕反而關掉；平板（md 以上走桌面導航）點一下會先模擬 mouseenter 再 click，
  * 選單永遠打不開 —— 會員選單整顆就是按鈕，登入後的平板使用者連登出都找不到。
  * 所以只認 pointerType === 'mouse' 的移入移出，且移入剛打開時的第一下 click 保持開啟（再點才關）。

@@ -35,7 +35,7 @@ export default function TeamPresetsModal({
     const [name, setName] = useState("");
     const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
     // 覆蓋／刪除／套用都「按兩次」：第一次只上膛，3 秒沒再按自動取消（前台慣例）。
-    // 以前用 window.confirm —— 瀏覽器停用原生對話框時直接回 false，按了完全沒反應；
+    // 不用 window.confirm —— 瀏覽器停用原生對話框時直接回 false，按了完全沒反應；
     // 而且這裡本身就是對話框，再疊一層確認框不好用（Esc 也會一起關掉兩層）
     const [armed, setArmed] = useState<{ id: string; action: "overwrite" | "delete" | "apply" } | null>(null);
     useEffect(() => {

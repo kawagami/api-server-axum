@@ -105,7 +105,7 @@ export default function LogRow({ group, expanded: isExpanded, onToggle, onTrace,
                                     <code className="font-mono text-xs break-all">{log.request_id}</code>
                                     <button
                                         onClick={() => onTrace(log.request_id!)}
-                                        // 不用 disabled：按下就停用會把焦點丟到 body，抽屜關掉後焦點回不來（2026-12-06 巡檢）。
+                                        // 不用 disabled：按下就停用會把焦點丟到 body，抽屜關掉後焦點回不來。
                                         // 重複點擊由 showTrace 開頭的 tracePendingId 檢查擋掉
                                         aria-busy={tracePendingId === log.request_id || undefined}
                                         className="px-2 py-0.5 rounded-sm text-xs font-medium bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900 hover:bg-neutral-700 dark:hover:bg-neutral-300 aria-busy:opacity-50 transition-colors"

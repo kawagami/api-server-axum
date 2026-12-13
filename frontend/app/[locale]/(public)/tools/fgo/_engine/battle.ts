@@ -76,7 +76,7 @@ const IGNORED_FUNCS = new Set([
     "forceInstantDeath",
     "addBattlePoint",
     // 戰鬥外的獎勵加成（友情點、經驗、QP、掉落、活動點數、羈絆）：跟能不能清場無關，
-    // 以前會冒出「未模擬的效果 friendPointUpDuplicate」嚇到人（2026-12-12 巡檢）
+    // 不列進來就會冒出「未模擬的效果 friendPointUpDuplicate」這種嚇人的警告
     "friendPointUp",
     "friendPointUpDuplicate",
     "expUp",

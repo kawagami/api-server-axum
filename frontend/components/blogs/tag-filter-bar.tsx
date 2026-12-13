@@ -55,8 +55,8 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar', t
     const btnBase = `text-xs font-semibold px-2.5 py-1 rounded transition-colors ${
         isBar ? 'whitespace-nowrap shrink-0 border' : 'flex items-center justify-between gap-2 text-left'
     }`
-    // 選中＝實心主色；沒選中＝不填色（側欄）／中性外框（手機橫條）。以前兩者都是紫底，
-    // 深色模式只差 primary-900 → 700，一整排看不出選了哪個（2026-12-11 巡檢）
+    // 選中＝實心主色；沒選中＝不填色（側欄）／中性外框（手機橫條）。兩者都填主色淺底的話，
+    // 深色模式只差 primary-900 → 700，一整排看不出選了哪個
     const selectedCls = isBar ? 'border-primary-700 bg-primary-700 text-white' : 'bg-primary-700 text-white'
     const idleCls = isBar
         ? 'border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:border-primary-500 dark:hover:border-primary-400'

@@ -51,7 +51,7 @@ export function kindChar(color: BColor, kind: BKind): string {
     return CHAR[color][kind];
 }
 
-// 結局畫面「最後幾手」用的走步記法（暗棋沒有通行記法；以前印絕對座標「2,3→2,4」，盤面沒有刻度看不懂）：
+// 結局畫面「最後幾手」用的走步記法（暗棋沒有通行記法；不印絕對座標「2,3→2,4」，盤面沒有刻度看不懂）：
 // 吃子寫「車×馬」，移動寫「車↑」（箭頭是畫面方向，row 0 在下、雙方看到的盤面同向）。
 // board 是走子**之前**的局面；from 上沒有已翻開的子時回 null（呼叫端退回座標）。翻子的文字要 i18n，由呼叫端組
 export function banqiMoveNote(board: BBoard, from: Cell, to: Cell, captured: { color: BColor; kind: BKind } | null): string | null {

@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 // 四張卡片同時掛載（不是分頁切換）：切 tab 會卸載元件、計時就死了，
-// 並存反而解鎖「一邊倒數一邊開整點報時／久坐提醒」這種原本做不到的組合。
+// 並存才能「一邊倒數一邊開整點報時／久坐提醒」。
 export default async function TimersPage() {
     const t = await getTranslations('Timers');
 

@@ -9,10 +9,10 @@ const nextConfig = {
     // 產出裡只會有 @img/sharp-libvips-* 的 package.json 與 lib/index.js、缺 libvips-cpp.so。
     // 後果非常隱蔽：Next 的 image-optimizer 對最佳化失敗是「靜默 fallback 回原圖」
     // （catch → return upstreamBuffer），不報錯、不改狀態碼，只是每張圖都以原始尺寸送出。
-    // 2026-07-25 實際踩過：/_next/image?w=64 回傳的位元組數與原圖完全相同。
+    // 實際踩過：/_next/image?w=64 回傳的位元組數與原圖完全相同。
     // 驗證方式：對同一張圖用不同 w 打 /_next/image，size 必須隨 w 變化。
     // glob 用 linux* 同時涵蓋 glibc（本機 linux-x64）與 musl（Docker 的 linuxmusl-x64）。
-    // @swc/helpers 的 esm/ 同樣追蹤不到（next 16.3.1 起，2026-08-16 踩過，全站 521/522）。
+    // @swc/helpers 的 esm/ 同樣追蹤不到（next 16.3.1 起；缺了會全站 521/522）。
     // SWC 編譯產物在 runtime 會 require '@swc/helpers/esm/_interop_require_default.js'，
     // 但 tracing 只抄得到 cjs/ —— 產出裡那個套件只剩 cjs/ 與 package.json。
     // 症狀是 standalone server 一啟動就 MODULE_NOT_FOUND 崩潰迴圈，
@@ -31,10 +31,10 @@ const nextConfig = {
         ],
     },
     async redirects() {
-        // 2026-08-23：倒數計時 / 鬧鐘 / 整點報時三頁併成 /tools/timers，舊網址一律 301
+        // 倒數計時 / 鬧鐘 / 整點報時三頁已併成 /tools/timers，舊網址一律 301
         const mergedIntoTimers = ['/tools/countdown', '/tools/alarm', '/tools/hourly-chime'];
         return [
-            // 2026-11-10：拿掉簡體中文（zh-CN）、改加日文（ja）。舊的 /zh-CN/* 已被搜尋引擎收錄，
+            // 不再提供簡體中文（zh-CN）。舊的 /zh-CN/* 已被搜尋引擎收錄，
             // 一律 301 到同路徑的繁中版（`:path*` 也吃零段，所以 /zh-CN 本身同樣會轉）。
             { source: '/zh-CN/:path*', destination: '/zh-TW/:path*', permanent: true },
             { source: '/convert-text', destination: '/tools/convert-text', permanent: true },

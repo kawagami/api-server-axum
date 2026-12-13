@@ -84,7 +84,7 @@ export default function FgoPlanner() {
                     showToast("error", t("shareInvalid"));
                     if (current) setPlanner(current);
                 } else if (current && current.slots.some(Boolean)) {
-                    // 先保留目前的設定，確認框按「取代」才換成分享內容（以前是 window.confirm：
+                    // 先保留目前的設定，確認框按「取代」才換成分享內容（不用 window.confirm：
                     // 瀏覽器停用原生對話框時直接回 false，分享連結等於永遠打不開）
                     setPlanner(current);
                     setPendingShare(shared);

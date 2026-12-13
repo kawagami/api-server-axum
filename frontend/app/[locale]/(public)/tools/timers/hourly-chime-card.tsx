@@ -91,7 +91,7 @@ export default function HourlyChimeCard() {
                     {currentTime || '--:--:--'}
                 </div>
 
-                {/* 開關（role="switch"）：以前是一顆寫著「已停用」的灰色圓鈕，看起來像狀態標籤、不像能按（2026-12-11 巡檢） */}
+                {/* 開關用 role="switch"：寫著「已停用」的灰色圓鈕看起來像狀態標籤、不像能按 */}
                 <button
                     type="button"
                     role="switch"

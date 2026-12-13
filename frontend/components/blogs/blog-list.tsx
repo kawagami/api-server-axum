@@ -30,7 +30,7 @@ export default async function BlogList({ selectedTag = null, page: rawPage = 1, 
         getBlogTagCounts(author),
         getTranslations('BlogList'),
     ]);
-    // 篩選中要講清楚「現在看的是什麼」：以前搜尋後側欄「全部」照亮、也沒有筆數，看不出有在篩選
+    // 篩選中要講清楚「現在看的是什麼」：側欄「全部」照亮、又沒有筆數的話，看不出有在篩選
     const resultsText = selectedTag && q
         ? t('resultsBoth', { tag: selectedTag, q, count: total })
         : selectedTag
@@ -45,7 +45,7 @@ export default async function BlogList({ selectedTag = null, page: rawPage = 1, 
 
     return (
         <PageShell className="flex flex-col gap-4">
-            {/* 作者頁的標題看得到，直接當 h1；一般列表的 h1 只給螢幕閱讀器（原本作者頁兩個都有，會念兩次） */}
+            {/* 作者頁的標題看得到，直接當 h1；一般列表的 h1 只給螢幕閱讀器（作者頁兩個都放的話會念兩次） */}
             {author ? (
                 <h1 className="text-center text-lg font-semibold text-neutral-700 dark:text-neutral-200">
                     {t('authorHeading', { author })}
