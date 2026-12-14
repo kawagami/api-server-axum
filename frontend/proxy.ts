@@ -200,37 +200,6 @@ async function pageExists(rest: string): Promise<boolean> {
  */
 const MISSING_PATH = '__missing';
 
-const OVERRIDE_HEADERS = 'x-middleware-override-headers';
-const REQUEST_HEADER_PREFIX = 'x-middleware-request-';
-
-/**
- * 讓**這一次**請求的 Server Component / Server Action 就讀到新 token。
- *
- * `cookies()` 讀的是 request header；只寫 Set-Cookie 的話要等瀏覽器下一個請求才生效，
- * 這次 render 會以未登入身分跑（會員頁被 memberApi 的 401 導去登入頁）。
- * 官方做法是 `NextResponse.next({ request: { headers } })`，但 response 由 intl middleware
- * 產生，所以把那組覆寫 header 算出來併進去 —— 與 intl 自己設的覆寫取聯集，不蓋掉它的。
- *
- * 兩個 header 名稱是 Next 內部實作（非公開 API）。2026-12-15 E2E 實驗：拿掉這段續期照樣成功 ——
- * next-intl 4.17 的 middleware 已用官方 API 把整份 request header（含上面 req.cookies.set 改過的 cookie）
- * 往下帶，這裡目前只是保險。行為由 e2e/auth.e2e.ts 守（升 Next / next-intl 後跑 `pnpm e2e --grep refresh_token`），
- * 真正不能動的是 req.cookies.set 要在 intlMiddleware(req) 之前。
- */
-function forwardRequestCookies(res: NextResponse, req: NextRequest): void {
-    const carrier = NextResponse.next({ request: { headers: req.headers } });
-    const keys = new Set(
-        [res.headers.get(OVERRIDE_HEADERS), carrier.headers.get(OVERRIDE_HEADERS)]
-            .flatMap(v => v?.split(',') ?? [])
-            .filter(Boolean),
-    );
-    carrier.headers.forEach((value, key) => {
-        if (key.startsWith(REQUEST_HEADER_PREFIX) && !res.headers.has(key)) res.headers.set(key, value);
-    });
-    keys.add('cookie');
-    res.headers.set(`${REQUEST_HEADER_PREFIX}cookie`, req.headers.get('cookie') ?? '');
-    res.headers.set(OVERRIDE_HEADERS, [...keys].join(','));
-}
-
 /** rewrite 到沒有任何路由的路徑 → `app/not-found.tsx`，真的 HTTP 404（網址列不變） */
 function rewriteToMissing(req: NextRequest, locale: string, tokens: MemberTokens | null): NextResponse {
     const url = req.nextUrl.clone();
@@ -281,6 +250,11 @@ export default async function proxy(req: NextRequest) {
     // 會員 token 續期：必須在下面的會員頁檢查之前，否則過期的人會先被導去登入頁
     const tokens = await refreshMemberTokens(req);
     if (tokens) {
+        // 改 req 本身的 cookie（同時改到 req.headers）：只寫 Set-Cookie 的話要等瀏覽器下一個請求才生效，
+        // 這次 render 的 cookies() 讀不到新 token，會員頁會被 memberApi 的 401 導去登入頁。
+        // 後面的 intlMiddleware(req) 與 rewriteToMissing 都用官方 API `NextResponse.next/rewrite({ request: { headers } })`
+        // 把整份 request header 往下帶，所以這裡改完就會進到這次 render —— 一定要在它們之前。
+        // 行為由 e2e/auth.e2e.ts 守（升 Next / next-intl 後跑 `pnpm e2e --grep refresh_token`）
         req.cookies.set(MEMBER_ACCESS_COOKIE, tokens.access_token);
         req.cookies.set(MEMBER_REFRESH_COOKIE, tokens.refresh_token);
     }
@@ -339,9 +313,8 @@ export default async function proxy(req: NextRequest) {
     // Apply intl routing for all public routes
     const res = intlMiddleware(req);
     if (tokens) {
+        // 寫回瀏覽器；這次 render 讀新 token 靠的是上面的 req.cookies.set（intl 會往下帶）
         setMemberSessionCookies(res.cookies, tokens);
-        // intl 回 redirect（例如補 locale 前綴）時，瀏覽器跟過去自然帶新 cookie，不必轉發
-        if (!res.headers.has('location')) forwardRequestCookies(res, req);
     }
     return res;
 }

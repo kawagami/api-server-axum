@@ -80,8 +80,8 @@ test.describe("會員", () => {
         await expect(page).toHaveURL(/\/zh-TW\/login\?redirect=%2Fzh-TW%2Fportfolio$/);
     });
 
-    // proxy.ts 的 forwardRequestCookies 靠 Next 內部 header 讓「同一次 render」讀到新 token，
-    // ARCHITECTURE.md「認證」要求每次升 Next 都驗；這條就是那個驗證
+    // proxy.ts 續期後靠 req.cookies.set + next-intl 轉發 request header 讓「同一次 render」讀到新 token；
+    // 升 Next / next-intl 後必跑這條（ARCHITECTURE.md「認證」）
     test("access_token 過期只剩 refresh_token：proxy 續期後同一次 render 就是登入狀態", async ({ page, context }) => {
         const oldJti = await giveMemberRefreshTokenOnly(context);
         const res = await page.goto("/zh-TW/portfolio");
