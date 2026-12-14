@@ -93,9 +93,14 @@ export async function withAdminPermissions(permissions: string[], fn: () => Prom
 // ── 登入 ────────────────────────────────────────────────────────────────────
 /** 走真的登入頁（順便測到登入流程）；密碼登入後的 passkey 升級提示一律略過 */
 export async function loginAdmin(page: Page, name: AdminName) {
+    await page.goto("/admin/login");
+    await submitAdminLogin(page, name);
+}
+
+/** 在已經開著的登入頁填表送出（測 `?redirect=` 時用），等到離開登入頁為止 */
+export async function submitAdminLogin(page: Page, name: AdminName) {
     // 後端登入限流每 IP 每分鐘 5 次（middleware/rate_limit.rs），測試會連續登入好幾次
     delKeys("rate_limit:auth:*");
-    await page.goto("/admin/login");
     await page.fill("#name", name);
     await page.fill("#password", PASSWORD);
     await page.click('button[type="submit"]');
@@ -103,6 +108,11 @@ export async function loginAdmin(page: Page, name: AdminName) {
     const skip = page.getByText("略過（30 天內不再詢問）");
     await Promise.race([skip.waitFor().then(() => skip.click()), page.waitForURL(leftLogin)]);
     await page.waitForURL(leftLogin);
+}
+
+/** 清掉某類限流計數（`rate_limit:<scope>:<ip>`，scope 見後端 middleware/rate_limit.rs） */
+export function resetRateLimit(scope: string) {
+    delKeys(`rate_limit:${scope}:*`);
 }
 
 /** 會員是 OAuth 登入，測試直接用 JWT_SECRET 自簽 access_token（跟 frontend proxy 驗的是同一把） */
@@ -115,6 +125,26 @@ export async function loginMember(context: BrowserContext) {
         .sign(new TextEncoder().encode(env("E2E_JWT_SECRET")));
     await context.addCookies([{ name: "access_token", value: token, url: env("E2E_BASE_URL") }]);
 }
+
+/**
+ * 只給 refresh_token、不給 access_token：模擬 access_token 過期（cookie 跟 JWT 同為 1 小時）的會員。
+ * 後端驗 refresh token 是「簽章 + jti 與 Redis `member:refresh:{id}` 相符」（services/oauth.rs），
+ * 所以自簽一張並把 jti 寫進 Redis，就等於後端剛發過這組。回傳寫進去的 jti，用來確認續期有輪換。
+ */
+export async function giveMemberRefreshTokenOnly(context: BrowserContext): Promise<string> {
+    const memberId = sql("select id from members where name = '會員甲'");
+    const jti = crypto.randomUUID();
+    redis("set", `member:refresh:${memberId}`, jti, "EX", "3600");
+    const token = await new SignJWT({ sub: memberId, jti })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime("30d")
+        .sign(new TextEncoder().encode(env("E2E_JWT_SECRET")));
+    await context.addCookies([{ name: "refresh_token", value: token, url: env("E2E_BASE_URL") }]);
+    return jti;
+}
+
+export const memberRefreshJti = () => redis("get", `member:refresh:${sql("select id from members where name = '會員甲'")}`);
 
 /** 1×1 透明 PNG */
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");

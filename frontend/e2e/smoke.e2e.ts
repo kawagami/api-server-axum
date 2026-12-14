@@ -1,5 +1,6 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import type { Page } from "@playwright/test";
 import { expect, loginAdmin, loginMember, test } from "./fixtures";
 
 // 冒煙：所有不帶動態參數的頁面逐頁開一次 —— server 端打後端（server-only 資料層）丟錯會落到 error boundary，
@@ -17,13 +18,26 @@ function routes(dir: string, file: "page.tsx" | "route.ts"): string[] {
         .sort();
 }
 
-// error boundary 的標題：後台 components/admin/admin-error-boundary.tsx、前台 messages/zh-TW.json 的 Error.title、Next 內建
-const ERROR_MARKERS = /頁面載入失敗|發生錯誤|Application error/;
+// 語系直接從 messages/ 掃（新增語系自動納入）；各語系 error boundary 的標題也從那裡讀
+const MESSAGES = path.join(__dirname, "..", "messages");
+const LOCALES = readdirSync(MESSAGES).filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, "")).sort();
+const errorTitle = (locale: string): string =>
+    JSON.parse(readFileSync(path.join(MESSAGES, `${locale}.json`), "utf8")).Error.title;
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-async function visit(page: import("@playwright/test").Page, url: string) {
+// error boundary 的標題：後台 components/admin/admin-error-boundary.tsx、前台各語系 Error.title、Next 內建
+const ERROR_MARKERS = new RegExp(["頁面載入失敗", "Application error", ...LOCALES.map(errorTitle)].map(escape).join("|"));
+
+async function visit(page: Page, url: string) {
+    // 缺翻譯時 next-intl 印 console.error（client 元件在瀏覽器、server 元件在 next.log，後者由 run.sh 檢查）
+    const missing: string[] = [];
+    page.on("console", (m) => {
+        if (m.type() === "error" && m.text().includes("MISSING_MESSAGE")) missing.push(m.text());
+    });
     const res = await page.goto(url);
     expect(res?.status(), `${url} HTTP 狀態`).toBeLessThan(400);
     await expect(page.locator("body")).not.toContainText(ERROR_MARKERS);
+    expect(missing, `${url} 缺翻譯`).toEqual([]);
 }
 
 test.describe("後台頁面", () => {
@@ -56,7 +70,9 @@ test.describe("前台頁面（會員登入）", () => {
     test.beforeEach(async ({ context }) => {
         await loginMember(context);
     });
-    for (const url of routes("[locale]/(public)", "page.tsx").map((u) => u.replace("[locale]", "zh-TW"))) {
-        test(url, async ({ page }) => visit(page, url));
+    for (const locale of LOCALES) {
+        for (const url of routes("[locale]/(public)", "page.tsx").map((u) => u.replace("[locale]", locale))) {
+            test(url, async ({ page }) => visit(page, url));
+        }
     }
 });

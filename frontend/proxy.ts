@@ -211,8 +211,10 @@ const REQUEST_HEADER_PREFIX = 'x-middleware-request-';
  * 官方做法是 `NextResponse.next({ request: { headers } })`，但 response 由 intl middleware
  * 產生，所以把那組覆寫 header 算出來併進去 —— 與 intl 自己設的覆寫取聯集，不蓋掉它的。
  *
- * ⚠️ 兩個 header 名稱是 Next 內部實作（非公開 API），**每次升 Next 都要驗**，步驟見
- * ARCHITECTURE.md「認證」的會員續期一節。改名時不會報錯，只會讓過期會員被導去登入頁。
+ * 兩個 header 名稱是 Next 內部實作（非公開 API）。2026-12-15 E2E 實驗：拿掉這段續期照樣成功 ——
+ * next-intl 4.17 的 middleware 已用官方 API 把整份 request header（含上面 req.cookies.set 改過的 cookie）
+ * 往下帶，這裡目前只是保險。行為由 e2e/auth.e2e.ts 守（升 Next / next-intl 後跑 `pnpm e2e --grep refresh_token`），
+ * 真正不能動的是 req.cookies.set 要在 intlMiddleware(req) 之前。
  */
 function forwardRequestCookies(res: NextResponse, req: NextRequest): void {
     const carrier = NextResponse.next({ request: { headers: req.headers } });

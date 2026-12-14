@@ -112,9 +112,10 @@ echo "▸ playwright test"
 status=0
 pnpm exec playwright test -c e2e/playwright.config.ts "$@" || status=$?
 
-if grep -qiE "⨯|unhandled" "$ART/next.log"; then
+# MISSING_MESSAGE：server 元件缺翻譯時 next-intl 只印 log、畫面照樣出得來（client 元件的由 smoke.e2e.ts 從瀏覽器 console 抓）
+if grep -qiE "⨯|unhandled|MISSING_MESSAGE" "$ART/next.log"; then
     echo "⚠ next.log 有伺服器端錯誤：" >&2
-    grep -iE "⨯|unhandled" "$ART/next.log" | head -20 >&2
+    grep -iE "⨯|unhandled|MISSING_MESSAGE" "$ART/next.log" | head -20 >&2
     [ "$status" -eq 0 ] && status=1
 fi
 exit "$status"
