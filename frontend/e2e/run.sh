@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 本機 E2E 一鍵跑：一次性 PG / Redis 容器 → 後端（cargo run）→ 灌 seed → next build + start → playwright test → 全部收掉。
+# 本機 E2E 一鍵跑：一次性 PG / Valkey 容器（版本同 production） → 後端（cargo run）→ 灌 seed → next build + start → playwright test → 全部收掉。
 # 用法（在 frontend/）：
 #   pnpm e2e                       全部跑
 #   pnpm e2e --grep 權限           其餘參數原樣交給 `playwright test`
@@ -63,10 +63,25 @@ wait_for() {
 rm -rf "$ART"
 mkdir -p "$ART"
 
-echo "▸ 起 PG / Redis 容器"
+# 映像檔版本跟 production 同一份來源（deploy/docker-compose.yml），升級時 E2E 自動跟上、測的就是線上那套
+COMPOSE=$FRONTEND/../deploy/docker-compose.yml
+compose_image() {
+    local image
+    image=$(sed -nE "s|^[[:space:]]*image:[[:space:]]*($1:[^[:space:]]+).*|\1|p" "$COMPOSE" | head -1)
+    if [ -z "$image" ]; then
+        echo "✗ $COMPOSE 找不到 $1 的 image（compose 改了寫法？）" >&2
+        exit 1
+    fi
+    echo "$image"
+}
+PG_IMAGE=$(compose_image postgres)
+CACHE_IMAGE=$(compose_image valkey/valkey)
+
+echo "▸ 起 PG / Valkey 容器（$PG_IMAGE、$CACHE_IMAGE）"
 docker run -d --rm --name "$E2E_PG" -e POSTGRES_USER=kawa -e POSTGRES_PASSWORD=e2e -e POSTGRES_DB=kawa \
-    -p "127.0.0.1:$PG_PORT:5432" postgres:18-alpine >/dev/null
-docker run -d --rm --name "$E2E_REDIS" -p "127.0.0.1:$REDIS_PORT:6379" redis:7-alpine >/dev/null
+    -p "127.0.0.1:$PG_PORT:5432" "$PG_IMAGE" >/dev/null
+# valkey 映像檔的 redis-cli 是 valkey-cli 的連結，fixtures.ts 的 redis() 照用
+docker run -d --rm --name "$E2E_REDIS" -p "127.0.0.1:$REDIS_PORT:6379" "$CACHE_IMAGE" >/dev/null
 wait_for "PostgreSQL" 60 "" docker exec "$E2E_PG" pg_isready -U kawa -d kawa
 
 echo "▸ 起後端（cargo run，第一次要編譯會比較久；log: $ART/backend.log）"
