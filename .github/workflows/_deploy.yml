@@ -115,8 +115,10 @@ jobs:
             for i in $(seq 1 10); do
               if curl -fsS -o /dev/null --max-time 10 --resolve "$host:443:127.0.0.1" "$SMOKE_URL"; then
                 echo "冒煙檢查通過（第 $i 次）"
-                # 放在冒煙通過之後：失敗時留著舊 image，手動回滾用得到
-                docker image prune --force
+                # 放在冒煙通過之後：失敗時留著舊 image，手動回滾用得到。
+                # --all：釘版的第三方 image 升版後舊 tag 不是 dangling，只清 dangling 會一路累積。
+                # 代價是備份用的 rclone image 也會被清，下次備份 docker run 自動重拉（約 34MB）。
+                docker image prune --all --force
                 exit 0
               fi
               echo "第 $i 次未通過，3 秒後重試"

@@ -72,7 +72,7 @@ json-file 預設沒有上限。compose 用三個 anchor 依產量分級：
 
 - 改 `deploy/**` → `deploy.yml`（`sync_config: true`）：scp 到 staging → **先驗**：`compose config`、`compose pull --policy missing`
   （只拉本機沒有的 tag，例如 dependabot 剛升的版本；拉不到就停）、一次性容器用 compose 釘的同一版 nginx 對 staging 跑 `nginx -t` → 都過才 rsync 覆蓋 `~/kawa-deploy` → `compose up -d` → `nginx -s reload`
-  → 冒煙檢查（`https://api.kawa.homes/health`）→ 通過才 `docker image prune`。驗證沒過時 `~/kawa-deploy` 一個字都不會動。
+  → 冒煙檢查（`https://api.kawa.homes/health`）→ 通過才 `docker image prune --all`（沒有容器在用的全清，含升版後的舊 tag 與備份用的 rclone，後者下次備份自動重拉）。驗證沒過時 `~/kawa-deploy` 一個字都不會動。
 - 改 `backend/**` / `frontend/**` → 各自 build image 後 `pull`（重試 3 次）→ `compose up -d` → 冒煙檢查
   （backend 打 `api.kawa.homes/health`、frontend 打 `kawa.homes/zh-TW`）。**不用 reload nginx**，見下節。
   frontend 在 push image 前另外先在 runner 跑 `frontend/scripts/smoke-test.sh`（首頁 200、`/_next/image` 真的有縮圖），沒過就不 push 也不部署。
