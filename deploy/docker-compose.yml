@@ -7,6 +7,10 @@
 # ⚠ kawa.env 的內容算在容器設定裡：改任何一行，下次 `up -d` 會重建 database / backend / frontend，
 #   nginx 因 depends_on 跟著重建。只有 valkey 與 certbot 不受影響（不吃 kawa.env、也不依賴別人）。
 #   ⇒ 改 kawa.env 要當成一次完整部署安排。
+#
+# 第三方 image 一律釘確切版本，由 dependabot（docker-compose）開 PR 跟版；merge 後 deploy-env
+# 只重建被升級的服務。浮動 tag 的問題是兩頭壞：`up -d` 只拉本機沒有的 tag，所以平常永遠不更新，
+# 哪天被 pull 了又會不受控地換版。升 valkey = 全站登出、postgres 大版本要照 README 手動升。
 name: kawa
 
 # ── 日誌 rotation ──────────────────────────────────────────────────────────
@@ -45,7 +49,7 @@ x-hardening: &hardening
 services:
   nginx:
     <<: [*logging-heavy, *hardening]
-    image: nginx:alpine
+    image: nginx:1.31.11-alpine
     mem_limit: 64m
     container_name: nginx
     restart: unless-stopped
@@ -68,7 +72,7 @@ services:
 
   certbot:
     <<: [*logging-quiet, *hardening]
-    image: certbot/dns-cloudflare
+    image: certbot/dns-cloudflare:v5.11.0
     # 不可調回 64m：renew 真的做事時（到期前 30 天進窗口）會撞上限並回收活鎖，log 全空（INCIDENTS.md）。
     # 窗口外 renew 幾秒就結束，所以「跑很久都沒事」不代表額度夠。
     mem_limit: 256m
@@ -84,7 +88,7 @@ services:
     # shared_buffers 128MB + pool 20 條的 work_mem；被 OOM-kill 代價最高，給足餘裕
     mem_limit: 384m
     # PG 18 起掛載點是 /var/lib/postgresql，實際 cluster 在 <mount>/18/docker
-    image: postgres:18-alpine
+    image: postgres:18.7-alpine
     container_name: database
     restart: unless-stopped
     volumes:
@@ -108,7 +112,7 @@ services:
     # 刻意不持久化：重啟即清空 ⇒ 全部會員與 admin 被登出（影響清單見 README.md「邊界原則」）。
     # ⚠ 刻意沒有 env_file：這是「改 kawa.env 不會重建 valkey、不會踢人」的前提。
     #   要加密碼之類的設定，用 command 參數或獨立 env 檔，不要掛 kawa.env。
-    image: "valkey/valkey:alpine"
+    image: valkey/valkey:9.2.2-alpine
     container_name: valkey
     restart: unless-stopped
     # 所有 key 都有 TTL；volatile-lru 額滿時淘汰最久未用的，而不是拒絕寫入

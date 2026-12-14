@@ -9,12 +9,16 @@
 
 | 服務 | Image | 說明 |
 |------|-------|------|
-| nginx | nginx:alpine | 反向代理（`kawa.homes` → frontend、`api.kawa.homes` → backend，舊名 `axum.kawa.homes` 為 alias，其 `/uploads/` 301 到 media）＋ `media.kawa.homes` 直出上傳圖片（唯讀掛 `/srv/kawa/uploads`） |
+| nginx | nginx | 反向代理（`kawa.homes` → frontend、`api.kawa.homes` → backend，舊名 `axum.kawa.homes` 為 alias，其 `/uploads/` 301 到 media）＋ `media.kawa.homes` 直出上傳圖片（唯讀掛 `/srv/kawa/uploads`） |
 | certbot | certbot/dns-cloudflare | Let's Encrypt wildcard 憑證自動 renew（DNS-01） |
-| database | postgres:18-alpine | 資料庫 |
-| valkey | valkey/valkey:alpine | Cache（Redis 相容）。**無持久化**，見下節 |
+| database | postgres 18 | 資料庫 |
+| valkey | valkey/valkey | Cache（Redis 相容）。**無持久化**，見下節 |
 | backend | kawagami77/api-server:latest | Rust/Axum 後端 |
 | frontend | kawagami77/my-next-blog:latest | Next.js 前端 |
+
+第三方 image 釘確切版本（以 compose 為準），dependabot（`docker-compose`）每週一個 image 一個 PR。merge 後 deploy-env
+只重建那個服務，所以**挑時間合**：valkey = 全站登出、postgres 小版本 = 重啟約 10 秒、nginx / certbot 無感。
+postgres 大版本不會開 PR，照「PG 大版本升級」手動做。
 
 ## 邊界原則
 
@@ -66,8 +70,8 @@ json-file 預設沒有上限。compose 用三個 anchor 依產量分級：
 
 三條 workflow 的部署 job 都呼叫 `.github/workflows/_deploy.yml`（同一份 SSH 腳本、共用 `concurrency: vps-deploy` 排隊不撞車）：
 
-- 改 `deploy/**` → `deploy.yml`（`sync_config: true`）：scp 到 staging → **先驗**：`compose config`、pull `nginx:alpine`（浮動 tag，失敗只警告）、
-  一次性容器對 staging 跑 `nginx -t` → 都過才 rsync 覆蓋 `~/kawa-deploy` → `compose up -d` → `nginx -s reload`
+- 改 `deploy/**` → `deploy.yml`（`sync_config: true`）：scp 到 staging → **先驗**：`compose config`、`compose pull --policy missing`
+  （只拉本機沒有的 tag，例如 dependabot 剛升的版本；拉不到就停）、一次性容器用 compose 釘的同一版 nginx 對 staging 跑 `nginx -t` → 都過才 rsync 覆蓋 `~/kawa-deploy` → `compose up -d` → `nginx -s reload`
   → 冒煙檢查（`https://api.kawa.homes/health`）→ 通過才 `docker image prune`。驗證沒過時 `~/kawa-deploy` 一個字都不會動。
 - 改 `backend/**` / `frontend/**` → 各自 build image 後 `pull`（重試 3 次）→ `compose up -d` → 冒煙檢查
   （backend 打 `api.kawa.homes/health`、frontend 打 `kawa.homes/zh-TW`）。**不用 reload nginx**，見下節。

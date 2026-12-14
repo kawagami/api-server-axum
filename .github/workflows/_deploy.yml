@@ -1,7 +1,7 @@
 name: _deploy
 
 # 三條 CI（backend / frontend / deploy）共用的 VPS 部署，以 workflow_call 呼叫，caller 用 `secrets: inherit`。
-# 流程：[sync_config] staging 驗證 compose 與 nginx → rsync 覆蓋 ~/kawa-deploy
+# 流程：[sync_config] staging 驗證 compose、拉缺的 image、nginx -t → rsync 覆蓋 ~/kawa-deploy
 #       → [image] pull → compose up -d → [sync_config] reload nginx → 冒煙檢查 → prune
 # 換 image 不必 reload nginx：upstream 用 `resolve` 自動跟上容器新 IP（deploy/nginx/conf.d/02-proxy.conf）。
 
@@ -68,11 +68,11 @@ jobs:
           script: |
             set -e   # 少了它，任何一步失敗都會被後面的指令蓋掉，job 照樣綠燈
 
-            # 重試 3 次：dockerd（Go）不套 AI_ADDRCONFIG，解析 registry 時偶爾整個 dial 撞 IPv6 失敗，
+            # 拉 image 重試 3 次：dockerd（Go）不套 AI_ADDRCONFIG，解析 registry 時偶爾整個 dial 撞 IPv6 失敗，
             # 重新 resolve 通常就通。止血不是根治（deploy/README.md「主機 IPv6」）。
-            pull() {
+            retry() {
               for i in 1 2 3; do
-                docker pull "$1" && return 0
+                "$@" && return 0
                 [ "$i" = 3 ] && return 1
                 sleep $((i * 5))
               done
@@ -83,19 +83,21 @@ jobs:
               ST=~/kawa-deploy-staging
               # 套用前先驗 staging：任何一項沒過，~/kawa-deploy 一個字都不會動
               docker compose -f "$ST/docker-compose.yml" config --quiet
-              # nginx:alpine 是浮動 tag，`up -d` 不會自己拉；不 pull 就永遠收不到安全修補。
-              # 失敗只警告：本業是套用設定，舊 image 照樣能驗、能跑。
-              pull nginx:alpine || echo "::warning::docker pull nginx:alpine failed, using local image"
-              # 一次性容器驗 staging 的 nginx 設定（upstream 用 resolve，載入時不必解析得到內網名稱）
+              # 第三方 image 釘版本：dependabot 升版的 PR 合進來時，新 tag 本機沒有，先在這裡拉好（只拉缺的，
+              # 不會順手更新 backend / frontend 的 :latest）。拉不到就停在這裡，~/kawa-deploy 不動。
+              retry docker compose -f "$ST/docker-compose.yml" pull --policy missing --quiet
+              # 一次性容器驗 staging 的 nginx 設定，用 staging compose 釘的同一版
+              # （upstream 用 resolve，載入時不必解析得到內網名稱）
+              NGINX_IMAGE=$(grep -oE '^ +image: nginx:[^ ]+' "$ST/docker-compose.yml" | awk '{print $2}')
               docker run --rm \
                 -v "$ST/nginx:/etc/nginx/kawa:ro" \
                 -v kawa_letsencrypt:/etc/letsencrypt:ro \
-                nginx:alpine nginx -c "$CONF" -t
+                "$NGINX_IMAGE" nginx -c "$CONF" -t
               rsync -a --delete "$ST/" ~/kawa-deploy/
             fi
 
             cd ~/kawa-deploy
-            if [ -n "$IMAGE" ]; then pull "$IMAGE"; fi
+            if [ -n "$IMAGE" ]; then retry docker pull "$IMAGE"; fi
             # compose 或 image 有變的服務會被 recreate（含 nginx 換新 image）
             docker compose up -d --remove-orphans
 

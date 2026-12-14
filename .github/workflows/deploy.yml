@@ -36,13 +36,14 @@ jobs:
             -out   certs/live/kawa.homes/fullchain.pem \
             -subj "/CN=kawa.homes"
       -
-        # 掛法與 compose 相同（整個 deploy/nginx → /etc/nginx/kawa）
+        # 掛法與版本都跟 compose 相同（整個 deploy/nginx → /etc/nginx/kawa；dependabot 升 nginx 的 PR 就驗新版）
         name: nginx -t
         run: |
+          NGINX_IMAGE=$(grep -oE '^ +image: nginx:[^ ]+' deploy/docker-compose.yml | awk '{print $2}')
           docker run --rm \
             -v "$PWD/deploy/nginx:/etc/nginx/kawa:ro" \
             -v "$PWD/certs:/etc/letsencrypt:ro" \
-            nginx:alpine nginx -c /etc/nginx/kawa/nginx.conf -t
+            "$NGINX_IMAGE" nginx -c /etc/nginx/kawa/nginx.conf -t
 
   deploy:
     if: github.event_name == 'push'   # PR 不部署
