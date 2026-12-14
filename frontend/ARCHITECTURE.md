@@ -145,7 +145,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
   2. **按下**：`globals.css` 的 `:where(a, button, …):active { opacity: .7 }`（特異度 0，`disabled` / `aria-disabled` 不套）。這是全域互動樣式中唯一的一條（另一條是焦點框），不要再加
   3. **主動作按鈕**（送出／儲存／刪除確認／載入更多）用 `components/pending-button.tsx`：後台 `PendingButton`、前台 `PublicPendingButton`（走 `Common.slow`）。pending 時轉圈 + `pendingLabel`，**超過 8 秒換成「網路較慢，仍在處理…」**；用 `aria-disabled` + `aria-busy` 而不是 `disabled`（停用會丟焦點），重複點擊與 Enter 送出在 onClick 擋掉。版面 class 由呼叫端給。只給「被點的那一顆」；另一個 `disabled` 條件寫成 `disabled={!pending && !dirty}`，否則 pending 期間轉圈卻灰掉。**能樂觀更新的動作優先樂觀更新**（例：飲食紀錄快速新增）。刻意沒換的：自動存檔的 toggle（同一個 `isPending` 不知道點的是哪顆）、後台清單的搜尋（表格已有 `isPending` 淡化）、對戰遊戲（有自己的逾時）
 - **一次性提示**：`components/toast.tsx` 的 `useToast()` + `<Toast toast={toast} />`，**前後台通用**（只吃字串、不碰 i18n）。**不要用 `alert()`**（lint 擋）。分工：行內動作回饋與成功訊息走 Toast，頁面層級的「載入／操作失敗」走 `ErrorBanner`
-- **對話框**：置中彈窗一律用 `components/modal.tsx` 的 `<Modal label onClose dismissible size surface backdrop className />`，它包掉遮罩、`role="dialog"` / `aria-modal`、以及 `hooks/useDialog.ts` 的 Esc 關閉／焦點鎖／背景捲動鎖／關閉還原焦點。`dismissible={false}` 用在請求進行中。`className` 只放內距／捲動／排版，**底色圓角陰影寬度由元件給**。`surface` 分 `admin`（`dark:bg-neutral-900`）與 `public`（`dark:bg-neutral-800`）。**不收非置中的浮層**（抽屜、header 手機選單、命令面板、遊戲結局遮罩）
+- **對話框**：置中彈窗一律用 `components/modal.tsx` 的 `<Modal label onClose dismissible size surface backdrop className />`，它包掉遮罩、`role="dialog"` / `aria-modal`、以及 `hooks/useDialog.ts` 的 Esc 關閉／焦點鎖／背景捲動鎖／關閉還原焦點。`dismissible={false}` 用在請求進行中。`className` 只放內距／捲動／排版，**底色圓角陰影寬度由元件給**。`surface` 分 `admin`（`dark:bg-neutral-900`）與 `public`（`dark:bg-neutral-800`）。**不收非置中的浮層**（抽屜、header 手機選單、命令面板、遊戲結局遮罩；文章圖片燈箱 `components/blogs/image-lightbox.tsx` 是全螢幕黑底、要左右滑換張，同樣自建並直接用 `useDialog`）
   - **開啟時的焦點用 `data-autofocus`，不要用 React 的 `autoFocus`**：`autoFocus` 在掛載時就先把焦點移進來，`useDialog` 記下的「關閉後要還的元素」會變成那個欄位，而且隨後又被「聚焦第一個」蓋掉
   - **`useDialog` 的 effect 只看 `open`，`onClose` 存在 ref 裡**：放進依賴陣列的話，呼叫端傳 inline 函式時父層一重繪就 cleanup 再重跑，正在打字的欄位焦點會被拉回第一格。**新寫類似 hook 時，回呼不要放進「掛載／卸載型」effect 的依賴陣列**
   - 常駐 DOM 靠 transform 滑出的 drawer，關閉時要加 `inert`，否則鍵盤仍可 Tab 進看不見的內容
@@ -546,7 +546,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 ### UI 一致性
 - admin 有 8 個 `loading.tsx` 沒用 `components/loading/*`。**刻意不再收**：後台只有管理員在用，各自對齊自家版型；其中 `games` / `ws` / `members/[id]` 手抄了 `table-skeleton` 的形狀
-- `fixed inset-0` 還剩 7 個檔案（抽屜、選單、遊戲遮罩等非置中浮層，`Modal` 刻意不收）
+- `fixed inset-0` 除 `modal.tsx` 本身外還剩 7 個檔案（抽屜、選單、命令面板、遊戲結局遮罩、文章圖片燈箱，`Modal` 刻意不收）
 
 ### 未採用 Cache Components / Partial Prefetching（刻意延後）
 Next 16.3 的 Partial Prefetching、16.4 的 `navigation()` / `'use cache: private'` / `instant()` 都**要先開 `cacheComponents: true` + `partialPrefetching: true`**；官方主推這條路，遲早要遷。不做的理由是流量小、單機自架、1G RAM，skeleton 也不是痛點。遷移要先解：

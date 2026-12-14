@@ -31,7 +31,7 @@
 | `/{locale}/games/avalon` | 線上阿瓦隆，5–10 人社交推理（私有角色／投票／任務／刺殺／房內聊天） |
 | `/{locale}/games/farm` | 農場經營，2–4 人 worker-placement（完全資訊，每動作後整盤廣播） |
 | `/{locale}/games/colony` | 荒原拓荒，單人掛機殖民地（純前端引擎、離線推算、存檔在瀏覽器 localStorage） |
-| `/{locale}/vocab` · `/{locale}/vocab-ja` | 單字闖關（英文 / 日文），生存模式 + 排行榜 |
+| `/{locale}/vocab` · `/{locale}/vocab-ja` | 單字闖關（英文 / 日文）：生存／限時／限時生存／錯題複習／每日挑戰（可分享成績），選擇與拼字題、日文讀音題、英文反向題，道具與快答加成，排行榜 |
 | `/{locale}/dashboard` | 個人儀表板（需登入） |
 | `/{locale}/dashboard/notifications` | 通知列表（需登入） |
 | `/{locale}/portfolio` | 投資組合追蹤，記錄持股並查看每日漲跌盈虧（需登入） |
@@ -71,12 +71,14 @@ app/
 components/   # 共用 UI 元件
 i18n/         # next-intl 設定（routing / request / navigation）
 messages/     # 翻譯字串（zh-TW.json / ja.json / en.json）
-api/          # 前端 API 請求函式（fetch 封裝，一個資源一檔：blogs / portfolio / images …）
+api/          # 一個資源一組：<資源>.ts 資料存取層（server-only，經 libs/backend.ts 打後端）＋ <資源>.actions.ts（client 要呼叫的 Server Action）
 actions/      # 跨 route 共用的 Server Actions（單一 route 用的 colocate 在該 route）
 types/        # 後端 API 共用型別
 hooks/        # React custom hooks
 libs/         # 工具函式庫
 public/       # 靜態資源
+scripts/      # check-conventions.sh（慣例檢查）、smoke-test.sh（CI 冒煙測試）
+e2e/          # Playwright E2E（只在本機跑，pnpm e2e）
 proxy.ts      # 路由保護（Next 16 起 middleware 改名），見「技術棧」的認證一項
 ```
 
