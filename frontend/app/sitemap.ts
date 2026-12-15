@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
 import { routing } from "@/i18n/routing";
 import { getBlogs } from "@/api/blogs";
 import { getPublicSettings } from "@/api/settings";
@@ -47,9 +48,12 @@ function entry(
     }));
 }
 
-export const revalidate = 3600;
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+    // 有人請求才產生，不要在 build 時預渲染：CI build image 時連不到後端，文章清單會被下面的 catch 略過，
+    // 那份沒有文章的 sitemap 就跟著 image 上線，到 revalidate 才補回來。
+    // 後端負擔由各 fetch 自己的 Data Cache 擋（不用 force-dynamic，免得動到那些快取設定）
+    await connection();
+
     // instance 功能開關關掉的頁面會 404，不該出現在 sitemap
     const enabled = await getPublicSettings()
         .then((s) => resolveEnabledFeatures(s.enabled_features))

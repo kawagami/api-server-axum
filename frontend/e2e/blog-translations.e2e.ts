@@ -72,6 +72,13 @@ test("沒有翻譯的語系顯示原文、有提示、canonical 指回原文", a
     await expect(page.getByRole("note")).toHaveCount(0);
 });
 
+test("sitemap 有 build 之後才發的文章，且只列有內容的語系", async ({ request }) => {
+    // 這篇是 beforeAll 才建的：sitemap 若在 build 時預渲染就不會有它
+    const xml = await (await request.get("/sitemap.xml")).text();
+    const locales = [...xml.matchAll(new RegExp(`<loc>[^<]*/([^/]+)/blogs/${ID}</loc>`, "g"))].map((m) => m[1]).sort();
+    expect(locales).toEqual(["en", "zh-TW"]);
+});
+
 test("只存原文不會洗掉翻譯與它的圖；translations 給 null 才刪", async ({ request }) => {
     const translated = () => sql(`select count(*) from blog_contents where blog_id = '${ID}' and locale = 'en'`);
     expect(imageStatus(), "只有英文版引用的圖要是使用中").toBe("active");
