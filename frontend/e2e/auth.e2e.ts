@@ -2,6 +2,7 @@ import {
     adminId,
     expect,
     giveMemberRefreshTokenOnly,
+    holdRequests,
     loginAdmin,
     memberRefreshJti,
     PASSWORD,
@@ -39,6 +40,59 @@ test.describe("後台登入", () => {
         await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toBeVisible();
         await expect(page.locator("#password")).toHaveValue("");
         await expect(page).toHaveURL(/\/admin\/login/);
+    });
+
+    // 登入 API 回來之後還有「查 passkey」與「換頁」兩段等待，按鈕若先恢復成「登入」，看起來就像沒按到
+    test("登入成功到換頁完成之間：按下的按鈕一直是進行中", async ({ page }) => {
+        resetRateLimit("auth");
+        const passkeyCheck = await holdRequests(page, (r) => r.method() === "POST" && !!r.headers()["next-action"]);
+        const navigation = await holdRequests(page, (r) => !!r.headers()["rsc"] && new URL(r.url()).pathname === "/admin");
+        await page.goto("/admin/login");
+        await page.fill("#name", "tester");
+        await page.fill("#password", PASSWORD);
+        const submit = page.locator('button[type="submit"]');
+        await submit.click();
+
+        await passkeyCheck.reached;
+        await page.waitForTimeout(300); // 等 React 把登入 API 的結果畫完，才看得到「太早恢復」
+        await expect(submit).toHaveAttribute("aria-busy", "true");
+        passkeyCheck.release();
+
+        await page.getByText("略過（30 天內不再詢問）").click();
+        await navigation.reached;
+        await page.waitForTimeout(300);
+        await expect(page.getByRole("button", { name: "進入後台中…" })).toHaveAttribute("aria-busy", "true");
+        navigation.release();
+        await expect(page).toHaveURL(/\/admin$/);
+    });
+
+    test("不問 passkey 直接換頁時：登入按鈕撐到換頁完成", async ({ page }) => {
+        resetRateLimit("auth");
+        await page.addInitScript(() => localStorage.setItem("passkey_prompt_dismissed_at", String(Date.now())));
+        const navigation = await holdRequests(page, (r) => !!r.headers()["rsc"] && new URL(r.url()).pathname === "/admin");
+        await page.goto("/admin/login");
+        await page.fill("#name", "tester");
+        await page.fill("#password", PASSWORD);
+        const submit = page.locator('button[type="submit"]');
+        await submit.click();
+        await navigation.reached;
+        await page.waitForTimeout(300);
+        await expect(submit).toHaveAttribute("aria-busy", "true");
+        navigation.release();
+        await expect(page).toHaveURL(/\/admin$/);
+    });
+
+    test("JS 還沒載完就送出：密碼不會出現在網址", async ({ browser }) => {
+        const context = await browser.newContext({ javaScriptEnabled: false });
+        const page = await context.newPage();
+        await page.goto("/admin/login?redirect=%2Fadmin%2Fblogs");
+        await page.fill("#name", "tester");
+        await page.fill("#password", PASSWORD);
+        const submitted = page.waitForResponse((r) => r.request().isNavigationRequest());
+        await page.click('button[type="submit"]');
+        expect((await submitted).status()).toBe(200);
+        await expect(page).toHaveURL(/\/admin\/login\?redirect=%2Fadmin%2Fblogs$/);
+        await context.close();
     });
 
     test("已登入再開登入頁：直接送回 redirect 指的頁面", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Page, type Request } from "@playwright/test";
 import { SignJWT } from "jose";
 
 export { expect };
@@ -148,6 +148,22 @@ export const memberRefreshJti = () => redis("get", `member:refresh:${sql("select
 
 /** 1×1 透明 PNG */
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+
+/** 把符合條件的請求扣住不放（檢查等待期間的畫面用）：`reached` 在第一個請求到達時完成，`release()` 全部放行 */
+export async function holdRequests(page: Page, match: (req: Request) => boolean) {
+    let release!: () => void;
+    let arrive!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const reached = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/*", async (route) => {
+        if (match(route.request())) {
+            arrive();
+            await gate;
+        }
+        return route.fallback();
+    });
+    return { reached, release };
+}
 
 // ── fixtures ────────────────────────────────────────────────────────────────
 type Fixtures = {

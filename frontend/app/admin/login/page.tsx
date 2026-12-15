@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useActionState, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { KeyRound } from 'lucide-react';
 import {
@@ -15,7 +15,10 @@ import PendingButton from '@/components/pending-button';
 import { beginPasskeyRegistration, finishPasskeyRegistration, getPasskeys } from '@/api/auth.actions';
 import { callAction } from '@/libs/api-error';
 
-type LoginState = { error: string | null; ok: boolean };
+type LoginState = { error: string | null };
+
+// 使用者是按哪一顆完成登入的：換頁期間由那一顆繼續轉圈
+type LoginVia = 'password' | 'passkey' | 'upgrade' | 'skip';
 
 // 升級提示「略過」記憶：30 天內不再煩
 const DISMISS_KEY = 'passkey_prompt_dismissed_at';
@@ -34,7 +37,8 @@ function upgradePromptDismissed(): boolean {
 // finish 的狀態碼：410 = 挑戰過期（5 分鐘）或已用過，重拿一輪即可；401 = 真的驗不過
 type PasskeyLoginError = Error & { status?: number; stage?: 'begin' | 'finish' };
 
-async function passkeyLoginOnce(useAutofill: boolean): Promise<void> {
+// onPicked：使用者選好 passkey、開始送後端驗證
+async function passkeyLoginOnce(useAutofill: boolean, onPicked?: () => void): Promise<void> {
     const beginRes = await fetch('/api/auth/passkey/login/begin', { method: 'POST' });
     if (!beginRes.ok) {
         const err: PasskeyLoginError = new Error(`begin ${beginRes.status}`);
@@ -48,6 +52,7 @@ async function passkeyLoginOnce(useAutofill: boolean): Promise<void> {
         optionsJSON: options.publicKey,
         useBrowserAutofill: useAutofill,
     });
+    onPicked?.();
 
     const finishRes = await fetch('/api/auth/passkey/login/finish', {
         method: 'POST',
@@ -59,6 +64,15 @@ async function passkeyLoginOnce(useAutofill: boolean): Promise<void> {
         err.status = finishRes.status;
         err.stage = 'finish';
         throw err;
+    }
+}
+
+async function shouldOfferPasskey(): Promise<boolean> {
+    try {
+        if (!browserSupportsWebAuthn() || upgradePromptDismissed()) return false;
+        return (await getPasskeys()).length === 0;
+    } catch {
+        return false; // 提示失敗不擋登入
     }
 }
 
@@ -87,9 +101,16 @@ export default function Login() {
     const passwordRef = useRef<HTMLInputElement>(null);
     const upgradeHeadingRef = useRef<HTMLHeadingElement>(null);
 
-    const completeLogin = useCallback(() => {
+    // 換頁要等後台 layout 在 server 端抓完資料，慢網路下有好幾秒。用 transition 包住 push，
+    // 按鈕才會一直轉圈到新頁面出現；否則登入 API 一回來就恢復成「登入」，看起來像沒按到
+    const [navigating, startNavigation] = useTransition();
+    const [loginVia, setLoginVia] = useState<LoginVia | null>(null);
+    const leavingBy = (via: LoginVia) => navigating && loginVia === via;
+
+    const completeLogin = useCallback((via: LoginVia) => {
         startTokenRefresh();
-        router.push(redirectUrl);
+        setLoginVia(via);
+        startNavigation(() => router.push(redirectUrl));
     }, [router, redirectUrl]);
 
     // Conditional UI：掛載即備妥挑戰，使用者點帳號欄 autofill 選 passkey 即完成登入。
@@ -102,13 +123,17 @@ export default function Login() {
             if (!(await browserSupportsWebAuthnAutofill())) return;
             for (let attempt = 0; active && attempt < 2; attempt++) {
                 try {
-                    await passkeyLoginOnce(true);
-                    if (active) completeLogin();
+                    await passkeyLoginOnce(true, () => { if (active) setPasskeyPending(true); });
+                    if (active) {
+                        completeLogin('passkey');
+                        setPasskeyPending(false);
+                    }
                     return;
                 } catch (e) {
                     const err = e as PasskeyLoginError;
                     // StrictMode double-effect / 之後啟動的 modal ceremony 都會 cancel 這輪，屬預期
                     if (err.name === 'AbortError' || err.name === 'NotAllowedError') return;
+                    if (active && err.stage !== 'begin') setPasskeyPending(false);
                     if (err.status === 410) continue;
                     // begin 失敗（例如限流）時使用者還沒做任何事，不跳錯誤；按鈕登入仍可用
                     if (active && err.stage === 'finish') {
@@ -123,12 +148,13 @@ export default function Login() {
     }, [completeLogin]);
 
     const handlePasskeyButton = async () => {
+        if (pending || navigating) return; // 密碼登入已在進行
         setPasskeyError(null);
         setPasswordErrorVisible(false); // 兩種登入的錯誤只留最新一則，不然畫面上同時掛兩行紅字
         setPasskeyPending(true);
         try {
             await passkeyLoginOnce(false);
-            completeLogin();
+            completeLogin('passkey');
         } catch (e) {
             const err = e as PasskeyLoginError;
             if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
@@ -153,15 +179,19 @@ export default function Login() {
 
                 if (!res.ok) {
                     const data = await res.json();
-                    return { error: data.error || '登入失敗', ok: false };
+                    return { error: data.error || '登入失敗' };
                 }
-
-                return { error: null, ok: true };
             } catch {
-                return { error: '網路錯誤，請稍後再試', ok: false };
+                return { error: '網路錯誤，請稍後再試' };
             }
+
+            // 沒有 passkey 且未略過提示時，先問要不要升級，否則直接進後台。
+            // 留在 action 裡做：查詢期間 pending 還是 true，按鈕不會提早恢復
+            if (await shouldOfferPasskey()) setShowUpgrade(true);
+            else completeLogin('password');
+            return { error: null };
         },
-        { error: null, ok: false }
+        { error: null }
     );
 
     const error = passwordErrorVisible ? state.error : null;
@@ -178,26 +208,8 @@ export default function Login() {
         if (showUpgrade) upgradeHeadingRef.current?.focus();
     }, [showUpgrade]);
 
-    // 密碼登入成功 → 沒有 passkey 且未略過提示時，先問要不要升級，否則照舊導向
-    useEffect(() => {
-        if (!state.ok) return;
-        let active = true;
-        (async () => {
-            try {
-                if (browserSupportsWebAuthn() && !upgradePromptDismissed()) {
-                    const passkeys = await getPasskeys();
-                    if (active && passkeys.length === 0) {
-                        setShowUpgrade(true);
-                        return;
-                    }
-                }
-            } catch { /* 提示失敗不擋登入 */ }
-            if (active) completeLogin();
-        })();
-        return () => { active = false; };
-    }, [state.ok, completeLogin]);
-
     const handleUpgradeCreate = async () => {
+        if (navigating) return;
         setUpgradeError(null);
         setUpgradePending(true);
         try {
@@ -217,7 +229,7 @@ export default function Login() {
                 );
                 return;
             }
-            completeLogin();
+            completeLogin('upgrade');
         } catch (e) {
             const err = e as Error;
             if (err.name === 'NotAllowedError' || err.name === 'AbortError') {
@@ -234,7 +246,7 @@ export default function Login() {
         try {
             localStorage.setItem(DISMISS_KEY, String(Date.now()));
         } catch { /* ignore */ }
-        completeLogin();
+        completeLogin('skip');
     };
 
     return (
@@ -262,31 +274,34 @@ export default function Login() {
                         {/* passkey 的等待多半是使用者在操作驗證器，不是網路慢，所以慢網路文案沿用進行中文字 */}
                         <PendingButton
                             onClick={handleUpgradeCreate}
-                            pending={upgradePending}
-                            pendingLabel="建立中…"
-                            slowLabel="建立中…"
+                            pending={upgradePending || leavingBy('upgrade')}
+                            pendingLabel={leavingBy('upgrade') ? '進入後台中…' : '建立中…'}
+                            slowLabel={leavingBy('upgrade') ? undefined : '建立中…'}
                             className="w-full flex items-center justify-center gap-2 px-4 py-2 text-white bg-primary-700 rounded-md hover:bg-primary-800 transition-colors"
                         >
                             <KeyRound className="w-4 h-4" />建立 Passkey
                         </PendingButton>
-                        <button
-                            type="button"
+                        <PendingButton
                             onClick={handleUpgradeSkip}
-                            disabled={upgradePending}
-                            className="w-full px-4 py-2 text-neutral-600 dark:text-neutral-300 hover:text-neutral-800 dark:hover:text-neutral-100 text-sm"
+                            pending={leavingBy('skip')}
+                            pendingLabel="進入後台中…"
+                            disabled={upgradePending || leavingBy('upgrade')}
+                            className="w-full flex items-center justify-center gap-2 px-4 py-2 text-neutral-600 dark:text-neutral-300 hover:text-neutral-800 dark:hover:text-neutral-100 text-sm"
                         >
                             略過（30 天內不再詢問）
-                        </button>
+                        </PendingButton>
                     </div>
                 ) : (
                     <>
                         <h1 className="text-2xl font-bold text-center text-neutral-800 dark:text-neutral-100">後台登入</h1>
                         {/* 不用 <form action>：React 19 送出後一律重設表單，打錯密碼連名稱也一起被清掉。
-                            改 onSubmit 自己派發，失敗時只清密碼（見上方 effect） */}
+                            改 onSubmit 自己派發，失敗時只清密碼（見上方 effect）。
+                            method="post"：JS 載完前就按登入會走瀏覽器原生送出，預設的 GET 會把密碼放進網址與 nginx log */}
                         <form
+                            method="post"
                             onSubmit={(e) => {
                                 e.preventDefault();
-                                if (pending) return;
+                                if (pending || navigating) return;
                                 setPasswordErrorVisible(true);
                                 setPasskeyError(null);
                                 const fd = new FormData(e.currentTarget);
@@ -305,7 +320,7 @@ export default function Login() {
                             {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
                             <PendingButton
                                 type="submit"
-                                pending={pending}
+                                pending={pending || leavingBy('password')}
                                 pendingLabel="登入中…"
                                 className="w-full flex items-center justify-center gap-2 px-4 py-2 text-white bg-primary-700 rounded-md hover:bg-primary-800 transition-colors"
                             >
@@ -320,9 +335,9 @@ export default function Login() {
                         {passkeyError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{passkeyError}</p>}
                         <PendingButton
                             onClick={handlePasskeyButton}
-                            pending={passkeyPending}
-                            pendingLabel="驗證中…"
-                            slowLabel="驗證中…"
+                            pending={passkeyPending || leavingBy('passkey')}
+                            pendingLabel={leavingBy('passkey') ? '登入中…' : '驗證中…'}
+                            slowLabel={leavingBy('passkey') ? undefined : '驗證中…'}
                             className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-primary-600 text-primary-700 dark:text-primary-400 dark:border-primary-400 rounded-md hover:bg-primary-50 dark:hover:bg-neutral-700 transition-colors"
                         >
                             <KeyRound className="w-4 h-4" />使用 Passkey 登入
