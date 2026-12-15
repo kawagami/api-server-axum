@@ -28,15 +28,20 @@ const CORE_PATHS: { path: string; priority: number }[] = [
     { path: "/contact", priority: 0.4 },
 ];
 
-/** 一個路徑 × 三語系，彼此互為 alternates（hreflang 也一併給搜尋引擎） */
-function entry(path: string, priority: number, lastModified?: string | Date): MetadataRoute.Sitemap {
-    return routing.locales.map((locale) => ({
+/** 一個路徑 × 各語系（預設全部；文章只列有翻譯的），彼此互為 alternates（hreflang 也一併給搜尋引擎） */
+function entry(
+    path: string,
+    priority: number,
+    lastModified?: string | Date,
+    locales: readonly string[] = routing.locales,
+): MetadataRoute.Sitemap {
+    return locales.map((locale) => ({
         url: `${BASE}/${locale}${path}`,
         lastModified,
         priority,
         alternates: {
             languages: Object.fromEntries(
-                routing.locales.map((l) => [l, `${BASE}/${l}${path}`]),
+                locales.map((l) => [l, `${BASE}/${l}${path}`]),
             ),
         },
     }));
@@ -71,7 +76,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
                 const { data: blogs, total } = await getBlogs({ page, per_page: SITEMAP_BLOG_PAGE_SIZE });
                 entries.push(
                     ...blogs.flatMap((blog) =>
-                        entry(`/blogs/${blog.id}`, 0.8, blog.updated_at ?? blog.created_at ?? undefined),
+                        entry(`/blogs/${blog.id}`, 0.8, blog.updated_at ?? blog.created_at ?? undefined, blog.locales),
                     ),
                 );
                 seen += blogs.length;

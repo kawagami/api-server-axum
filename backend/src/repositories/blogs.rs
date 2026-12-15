@@ -2,7 +2,7 @@ use crate::{
     errors::AppError,
     structs::blogs::{
         AdminBlogListItem, AdminBlogSort, BlogNeighbor, DbBlog, ListSummary, PublicBlogRow,
-        TagCount,
+        PublicListQuery, TagCount, TranslationLocale,
     },
 };
 use sqlx::{PgConnection, Pool, Postgres};
@@ -25,6 +25,17 @@ const PUBLIC_FILTER: &str = "($1::text IS NULL OR b.tags @> ARRAY[$1])
 /// 表一律 alias 成 `b`。
 const TITLE: &str = "NULLIF(TRIM(b.tocs[1]), '') AS title";
 
+/// 同 `TITLE`，但有翻譯（alias `tr`，LEFT JOIN `blog_translations` 指定語系）時用翻譯的標題。
+/// 公開端點用這個；後台一律顯示原文標題，用 `TITLE`。
+/// 用 CASE 不用 COALESCE：翻譯存在就整份用翻譯的，不要標題一半、摘要一半。
+const LOCALIZED_TITLE: &str =
+    "CASE WHEN tr.blog_id IS NULL THEN NULLIF(TRIM(b.tocs[1]), '') ELSE tr.title END AS title";
+
+/// 這篇有哪些語系的版本，原文在最前。原文一律視為 zh-TW（`blogs` 沒有語系欄）
+const LOCALES: &str = "ARRAY['zh-TW'] || ARRAY(
+                SELECT t.locale FROM blog_translations t WHERE t.blog_id = b.id ORDER BY t.locale
+            ) AS locales";
+
 /// 後台列表的篩選條件（$1..$3）。被 `list_for_owner` 與 `count_for_owner` 共用 ——
 /// **兩邊 bind 順序必須一致**（理由同 `PUBLIC_FILTER`：條件寫兩份就是 `total` 與 `data` 對不上的來源）。
 /// 沒有 users JOIN，欄位不加 alias（`list_for_owner` 的表 alias 成 `b`、`count_for_owner` 沒有，兩邊都吃得下）。
@@ -38,30 +49,32 @@ pub async fn get_blogs_with_pagination(
     pool: &Pool<Postgres>,
     limit: i64,
     offset: i64,
-    tag: Option<&str>,
-    author: Option<&str>,
-    q: Option<&str>,
-    ascending: bool,
+    query: &PublicListQuery<'_>,
 ) -> Result<Vec<PublicBlogRow>, AppError> {
     // 排序方向白名單化後直接內插（不可 bind ORDER BY）；其餘條件仍走 bind 防注入
-    let order = if ascending { "ASC" } else { "DESC" };
+    let order = if query.ascending { "ASC" } else { "DESC" };
     let sql = format!(
         r#"
-            SELECT b.id, {TITLE}, b.tags, b.excerpt, b.cover_url, b.image_count, b.created_at, b.updated_at,
-                   u.name AS author_name
+            SELECT b.id, {LOCALIZED_TITLE}, b.tags, b.created_at, b.updated_at,
+                   CASE WHEN tr.blog_id IS NULL THEN b.excerpt ELSE tr.excerpt END AS excerpt,
+                   CASE WHEN tr.blog_id IS NULL THEN b.cover_url ELSE tr.cover_url END AS cover_url,
+                   CASE WHEN tr.blog_id IS NULL THEN b.image_count ELSE tr.image_count END AS image_count,
+                   u.name AS author_name, {LOCALES}
             FROM blogs b
             LEFT JOIN users u ON u.id = b.author_id
+            LEFT JOIN blog_translations tr ON tr.blog_id = b.id AND tr.locale = $6
             WHERE {PUBLIC_FILTER}
             ORDER BY b.created_at {order}
             LIMIT $4 OFFSET $5
             "#,
     );
     sqlx::query_as(&sql)
-        .bind(tag)
-        .bind(author)
-        .bind(q)
+        .bind(query.tag)
+        .bind(query.author)
+        .bind(query.q)
         .bind(limit)
         .bind(offset)
+        .bind(query.locale)
         .fetch_all(pool)
         .await
         .map_err(AppError::from)
@@ -128,16 +141,25 @@ pub async fn count_for_owner(
         .map_err(AppError::from)
 }
 
-pub async fn get_blog_by_id(pool: &Pool<Postgres>, id: uuid::Uuid) -> Result<DbBlog, AppError> {
+/// 單篇內文。`locale` 有翻譯就回翻譯，沒有（或 None）回原文；實際語系在 `DbBlog.locale`。
+pub async fn get_blog_by_id(
+    pool: &Pool<Postgres>,
+    id: uuid::Uuid,
+    locale: Option<&str>,
+) -> Result<DbBlog, AppError> {
     sqlx::query_as(&format!(
         r#"
-            SELECT b.id, b.markdown, {TITLE}, b.tags, b.created_at, b.updated_at, u.name AS author_name
+            SELECT b.id, COALESCE(tr.markdown, b.markdown) AS markdown, {LOCALIZED_TITLE},
+                   b.tags, b.created_at, b.updated_at, u.name AS author_name,
+                   COALESCE(tr.locale, 'zh-TW') AS locale, {LOCALES}
             FROM blogs b
             LEFT JOIN users u ON u.id = b.author_id
+            LEFT JOIN blog_translations tr ON tr.blog_id = b.id AND tr.locale = $2
             WHERE b.id = $1
             "#
     ))
     .bind(id)
+    .bind(locale)
     .fetch_one(pool)
     .await
     .map_err(AppError::from)
@@ -145,19 +167,21 @@ pub async fn get_blog_by_id(pool: &Pool<Postgres>, id: uuid::Uuid) -> Result<DbB
 
 /// 文章的相鄰篇（全站、依 `created_at`，同時間再比 id 讓順序穩定）。
 /// `newer = true` 取下一篇較新的，`false` 取較舊的；沒有就是 None。
-/// 文章本身不存在時兩邊都回 None（呼叫端先查過本體，這裡不再分辨）。
+/// 文章本身不存在時兩邊都回 None（呼叫端先查過本體，這裡不再分辨）。標題語系同 `get_blog_by_id`。
 pub async fn get_neighbor(
     pool: &Pool<Postgres>,
     id: uuid::Uuid,
     newer: bool,
+    locale: Option<&str>,
 ) -> Result<Option<BlogNeighbor>, AppError> {
     // 比較方向與排序白名單化後內插（不可 bind）；id 仍走 bind
     let (cmp, order) = if newer { (">", "ASC") } else { ("<", "DESC") };
     let sql = format!(
         r#"
-            SELECT b.id, {TITLE}
+            SELECT b.id, {LOCALIZED_TITLE}
             FROM blogs cur
             JOIN blogs b ON (b.created_at, b.id) {cmp} (cur.created_at, cur.id)
+            LEFT JOIN blog_translations tr ON tr.blog_id = b.id AND tr.locale = $2
             WHERE cur.id = $1
             ORDER BY b.created_at {order}, b.id {order}
             LIMIT 1
@@ -165,6 +189,7 @@ pub async fn get_neighbor(
     );
     sqlx::query_as(&sql)
         .bind(id)
+        .bind(locale)
         .fetch_optional(pool)
         .await
         .map_err(AppError::from)
@@ -324,31 +349,114 @@ pub async fn upsert_blog_in_tx(
     Ok(())
 }
 
-/// 尚未算過摘要的文章（`excerpt IS NULL`）：(id, markdown)。給啟動時的回填用。
-pub async fn list_missing_summary(
-    pool: &Pool<Postgres>,
-) -> Result<Vec<(uuid::Uuid, String)>, AppError> {
-    Ok(
-        sqlx::query_as("SELECT id, markdown FROM blogs WHERE excerpt IS NULL")
-            .fetch_all(pool)
-            .await?,
-    )
-}
-
-/// 回填一篇的摘要。`excerpt IS NULL` 條件讓它不會蓋掉回填期間剛存檔寫進去的新值。
-pub async fn set_summary_if_missing(
-    pool: &Pool<Postgres>,
-    id: uuid::Uuid,
+/// 寫入一份翻譯。衍生值同 `upsert_blog_in_tx`：跟 markdown 同一條 SQL 寫。
+pub async fn upsert_translation_in_tx(
+    conn: &mut PgConnection,
+    blog_id: uuid::Uuid,
+    locale: TranslationLocale,
+    markdown: &str,
+    title: Option<&str>,
     summary: &ListSummary,
 ) -> Result<(), AppError> {
     sqlx::query(
-        "UPDATE blogs SET excerpt = $2, cover_url = $3, image_count = $4 WHERE id = $1 AND excerpt IS NULL",
+        r#"
+            INSERT INTO blog_translations (blog_id, locale, markdown, title, excerpt, cover_url, image_count)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            ON CONFLICT (blog_id, locale)
+            DO UPDATE SET
+                markdown = EXCLUDED.markdown,
+                title = EXCLUDED.title,
+                excerpt = EXCLUDED.excerpt,
+                cover_url = EXCLUDED.cover_url,
+                image_count = EXCLUDED.image_count,
+                updated_at = NOW()
+            "#,
     )
+    .bind(blog_id)
+    .bind(locale.as_str())
+    .bind(markdown)
+    .bind(title)
+    .bind(&summary.excerpt)
+    .bind(summary.cover_url.as_deref())
+    .bind(summary.image_count)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+pub async fn delete_translation_in_tx(
+    conn: &mut PgConnection,
+    blog_id: uuid::Uuid,
+    locale: TranslationLocale,
+) -> Result<(), AppError> {
+    sqlx::query("DELETE FROM blog_translations WHERE blog_id = $1 AND locale = $2")
+        .bind(blog_id)
+        .bind(locale.as_str())
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
+/// 一篇文章的所有版本：(語系, markdown)，原文的語系是 None。文章不存在就是空的。
+pub async fn list_markdowns(
+    pool: &Pool<Postgres>,
+    id: uuid::Uuid,
+) -> Result<Vec<(Option<String>, String)>, AppError> {
+    Ok(sqlx::query_as(
+        r#"
+            SELECT NULL::text AS locale, markdown FROM blogs WHERE id = $1
+            UNION ALL
+            SELECT locale, markdown FROM blog_translations WHERE blog_id = $1
+            "#,
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// 尚未算過摘要的文章與翻譯（`excerpt IS NULL`）：(id, 語系, markdown)，原文的語系是 None。
+/// 給啟動時的回填用。
+pub async fn list_missing_summary(
+    pool: &Pool<Postgres>,
+) -> Result<Vec<(uuid::Uuid, Option<String>, String)>, AppError> {
+    Ok(sqlx::query_as(
+        r#"
+            SELECT id, NULL::text AS locale, markdown FROM blogs WHERE excerpt IS NULL
+            UNION ALL
+            SELECT blog_id, locale, markdown FROM blog_translations WHERE excerpt IS NULL
+            "#,
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
+/// 回填一份的摘要（`locale` None = 原文）。
+/// `excerpt IS NULL` 條件讓它不會蓋掉回填期間剛存檔寫進去的新值。
+pub async fn set_summary_if_missing(
+    pool: &Pool<Postgres>,
+    id: uuid::Uuid,
+    locale: Option<&str>,
+    summary: &ListSummary,
+) -> Result<(), AppError> {
+    let query = match locale {
+        None => sqlx::query(
+            "UPDATE blogs SET excerpt = $2, cover_url = $3, image_count = $4
+             WHERE id = $1 AND excerpt IS NULL",
+        ),
+        Some(_) => sqlx::query(
+            "UPDATE blog_translations SET excerpt = $2, cover_url = $3, image_count = $4
+             WHERE blog_id = $1 AND locale = $5 AND excerpt IS NULL",
+        ),
+    };
+    let query = query
         .bind(id)
         .bind(&summary.excerpt)
         .bind(summary.cover_url.as_deref())
-        .bind(summary.image_count)
-        .execute(pool)
-        .await?;
+        .bind(summary.image_count);
+    let query = match locale {
+        None => query,
+        Some(locale) => query.bind(locale),
+    };
+    query.execute(pool).await?;
     Ok(())
 }

@@ -15,14 +15,20 @@ export const DEFAULT_OG_IMAGES = ["/opengraph-image"];
  *
  * @param locale 當前語系
  * @param path   locale 之後的路徑，開頭要有 `/`；首頁傳空字串
+ * @param available 這頁實際有哪些語系的內容（文章翻譯用，預設全部）。不在裡面的語系顯示的是原文，
+ *                  所以不宣告 hreflang，canonical 也指回預設語系那一頁
  */
-export function localeAlternates(locale: string, path: string = "") {
+export function localeAlternates(
+    locale: string,
+    path: string = "",
+    available: readonly string[] = routing.locales,
+) {
     const languages = Object.fromEntries(
-        routing.locales.map((l) => [l, `/${l}${path}`]),
+        available.map((l) => [l, `/${l}${path}`]),
     ) as Record<string, string>;
 
     return {
-        canonical: `/${locale}${path}`,
+        canonical: `/${available.includes(locale) ? locale : routing.defaultLocale}${path}`,
         languages: {
             ...languages,
             "x-default": `/${routing.defaultLocale}${path}`,

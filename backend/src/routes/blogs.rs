@@ -16,7 +16,7 @@ use crate::{
     services::blogs as blogs_service,
     state::AppState,
     structs::blog_comments::{BlogComment, NewComment},
-    structs::blogs::{BlogFilter, TagCountFilter},
+    structs::blogs::{BlogFilter, BlogLocaleQuery, TagCountFilter},
     structs::members::AuthenticatedMember,
     structs::pagination::{PageQuery, Paginated},
 };
@@ -50,15 +50,7 @@ async fn list_blogs(
     Query(filter): Query<BlogFilter>,
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, AppError> {
-    let blogs = blogs_service::get_blogs(
-        state.get_pool(),
-        &page,
-        filter.tag,
-        filter.author,
-        filter.q,
-        filter.sort,
-    )
-    .await?;
+    let blogs = blogs_service::get_blogs(state.get_pool(), &page, filter).await?;
     Ok((super::public_cache(), Json(blogs)))
 }
 
@@ -78,8 +70,9 @@ async fn tag_counts(
 async fn blog_detail(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
+    Query(query): Query<BlogLocaleQuery>,
 ) -> Result<impl IntoResponse, AppError> {
-    let blog = blogs_service::get_blog(state.get_pool(), id).await?;
+    let blog = blogs_service::get_blog(state.get_pool(), id, query.locale.as_deref()).await?;
     Ok((super::public_cache(), Json(blog)))
 }
 

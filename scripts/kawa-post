@@ -17,6 +17,7 @@
 用法:
     kawa-post check FILE.md [-t a,b]           只驗證、印出標題 / 標籤 / 本機圖片,不發文
     kawa-post post  FILE.md [-t a,b] [--id U]  發文(或以 --id 更新自己的舊文);印出 id 與網址
+                    [--drop-translation en]    搭配 --id:刪掉線上某語系的翻譯
     kawa-post image FILE                       上傳單張圖,印出公開 URL
     kawa-post list  [-n 20]                    列出這個帳號自己的文章
 
@@ -26,6 +27,8 @@
     所以檔案開頭要有 `# 標題`;沒有 heading 會直接拒絕。
   * `post` 會把 `![alt](相對或絕對本機路徑)` 先上傳再換成公開 URL(http/https 開頭的不動)。
     本機路徑以 markdown 檔所在目錄為基準。上傳後未被任何文章引用的圖會被後端標成 unused。
+  * **翻譯**:同目錄的 `FILE.en.md` / `FILE.ja.md` 會自動當成該語系的翻譯一起送(標題、圖片規則
+    同原文)。更新時沒有對應檔案的語系,線上翻譯維持原樣,只警告可能已經落後原文。
   * 不帶 --id 時用新的 UUIDv4,等於新文章;要改文就帶 `post` 當時印出的 id。
   * 上傳上限 10MB(nginx `client_max_body_size` 與後端一致)。
 """
@@ -47,6 +50,8 @@ DEFAULT_API = "https://api.kawa.homes"
 DEFAULT_SITE = "https://kawa.homes"
 TIMEOUT = 60
 MAX_UPLOAD = 10 * 1024 * 1024
+# 可以有翻譯的語系 = 後端 structs/blogs.rs 的 TranslationLocale;原文一律是 zh-TW
+TRANSLATION_LOCALES = ("en", "ja")
 
 # api.kawa.homes 在 Cloudflare 後面,urllib 預設 UA 會被擋成 403 + `error code: 1010`
 # (見 kawa-logs 同段註解):看到 403 先看 body 是不是 1010,再懷疑權限。
@@ -195,6 +200,28 @@ def read_markdown(path):
     return markdown, title
 
 
+def read_translations(path):
+    """讀 FILE.en.md / FILE.ja.md,回 {語系: (markdown, title)}"""
+    stem, ext = os.path.splitext(path)
+    if stem.endswith(tuple(f".{locale}" for locale in TRANSLATION_LOCALES)):
+        die(f"{path} 是翻譯檔,請給原文檔(翻譯會自動一起送)")
+    found = {}
+    for locale in TRANSLATION_LOCALES:
+        translated = f"{stem}.{locale}{ext}"
+        if os.path.isfile(translated):
+            found[locale] = read_markdown(translated)
+    return found
+
+
+def warn_stale_translations(conf, blog_id, sent):
+    """更新原文卻沒附上既有翻譯時提醒。查不到就算了,不擋發文。"""
+    status, body = request("GET", f"{conf['KAWA_API_URL']}/blogs/{blog_id}")
+    online = body.get("locales") or [] if status == 200 and isinstance(body, dict) else []
+    for locale in online:
+        if locale in TRANSLATION_LOCALES and locale not in sent:
+            note(f"⚠ 線上有 {locale} 翻譯,但這次沒附檔 —— 維持舊版,可能已落後原文")
+
+
 def validate_images(images):
     for target, path in images:
         if not os.path.isfile(path):
@@ -232,19 +259,31 @@ def upload_image(conf, path):
 
 def cmd_check(args):
     markdown, title = read_markdown(args.file)
-    images = local_images(markdown, os.path.dirname(os.path.abspath(args.file)))
+    translations = read_translations(args.file)
+    base_dir = os.path.dirname(os.path.abspath(args.file))
+    images = [image for text in [markdown] + [t for t, _ in translations.values()]
+              for image in local_images(text, base_dir)]
     validate_images(images)
     print(json.dumps({
         "title": title,
         "tags": parse_tags(args.tags),
         "chars": len(markdown),
-        "local_images": [p for _, p in images],
+        "translations": {locale: {"title": t_title, "chars": len(text)}
+                         for locale, (text, t_title) in translations.items()},
+        "local_images": sorted({p for _, p in images}),
     }, ensure_ascii=False, indent=2))
 
 
 def cmd_post(args):
     conf = load_config()
     markdown, title = read_markdown(args.file)
+    translations = {locale: text for locale, (text, _) in read_translations(args.file).items()}
+    dropped = args.drop_translation or []
+    if dropped and not args.id:
+        die("--drop-translation 要搭配 --id")
+    for locale in dropped:
+        if locale in translations:
+            die(f"要刪 {locale} 翻譯,但同目錄還有它的翻譯檔 —— 先把檔案移走")
     tags = parse_tags(args.tags)
     if args.id:
         try:
@@ -254,7 +293,9 @@ def cmd_post(args):
     else:
         blog_id = str(uuid.uuid4())
 
-    images = local_images(markdown, os.path.dirname(os.path.abspath(args.file)))
+    base_dir = os.path.dirname(os.path.abspath(args.file))
+    images = [image for text in [markdown] + list(translations.values())
+              for image in local_images(text, base_dir)]
     validate_images(images)  # 先全部驗過再上傳,避免傳到一半才發現缺檔留下孤兒圖
     uploaded = {}
     for target, path in images:
@@ -263,16 +304,28 @@ def cmd_post(args):
             note(f"上傳 {target} → {uploaded[path]}")
     if images:
         mapping = {target: uploaded[path] for target, path in images}
-        markdown = IMAGE_RE.sub(
-            lambda m: m.group(1) + mapping.get(m.group(2), m.group(2)) + m.group(3), markdown)
 
-    payload = json.dumps({"markdown": markdown, "tags": tags}, ensure_ascii=False).encode()
+        def replace_images(text):
+            return IMAGE_RE.sub(
+                lambda m: m.group(1) + mapping.get(m.group(2), m.group(2)) + m.group(3), text)
+
+        markdown = replace_images(markdown)
+        translations = {locale: replace_images(text) for locale, text in translations.items()}
+
+    if args.id:
+        warn_stale_translations(conf, blog_id, list(translations) + dropped)
+    payload = {"markdown": markdown, "tags": tags}
+    if translations or dropped:
+        payload["translations"] = {**translations, **{locale: None for locale in dropped}}
+    payload = json.dumps(payload, ensure_ascii=False).encode()
     api(conf, "PUT", f"/admin/blogs/{blog_id}", body=payload, content_type="application/json")
     print(json.dumps({
         "id": blog_id,
         "title": title,
         "tags": tags,
         "url": f"{conf['KAWA_SITE_URL']}/zh-TW/blogs/{blog_id}",
+        "translations": {locale: f"{conf['KAWA_SITE_URL']}/{locale}/blogs/{blog_id}"
+                         for locale in translations},
         "updated": bool(args.id),
     }, ensure_ascii=False, indent=2))
 
@@ -312,6 +365,8 @@ def main():
     p.add_argument("file")
     p.add_argument("-t", "--tags", help="逗號分隔")
     p.add_argument("--id", help="要更新的文章 UUID;省略 = 新文章")
+    p.add_argument("--drop-translation", action="append", choices=TRANSLATION_LOCALES,
+                   metavar="LOCALE", help="刪掉線上某語系的翻譯(en / ja,可重複;需搭配 --id)")
     p.set_defaults(func=cmd_post)
 
     p = sub.add_parser("image", help="上傳單張圖,印出 URL")

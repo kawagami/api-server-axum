@@ -16,6 +16,10 @@ export interface Blog {
   /** 前一篇（較舊）／下一篇（較新），全站依建立時間；只有 `GET /blogs/{id}` 會帶（後端 BlogDetail） */
   prev?: BlogNeighbor | null;
   next?: BlogNeighbor | null;
+  /** 內容實際的語系：要求的語系沒有翻譯時後端回原文（`zh-TW`） */
+  locale?: string;
+  /** 這篇有哪些語系的版本（含原文） */
+  locales?: string[];
 }
 
 /** 文章底部前後篇導覽的一筆（後端 BlogNeighbor）。title 同 `Blog.title` */
@@ -46,6 +50,8 @@ export interface PublicBlogListItem {
   image_count: number;
   /** 列表縮圖：內文第一張圖且是站內上傳才有（後端 BlogCover） */
   cover?: BlogCover | null;
+  /** 這篇有哪些語系的版本（含原文），sitemap 的 hreflang 用 */
+  locales?: string[];
 }
 
 /** 列表卡片縮圖：URL + 原圖寬高 + 模糊預覽 */

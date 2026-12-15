@@ -33,7 +33,7 @@ function TocList({ headings }: { headings: Heading[] }) {
     );
 }
 
-export default async function BlogArticle({ markdown, images, comments, createdAt, updatedAt, tags, prev, next }: {
+export default async function BlogArticle({ markdown, images, comments, createdAt, updatedAt, tags, prev, next, contentLocale }: {
     markdown: string;
     images?: Record<string, ImagePlaceholder>;
     comments?: React.ReactNode;
@@ -44,6 +44,8 @@ export default async function BlogArticle({ markdown, images, comments, createdA
     /** 前一篇（較舊）／下一篇（較新）。兩個都沒給就不顯示底部導覽 */
     prev?: BlogNeighbor | null;
     next?: BlogNeighbor | null;
+    /** 內容實際的語系；與頁面語系不同（沒有翻譯、顯示原文）時在文章前提示。後台編輯預覽不給 */
+    contentLocale?: string;
 }) {
     const allHeadings = extractHeadings(markdown);
     const headings = tocHeadings(allHeadings);
@@ -80,7 +82,12 @@ export default async function BlogArticle({ markdown, images, comments, createdA
             <div className="flex gap-8">
                 {/* scroll-mt 要留出 sticky header 的高度，否則點 TOC 後標題被導航蓋住 */}
                 <ImageLightbox className="max-w-prose min-w-0 flex-1">
-                <article className="prose prose-stone dark:prose-invert prose-code:before:content-none prose-code:after:content-none max-w-prose [&_:is(h1,h2,h3,h4,h5,h6)]:scroll-mt-16.5">
+                {contentLocale && contentLocale !== locale && (
+                    <p role="note" className="mb-4 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white/60 dark:bg-neutral-800/60 px-4 py-3 text-sm text-neutral-600 dark:text-neutral-300">
+                        {t('notTranslated')}
+                    </p>
+                )}
+                <article lang={contentLocale} className="prose prose-stone dark:prose-invert prose-code:before:content-none prose-code:after:content-none max-w-prose [&_:is(h1,h2,h3,h4,h5,h6)]:scroll-mt-16.5">
                     {(created || (tags && tags.length > 0)) && (
                         <div className="not-prose mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-neutral-500 dark:text-neutral-400">
                             {created && <time dateTime={createdAt}>{created}</time>}

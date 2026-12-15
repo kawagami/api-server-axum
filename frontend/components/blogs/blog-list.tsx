@@ -5,7 +5,7 @@ import Pagination from '@/components/blogs/pagination';
 import BlogSearchBar from '@/components/blogs/blog-search-bar';
 import BlogEmptyReset from '@/components/blogs/blog-empty-reset';
 import PageShell from '@/components/page-shell';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 
 interface Props {
@@ -24,9 +24,10 @@ const PER_PAGE = 10;
 export default async function BlogList({ selectedTag = null, page: rawPage = 1, q = null, sort = null, author = null }: Props) {
     // ?page=abc / 0 / 小數 → 1（後端對非整數 page 回 400，整頁會掉進錯誤頁）
     const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+    const locale = await getLocale();
     // 側欄：tags 後端已依篇數排好；「全部」用後端的 total（範圍內文章總數，不是各標籤加總）
     const [{ data: blogs, total }, { total: allCount, tags }, t] = await Promise.all([
-        getBlogs({ page, per_page: PER_PAGE, tag: selectedTag, author, q, sort }),
+        getBlogs({ page, per_page: PER_PAGE, tag: selectedTag, author, q, sort, locale }),
         getBlogTagCounts(author),
         getTranslations('BlogList'),
     ]);

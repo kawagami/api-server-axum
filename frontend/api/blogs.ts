@@ -12,6 +12,8 @@ interface GetBlogsParams {
     q?: string | null;
     /** 排序：oldest = 舊到新；其餘 = 新到舊 */
     sort?: string | null;
+    /** 標題／摘要／封面用哪個語系的翻譯，沒有翻譯的文章回原文（不影響篩選） */
+    locale?: string;
 }
 
 // blog 內容近乎靜態：用 Next Data Cache + tag 失效取代 no-store
@@ -21,9 +23,9 @@ interface GetBlogsParams {
 //    revalidateTag 帶了非 expire:0 的 profile 時，Next 刻意不設 pathWasRevalidated
 //    （避免 server action 讀到自己的寫入），連帶**不會失效瀏覽器的 Router Cache**，
 //    結果存檔後再點編輯會拿到 client 端快取的舊 RSC payload，非 hard reload 不會更新。
-export async function getBlogs({ page = 1, per_page = 10, tag, author, q, sort }: GetBlogsParams = {}): Promise<BlogPaginatedResponse> {
+export async function getBlogs({ page = 1, per_page = 10, tag, author, q, sort, locale }: GetBlogsParams = {}): Promise<BlogPaginatedResponse> {
     return publicApi.get("/blogs", {
-        query: { page, per_page, tag, author, q, sort },
+        query: { page, per_page, tag, author, q, sort, locale },
         next: { revalidate: 60, tags: ['blogs'] },
     });
 }
@@ -44,8 +46,9 @@ export async function getAdminBlogs({ page = 1, per_page = 50, tag, q, sort }: G
     return adminApi.get("/admin/blogs", { query: { page, per_page, tag, q, sort } });
 }
 
-export async function getBlog(id: string): Promise<Blog> {
-    return publicApi.get(path`/blogs/${id}`, { next: { revalidate: 300, tags: ['blogs', `blog:${id}`] } });
+/** 不給 `locale` = 原文（後台編輯用）；給了但沒有該語系的翻譯，後端也回原文 */
+export async function getBlog(id: string, locale?: string): Promise<Blog> {
+    return publicApi.get(path`/blogs/${id}`, { query: { locale }, next: { revalidate: 300, tags: ['blogs', `blog:${id}`] } });
 }
 
 export async function getBlogTags(): Promise<string[]> {

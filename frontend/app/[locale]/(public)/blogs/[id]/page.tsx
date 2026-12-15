@@ -17,9 +17,9 @@ import { DEFAULT_OG_IMAGES, localeAlternates } from "@/libs/seo";
  * HTTP 200 + 404 內容，見 frontend CLAUDE.md，但至少不是錯誤頁）。
  * 其餘狀態（後端掛掉的 5xx、逾時）照樣丟，那是真的該亮紅燈。
  */
-const fetchBlog = cache(async (id: string) => {
+const fetchBlog = cache(async (id: string, locale: string) => {
     try {
-        return await getBlog(id);
+        return await getBlog(id, locale);
     } catch (e) {
         const status = apiErrorStatus(e);
         if (status === 400 || status === 404) return null;
@@ -31,24 +31,24 @@ type Params = Promise<{ id: string; locale: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
     const { id, locale } = await params;
-    const blog = await fetchBlog(id);
+    const blog = await fetchBlog(id, locale);
     // 404 的 metadata 不重要，但 generateMetadata 先於頁面執行，這裡不擋就會 crash
     if (!blog) return { title: "404" };
     const title = blog.title ?? (await getTranslations({ locale, namespace: "BlogArticle" }))("untitled");
     const description = extractExcerpt(blog.markdown);
     const image = firstImageUrl(blog.markdown);
-    const url = `/${locale}/blogs/${id}`;
+    const alternates = localeAlternates(locale, `/blogs/${id}`, blog.locales);
 
     return {
         // 站名由 app/layout.tsx 的 title.template 補上，這裡不要再加（會變成「標題 | Kawa's Blog｜Kawa's Homes」）
         title,
         description,
-        alternates: localeAlternates(locale, `/blogs/${id}`),
+        alternates,
         openGraph: {
             type: "article",
             title,
             description,
-            url,
+            url: alternates.canonical,
             images: image ? [image] : DEFAULT_OG_IMAGES,
             publishedTime: blog.created_at,
             modifiedTime: blog.updated_at,
@@ -64,7 +64,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function BlogPage({ params }: { params: Params }) {
     const { id, locale } = await params;
-    const blog = await fetchBlog(id);
+    const blog = await fetchBlog(id, locale);
     if (!blog) notFound();
     const t = await getTranslations({ locale, namespace: "BlogArticle" });
     // 訪客(無 access_token)也能留言,登入會員留言則綁身分;此處僅判斷是否顯示訪客名欄
@@ -77,6 +77,7 @@ export default async function BlogPage({ params }: { params: Params }) {
         description: extractExcerpt(blog.markdown),
         datePublished: blog.created_at,
         dateModified: blog.updated_at,
+        inLanguage: blog.locale,
         keywords: blog.tags?.join(", "),
         author: { "@type": "Person", name: "Kawa" },
     };
@@ -102,6 +103,7 @@ export default async function BlogPage({ params }: { params: Params }) {
                 tags={blog.tags}
                 prev={blog.prev}
                 next={blog.next}
+                contentLocale={blog.locale}
                 comments={<CommentSection blogId={id} isMember={isMember} />}
             />
         </>

@@ -283,7 +283,8 @@
     "lightboxNext": "下一張",
     "lightboxCounter": "第 {current} / {total} 張",
     "lightboxOriginal": "開啟原圖",
-    "untitled": "未命名文章"
+    "untitled": "未命名文章",
+    "notTranslated": "這篇文章還沒有這個語系的版本，以下顯示中文原文。"
   },
   "BlogComments": {
     "loadFailed": "載入失敗，請稍後再試",

@@ -283,7 +283,8 @@
     "lightboxNext": "Next image",
     "lightboxCounter": "{current} / {total}",
     "lightboxOriginal": "Open original",
-    "untitled": "Untitled post"
+    "untitled": "Untitled post",
+    "notTranslated": "This post has not been translated into English yet. Showing the original in Chinese."
   },
   "BlogComments": {
     "loadFailed": "Failed to load. Please try again later.",

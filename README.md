@@ -14,7 +14,7 @@
 ├── frontend/           # Next.js 前台 + 後台
 ├── deploy/             # VPS 部署編排(compose / nginx / certbot / B2 異地備份),詳見 deploy/README.md
 ├── protocol/           # 跨前後端協定文件(games-wire.md:對戰遊戲 WS 協定、transfer-wire.md:檔案直傳 signaling,皆為權威)
-├── scripts/            # 維運 / 資料匯入腳本(kawa-logs 查 production log、單字題庫匯入)
+├── scripts/            # 維運 / 資料匯入腳本(kawa-logs 查 production log、kawa-post 發部落格文章含翻譯、單字題庫匯入)
 └── .github/
     ├── dependabot.yml  # cargo / npm / actions / docker 基底 image / compose 第三方 image 依賴更新 PR
     └── workflows/

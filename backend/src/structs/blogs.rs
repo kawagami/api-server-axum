@@ -13,6 +13,34 @@ use uuid::Uuid;
 pub struct PutBlog {
     pub markdown: String,
     pub tags: Vec<String>,
+    /// 各語系的翻譯。**沒列到的語系不動**（後台編輯器只送原文，不能因此洗掉翻譯）；
+    /// 值給 `null` = 刪掉該語系的翻譯。
+    #[serde(default)]
+    pub translations: BTreeMap<TranslationLocale, Option<String>>,
+}
+
+/// 文章可以有翻譯的語系 = 前端 `i18n/routing.ts` 的 locales 扣掉原文的 `zh-TW`。
+/// 封閉列舉：打錯的語系在反序列化就擋掉，不會存進一份永遠沒人讀得到的翻譯。
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
+pub enum TranslationLocale {
+    En,
+    Ja,
+}
+
+impl TranslationLocale {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::Ja => "ja",
+        }
+    }
+}
+
+/// `GET /blogs/{id}` 的 query。沒有該語系的翻譯（含未知語系）就回原文，不是錯誤。
+#[derive(Deserialize)]
+pub struct BlogLocaleQuery {
+    pub locale: Option<String>,
 }
 
 /// blogs 公開列表的過濾條件（分頁走共用 `PageQuery`）。tag / author 可各自獨立或並用。
@@ -25,6 +53,17 @@ pub struct BlogFilter {
     pub q: Option<String>,
     /// 排序：`oldest` = 建立時間舊→新；其餘（含省略）= 新→舊
     pub sort: Option<String>,
+    /// 標題／摘要／封面用哪個語系的翻譯；沒有翻譯的文章回原文。不影響篩選，`q` 只比對原文
+    pub locale: Option<String>,
+}
+
+/// 公開列表查詢的條件，`BlogFilter` 正規化後的樣子（空白關鍵字 → None、排序收斂成 bool）
+pub struct PublicListQuery<'a> {
+    pub tag: Option<&'a str>,
+    pub author: Option<&'a str>,
+    pub q: Option<&'a str>,
+    pub ascending: bool,
+    pub locale: Option<&'a str>,
 }
 
 /// `GET /blogs/tags/counts` 的過濾條件：作者頁側欄只算該作者的標籤
@@ -113,6 +152,8 @@ pub struct PublicBlogListItem {
     /// 列表卡片縮圖：內文第一張圖，**且是站內上傳**（`images` 表查得到版位）才有；
     /// 外部圖或沒有圖就是 null。只給站內圖是刻意的：前端用 next/image，網域白名單只有站內媒體網域
     pub cover: Option<BlogCover>,
+    /// 這篇有哪些語系的版本（原文 `zh-TW` 在最前），sitemap 的 hreflang 用
+    pub locales: Vec<String>,
 }
 
 /// 列表卡片縮圖（`PublicBlogListItem.cover`）：URL + 寬高 + 模糊預覽
@@ -172,6 +213,10 @@ pub struct DbBlog {
     /// 作者（admin）顯示名；公開列表/內文會 JOIN users 帶出，其餘查詢預設 None
     #[sqlx(default)]
     pub author_name: Option<String>,
+    /// 回應內容實際的語系：要求的語系沒有翻譯時是原文的 `zh-TW`
+    pub locale: String,
+    /// 這篇有哪些語系的版本（原文 `zh-TW` 在最前）
+    pub locales: Vec<String>,
 }
 
 /// 公開列表的一列（DB 形狀）。摘要與封面是存檔時算好的欄位，**不含 markdown** ——
@@ -189,6 +234,7 @@ pub struct PublicBlogRow {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub author_name: Option<String>,
+    pub locales: Vec<String>,
 }
 
 /// 公開列表用的衍生值，存檔時從 markdown 算好寫進 `blogs`（`services::blogs::list_summary` 是唯一算法）
@@ -223,6 +269,29 @@ pub struct BlogNeighbor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn put_blog_translations_are_optional_and_locale_checked() {
+        let parse = |s: &str| serde_json::from_str::<PutBlog>(s);
+        // 後台編輯器不送 translations
+        let blog = parse(r##"{"markdown":"# a","tags":[]}"##).unwrap();
+        assert!(blog.translations.is_empty());
+
+        let blog = parse(r##"{"markdown":"# a","tags":[],"translations":{"en":"# b","ja":null}}"##)
+            .unwrap();
+        assert_eq!(
+            blog.translations.get(&TranslationLocale::En),
+            Some(&Some("# b".to_string()))
+        );
+        assert_eq!(blog.translations.get(&TranslationLocale::Ja), Some(&None));
+
+        // 原文語系與未知語系都不收
+        for locale in ["zh-TW", "fr"] {
+            let body =
+                format!(r##"{{"markdown":"a","tags":[],"translations":{{"{locale}":"b"}}}}"##);
+            assert!(parse(&body).is_err(), "{locale}");
+        }
+    }
 
     #[test]
     fn sort_query_falls_back_to_newest() {

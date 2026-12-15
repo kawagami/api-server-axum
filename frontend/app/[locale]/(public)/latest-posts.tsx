@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ArrowRight, Images } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import ShowClientTime from "@/components/blogs/show-client-time";
@@ -12,9 +12,10 @@ const DEFAULT_SHOWN = 3;
 // 首頁「最新文章」：純展示，抓最新幾篇。
 // 後端掛掉不能讓首頁跟著 500，故 catch 後回空陣列；沒文章就整段不渲染。
 export default async function LatestPosts() {
+    const locale = await getLocale();
     const [t, blogs] = await Promise.all([
         getTranslations("Home"),
-        getBlogs({ page: 1, per_page: LIMIT })
+        getBlogs({ page: 1, per_page: LIMIT, locale })
             .then((res) => res.data)
             .catch(() => []),
     ]);

@@ -3,8 +3,8 @@ use crate::{
     repositories::{blogs as blogs_repo, images as images_repo},
     structs::auth::AuthenticatedUser,
     structs::blogs::{
-        AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogCover, BlogDetail, ListSummary,
-        PublicBlogListItem, PutBlog, TagCounts,
+        AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogCover, BlogDetail, BlogFilter,
+        ListSummary, PublicBlogListItem, PublicListQuery, PutBlog, TagCounts,
     },
     structs::pagination::{PageQuery, Paginated},
 };
@@ -132,7 +132,7 @@ fn list_summary(markdown: &str) -> ListSummary {
 
 /// 回填尚未算過摘要的文章（`excerpt IS NULL`）。啟動時跑一次（`routes.rs`），
 /// 既有文章靠它補上 migration `20261207000000` 新增的兩欄；改摘要演算法時寫一支
-/// migration 把 excerpt 設回 NULL，下次啟動就會整批重算。
+/// migration 把 `blogs` 與 `blog_translations` 的 excerpt 設回 NULL，下次啟動就會整批重算。
 ///
 /// best-effort：失敗只記 WARN —— 沒回填的文章在列表上只是摘要空白，下次啟動再補。
 pub async fn backfill_summaries(pool: &Pool<Postgres>) {
@@ -148,9 +148,11 @@ pub async fn backfill_summaries(pool: &Pool<Postgres>) {
     }
     let total = rows.len();
     let mut failed = 0usize;
-    for (id, markdown) in rows {
+    for (id, locale, markdown) in rows {
         let summary = list_summary(&markdown);
-        if let Err(e) = blogs_repo::set_summary_if_missing(pool, id, &summary).await {
+        let result =
+            blogs_repo::set_summary_if_missing(pool, id, locale.as_deref(), &summary).await;
+        if let Err(e) = result {
             failed += 1;
             tracing::warn!("blog 摘要回填失敗 id={id}: {e:?}");
         }
@@ -214,23 +216,21 @@ fn validate_search(q: Option<&str>) -> Result<(), AppError> {
 pub async fn get_blogs(
     pool: &Pool<Postgres>,
     page: &PageQuery,
-    tag: Option<String>,
-    author: Option<String>,
-    q: Option<String>,
-    sort: Option<String>,
+    filter: BlogFilter,
 ) -> Result<Paginated<PublicBlogListItem>, AppError> {
     let (per_page, offset) = page.to_limit_offset(10);
-    let tag_ref = tag.as_deref();
-    let author_ref = author.as_deref();
     // 關鍵字空白視同無過濾；排序只認 oldest，其餘一律 newest
-    let q_ref = q.as_deref().map(str::trim).filter(|s| !s.is_empty());
-    validate_search(q_ref)?;
-    let ascending = sort.as_deref() == Some("oldest");
+    let query = PublicListQuery {
+        tag: filter.tag.as_deref(),
+        author: filter.author.as_deref(),
+        q: filter.q.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+        ascending: filter.sort.as_deref() == Some("oldest"),
+        locale: filter.locale.as_deref(),
+    };
+    validate_search(query.q)?;
     let (total, data) = tokio::try_join!(
-        blogs_repo::count_blogs(pool, tag_ref, author_ref, q_ref),
-        blogs_repo::get_blogs_with_pagination(
-            pool, per_page, offset, tag_ref, author_ref, q_ref, ascending
-        ),
+        blogs_repo::count_blogs(pool, query.tag, query.author, query.q),
+        blogs_repo::get_blogs_with_pagination(pool, per_page, offset, &query),
     )?;
     // 縮圖：封面 URL 存檔時已算好（`cover_url`），整頁一次查 images 表拿版位與模糊預覽；
     // 查不到（外部圖、舊資料沒寬高）就不給
@@ -264,6 +264,7 @@ pub async fn get_blogs(
             created_at: b.created_at,
             updated_at: b.updated_at,
             author_name: b.author_name,
+            locales: b.locales,
         })
         .collect();
     Ok(Paginated::new(data, total))
@@ -271,11 +272,16 @@ pub async fn get_blogs(
 
 /// 單篇公開內文，附上內文站內圖片的寬高 + 模糊預覽（前端 next/image 的 placeholder="blur"）。
 /// 另附前後篇（`prev` 較舊、`next` 較新，全站依 `created_at`），給文章底部的導覽。
-pub async fn get_blog(pool: &Pool<Postgres>, id: Uuid) -> Result<BlogDetail, AppError> {
+/// `locale` 沒有翻譯就回原文（實際語系看回應的 `locale`）。
+pub async fn get_blog(
+    pool: &Pool<Postgres>,
+    id: Uuid,
+    locale: Option<&str>,
+) -> Result<BlogDetail, AppError> {
     let (blog, prev, next) = tokio::try_join!(
-        blogs_repo::get_blog_by_id(pool, id),
-        blogs_repo::get_neighbor(pool, id, false),
-        blogs_repo::get_neighbor(pool, id, true),
+        blogs_repo::get_blog_by_id(pool, id, locale),
+        blogs_repo::get_neighbor(pool, id, false, locale),
+        blogs_repo::get_neighbor(pool, id, true, locale),
     )?;
     let urls = extract_image_urls(&blog.markdown);
     let images = if urls.is_empty() {
@@ -386,27 +392,56 @@ pub async fn upsert_blog(
     upsert_blog_inner(pool, id, blog, author_id).await
 }
 
+/// 存檔前後的圖片差異：`(存檔後仍引用的, 不再引用的)`，範圍是原文加所有語系的翻譯。
+///
+/// ⚠️ 不能只看原文：被標成 unused 的圖一小時後會連檔案一起刪（`images_repo::take_old_unused_images`），
+/// 只有英文版在用的圖（例如重畫成英文的圖表）會在下次改原文時消失。
+/// 這次沒送的語系維持原樣，它們的圖也算仍在引用。
+fn diff_images(
+    existing: &[(Option<String>, String)],
+    blog: &PutBlog,
+) -> (Vec<String>, Vec<String>) {
+    let untouched = existing
+        .iter()
+        .filter(|(locale, _)| {
+            locale
+                .as_deref()
+                .is_some_and(|l| !blog.translations.keys().any(|k| k.as_str() == l))
+        })
+        .map(|(_, markdown)| markdown);
+    let kept: HashSet<String> = std::iter::once(&blog.markdown)
+        .chain(blog.translations.values().flatten())
+        .chain(untouched)
+        .flat_map(|markdown| extract_image_urls(markdown))
+        .collect();
+    let orphaned: HashSet<String> = existing
+        .iter()
+        .flat_map(|(_, markdown)| extract_image_urls(markdown))
+        .filter(|url| !kept.contains(url))
+        .collect();
+    (kept.into_iter().collect(), orphaned.into_iter().collect())
+}
+
 async fn upsert_blog_inner(
     pool: &Pool<Postgres>,
     id: Uuid,
     blog: PutBlog,
     author_id: i64,
 ) -> Result<String, AppError> {
+    if blog
+        .translations
+        .values()
+        .flatten()
+        .any(|markdown| markdown.trim().is_empty())
+    {
+        return Err(RequestError::UnprocessableContent("翻譯內容不可為空".into()).into());
+    }
+
     let tocs = extract_toc_texts(&blog.markdown);
     let title = tocs.first().cloned().unwrap_or_default();
 
-    let old_urls = match blogs_repo::get_blog_by_id(pool, id).await {
-        Ok(old_blog) => extract_image_urls(&old_blog.markdown),
-        Err(AppError::RequestError(RequestError::NotFound)) => vec![],
-        Err(e) => return Err(e),
-    };
-
-    let new_urls = extract_image_urls(&blog.markdown);
-    let new_url_set: HashSet<&String> = new_urls.iter().collect();
-    let orphaned_urls: Vec<String> = old_urls
-        .into_iter()
-        .filter(|u| !new_url_set.contains(u))
-        .collect();
+    let existing = blogs_repo::list_markdowns(pool, id).await?;
+    let (new_urls, orphaned_urls) = diff_images(&existing, &blog);
 
     let orphaned_ids: Vec<i32> = if orphaned_urls.is_empty() {
         vec![]
@@ -425,6 +460,23 @@ async fn upsert_blog_inner(
     let mut tx = pool.begin().await?;
     blogs_repo::upsert_blog_in_tx(&mut tx, id, blog.markdown, tocs, tags, summary, author_id)
         .await?;
+    for (locale, markdown) in blog.translations {
+        match markdown {
+            Some(markdown) => {
+                let tocs = extract_toc_texts(&markdown);
+                blogs_repo::upsert_translation_in_tx(
+                    &mut tx,
+                    id,
+                    locale,
+                    &markdown,
+                    tocs.first().map(String::as_str),
+                    &list_summary(&markdown),
+                )
+                .await?;
+            }
+            None => blogs_repo::delete_translation_in_tx(&mut tx, id, locale).await?,
+        }
+    }
     if !new_urls.is_empty() {
         images_repo::mark_images_active_by_urls_in_tx(&mut tx, &new_urls).await?;
     }
@@ -450,8 +502,12 @@ pub async fn delete_blog_with_images(
 }
 
 async fn delete_blog_with_images_inner(pool: &Pool<Postgres>, id: Uuid) -> Result<(), AppError> {
-    let blog = blogs_repo::get_blog_by_id(pool, id).await?;
-    let upload_urls = extract_image_urls(&blog.markdown);
+    // 翻譯由 FK 連帶刪除，但它們引用的圖要一起標成 unused
+    let upload_urls: Vec<String> = blogs_repo::list_markdowns(pool, id)
+        .await?
+        .iter()
+        .flat_map(|(_, markdown)| extract_image_urls(markdown))
+        .collect();
 
     let image_ids: Vec<i32> = if upload_urls.is_empty() {
         vec![]
@@ -476,9 +532,55 @@ async fn delete_blog_with_images_inner(pool: &Pool<Postgres>, id: Uuid) -> Resul
 #[cfg(test)]
 mod tests {
     use super::{
-        extract_toc_texts, first_image_url, list_summary, make_excerpt, normalize_tags,
-        validate_search, EXCERPT_MAX_CHARS, MAX_SEARCH_LEN,
+        diff_images, extract_toc_texts, first_image_url, list_summary, make_excerpt,
+        normalize_tags, validate_search, EXCERPT_MAX_CHARS, MAX_SEARCH_LEN,
     };
+    use crate::structs::blogs::{PutBlog, TranslationLocale};
+
+    #[test]
+    fn diff_images_counts_translations() {
+        let img = |name: &str| format!("![x](https://m/{name}.webp)");
+        let put =
+            |markdown: String, translations: Vec<(TranslationLocale, Option<String>)>| PutBlog {
+                markdown,
+                tags: vec![],
+                translations: translations.into_iter().collect(),
+            };
+        let sorted = |(mut kept, mut orphaned): (Vec<String>, Vec<String>)| {
+            kept.sort();
+            orphaned.sort();
+            (kept, orphaned)
+        };
+        let url = |name: &str| format!("https://m/{name}.webp");
+        let existing = [
+            (None, img("zh")),
+            (Some("en".to_string()), img("en")),
+            (Some("ja".to_string()), img("ja")),
+        ];
+
+        // 只改原文（後台編輯器）：沒送的翻譯還在，它們的圖不能變成孤兒
+        assert_eq!(
+            sorted(diff_images(&existing, &put(img("new"), vec![]))),
+            (vec![url("en"), url("ja"), url("new")], vec![url("zh")])
+        );
+        // 換掉英文版、刪掉日文版：兩邊的舊圖都是孤兒
+        let blog = put(
+            img("zh"),
+            vec![
+                (TranslationLocale::En, Some(img("en2"))),
+                (TranslationLocale::Ja, None),
+            ],
+        );
+        assert_eq!(
+            sorted(diff_images(&existing, &blog)),
+            (vec![url("en2"), url("zh")], vec![url("en"), url("ja")])
+        );
+        // 新文章
+        assert_eq!(
+            sorted(diff_images(&[], &put(img("zh"), vec![]))),
+            (vec![url("zh")], vec![])
+        );
+    }
 
     #[test]
     fn first_image_url_takes_only_the_first() {
