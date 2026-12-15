@@ -4,14 +4,16 @@ import type { APIRequestContext } from "@playwright/test";
 // 文章翻譯：整條鏈走真的後端 PUT（scripts/kawa-post 用的就是這支）→ 前台依語系顯示 / fallback / SEO。
 // 用自己的文章，不動 BLOG_A / BLOG_B
 const ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+/** 英文原創、沒有翻譯 */
+const ID_EN = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const IMG_EN = "https://media.kawa.homes/e2e-translation-en.webp";
 const API = process.env.API_URL;
 
-async function put(request: APIRequestContext, data: object) {
+async function put(request: APIRequestContext, data: object, id = ID) {
     resetRateLimit("auth");
     const login = await request.post(`${API}/admin/auth`, { data: { name: "tester", password: PASSWORD } });
     const { access_token } = await login.json();
-    const res = await request.put(`${API}/admin/blogs/${ID}`, {
+    const res = await request.put(`${API}/admin/blogs/${id}`, {
         data,
         headers: { Authorization: `Bearer ${access_token}` },
     });
@@ -33,7 +35,7 @@ test.beforeAll(async ({ playwright }) => {
 });
 
 test.afterAll(() => {
-    sql(`delete from blogs where id = '${ID}'`);
+    sql(`delete from blogs where id in ('${ID}', '${ID_EN}')`);
     sql(`delete from images where url = '${IMG_EN}'`);
 });
 
@@ -71,7 +73,7 @@ test("沒有翻譯的語系顯示原文、有提示、canonical 指回原文", a
 });
 
 test("只存原文不會洗掉翻譯與它的圖；translations 給 null 才刪", async ({ request }) => {
-    const translated = () => sql(`select count(*) from blog_translations where blog_id = '${ID}' and locale = 'en'`);
+    const translated = () => sql(`select count(*) from blog_contents where blog_id = '${ID}' and locale = 'en'`);
     expect(imageStatus(), "只有英文版引用的圖要是使用中").toBe("active");
 
     expect(await put(request, { markdown: "# 翻譯測試\n\n改過的中文", tags: ["test"] })).toBe(204);
@@ -82,4 +84,32 @@ test("只存原文不會洗掉翻譯與它的圖；translations 給 null 才刪"
     expect(await put(request, { markdown: "# 翻譯測試", tags: ["test"], translations: { en: null } })).toBe(204);
     expect(translated()).toBe("0");
     expect(imageStatus()).toBe("unused");
+    expect(sql(`select count(*) from blog_contents where blog_id = '${ID}' and locale = 'zh-TW'`), "原文還在").toBe("1");
+});
+
+test("英文原創文章：原文語系不是中文時，fallback、SEO 與後續存檔都以英文為準", async ({ page, request }) => {
+    expect(await put(request, { markdown: "# English original\n\nzebrafish", tags: ["test"], locale: "en" }, ID_EN)).toBe(204);
+
+    await page.goto(`/zh-TW/blogs/${ID_EN}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("English original");
+    await expect(page.getByText("這篇文章還沒有中文版，以下顯示英文原文")).toBeVisible();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/en/blogs/${ID_EN}$`));
+    await expect(page.locator('link[hreflang="x-default"]')).toHaveAttribute("href", new RegExp(`/en/blogs/${ID_EN}$`));
+
+    // 補中文翻譯；不帶 locale（後台編輯器）時原文仍是英文
+    expect(await put(request, {
+        markdown: "# English original\n\nzebrafish", tags: ["test"], translations: { "zh-TW": "# 中文翻譯\n\n斑馬魚" },
+    }, ID_EN)).toBe(204);
+    expect(sql(`select original_locale from blogs where id = '${ID_EN}'`)).toBe("en");
+    const doc = await (await request.get(`${API}/blogs/${ID_EN}?locale=zh-TW`)).json();
+    expect([doc.title, doc.locale, doc.locales]).toEqual(["中文翻譯", "zh-TW", ["en", "zh-TW"]]);
+
+    // 搜尋比對任一語系的內文，標題照要求的語系顯示
+    const found = await (await request.get(`${API}/blogs?q=zebrafish&locale=zh-TW`)).json();
+    expect([found.total, found.data.map((b: { title: string }) => b.title)]).toEqual([1, ["中文翻譯"]]);
+
+    // 原文語系不能改、也不能放進 translations
+    expect(await put(request, { markdown: "# x", tags: [], locale: "zh-TW" }, ID_EN)).toBe(422);
+    expect(await put(request, { markdown: "# x", tags: [], translations: { en: "# y" } }, ID_EN)).toBe(422);
+    expect(await put(request, { markdown: "# x", tags: [], translations: { en: null } }, ID_EN)).toBe(422);
 });

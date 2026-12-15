@@ -180,7 +180,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 - **首頁**（`project-intro.tsx` / `latest-posts.tsx`）：卡片清單走 `libs/home-features.ts` 的 `HOME_FEATURES` registry（icon/href/後台中文 label 單一來源），顯示與排序由後端 `home_features` 控制（`resolveHomeFeatures`：未知 key 忽略、缺值/壞值 fallback 全顯示、空陣列＝全隱藏），admin settings 頁 `home-features-picker.tsx` 管理。新增首頁卡片＝registry 加一行 + `Home.features.{key}` 三語系
   - 卡片共用 `components/feature-card.tsx`；手機排兩欄只留 icon＋標題（`compactOnMobile`）。`requiresLogin`（目前只有 portfolio）讓卡片對訪客標「需登入」。欄數由 `gridClass(count)` 決定（1 張置中、2 或 4 張兩欄、其餘三欄），避免關功能後出現孤兒列
   - 「最新文章」抓 4 篇（只有平板兩欄顯示第 4 篇），受 `blog` 功能開關控制、包在 `<Suspense>` 內讓 hero 先出來、後端掛掉 catch 成空陣列後整段不渲染；有封面的放 72px 方形縮圖
-- **前台 metadata / SEO**：`app/layout.tsx` 設 `title: { template: '%s｜Kawa's Homes', default: … }`，各頁 `metadata.title` 只填自己的短名（首頁例外用 `title: { absolute }`）。canonical + hreflang 一律用 `libs/seo.ts` 的 `localeAlternates(locale, path)`，**不要手寫 `alternates: { canonical }`**（少了 `languages` 三語系會被當重複內容）。文章頁另傳第三個參數 `blog.locales`：只有真的有翻譯的語系才宣告 hreflang，其餘語系顯示的是原文、canonical 指回 `/zh-TW`（sitemap 同規則）。`app/sitemap.ts`（依 `enabled_features` 過濾、文章清單抓不到時靜默略過）、`app/robots.ts`、`app/opengraph-image.tsx`（**只能用拉丁字母**，ImageResponse 預設字型沒有中日韓字）。`proxy.ts` 的 matcher 要排除 `opengraph-image`（沒副檔名會被加 locale prefix 而 404）
+- **前台 metadata / SEO**：`app/layout.tsx` 設 `title: { template: '%s｜Kawa's Homes', default: … }`，各頁 `metadata.title` 只填自己的短名（首頁例外用 `title: { absolute }`）。canonical + hreflang 一律用 `libs/seo.ts` 的 `localeAlternates(locale, path)`，**不要手寫 `alternates: { canonical }`**（少了 `languages` 三語系會被當重複內容）。文章頁另傳第三個參數 `blog.locales`：只有真的有翻譯的語系才宣告 hreflang，其餘語系顯示的是原文、canonical 指回原文那一頁（`locales` 的第一個；sitemap 同規則）。`app/sitemap.ts`（依 `enabled_features` 過濾、文章清單抓不到時靜默略過）、`app/robots.ts`、`app/opengraph-image.tsx`（**只能用拉丁字母**，ImageResponse 預設字型沒有中日韓字）。`proxy.ts` 的 matcher 要排除 `opengraph-image`（沒副檔名會被加 locale prefix 而 404）
   - **頁面自己寫 `openGraph` 一定要帶 `images: DEFAULT_OG_IMAGES`**：metadata 是淺合併，子頁定義 `openGraph` 會把預設圖整個蓋掉。文章頁 `title` 只放文章標題，站名交給 template
 - **`/changelog` 直接讀 GitHub commits**（`api/github.ts` → `revalidate: 3600`、tag `changelog`），刻意不經後端。要搬到後端的時機是「instance 變多」、「repo 轉私有需要 token」或「想在後台人工編修」。顯示規則在 `libs/changelog.ts`（`CHANGELOG_TYPES` = feat / fix / perf / refactor / security，`scope === "deps"` 也濾；抓 100 筆濾完上限 40）。commit message 是繁中，三語系都看到繁中 —— 刻意接受。type chip 用 primary + lucide icon 區分，不用語意色
 
@@ -349,10 +349,10 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 - 分頁參數全站統一 `page`（從 1 起算）/ `per_page`（上限 200），回 `{ data, total }`（後端 `Paginated<T>`，**不回 `page` / `per_page`**）。唯一多欄的是錯題本 `GET /member/vocab/mistakes`（多 `reviewable`）
 - 建立類（`POST /admin/roles`、`POST /admin/users`、`POST /member/portfolio`）回 201 + entity；純寫入回 204
-- `GET /blogs/` — 文章列表，`page`（預設 1）/ `per_page`（預設 10）/ `tag` / `author` / `q` / `sort`。**列表項沒有 `markdown`，改帶後端算好的 `excerpt`**（規則在後端 `services/blogs.rs::make_excerpt`；全文走 `GET /blogs/:id`）。另帶 `cover`（內文第一張站內圖 + 寬高 + 模糊預覽，沒有就 null）、`image_count`；`q` 同時比對內文與標籤。卡片只顯示到日、更新日不同天（台北）才另外標；作者只在同一頁出現兩位以上作者時顯示
+- `GET /blogs/` — 文章列表，`page`（預設 1）/ `per_page`（預設 10）/ `tag` / `author` / `q` / `sort`。**列表項沒有 `markdown`，改帶後端算好的 `excerpt`**（規則在後端 `services/blogs.rs::make_excerpt`；全文走 `GET /blogs/:id`）。另帶 `cover`（內文第一張站內圖 + 寬高 + 模糊預覽，沒有就 null）、`image_count`；`q` 同時比對內文（任一語系）與標籤。卡片只顯示到日、更新日不同天（台北）才另外標；作者只在同一頁出現兩位以上作者時顯示
 - `GET /blogs/tags`（去重、字母排序）、`GET /blogs/tags/counts`（`{ total, tags: TagCount[] }`，tags 依篇數多到少，可選 `author`）—— 與文章同吃 `tags: ['blogs']` 快取標籤
 - `GET /blogs/:id` — 全文另帶 `images`：`{ [markdown 圖片 URL]: { width, height, blur_data_url } }`（給模糊預覽；外部圖不在其中），以及 `prev` / `next`：`{ id, title } | null`
-- 文章翻譯：上面兩支都收 `locale`，沒有翻譯就回中文原文；單篇回實際的 `locale`，與頁面語系不同時文章頁顯示 `BlogArticle.notTranslated` 提示並在 `<article>` 標 `lang`。兩支都回 `locales`（有哪些版本）。後台編輯器只讀寫原文（`getBlog(id)` 不給 locale），翻譯目前只能由 `scripts/kawa-post` 送
+- 文章翻譯：上面兩支都收 `locale`，沒有翻譯就回原文（不一定是中文）；單篇回實際的 `locale`，與頁面語系不同時文章頁顯示 `BlogArticle.notTranslated` 提示並在 `<article>` 標 `lang`。兩支都回 `locales`（有哪些版本，原文在最前）。後台編輯器只讀寫原文（`getBlog(id)` 不給 locale），翻譯目前只能由 `scripts/kawa-post` 送
 - `GET /admin/auth/me` — `{ id, name, permissions, is_super_admin }`（`getCurrentAdmin` 以 `cache()` 去重）
 - `POST /admin/auth` / `POST /admin/auth/refresh` 都回 `{ access_token }`。三支登入類 Route Handler（`app/api/auth/{login,refresh,passkey/login/finish}`）的 cookie 寫法與錯誤對應收在 `libs/admin-session.ts`：**429 原樣透傳**（否則使用者看不出是「試太多次」），passkey 的 410 也透傳
 - **Admin passkey**：`POST /admin/auth/passkeys/register/begin|finish`（finish body `{ label, credential }`，201；409=已註冊過、422=label 超長）、`POST /admin/auth/passkeys/login/begin`（公開，回 `{ auth_id, options }`）、`POST /admin/auth/passkeys/login/finish` body `{ auth_id, credential }`（回 `{ access_token }`；挑戰過期 / 已用過 410，其餘失敗 401；挑戰 5 分鐘過期）、`GET /admin/auth/passkeys`、`DELETE /admin/auth/passkeys/:id`（204；非本人 404）
@@ -374,7 +374,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 ### Blog 注意事項
 
 - 列表、單篇、前後篇都帶 **`title: string | null`**（第一個標題去頭尾空白，沒有就 null）；沒標題時顯示什麼由呼叫端決定（前台 `untitled`、後台「未命名文章 · id 前 8 碼」）
-- **標題由後端從 markdown 解析**（`services/blogs.rs` 的 `extract_toc_texts`），`PUT` body 沒有標題欄（編輯器送 `{ markdown, tags }`）—— 讓 client 送等於讓它決定文章標題（會進列表卡片 / WS 廣播 / SEO title）。後端規則對齊 `libs/blog-markdown.ts` 的 `extractHeadings`
+- **標題由後端從 markdown 解析**（`services/blogs.rs` 的 `extract_title`），`PUT` body 沒有標題欄（編輯器送 `{ markdown, tags }`）—— 讓 client 送等於讓它決定文章標題（會進列表卡片 / WS 廣播 / SEO title）。後端規則對齊 `libs/blog-markdown.ts` 的 `extractHeadings`
 - `PUT /admin/blogs/:id` 是 upsert，UUID 不存在時自動新建
 - **快取**：`getBlogs` / `getBlog` / `getBlogTags` 走 Next Data Cache（`next: { revalidate, tags: ['blogs', \`blog:${id}\`] }`），**不用 `no-store`**（public layout 讀 `cookies()` 強制動態渲染，只能靠 fetch data cache 去重後端請求）。`putBlog` / `deleteBlog` 寫入後 `updateTag('blogs')` + `updateTag(\`blog:${id}\`)`
 - ⚠️ **Server Action 的寫入路徑一律用 `updateTag(tag)`，不要用 `revalidateTag(tag, 'max')`**：Next 16 的 `revalidateTag` 帶非 `expire:0` 的 profile 時刻意不設 `pathWasRevalidated`，連帶**不失效瀏覽器 Router Cache**，症狀是存檔後重新進編輯頁看到舊內容、只有 hard reload 才更新。`revalidateTag` 只留給 Route Handler（那裡不能用 `updateTag`）。設定同理：`getPublicSettings` 標 `libs/cache-tags.ts` 的 `SETTINGS_TAG`，設定寫入一律 `updateTag`

@@ -4,13 +4,13 @@ use crate::{
     structs::auth::AuthenticatedUser,
     structs::blogs::{
         AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogCover, BlogDetail, BlogFilter,
-        ListSummary, PublicBlogListItem, PublicListQuery, PutBlog, TagCounts,
+        ContentLocale, ListSummary, PublicBlogListItem, PublicListQuery, PutBlog, TagCounts,
     },
     structs::pagination::{PageQuery, Paginated},
 };
 use regex::Regex;
 use sqlx::{Pool, Postgres};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 use uuid::Uuid;
 
@@ -131,8 +131,7 @@ fn list_summary(markdown: &str) -> ListSummary {
 }
 
 /// 回填尚未算過摘要的文章（`excerpt IS NULL`）。啟動時跑一次（`routes.rs`），
-/// 既有文章靠它補上 migration `20261207000000` 新增的兩欄；改摘要演算法時寫一支
-/// migration 把 `blogs` 與 `blog_translations` 的 excerpt 設回 NULL，下次啟動就會整批重算。
+/// 改摘要演算法時寫一支 migration 把 `blog_contents.excerpt` 設回 NULL，下次啟動就會整批重算。
 ///
 /// best-effort：失敗只記 WARN —— 沒回填的文章在列表上只是摘要空白，下次啟動再補。
 pub async fn backfill_summaries(pool: &Pool<Postgres>) {
@@ -150,9 +149,7 @@ pub async fn backfill_summaries(pool: &Pool<Postgres>) {
     let mut failed = 0usize;
     for (id, locale, markdown) in rows {
         let summary = list_summary(&markdown);
-        let result =
-            blogs_repo::set_summary_if_missing(pool, id, locale.as_deref(), &summary).await;
-        if let Err(e) = result {
+        if let Err(e) = blogs_repo::set_summary_if_missing(pool, id, locale, &summary).await {
             failed += 1;
             tracing::warn!("blog 摘要回填失敗 id={id}: {e:?}");
         }
@@ -160,15 +157,15 @@ pub async fn backfill_summaries(pool: &Pool<Postgres>) {
     tracing::info!("blog 摘要回填完成：{} 篇（失敗 {failed}）", total);
 }
 
-/// 從 markdown 抽出各級標題文字（`tocs` 欄位、`tocs[0]` 即文章標題）。
+/// 文章標題：markdown 的第一個標題（不限層級），沒有標題就是 None。
 ///
 /// 由後端產生、不收 client 送的：後端手上就有完整 markdown，信任 client 算的衍生資料
-/// 等於讓它能送不匹配的 tocs，使標題與內文對不上（標題會進列表卡片、WS 廣播與 SEO title）。
+/// 等於讓它能送不匹配的標題，跟內文對不上（標題會進列表卡片、WS 廣播與 SEO title）。
 ///
 /// 規則對齊前端顯示端的 `libs/blog-markdown.ts::extractHeadings`（TOC 側欄用的那份）：
 /// 先剝掉 fenced code block（否則程式碼裡的 `# 註解` 會被當標題），
 /// 再去掉行尾的 closing `#`。
-pub fn extract_toc_texts(markdown: &str) -> Vec<String> {
+pub fn extract_title(markdown: &str) -> Option<String> {
     let fence = MD_FENCE_RE
         .get_or_init(|| Regex::new(r"(?s)```.*?```").expect("static regex is always valid"));
     let heading = MD_HEADING_RE.get_or_init(|| {
@@ -181,8 +178,7 @@ pub fn extract_toc_texts(markdown: &str) -> Vec<String> {
     heading
         .captures_iter(&without_code)
         .map(|cap| trailer.replace(cap[1].trim_end(), "").trim().to_string())
-        .filter(|text| !text.is_empty())
-        .collect()
+        .find(|text| !text.is_empty())
 }
 
 /// 搜尋關鍵字的長度上限（**字元數**，不是 bytes —— 中文一字 3 bytes，用 len() 會誤殺）。
@@ -195,7 +191,7 @@ pub fn extract_toc_texts(markdown: &str) -> Vec<String> {
 /// 無法靠 LIMIT 提早結束,一個請求 count + list 併發兩份 ≈ 60ms 的 PG CPU。
 /// 那件事由兩層擋,都不在這裡：
 /// - `deploy/nginx/nginx.conf` 的 `search` zone（帶 `?q=` 才計數，20r/m）—— 主要防線
-/// - `blogs.markdown` 的 pg_trgm GIN 索引（migration 20260827000000）—— 讓選擇性高的
+/// - `blog_contents.markdown` 的 pg_trgm GIN 索引（migration 20260827000000，拆表時搬過來）—— 讓選擇性高的
 ///   關鍵字從 2.3ms 降到 0.13ms，但對「全中」的詞無效
 ///
 /// 留這個上限的理由退回到最樸素的那個：**別讓無界的使用者輸入一路走進 SQL 與 log**。
@@ -392,25 +388,23 @@ pub async fn upsert_blog(
     upsert_blog_inner(pool, id, blog, author_id).await
 }
 
-/// 存檔前後的圖片差異：`(存檔後仍引用的, 不再引用的)`，範圍是原文加所有語系的翻譯。
+/// 存檔前後的圖片差異：`(存檔後仍引用的, 不再引用的)`，範圍是所有語系的內容。
+/// `existing` 是存檔前的全部內容，`writes` 是這次要寫的（`None` = 刪掉該語系）。
 ///
 /// ⚠️ 不能只看原文：被標成 unused 的圖一小時後會連檔案一起刪（`images_repo::take_old_unused_images`），
 /// 只有英文版在用的圖（例如重畫成英文的圖表）會在下次改原文時消失。
 /// 這次沒送的語系維持原樣，它們的圖也算仍在引用。
 fn diff_images(
-    existing: &[(Option<String>, String)],
-    blog: &PutBlog,
+    existing: &[(ContentLocale, String)],
+    writes: &BTreeMap<ContentLocale, Option<String>>,
 ) -> (Vec<String>, Vec<String>) {
     let untouched = existing
         .iter()
-        .filter(|(locale, _)| {
-            locale
-                .as_deref()
-                .is_some_and(|l| !blog.translations.keys().any(|k| k.as_str() == l))
-        })
+        .filter(|(locale, _)| !writes.contains_key(locale))
         .map(|(_, markdown)| markdown);
-    let kept: HashSet<String> = std::iter::once(&blog.markdown)
-        .chain(blog.translations.values().flatten())
+    let kept: HashSet<String> = writes
+        .values()
+        .flatten()
         .chain(untouched)
         .flat_map(|markdown| extract_image_urls(markdown))
         .collect();
@@ -422,26 +416,49 @@ fn diff_images(
     (kept.into_iter().collect(), orphaned.into_iter().collect())
 }
 
+/// 決定這次存檔的原文語系。`existing` = 既有文章的（None = 新文章），`requested` = body 的 `locale`。
+fn resolve_original_locale(
+    existing: Option<ContentLocale>,
+    requested: Option<ContentLocale>,
+) -> Result<ContentLocale, AppError> {
+    match (existing, requested) {
+        // 換原文語系等於換掉「沒有翻譯時要顯示哪一份」，不該是一次存檔的副作用
+        (Some(existing), Some(requested)) if existing != requested => {
+            Err(RequestError::UnprocessableContent("不能變更既有文章的原文語系".into()).into())
+        }
+        (existing, requested) => Ok(existing.or(requested).unwrap_or(ContentLocale::ZhTw)),
+    }
+}
+
 async fn upsert_blog_inner(
     pool: &Pool<Postgres>,
     id: Uuid,
     blog: PutBlog,
     author_id: i64,
 ) -> Result<String, AppError> {
-    if blog
-        .translations
+    let original = resolve_original_locale(
+        blogs_repo::get_original_locale(pool, id).await?,
+        blog.locale,
+    )?;
+    let mut writes = blog.translations;
+    if writes.contains_key(&original) {
+        return Err(RequestError::UnprocessableContent(
+            "translations 不可包含原文語系，原文請放 markdown".into(),
+        )
+        .into());
+    }
+    if writes
         .values()
         .flatten()
         .any(|markdown| markdown.trim().is_empty())
     {
         return Err(RequestError::UnprocessableContent("翻譯內容不可為空".into()).into());
     }
-
-    let tocs = extract_toc_texts(&blog.markdown);
-    let title = tocs.first().cloned().unwrap_or_default();
+    let title = extract_title(&blog.markdown).unwrap_or_default();
+    writes.insert(original, Some(blog.markdown));
 
     let existing = blogs_repo::list_markdowns(pool, id).await?;
-    let (new_urls, orphaned_urls) = diff_images(&existing, &blog);
+    let (new_urls, orphaned_urls) = diff_images(&existing, &writes);
 
     let orphaned_ids: Vec<i32> = if orphaned_urls.is_empty() {
         vec![]
@@ -455,26 +472,22 @@ async fn upsert_blog_inner(
 
     let tags = normalize_tags(blog.tags);
 
-    let summary = list_summary(&blog.markdown);
-
     let mut tx = pool.begin().await?;
-    blogs_repo::upsert_blog_in_tx(&mut tx, id, blog.markdown, tocs, tags, summary, author_id)
-        .await?;
-    for (locale, markdown) in blog.translations {
+    blogs_repo::upsert_blog_in_tx(&mut tx, id, &tags, original, author_id).await?;
+    for (locale, markdown) in writes {
         match markdown {
             Some(markdown) => {
-                let tocs = extract_toc_texts(&markdown);
-                blogs_repo::upsert_translation_in_tx(
+                blogs_repo::upsert_content_in_tx(
                     &mut tx,
                     id,
                     locale,
                     &markdown,
-                    tocs.first().map(String::as_str),
+                    extract_title(&markdown).as_deref(),
                     &list_summary(&markdown),
                 )
                 .await?;
             }
-            None => blogs_repo::delete_translation_in_tx(&mut tx, id, locale).await?,
+            None => blogs_repo::delete_content_in_tx(&mut tx, id, locale).await?,
         }
     }
     if !new_urls.is_empty() {
@@ -532,54 +545,59 @@ async fn delete_blog_with_images_inner(pool: &Pool<Postgres>, id: Uuid) -> Resul
 #[cfg(test)]
 mod tests {
     use super::{
-        diff_images, extract_toc_texts, first_image_url, list_summary, make_excerpt,
-        normalize_tags, validate_search, EXCERPT_MAX_CHARS, MAX_SEARCH_LEN,
+        diff_images, extract_title, first_image_url, list_summary, make_excerpt, normalize_tags,
+        resolve_original_locale, validate_search, EXCERPT_MAX_CHARS, MAX_SEARCH_LEN,
     };
-    use crate::structs::blogs::{PutBlog, TranslationLocale};
+    use crate::structs::blogs::ContentLocale::{self, En, Ja, ZhTw};
+    use std::collections::BTreeMap;
 
     #[test]
-    fn diff_images_counts_translations() {
+    fn diff_images_counts_every_locale() {
         let img = |name: &str| format!("![x](https://m/{name}.webp)");
-        let put =
-            |markdown: String, translations: Vec<(TranslationLocale, Option<String>)>| PutBlog {
-                markdown,
-                tags: vec![],
-                translations: translations.into_iter().collect(),
-            };
+        let url = |name: &str| format!("https://m/{name}.webp");
+        let writes = |items: Vec<(ContentLocale, Option<String>)>| -> BTreeMap<_, _> {
+            items.into_iter().collect()
+        };
         let sorted = |(mut kept, mut orphaned): (Vec<String>, Vec<String>)| {
             kept.sort();
             orphaned.sort();
             (kept, orphaned)
         };
-        let url = |name: &str| format!("https://m/{name}.webp");
-        let existing = [
-            (None, img("zh")),
-            (Some("en".to_string()), img("en")),
-            (Some("ja".to_string()), img("ja")),
-        ];
+        let existing = [(ZhTw, img("zh")), (En, img("en")), (Ja, img("ja"))];
 
         // 只改原文（後台編輯器）：沒送的翻譯還在，它們的圖不能變成孤兒
         assert_eq!(
-            sorted(diff_images(&existing, &put(img("new"), vec![]))),
+            sorted(diff_images(
+                &existing,
+                &writes(vec![(ZhTw, Some(img("new")))])
+            )),
             (vec![url("en"), url("ja"), url("new")], vec![url("zh")])
         );
         // 換掉英文版、刪掉日文版：兩邊的舊圖都是孤兒
-        let blog = put(
-            img("zh"),
-            vec![
-                (TranslationLocale::En, Some(img("en2"))),
-                (TranslationLocale::Ja, None),
-            ],
-        );
+        let w = writes(vec![
+            (ZhTw, Some(img("zh"))),
+            (En, Some(img("en2"))),
+            (Ja, None),
+        ]);
         assert_eq!(
-            sorted(diff_images(&existing, &blog)),
+            sorted(diff_images(&existing, &w)),
             (vec![url("en2"), url("zh")], vec![url("en"), url("ja")])
         );
         // 新文章
         assert_eq!(
-            sorted(diff_images(&[], &put(img("zh"), vec![]))),
+            sorted(diff_images(&[], &writes(vec![(ZhTw, Some(img("zh")))]))),
             (vec![url("zh")], vec![])
         );
+    }
+
+    #[test]
+    fn original_locale_is_fixed_at_creation() {
+        assert_eq!(resolve_original_locale(None, None).unwrap(), ZhTw);
+        assert_eq!(resolve_original_locale(None, Some(En)).unwrap(), En);
+        // 後台編輯器不送 locale：英文原創的文章不能因此變成中文
+        assert_eq!(resolve_original_locale(Some(En), None).unwrap(), En);
+        assert_eq!(resolve_original_locale(Some(En), Some(En)).unwrap(), En);
+        assert!(resolve_original_locale(Some(En), Some(ZhTw)).is_err());
     }
 
     #[test]
@@ -682,35 +700,41 @@ mod tests {
     }
 
     #[test]
-    fn extracts_headings_in_document_order() {
+    fn title_is_the_first_heading() {
         let md = "# 標題\n\n內文\n\n## 小節 A\n\n### 更小的\n";
-        assert_eq!(extract_toc_texts(md), v(&["標題", "小節 A", "更小的"]));
+        assert_eq!(extract_title(md).as_deref(), Some("標題"));
     }
 
-    /// tocs[0] 就是文章標題，會進列表卡片 / WS 廣播 / SEO title。
+    /// 標題會進列表卡片 / WS 廣播 / SEO title。
     /// code block 裡的 `#` 註解若被當成標題，整篇文章的標題就變成一行程式碼註解
     #[test]
     fn ignores_hashes_inside_fenced_code_blocks() {
-        let md = "# 真標題\n\n```bash\n# 這是註解不是標題\necho hi\n```\n\n## 真小節\n";
-        assert_eq!(extract_toc_texts(md), v(&["真標題", "真小節"]));
+        let md = "```bash\n# 這是註解不是標題\necho hi\n```\n\n# 真標題\n";
+        assert_eq!(extract_title(md).as_deref(), Some("真標題"));
     }
 
     #[test]
     fn strips_closing_hashes_and_trailing_space() {
-        assert_eq!(extract_toc_texts("## 置中式標題 ##\n"), v(&["置中式標題"]));
-        assert_eq!(extract_toc_texts("# 有尾巴空白   \n"), v(&["有尾巴空白"]));
+        assert_eq!(
+            extract_title("## 置中式標題 ##\n").as_deref(),
+            Some("置中式標題")
+        );
+        assert_eq!(
+            extract_title("# 有尾巴空白   \n").as_deref(),
+            Some("有尾巴空白")
+        );
     }
 
     /// `#hashtag`（無空白）與 7 個以上的 `#` 都不是 markdown 標題
     #[test]
     fn requires_space_and_at_most_six_hashes() {
-        assert!(extract_toc_texts("#沒空白\n").is_empty());
-        assert!(extract_toc_texts("####### 七個井字\n").is_empty());
+        assert!(extract_title("#沒空白\n").is_none());
+        assert!(extract_title("####### 七個井字\n").is_none());
     }
 
     #[test]
-    fn no_headings_yields_empty_title() {
-        assert!(extract_toc_texts("只有內文，沒有任何標題").is_empty());
+    fn no_headings_yields_no_title() {
+        assert!(extract_title("只有內文，沒有任何標題").is_none());
     }
 
     #[test]

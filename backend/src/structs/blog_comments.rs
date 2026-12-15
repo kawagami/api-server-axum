@@ -16,7 +16,7 @@ pub struct BlogComment {
     pub avatar_url: Option<String>,
 }
 
-/// 後台全站留言列表的一列：多帶所屬文章標題（`tocs` 第一個，與後台文章清單同一個來源），
+/// 後台全站留言列表的一列：多帶所屬文章標題（原文的標題，與後台文章清單同一個來源），
 /// 清單上才看得出是哪篇文章底下的留言；文章已無標題時為 None，前端 fallback 顯示文章 id。
 #[derive(Serialize, FromRow)]
 pub struct AdminBlogComment {

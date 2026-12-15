@@ -284,7 +284,7 @@
     "lightboxCounter": "{current} / {total}",
     "lightboxOriginal": "Open original",
     "untitled": "Untitled post",
-    "notTranslated": "This post has not been translated into English yet. Showing the original in Chinese."
+    "notTranslated": "This post has not been translated into English yet. Showing the original in {language}."
   },
   "BlogComments": {
     "loadFailed": "Failed to load. Please try again later.",

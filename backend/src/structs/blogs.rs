@@ -7,34 +7,38 @@ use uuid::Uuid;
 
 /// `PUT /admin/blogs/:id` 的 body。
 ///
-/// **不收 `tocs`** —— 標題由後端從 `markdown` 解析（`services::blogs::extract_toc_texts`）。
+/// **不收標題** —— 由後端從 `markdown` 解析（`services::blogs::extract_title`）。
 /// 讓 client 送等於讓呼叫端決定文章標題。
 #[derive(Deserialize, Serialize)]
 pub struct PutBlog {
+    /// 原文
     pub markdown: String,
     pub tags: Vec<String>,
-    /// 各語系的翻譯。**沒列到的語系不動**（後台編輯器只送原文，不能因此洗掉翻譯）；
+    /// 原文的語系，**建立時決定、之後不能改**。省略 = 沿用既有文章的；新文章是 zh-TW
+    #[serde(default)]
+    pub locale: Option<ContentLocale>,
+    /// 原文以外各語系的翻譯。**沒列到的語系不動**（後台編輯器只送原文，不能因此洗掉翻譯）；
     /// 值給 `null` = 刪掉該語系的翻譯。
     #[serde(default)]
-    pub translations: BTreeMap<TranslationLocale, Option<String>>,
+    pub translations: BTreeMap<ContentLocale, Option<String>>,
 }
 
-/// 文章可以有翻譯的語系 = 前端 `i18n/routing.ts` 的 locales 扣掉原文的 `zh-TW`。
-/// 封閉列舉：打錯的語系在反序列化就擋掉，不會存進一份永遠沒人讀得到的翻譯。
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(rename_all = "lowercase")]
-pub enum TranslationLocale {
+/// 文章內容的語系（`blog_contents.locale` / `blogs.original_locale`）= 前端 `i18n/routing.ts` 的 locales。
+/// 封閉列舉：打錯的語系在反序列化就擋掉，不會存進一份永遠沒人讀得到的內容。
+#[derive(
+    Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord, sqlx::Type,
+)]
+#[sqlx(type_name = "text")]
+pub enum ContentLocale {
+    #[serde(rename = "zh-TW")]
+    #[sqlx(rename = "zh-TW")]
+    ZhTw,
+    #[serde(rename = "en")]
+    #[sqlx(rename = "en")]
     En,
+    #[serde(rename = "ja")]
+    #[sqlx(rename = "ja")]
     Ja,
-}
-
-impl TranslationLocale {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::En => "en",
-            Self::Ja => "ja",
-        }
-    }
 }
 
 /// `GET /blogs/{id}` 的 query。沒有該語系的翻譯（含未知語系）就回原文，不是錯誤。
@@ -53,7 +57,7 @@ pub struct BlogFilter {
     pub q: Option<String>,
     /// 排序：`oldest` = 建立時間舊→新；其餘（含省略）= 新→舊
     pub sort: Option<String>,
-    /// 標題／摘要／封面用哪個語系的翻譯；沒有翻譯的文章回原文。不影響篩選，`q` 只比對原文
+    /// 標題／摘要／封面用哪個語系的翻譯；沒有翻譯的文章回原文。不影響篩選
     pub locale: Option<String>,
 }
 
@@ -125,7 +129,7 @@ impl AdminBlogSort {
 #[derive(Serialize, FromRow)]
 pub struct AdminBlogListItem {
     pub id: Uuid,
-    /// 文章標題，見 `repositories::blogs::TITLE`
+    /// 文章標題，見 `services::blogs::extract_title`
     pub title: Option<String>,
     pub tags: Vec<String>,
     pub created_at: DateTime<Utc>,
@@ -140,7 +144,7 @@ pub struct AdminBlogListItem {
 #[derive(Serialize)]
 pub struct PublicBlogListItem {
     pub id: Uuid,
-    /// 文章標題，見 `repositories::blogs::TITLE`
+    /// 文章標題，見 `services::blogs::extract_title`
     pub title: Option<String>,
     pub tags: Vec<String>,
     pub excerpt: String,
@@ -152,7 +156,7 @@ pub struct PublicBlogListItem {
     /// 列表卡片縮圖：內文第一張圖，**且是站內上傳**（`images` 表查得到版位）才有；
     /// 外部圖或沒有圖就是 null。只給站內圖是刻意的：前端用 next/image，網域白名單只有站內媒體網域
     pub cover: Option<BlogCover>,
-    /// 這篇有哪些語系的版本（原文 `zh-TW` 在最前），sitemap 的 hreflang 用
+    /// 這篇有哪些語系的版本（原文在最前），sitemap 的 hreflang 用
     pub locales: Vec<String>,
 }
 
@@ -205,7 +209,7 @@ pub struct TagMutationResponse {
 pub struct DbBlog {
     pub id: Uuid,
     pub markdown: String,
-    /// 文章標題，見 `repositories::blogs::TITLE`
+    /// 文章標題，見 `services::blogs::extract_title`
     pub title: Option<String>,
     pub tags: Vec<String>,
     pub created_at: DateTime<Utc>,
@@ -213,9 +217,9 @@ pub struct DbBlog {
     /// 作者（admin）顯示名；公開列表/內文會 JOIN users 帶出，其餘查詢預設 None
     #[sqlx(default)]
     pub author_name: Option<String>,
-    /// 回應內容實際的語系：要求的語系沒有翻譯時是原文的 `zh-TW`
+    /// 回應內容實際的語系：要求的語系沒有翻譯時是原文的語系
     pub locale: String,
-    /// 這篇有哪些語系的版本（原文 `zh-TW` 在最前）
+    /// 這篇有哪些語系的版本（原文在最前）
     pub locales: Vec<String>,
 }
 
@@ -237,7 +241,7 @@ pub struct PublicBlogRow {
     pub locales: Vec<String>,
 }
 
-/// 公開列表用的衍生值，存檔時從 markdown 算好寫進 `blogs`（`services::blogs::list_summary` 是唯一算法）
+/// 公開列表用的衍生值，存檔時從 markdown 算好寫進 `blog_contents`（`services::blogs::list_summary` 是唯一算法）
 pub struct ListSummary {
     pub excerpt: String,
     /// 內文第一張圖的 URL；None = 沒有圖
@@ -259,7 +263,7 @@ pub struct BlogDetail {
     pub next: Option<BlogNeighbor>,
 }
 
-/// 文章底部前後篇導覽的一筆：id + 標題（見 `repositories::blogs::TITLE`）
+/// 文章底部前後篇導覽的一筆：id + 標題（見 `services::blogs::extract_title`）
 #[derive(Serialize, FromRow)]
 pub struct BlogNeighbor {
     pub id: Uuid,
@@ -280,17 +284,19 @@ mod tests {
         let blog = parse(r##"{"markdown":"# a","tags":[],"translations":{"en":"# b","ja":null}}"##)
             .unwrap();
         assert_eq!(
-            blog.translations.get(&TranslationLocale::En),
+            blog.translations.get(&ContentLocale::En),
             Some(&Some("# b".to_string()))
         );
-        assert_eq!(blog.translations.get(&TranslationLocale::Ja), Some(&None));
+        assert_eq!(blog.translations.get(&ContentLocale::Ja), Some(&None));
 
-        // 原文語系與未知語系都不收
-        for locale in ["zh-TW", "fr"] {
-            let body =
-                format!(r##"{{"markdown":"a","tags":[],"translations":{{"{locale}":"b"}}}}"##);
-            assert!(parse(&body).is_err(), "{locale}");
-        }
+        assert_eq!(blog.locale, None);
+
+        let blog = parse(r##"{"markdown":"# a","tags":[],"locale":"en"}"##).unwrap();
+        assert_eq!(blog.locale, Some(ContentLocale::En));
+
+        // 未知語系不收
+        assert!(parse(r##"{"markdown":"a","tags":[],"translations":{"fr":"b"}}"##).is_err());
+        assert!(parse(r##"{"markdown":"a","tags":[],"locale":"zh-CN"}"##).is_err());
     }
 
     #[test]

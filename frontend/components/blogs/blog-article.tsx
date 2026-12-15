@@ -63,6 +63,10 @@ export default async function BlogArticle({ markdown, images, comments, createdA
     // 字夠多就顯示閱讀時間；字很少但照片多（相簿文）改顯示張數
     const photoCount = minutes === null && imageCount >= PHOTO_POST_MIN_IMAGES ? imageCount : null;
     const untitled = t('untitled');
+    // 這個語系沒有翻譯、顯示的是原文。語言名稱只取語言那段（zh-TW → 中文，不要「中文（台灣）」）
+    const fallbackLanguage = contentLocale && contentLocale !== locale
+        ? new Intl.DisplayNames(locale, { type: 'language' }).of(contentLocale.split('-')[0])
+        : null;
     // 手機／平板沒有右側目錄欄：長文在標題下放一個收合的目錄。
     // 只有一個小節（相簿文的「圖片紀錄」）時沒有導覽價值，不放。
     // 標題是 markdown 裡的 h1，所以掛在 h1 後面（rehypeBlogTidy 保證只剩一個 h1）；文章沒有 h1 才放在最前面
@@ -82,9 +86,9 @@ export default async function BlogArticle({ markdown, images, comments, createdA
             <div className="flex gap-8">
                 {/* scroll-mt 要留出 sticky header 的高度，否則點 TOC 後標題被導航蓋住 */}
                 <ImageLightbox className="max-w-prose min-w-0 flex-1">
-                {contentLocale && contentLocale !== locale && (
+                {fallbackLanguage && (
                     <p role="note" className="mb-4 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white/60 dark:bg-neutral-800/60 px-4 py-3 text-sm text-neutral-600 dark:text-neutral-300">
-                        {t('notTranslated')}
+                        {t('notTranslated', { language: fallbackLanguage })}
                     </p>
                 )}
                 <article lang={contentLocale} className="prose prose-stone dark:prose-invert prose-code:before:content-none prose-code:after:content-none max-w-prose [&_:is(h1,h2,h3,h4,h5,h6)]:scroll-mt-16.5">

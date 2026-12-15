@@ -76,17 +76,18 @@ pub async fn count_by_blog(pool: &Pool<Postgres>, blog_id: Uuid) -> Result<i64, 
     Ok(total)
 }
 
-/// 後台:全站留言分頁(新到舊,便於巡檢最新留言)；多帶文章標題（`tocs[1]`，Postgres 陣列從 1 起算）
+/// 後台:全站留言分頁(新到舊,便於巡檢最新留言)；多帶文章標題（原文的）
 pub async fn list_all(
     pool: &Pool<Postgres>,
     limit: i64,
     offset: i64,
 ) -> Result<Vec<AdminBlogComment>, AppError> {
     let rows = sqlx::query_as(&format!(
-        "SELECT {SELECT_COLS}, NULLIF(TRIM(b.tocs[1]), '') AS blog_title
+        "SELECT {SELECT_COLS}, bc.title AS blog_title
          FROM blog_comments c
          LEFT JOIN members m ON m.id = c.member_id
          LEFT JOIN blogs b ON b.id = c.blog_id
+         LEFT JOIN blog_contents bc ON bc.blog_id = b.id AND bc.locale = b.original_locale
          ORDER BY c.created_at DESC, c.id DESC
          LIMIT $1 OFFSET $2"
     ))

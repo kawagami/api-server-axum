@@ -22,7 +22,7 @@ test("存檔：沒送達顯示錯誤，重送成功寫入 DB 並清掉錯誤", a
 
     actions.restore();
     await save.click();
-    await expect.poll(() => sql(`select markdown from blogs where id = '${BLOG_A}'`)).toContain("改過一次");
+    await expect.poll(() => sql(`select markdown from blog_contents where blog_id = '${BLOG_A}'`)).toContain("改過一次");
     await expect(failed).toBeHidden();
 
     await page.goto(`/zh-TW/blogs/${BLOG_A}`);

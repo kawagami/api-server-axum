@@ -375,14 +375,15 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 ### 部落格列表的摘要與封面
 
 - `GET /blogs` 列表項帶 `cover: { url, width, height, blur_data_url } | null`：取內文第一張**站內上傳**圖（前端 next/image 的網域白名單只有站內媒體網域，外部圖給了會 400），整頁一次批次查 placeholder。
-- **`excerpt` / `cover_url` / `image_count` 是 `blogs` 表欄位，存檔時算**（`services/blogs.rs::list_summary` 是唯一算法）。列表查詢因此不撈 markdown。摘要規則：標題行、「整行只有一個連結」的行不進摘要，code block 先剝；只有圖片的文章摘要為空，前端改顯示「N 張照片」。
-- `excerpt IS NULL` = 尚未算過，啟動時 `backfill_summaries` 補算。⚠️ **改了摘要演算法、或用 SQL 直接改寫 `blogs.markdown` 時，要另寫 migration 把 `excerpt` 設回 NULL**（`blog_translations` 也要），否則列表一直顯示舊值。
+- **`title` / `excerpt` / `cover_url` / `image_count` 是 `blog_contents` 表欄位，存檔時算**（`services/blogs.rs::list_summary` 是唯一算法）。列表查詢因此不撈 markdown。摘要規則：標題行、「整行只有一個連結」的行不進摘要，code block 先剝；只有圖片的文章摘要為空，前端改顯示「N 張照片」。
+- `excerpt IS NULL` = 尚未算過，啟動時 `backfill_summaries` 補算。⚠️ **改了摘要演算法、或用 SQL 直接改寫 `blog_contents.markdown` 時，要另寫 migration 把 `excerpt` 設回 NULL**，否則列表一直顯示舊值。
 - `GET /blogs/{id}` 回 `BlogDetail` = 文章 + `images`（markdown 圖片 URL → 寬高與模糊預覽，只收站內圖）+ `prev` / `next`（依 `(created_at, id)`）。
-- **後台文章管理的擁有者只由 session 決定**（不吃 author 參數）：列表、修改、刪除、tag 批次改名 / 移除都只動自己的文章，super_admin 全站。後台列表項（`AdminBlogListItem`）不含 markdown；PUT 收 `{ markdown, tags, translations? }`，tocs 由後端解析。**對外只給 `title`**（`repositories/blogs.rs` 的 `TITLE`：`tocs[1]` 去空白、空就 NULL），列表、內文、前後篇共用這段 SQL，不送整串 tocs。
-- **文章翻譯在 `blog_translations`（`(blog_id, locale)` 一列）**，原文留在 `blogs`、一律視為 zh-TW。公開的 `GET /blogs`、`GET /blogs/{id}` 收 `?locale=`：有翻譯就整份用翻譯的（標題、摘要、封面、內文、前後篇標題），沒有就回原文、不是錯誤；單篇回 `locale`（實際語系）與 `locales`（有哪些版本），列表只回 `locales`。tag、留言、網址各語系共用；`q` 只比對原文。
-  - 寫入走 PUT 的 `translations: { en?: string | null, ja?: … }`：**沒列到的語系不動**（後台編輯器只送原文），`null` = 刪除。可用語系是封閉列舉 `TranslationLocale`，前端 `i18n/routing.ts` 加語系時要同步（`scripts/kawa-post` 的 `TRANSLATION_LOCALES` 也是）。
-  - ⚠️ **圖片引用要把翻譯一起算**（`services/blogs.rs::diff_images`）：unused 的圖一小時後連檔案一起刪，只看原文的話英文版專用的圖表會在下次改原文時消失。
-- 公開與後台列表的 `q` 同時比對內文與標籤；標籤那半吃不到 trgm 索引、整個條件退成循序掃描，文章數百篇等級無感。
+- **後台文章管理的擁有者只由 session 決定**（不吃 author 參數）：列表、修改、刪除、tag 批次改名 / 移除都只動自己的文章，super_admin 全站。後台列表項（`AdminBlogListItem`）不含 markdown；PUT 收 `{ markdown, tags, locale?, translations? }`，**標題不收**，由後端取 markdown 的第一個標題（`services/blogs.rs::extract_title`，沒有就 NULL）。
+- **文章分兩張表**：`blogs` 只放各語系共用的（作者、標籤、時間、`original_locale`），內容在 `blog_contents`（`(blog_id, locale)` 一列，**原文也是其中一列**）。原文可以是任一語系，建立時由 PUT 的 `locale` 決定（省略 = zh-TW）、之後不能改（422）。原文那列一定存在：與文章同一個 transaction 寫入、service 不讓刪，讀取端的 INNER JOIN 靠這點。
+- **讀取**：公開的 `GET /blogs`、`GET /blogs/{id}` 收 `?locale=`，有該語系就整份用它（標題、摘要、封面、內文、前後篇標題都來自同一列，`repositories/blogs.rs::content_join`），沒有就回原文、不是錯誤；單篇回 `locale`（實際語系）與 `locales`（有哪些版本，**原文在最前**，前端 canonical 靠這個順序），列表只回 `locales`。後台不帶 locale、一律看原文。
+- **寫入**：PUT 的 `markdown` 是原文，其他語系放 `translations: { <locale>: string | null }`。**沒列到的語系不動**（後台編輯器只送原文），`null` = 刪除。語系是封閉列舉 `ContentLocale`，前端 `i18n/routing.ts` 加語系時要同步（`scripts/kawa-post` 的 `CONTENT_LOCALES` 也是）。翻譯是否落後原文可由 `blog_contents.updated_at` 比出來（同一次 PUT 寫的值相同），目前沒有畫面用到。
+- ⚠️ **圖片引用要算所有語系**（`services/blogs.rs::diff_images`）：unused 的圖一小時後連檔案一起刪，只看原文的話英文版專用的圖表會在下次改原文時消失。
+- 公開與後台列表的 `q` 同時比對內文（**任一語系**，吃 `blog_contents.markdown` 的 trgm 索引）與標籤。
 
 ## 環境變數
 
