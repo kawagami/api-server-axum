@@ -336,6 +336,7 @@ libs/                 # 工具函式庫
   - **改設定要走 UI／API 還原，不能直接改 DB**：後端把 app_settings 快取在記憶體。功能開關的測試只動沒有前台路由的 `stocks`（proxy 會快取開關 30 秒，關掉有前台頁的功能會讓後面的 smoke 撞 404）
   - `smoke.e2e.ts` 從 `app/` 掃出所有不帶動態參數的頁面與 `api/admin/**` 的 GET Route Handler，逐頁開、檢查沒落到 error boundary —— **新頁面自動納入**，不用手動登記。前台頁面對 `messages/` 底下**每個語系**各跑一輪（新增語系也自動納入），瀏覽器 console 出現 `MISSING_MESSAGE` 算失敗；server 元件缺翻譯只印在 next.log，由 run.sh 一併判失敗
   - **寫入成功後要到前台確認立刻反映**（`admin-blogs.e2e.ts`）：先開前台把 Data Cache 暖起來再改。漏了 `updateTag` 時 DB 是對的、前台要等 revalidate（文章頁 300 秒、列表 60 秒）才變，什麼錯都不報。2026-12-15 反向驗證過：拿掉 `updateTag` 三個測試都在這一步失敗
+  - **圖片上傳在 `admin-images.e2e.ts`**：改 `libs/client-image.ts` / `upload-limits.ts` / `upload-image.ts` 或後端 `services/images.rs` 後必跑。守的是 2026-11-29 事故的兩段（壓縮失敗要回報而不是默默送原檔、一張斷線不能停掉整批），以及「後端存的就是瀏覽器編碼的那一份」（沒有第二次有損壓縮）、壞圖／超限不重試、存檔後 `unused` ↔ `active`。檔案落在 `e2e/.artifacts/uploads`，可直接比對；上傳後的網址仍是 `media.kawa.homes`，測試要攔掉，別真的打正式站
   - **認證流程在 `auth.e2e.ts`**：未登入導頁帶 `?redirect=`（含 query）、`//evil`／外站／登入頁本身的 redirect 都落回 `/admin`、密碼錯誤、後台 token 50 分鐘續期（`page.clock.install()` 後 `runFor("50:00")`，裝 clock 要在登入前）、會員只剩 refresh_token 時 proxy 續期。**升 Next / next-intl 後必跑這支**（取代「認證」一節原本的手動驗證步驟）
   - `workers: 1`：各 spec 共用一個 DB 且會拔權限、撤 session。斷言寫「相對變化」（筆數 −1），別依賴其他 spec 的副作用
   - Docker Desktop（WSL）下容器埠別挑 49152 以上：Windows 側常被 Hyper-V 保留，`docker run -p` 會被拒
