@@ -52,15 +52,15 @@ test("刪除：沒送達顯示錯誤且對話框留著，重送成功從 DB 與�
     await expect(page.getByText("要刪的文章"), "前台列表要立刻少掉這篇（updateTag blogs）").toHaveCount(0);
 });
 
-test("移除標籤：沒送達跳錯誤 toast，重送成功 toast 帶篇數且 DB 移除", async ({ page, actions }) => {
-    const taggedList = `/zh-TW/blogs?tag=${encodeURIComponent("C++")}`;
+test("刪除標籤：沒送達跳錯誤 toast，重送成功 toast 帶篇數且 DB 移除", async ({ page, actions }) => {
+    const taggedList = "/zh-TW/blogs?tag=cpp";
     await page.goto(taggedList);
     await expect(page.getByText("測試文章").first()).toBeVisible();
 
     await page.goto("/admin/blogs");
-    await page.locator("summary").filter({ hasText: "可改名" }).click();
+    await page.locator("summary").filter({ hasText: "管理標籤" }).click();
     await page.getByLabel("刪除 C++").click();
-    const confirm = page.getByRole("button", { name: "移除", exact: true });
+    const confirm = page.getByRole("button", { name: "刪除", exact: true }).last();
 
     actions.drop();
     await confirm.click();
@@ -68,8 +68,9 @@ test("移除標籤：沒送達跳錯誤 toast，重送成功 toast 帶篇數且 
 
     actions.restore();
     await confirm.click();
-    await expect(page.getByText("已從 1 篇文章移除「C++」")).toBeVisible();
-    expect(sql(`select array_to_string(tags, ',') from blogs where id = '${BLOG_A}'`)).not.toContain("C++");
+    await expect(page.getByText("已刪除「C++」，原本用在 1 篇文章")).toBeVisible();
+    expect(sql("select count(*) from tags where slug = 'cpp'")).toBe("0");
+    expect(sql(`select count(*) from blog_tags where blog_id = '${BLOG_A}'`), "其他標籤還在").toBe("1");
 
     await page.goto(taggedList);
     await expect(page.getByText("測試文章"), "前台標籤篩選要立刻撈不到這篇").toHaveCount(0);

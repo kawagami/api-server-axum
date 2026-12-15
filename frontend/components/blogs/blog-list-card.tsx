@@ -4,13 +4,14 @@ import { useTranslations } from "next-intl";
 import { Images } from "lucide-react";
 import ShowClientTime from "@/components/blogs/show-client-time";
 import { taipeiDate } from "@/libs/public-datetime";
+import type { NamedTag } from "@/libs/blog-tags";
 import type { BlogCover } from "@/types";
 
 interface Props {
     id: string;
     toc: string;
     excerpt: string;
-    tags: string[];
+    tags: NamedTag[];
     created_at: string;
     updated_at: string;
     /** 給了才顯示作者列（BlogList 只在同一頁有兩位以上作者時給） */
@@ -64,12 +65,12 @@ export default function BlogListCard({ id, toc, excerpt, tags, created_at, updat
                             {t("updated")} <ShowClientTime datetimeString={updated_at} variant="date" className="" />
                         </span>
                     )}
-                    {tags.map((tag) => (
+                    {tags.map(({ slug, name }) => (
                         <span
-                            key={tag}
+                            key={slug}
                             className="bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 font-semibold px-2.5 py-0.5 rounded-sm"
                         >
-                            {tag}
+                            {name}
                         </span>
                     ))}
                     {author_name && (

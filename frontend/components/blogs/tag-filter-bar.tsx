@@ -1,13 +1,18 @@
 "use client"
 
-import { useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useRouter, usePathname } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
-import type { TagCount } from '@/types'
+import type { NamedTag } from '@/libs/blog-tags'
+
+/** 標籤會一直增加：先列篇數最多的這些，其餘收在「更多」裡 */
+const COLLAPSED_COUNT = 15
 
 interface Props {
-    tags: TagCount[]
+    /** 依篇數多到少 */
+    tags: (NamedTag & { count: number })[]
+    /** 選中的標籤代號 */
     selectedTag: string | null
     // sidebar：桌機右側直向；bar：手機上方橫向可捲動
     variant?: 'sidebar' | 'bar'
@@ -21,6 +26,7 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar', t
     const searchParams = useSearchParams()
     const t = useTranslations('BlogList')
     const [isPending, startTransition] = useTransition()
+    const [expanded, setExpanded] = useState(false)
 
     function navigate(params: URLSearchParams) {
         startTransition(() => {
@@ -45,6 +51,10 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar', t
         params.delete('tag')
         navigate(params)
     }
+
+    // 選中的標籤排在後面也要看得到，不然不知道自己在篩什麼
+    const shown = expanded ? tags : tags.filter((tag, i) => i < COLLAPSED_COUNT || tag.slug === selectedTag)
+    const hiddenCount = tags.length - shown.length
 
     const isBar = variant === 'bar'
     const container = isBar
@@ -75,17 +85,26 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar', t
                 <span>{t('all')}</span>
                 {!isBar && totalCount !== null && <span className={countCls(selectedTag === null)}>{totalCount}</span>}
             </button>
-            {tags.map(({ tag, count }) => (
+            {shown.map(({ slug, name, count }) => (
                 <button
-                    key={tag}
-                    onClick={() => selectTag(tag)}
-                    aria-pressed={selectedTag === tag}
-                    className={`${btnBase} ${selectedTag === tag ? selectedCls : idleCls}`}
+                    key={slug}
+                    onClick={() => selectTag(slug)}
+                    aria-pressed={selectedTag === slug}
+                    className={`${btnBase} ${selectedTag === slug ? selectedCls : idleCls}`}
                 >
-                    <span className={isBar ? '' : 'truncate'}>{tag}</span>
-                    {!isBar && <span className={countCls(selectedTag === tag)}>{count}</span>}
+                    <span className={isBar ? '' : 'truncate'}>{name}</span>
+                    {!isBar && <span className={countCls(selectedTag === slug)}>{count}</span>}
                 </button>
             ))}
+            {(expanded || hiddenCount > 0) && (
+                <button
+                    onClick={() => setExpanded(!expanded)}
+                    aria-expanded={expanded}
+                    className={`${btnBase} ${isBar ? idleCls : 'text-primary-700 dark:text-primary-300 hover:underline'}`}
+                >
+                    {expanded ? t('fewerTags') : t('moreTags', { count: hiddenCount })}
+                </button>
+            )}
         </div>
     )
 }

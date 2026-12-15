@@ -253,6 +253,8 @@
     "sortLabel": "排序",
     "sortNewest": "最新",
     "sortOldest": "最舊",
+    "moreTags": "更多標籤（{count}）",
+    "fewerTags": "收合",
     "clearFilters": "清除篩選條件",
     "resultsSearch": "搜尋「{q}」共 {count} 篇",
     "resultsTag": "標籤「{tag}」共 {count} 篇",

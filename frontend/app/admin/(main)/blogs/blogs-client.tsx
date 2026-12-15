@@ -6,7 +6,7 @@ import { ExternalLink, Trash2 } from "lucide-react";
 import { getAdminBlogs, deleteBlog } from "@/api/blogs.actions";
 import { callAction } from "@/libs/api-error";
 import { CreateButton } from "@/components/blogs/blog-action-buttons";
-import TagManager from "@/components/blogs/tag-manager";
+import TagManager, { type AdminTag } from "@/components/blogs/tag-manager";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
 import AdminTableContainer from "@/components/admin/admin-table-container";
 import ConfirmDialog from "@/components/confirm-dialog";
@@ -15,7 +15,8 @@ import PageHeader from "@/components/admin/page-header";
 import usePagedList from "@/hooks/usePagedList";
 import useFilterUrl from "@/hooks/useFilterUrl";
 import { formatDateTime } from "@/libs/admin-datetime";
-import type { AdminBlogListItem, TagCount } from "@/types";
+import type { AdminBlogListItem } from "@/types";
+import { nameTags } from "@/libs/blog-tags";
 import { ADMIN_FILTER_INPUT } from "@/libs/input-styles";
 import PendingButton from "@/components/pending-button";
 
@@ -40,7 +41,7 @@ export default function BlogsClient({
     canDelete,
     canManageTags,
 }: {
-    tags: TagCount[];
+    tags: AdminTag[];
     canCreate: boolean;
     canDelete: boolean;
     canManageTags: boolean;
@@ -135,8 +136,8 @@ export default function BlogsClient({
                         className={`${ADMIN_FILTER_INPUT} w-40`}
                     >
                         <option value="">全部</option>
-                        {tags.map(({ tag, count }) => (
-                            <option key={tag} value={tag}>{tag}（{count}）</option>
+                        {tags.filter(({ count }) => count > 0).map(({ slug, name, count }) => (
+                            <option key={slug} value={slug}>{name}（{count}）</option>
                         ))}
                     </select>
                 </div>
@@ -173,7 +174,7 @@ export default function BlogsClient({
 
             {canManageTags && (
                 <div className="shrink-0">
-                    {/* tag 改名/合併會改到每一列的 tag，故一併重載清單 */}
+                    {/* 合併、刪除、改代號會改到每一列的標籤，故一併重載清單 */}
                     <TagManager tags={tags} onChanged={() => runQuery(filters)} />
                 </div>
             )}
@@ -226,14 +227,14 @@ export default function BlogsClient({
                                         <AdminTd className="hidden lg:table-cell">
                                             <div className="flex flex-wrap gap-1">
                                                 {blog.tags.length === 0 && <span className="text-xs text-neutral-400">—</span>}
-                                                {blog.tags.map(tag => (
+                                                {nameTags(blog.tags, tags, "zh-TW").map(({ slug, name }) => (
                                                     <button
-                                                        key={tag}
-                                                        onClick={() => pickTag(tag)}
-                                                        title={`只看「${tag}」`}
+                                                        key={slug}
+                                                        onClick={() => pickTag(slug)}
+                                                        title={`只看「${name}」`}
                                                         className="px-1.5 py-0.5 rounded-sm text-[11px] bg-primary-50 dark:bg-primary-900/40 border border-primary-200 dark:border-primary-800 text-neutral-700 dark:text-neutral-200 hover:border-primary-400 transition-colors"
                                                     >
-                                                        {tag}
+                                                        {name}
                                                     </button>
                                                 ))}
                                             </div>

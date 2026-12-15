@@ -1,14 +1,17 @@
-import { getBlogs, getBlogTagCounts } from '@/api/blogs';
+import { getBlogs, getBlogTagCounts, getBlogTags } from '@/api/blogs';
 import BlogListCard from '@/components/blogs/blog-list-card';
 import TagFilterBar from '@/components/blogs/tag-filter-bar';
 import Pagination from '@/components/blogs/pagination';
 import BlogSearchBar from '@/components/blogs/blog-search-bar';
 import BlogEmptyReset from '@/components/blogs/blog-empty-reset';
 import PageShell from '@/components/page-shell';
+import { redirect } from '@/i18n/navigation';
+import { findTag, nameTags } from '@/libs/blog-tags';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 
 interface Props {
+    /** 網址的 ?tag=：代號；給名稱（舊網址）會轉到代號的網址 */
     selectedTag?: string | null
     page?: number
     /** 關鍵字搜尋（比對文章內容） */
@@ -25,17 +28,31 @@ export default async function BlogList({ selectedTag = null, page: rawPage = 1, 
     // ?page=abc / 0 / 小數 → 1（後端對非整數 page 回 400，整頁會掉進錯誤頁）
     const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
     const locale = await getLocale();
+    const allTags = await getBlogTags();
+    const canonicalTag = selectedTag ? findTag(selectedTag, allTags)?.slug : undefined;
+    if (canonicalTag && canonicalTag !== selectedTag) {
+        redirect({
+            href: {
+                pathname: author ? `/blogs/author/${encodeURIComponent(author)}` : '/blogs',
+                query: { tag: canonicalTag, ...(q && { q }), ...(sort && { sort }), ...(page > 1 && { page }) },
+            },
+            locale,
+        });
+    }
     // 側欄：tags 後端已依篇數排好；「全部」用後端的 total（範圍內文章總數，不是各標籤加總）
-    const [{ data: blogs, total }, { total: allCount, tags }, t] = await Promise.all([
+    const [{ data: blogs, total }, { total: allCount, tags: counts }, t] = await Promise.all([
         getBlogs({ page, per_page: PER_PAGE, tag: selectedTag, author, q, sort, locale }),
         getBlogTagCounts(author),
         getTranslations('BlogList'),
     ]);
+    const names = nameTags(counts.map((c) => c.tag), allTags, locale);
+    const tags = counts.map(({ count }, i) => ({ ...names[i], count }));
+    const selectedName = selectedTag && nameTags([selectedTag], allTags, locale)[0].name;
     // 篩選中要講清楚「現在看的是什麼」：側欄「全部」照亮、又沒有筆數的話，看不出有在篩選
-    const resultsText = selectedTag && q
-        ? t('resultsBoth', { tag: selectedTag, q, count: total })
-        : selectedTag
-            ? t('resultsTag', { tag: selectedTag, count: total })
+    const resultsText = selectedName && q
+        ? t('resultsBoth', { tag: selectedName, q, count: total })
+        : selectedName
+            ? t('resultsTag', { tag: selectedName, count: total })
             : q
                 ? t('resultsSearch', { q, count: total })
                 : null;
@@ -82,7 +99,7 @@ export default async function BlogList({ selectedTag = null, page: rawPage = 1, 
                                 id={blog.id}
                                 toc={blog.title ?? t('untitled')}
                                 excerpt={blog.excerpt}
-                                tags={blog.tags || []}
+                                tags={nameTags(blog.tags || [], allTags, locale)}
                                 created_at={blog.created_at ?? ''}
                                 updated_at={blog.updated_at ?? ''}
                                 author_name={showAuthor ? (blog.author_name ?? null) : null}

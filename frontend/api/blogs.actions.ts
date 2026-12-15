@@ -3,7 +3,7 @@
 import { updateTag } from "next/cache";
 import * as blogs from "@/api/blogs";
 import { runAction, type ActionResult } from "@/libs/api-error";
-import type { AdminBlogPaginatedResponse, BlogInput } from "@/types";
+import type { AdminBlogPaginatedResponse, BlogInput, BlogTag } from "@/types";
 
 // client 端呼叫的文章操作。寫入回 ActionResult —— 後端 403（不是自己的文章）、422 的原因要帶過
 // Server Action 邊界，throw 的話 production 會被剝掉（見 libs/api-error.ts）。
@@ -30,17 +30,24 @@ export async function deleteBlog(id: string): Promise<ActionResult> {
     });
 }
 
-export async function renameBlogTag(from: string, to: string): Promise<ActionResult<number>> {
+export async function updateBlogTag(slug: string, tag: BlogTag): Promise<ActionResult> {
     return runAction(async () => {
-        const affected = await blogs.renameBlogTag(from, to);
+        await blogs.updateBlogTag(slug, tag);
+        updateTag('blogs');
+    });
+}
+
+export async function mergeBlogTag(slug: string, into: string): Promise<ActionResult<number>> {
+    return runAction(async () => {
+        const affected = await blogs.mergeBlogTag(slug, into);
         updateTag('blogs');
         return affected;
     });
 }
 
-export async function deleteBlogTag(tag: string): Promise<ActionResult<number>> {
+export async function deleteBlogTag(slug: string): Promise<ActionResult<number>> {
     return runAction(async () => {
-        const affected = await blogs.deleteBlogTag(tag);
+        const affected = await blogs.deleteBlogTag(slug);
         updateTag('blogs');
         return affected;
     });

@@ -3,12 +3,13 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
-import { getBlog } from "@/api/blogs";
+import { getBlog, getBlogTags } from "@/api/blogs";
 import { apiErrorStatus } from "@/libs/api-error";
 import BlogArticle from "@/components/blogs/blog-article";
 import CommentSection from "./comment-section";
 import { extractExcerpt, firstImageUrl } from "@/libs/blog-markdown";
 import { DEFAULT_OG_IMAGES, localeAlternates } from "@/libs/seo";
+import { nameTags } from "@/libs/blog-tags";
 
 /**
  * 找不到的文章回 `null` 而不是丟例外 —— 網址列的 id 是使用者可以亂打的，而後端對
@@ -67,6 +68,8 @@ export default async function BlogPage({ params }: { params: Params }) {
     const blog = await fetchBlog(id, locale);
     if (!blog) notFound();
     const t = await getTranslations({ locale, namespace: "BlogArticle" });
+    // 標籤名稱抓不到不該讓整篇文章開不了，退回顯示代號
+    const allTags = await getBlogTags().catch(() => []);
     // 訪客(無 access_token)也能留言,登入會員留言則綁身分;此處僅判斷是否顯示訪客名欄
     const isMember = !!(await cookies()).get("access_token")?.value;
 
@@ -78,7 +81,7 @@ export default async function BlogPage({ params }: { params: Params }) {
         datePublished: blog.created_at,
         dateModified: blog.updated_at,
         inLanguage: blog.locale,
-        keywords: blog.tags?.join(", "),
+        keywords: nameTags(blog.tags, allTags, blog.locale ?? locale).map((tag) => tag.name).join(", "),
         author: { "@type": "Person", name: "Kawa" },
     };
 
@@ -100,7 +103,7 @@ export default async function BlogPage({ params }: { params: Params }) {
                 images={blog.images}
                 createdAt={blog.created_at}
                 updatedAt={blog.updated_at}
-                tags={blog.tags}
+                tags={nameTags(blog.tags, allTags, locale)}
                 prev={blog.prev}
                 next={blog.next}
                 contentLocale={blog.locale}

@@ -3,7 +3,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ArrowRight, Images } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import ShowClientTime from "@/components/blogs/show-client-time";
-import { getBlogs } from "@/api/blogs";
+import { getBlogs, getBlogTags } from "@/api/blogs";
+import { nameTags } from "@/libs/blog-tags";
 
 // 抓 4 篇：手機與桌機（3 欄）只顯示 3 篇，平板兩欄才顯示第 4 篇 —— 3 篇排兩欄會剩一張孤兒
 const LIMIT = 4;
@@ -13,11 +14,12 @@ const DEFAULT_SHOWN = 3;
 // 後端掛掉不能讓首頁跟著 500，故 catch 後回空陣列；沒文章就整段不渲染。
 export default async function LatestPosts() {
     const locale = await getLocale();
-    const [t, blogs] = await Promise.all([
+    const [t, blogs, allTags] = await Promise.all([
         getTranslations("Home"),
         getBlogs({ page: 1, per_page: LIMIT, locale })
             .then((res) => res.data)
             .catch(() => []),
+        getBlogTags().catch(() => []),
     ]);
 
     if (blogs.length === 0) return null;
@@ -88,12 +90,12 @@ export default async function LatestPosts() {
                                             className="text-xs text-neutral-500 dark:text-neutral-400"
                                         />
                                     )}
-                                    {(blog.tags ?? []).slice(0, 2).map((tag) => (
+                                    {nameTags((blog.tags ?? []).slice(0, 2), allTags, locale).map(({ slug, name }) => (
                                         <span
-                                            key={tag}
+                                            key={slug}
                                             className="rounded-sm bg-primary-100 dark:bg-primary-900 px-2 py-0.5 text-xs font-semibold text-primary-700 dark:text-primary-300"
                                         >
-                                            {tag}
+                                            {name}
                                         </span>
                                     ))}
                                 </div>

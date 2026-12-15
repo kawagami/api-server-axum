@@ -2,7 +2,7 @@ use crate::{
     errors::AppError,
     structs::blogs::{
         AdminBlogListItem, AdminBlogSort, BlogNeighbor, ContentLocale, DbBlog, ListSummary,
-        PublicBlogRow, PublicListQuery, TagCount,
+        PublicBlogRow, PublicListQuery,
     },
 };
 use sqlx::{PgConnection, Pool, Postgres};
@@ -11,15 +11,22 @@ use sqlx::{PgConnection, Pool, Postgres};
 /// 被 `get_blogs_with_pagination` 與 `count_blogs` 共用 —— **兩邊 bind 順序必須一致**，
 /// 加參數要同時改；條件寫兩份就是 `total` 與 `data` 對不上的來源。
 ///
-/// 關鍵字（$3）比對內文**與標籤**（標籤有、內文沒寫這個字的文章也要搜得到）。
-/// 內文是**任一語系**有就算：英文版才有的字，在中文列表也搜得到那篇。
+/// 關鍵字（$3）比對內文**與標籤名稱**（標籤有、內文沒寫這個字的文章也要搜得到）。
+/// 兩者都是**任一語系**有就算：英文版才有的字，在中文列表也搜得到那篇。
 /// 內文那半是獨立子查詢，吃得到 `blog_contents.markdown` 的 trgm 索引；
 /// 成本模型見 `services::blogs::MAX_SEARCH_LEN` 的說明。
-const PUBLIC_FILTER: &str = "($1::text IS NULL OR b.tags @> ARRAY[$1])
+const PUBLIC_FILTER: &str = "($1::text IS NULL OR b.id IN (SELECT bt.blog_id FROM blog_tags bt JOIN tags t ON t.id = bt.tag_id WHERE t.slug = $1))
               AND ($2::text IS NULL OR u.name = $2)
               AND ($3::text IS NULL
                    OR b.id IN (SELECT blog_id FROM blog_contents WHERE markdown ILIKE '%' || $3 || '%')
-                   OR EXISTS (SELECT 1 FROM unnest(b.tags) AS t WHERE t ILIKE '%' || $3 || '%'))";
+                   OR b.id IN (SELECT bt.blog_id FROM blog_tags bt JOIN tag_labels l ON l.tag_id = bt.tag_id
+                               WHERE l.label ILIKE '%' || $3 || '%'))";
+
+/// 這篇的標籤代號，照作者排的順序
+const TAGS: &str = "ARRAY(
+                SELECT t.slug FROM blog_tags bt JOIN tags t ON t.id = bt.tag_id
+                WHERE bt.blog_id = b.id ORDER BY bt.position
+            ) AS tags";
 
 /// 這篇有哪些語系的版本，原文在最前
 const LOCALES: &str = "ARRAY(
@@ -46,10 +53,11 @@ fn content_join(locale_param: &str) -> String {
 /// 表一律 alias 成 `b`。
 /// 關鍵字同樣比對內文與標籤（同 `PUBLIC_FILTER`）。
 const OWNER_FILTER: &str = "($1::bigint IS NULL OR b.author_id = $1)
-              AND ($2::text IS NULL OR b.tags @> ARRAY[$2])
+              AND ($2::text IS NULL OR b.id IN (SELECT bt.blog_id FROM blog_tags bt JOIN tags t ON t.id = bt.tag_id WHERE t.slug = $2))
               AND ($3::text IS NULL
                    OR b.id IN (SELECT blog_id FROM blog_contents WHERE markdown ILIKE '%' || $3 || '%')
-                   OR EXISTS (SELECT 1 FROM unnest(b.tags) AS t WHERE t ILIKE '%' || $3 || '%'))";
+                   OR b.id IN (SELECT bt.blog_id FROM blog_tags bt JOIN tag_labels l ON l.tag_id = bt.tag_id
+                               WHERE l.label ILIKE '%' || $3 || '%'))";
 
 pub async fn get_blogs_with_pagination(
     pool: &Pool<Postgres>,
@@ -62,7 +70,7 @@ pub async fn get_blogs_with_pagination(
     let content = content_join("$6");
     let sql = format!(
         r#"
-            SELECT b.id, c.title, b.tags, c.excerpt, c.cover_url, c.image_count,
+            SELECT b.id, c.title, {TAGS}, c.excerpt, c.cover_url, c.image_count,
                    b.created_at, b.updated_at, u.name AS author_name, {LOCALES}
             FROM blogs b
             {content}
@@ -113,7 +121,7 @@ pub async fn list_for_owner(
     let order_by = sort.order_by();
     sqlx::query_as(&format!(
         r#"
-            SELECT b.id, c.title, b.tags, b.created_at, b.updated_at
+            SELECT b.id, c.title, {TAGS}, b.created_at, b.updated_at
             FROM blogs b
             JOIN blog_contents c ON c.blog_id = b.id AND c.locale = b.original_locale
             WHERE {OWNER_FILTER}
@@ -157,7 +165,7 @@ pub async fn get_blog_by_id(
     let content = content_join("$2");
     sqlx::query_as(&format!(
         r#"
-            SELECT b.id, c.markdown, c.title, b.tags, b.created_at, b.updated_at,
+            SELECT b.id, c.markdown, c.title, {TAGS}, b.created_at, b.updated_at,
                    u.name AS author_name, c.locale, {LOCALES}
             FROM blogs b
             {content}
@@ -225,88 +233,6 @@ pub async fn count_blogs(
     .map_err(AppError::from)
 }
 
-pub async fn get_all_tags(pool: &Pool<Postgres>) -> Result<Vec<String>, AppError> {
-    sqlx::query_scalar(
-        r#"
-            SELECT DISTINCT unnest(tags) AS tag
-            FROM blogs
-            ORDER BY tag
-            "#,
-    )
-    .fetch_all(pool)
-    .await
-    .map_err(AppError::from)
-}
-
-/// 每個 tag 的文章數（公開列表側欄用）；篇數多到少、同篇數依名稱
-/// author=Some(name) → 只算該 admin（users.name）的文章（作者頁側欄用，條件同 `PUBLIC_FILTER` 的 $2）
-pub async fn get_tag_counts(
-    pool: &Pool<Postgres>,
-    author: Option<&str>,
-) -> Result<Vec<TagCount>, AppError> {
-    sqlx::query_as(
-        r#"
-            SELECT tag, COUNT(*) AS count
-            FROM blogs b
-            LEFT JOIN users u ON u.id = b.author_id
-            CROSS JOIN LATERAL unnest(b.tags) AS tag
-            WHERE ($1::text IS NULL OR u.name = $1)
-            GROUP BY tag
-            ORDER BY count DESC, tag
-            "#,
-    )
-    .bind(author)
-    .fetch_all(pool)
-    .await
-    .map_err(AppError::from)
-}
-
-/// 全站改名/合併 tag：把 `from` 換成 `to`，並去重（原本同時有兩者的文章不會出現重複）。
-/// owner=None → super_admin 動全部；Some(id) → 只動自己的文章。不動 updated_at（taxonomy 維護非內容編輯）。
-/// 回傳受影響文章數。
-pub async fn rename_tag(
-    pool: &Pool<Postgres>,
-    owner: Option<i64>,
-    from: &str,
-    to: &str,
-) -> Result<u64, AppError> {
-    let result = sqlx::query(
-        r#"
-            UPDATE blogs
-            SET tags = ARRAY(SELECT DISTINCT unnest(array_replace(tags, $1, $2)) ORDER BY 1)
-            WHERE tags @> ARRAY[$1]
-              AND ($3::bigint IS NULL OR author_id = $3)
-            "#,
-    )
-    .bind(from)
-    .bind(to)
-    .bind(owner)
-    .execute(pool)
-    .await?;
-    Ok(result.rows_affected())
-}
-
-/// 全站移除某 tag（保留其餘 tag 順序）。owner 語意同 `rename_tag`。回傳受影響文章數。
-pub async fn delete_tag(
-    pool: &Pool<Postgres>,
-    owner: Option<i64>,
-    tag: &str,
-) -> Result<u64, AppError> {
-    let result = sqlx::query(
-        r#"
-            UPDATE blogs
-            SET tags = array_remove(tags, $1)
-            WHERE tags @> ARRAY[$1]
-              AND ($2::bigint IS NULL OR author_id = $2)
-            "#,
-    )
-    .bind(tag)
-    .bind(owner)
-    .execute(pool)
-    .await?;
-    Ok(result.rows_affected())
-}
-
 pub async fn delete_blog_in_tx(conn: &mut PgConnection, id: uuid::Uuid) -> Result<(), AppError> {
     sqlx::query("DELETE FROM blogs WHERE id = $1")
         .bind(id)
@@ -329,25 +255,24 @@ pub async fn get_original_locale(
     )
 }
 
-/// 寫入文章本體（各語系共用的資料）。內容另由 `upsert_content_in_tx` 寫，**兩者要在同一個 transaction**。
+/// 寫入文章本體（各語系共用的資料）。內容另由 `upsert_content_in_tx`、標籤由 `blog_tags::set_blog_tags` 寫，
+/// **要在同一個 transaction**。
 pub async fn upsert_blog_in_tx(
     conn: &mut PgConnection,
     id: uuid::Uuid,
-    tags: &[String],
     original_locale: ContentLocale,
     author_id: i64,
 ) -> Result<(), AppError> {
     // author_id / original_locale 只在 INSERT 生效；UPDATE 不動它們 → 保留原始擁有者與原文語系
     sqlx::query(
         r#"
-            INSERT INTO blogs (id, tags, original_locale, author_id, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, NOW(), NOW())
+            INSERT INTO blogs (id, original_locale, author_id, created_at, updated_at)
+            VALUES ($1, $2, $3, NOW(), NOW())
             ON CONFLICT (id)
-            DO UPDATE SET tags = EXCLUDED.tags, updated_at = NOW()
+            DO UPDATE SET updated_at = NOW()
             "#,
     )
     .bind(id)
-    .bind(tags)
     .bind(original_locale)
     .bind(author_id)
     .execute(&mut *conn)

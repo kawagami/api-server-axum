@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Check, X } from 'lucide-react';
 import Modal from '@/components/modal';
+import { tagKey } from '@/libs/blog-tags';
 
 interface Props {
     tags: string[];
@@ -10,9 +11,6 @@ interface Props {
     onTagsChange: (tags: string[]) => void;
     onClose: () => void;
 }
-
-// 與後端 normalize_tags 同規則:trim + 不分大小寫視為同一個 tag
-const tagKey = (tag: string) => tag.trim().toLowerCase();
 
 export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }: Props) {
     const [input, setInput] = useState('');

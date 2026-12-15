@@ -4,6 +4,7 @@ import type { PaginatedResponse } from './pagination';
 export interface Blog {
   id: string;
   markdown: string;
+  /** 標籤代號（見 `BlogTag`） */
   tags: string[];
   /** 文章標題（後端從 markdown 解析的第一個標題，去頭尾空白）；沒有標題時 null，顯示文字由呼叫端決定 */
   title: string | null;
@@ -41,6 +42,7 @@ export interface PublicBlogListItem {
   id: string;
   /** 文章標題（後端從 markdown 解析的第一個標題，去頭尾空白）；沒有標題時 null，顯示文字由呼叫端決定 */
   title: string | null;
+  /** 標籤代號（見 `BlogTag`） */
   tags: string[];
   excerpt: string;
   created_at: string;
@@ -59,13 +61,21 @@ export interface BlogCover extends ImagePlaceholder {
   url: string;
 }
 
+/** 標籤（後端 BlogTag）。文章的 `tags` 只有代號（slug），名稱一律從這裡查（`libs/blog-tags.ts` 的 `tagName`） */
+export interface BlogTag {
+  slug: string;
+  /** 語系 → 名稱。zh-TW 一定有，其他語系沒有就顯示 zh-TW */
+  labels: Partial<Record<string, string>>;
+}
+
 export interface TagCount {
+  /** 標籤代號 */
   tag: string;
   count: number;
 }
 
 /** `GET /blogs/tags/counts`：`total` = 範圍內（全站或該作者）的文章總數（不是各標籤加總），
- *  `tags` 已依篇數多到少、同篇數依名稱排好 */
+ *  `tags` 已依篇數多到少、同篇數依代號排好 */
 export interface TagCounts {
   total: number;
   tags: TagCount[];
@@ -78,6 +88,7 @@ export interface AdminBlogListItem {
   id: string;
   /** 文章標題（後端從 markdown 解析的第一個標題，去頭尾空白）；沒有標題時 null，顯示文字由呼叫端決定 */
   title: string | null;
+  /** 標籤代號（見 `BlogTag`） */
   tags: string[];
   created_at: string;
   updated_at: string;
@@ -91,5 +102,6 @@ export type BlogPaginatedResponse = PaginatedResponse<PublicBlogListItem>;
 // 標題由後端從 markdown 解析（services/blogs.rs 的 extract_title），讓 client 送等於讓它決定文章標題
 export interface BlogInput {
   markdown: string;
+  /** 標籤名稱（任一語系）或代號；沒有的標籤後端會自動建立 */
   tags: string[];
 }

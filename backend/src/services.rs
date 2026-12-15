@@ -2,6 +2,7 @@ pub mod app_settings;
 pub mod audit_logs;
 pub mod auth;
 pub mod blog_comments;
+pub mod blog_tags;
 pub mod blogs;
 pub mod email;
 pub mod food_log;

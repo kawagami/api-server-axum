@@ -8,6 +8,7 @@ import type { Blog } from "@/types";
 import { notFound } from "next/navigation";
 import { isBlogId } from "@/libs/blog-existence";
 import { apiErrorStatus } from "@/libs/api-error";
+import { nameTags } from "@/libs/blog-tags";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -28,12 +29,16 @@ export default async function BlogPage({ params }: { params: Promise<{ id: strin
         getPublicSettings(),
     ]);
 
+    // 編輯器裡標籤一律用中文名稱（存檔時後端用名稱找標籤，沒有的會建立），不露出代號
+    const names = (slugs: string[]) => nameTags(slugs, allTags, "zh-TW").map((tag) => tag.name);
+    const blog = { ...blogResult, tags: names(blogResult.tags) };
+
     // 標題不帶 description：編輯器是滿版固定高（blog-component 的 100svh-224px），
     // 多一行說明就要再改那個公式與 loading.tsx，得不償失
     return (
         <div className="flex flex-col gap-4">
             <PageHeader title="編輯文章" />
-            <BlogComponent id={id} blog={blogResult} allTags={allTags} compressConfig={resolveImageCompressConfig(publicSettings)} />
+            <BlogComponent id={id} blog={blog} allTags={names(allTags.map((tag) => tag.slug))} compressConfig={resolveImageCompressConfig(publicSettings)} />
         </div>
     );
 }

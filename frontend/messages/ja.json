@@ -253,6 +253,8 @@
     "sortLabel": "並べ替え",
     "sortNewest": "新しい順",
     "sortOldest": "古い順",
+    "moreTags": "他のタグ（{count}）",
+    "fewerTags": "閉じる",
     "clearFilters": "絞り込みをクリア",
     "resultsSearch": "「{q}」の検索結果：{count} 件",
     "resultsTag": "タグ「{tag}」：{count} 件",

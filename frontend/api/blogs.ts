@@ -1,11 +1,12 @@
 import "server-only";
 
 import { adminApi, path, publicApi } from "@/libs/backend";
-import type { AdminBlogPaginatedResponse, Blog, BlogInput, BlogPaginatedResponse, TagCounts } from "@/types";
+import type { AdminBlogPaginatedResponse, Blog, BlogInput, BlogPaginatedResponse, BlogTag, TagCounts } from "@/types";
 
 interface GetBlogsParams {
     page?: number;
     per_page?: number;
+    /** 標籤代號 */
     tag?: string | null;
     author?: string | null;
     /** 關鍵字搜尋（比對文章內容） */
@@ -33,6 +34,7 @@ export async function getBlogs({ page = 1, per_page = 10, tag, author, q, sort, 
 export interface GetAdminBlogsParams {
     page?: number;
     per_page?: number;
+    /** 標籤代號 */
     tag?: string | null;
     /** 關鍵字搜尋（比對文章內容） */
     q?: string | null;
@@ -51,7 +53,10 @@ export async function getBlog(id: string, locale?: string): Promise<Blog> {
     return publicApi.get(path`/blogs/${id}`, { query: { locale }, next: { revalidate: 300, tags: ['blogs', `blog:${id}`] } });
 }
 
-export async function getBlogTags(): Promise<string[]> {
+/** 全部標籤與各語系名稱（含沒有文章在用的）。文章回應的 tags 只有代號，名稱從這裡查。
+ *  刻意不給 revalidate（＝每個請求都問後端，同一請求內會去重）：發文 CLI 直接打後端、不會觸發 updateTag，
+ *  有快取的話新標籤會先以代號顯示給下一位訪客 */
+export async function getBlogTags(): Promise<BlogTag[]> {
     return publicApi.get("/blogs/tags", { next: { tags: ['blogs'] } });
 }
 
@@ -70,14 +75,21 @@ export async function deleteBlog(id: string): Promise<void> {
     await adminApi.send("DELETE", path`/admin/blogs/${id}`);
 }
 
-/** 全站改名/合併 tag（一般 admin 只影響自己的文章，super_admin 全站）。回受影響文章數 */
-export async function renameBlogTag(from: string, to: string): Promise<number> {
-    const { affected } = await adminApi.patch<{ affected: number }>("/admin/blogs/tags", { json: { from, to } });
+// 標籤是全站共用的：以下三支後端只讓 super_admin 做
+
+/** 改代號與各語系名稱（整組取代） */
+export async function updateBlogTag(slug: string, tag: BlogTag): Promise<void> {
+    await adminApi.send("PUT", path`/admin/blogs/tags/${slug}`, { json: tag });
+}
+
+/** 把標籤併進另一個。回受影響文章數 */
+export async function mergeBlogTag(slug: string, into: string): Promise<number> {
+    const { affected } = await adminApi.post<{ affected: number }>(path`/admin/blogs/tags/${slug}/merge`, { json: { into } });
     return affected;
 }
 
-/** 全站移除某 tag。回受影響文章數 */
-export async function deleteBlogTag(tag: string): Promise<number> {
-    const { affected } = await adminApi.delete<{ affected: number }>("/admin/blogs/tags", { query: { tag } });
+/** 刪除標籤（從所有文章移除）。回受影響文章數 */
+export async function deleteBlogTag(slug: string): Promise<number> {
+    const { affected } = await adminApi.delete<{ affected: number }>(path`/admin/blogs/tags/${slug}`);
     return affected;
 }

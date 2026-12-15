@@ -37,7 +37,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `/admin/permissions` | 權限清單 |
 | `/admin/settings` | Runtime 設定（讀取 / 更新） |
 | `/admin/audit_logs` | 操作稽核紀錄 |
-| `/admin/blogs` | 部落格列表（分頁 + `?tag=&q=&sort=`）/ 修改 / 刪除 / tag 改名合併（`PATCH /tags`）/ tag 全站移除（`DELETE /tags?tag=`），兩支 tag 操作需 `blog:update`、回 `{ affected }` |
+| `/admin/blogs` | 部落格列表（分頁 + `?tag=&q=&sort=`）/ 修改 / 刪除；標籤：新增（`POST /tags`，需 `blog:update`）、改代號與各語系名稱（`PUT /tags/{slug}`）、合併（`POST /tags/{slug}/merge`）、刪除（`DELETE /tags/{slug}`），後三支僅 super_admin，合併與刪除回 `{ affected }` |
 | `/admin/images` | 圖片上傳 / 刪除 / 清單 |
 | `/admin/stocks` | 股票資料查詢、pending change 管理 |
 | `/admin/torrents` | torrent 下載任務（新增 / 列表 / 簽名下載連結 / 刪除）、代查 sukebei 搜尋 |
@@ -53,7 +53,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `/member/food_log` | member 飲食紀錄：品項 CRUD、時間軸（`GET /days?from=&to=`，依日依餐別分組含當日合計與備註）、當日備註（`PUT /days/{date}`）、一鍵帶入選項（`GET /suggestions`）、今日 / 本週 / 本月花費（`GET /summary`）、統計（`GET /stats?days=`：近 30 天每日 / 近 12 月花費、本月至今 vs 上月同期、區間總覽與店家 / 品項排行）（需 Bearer token） |
 | `/member/vocab` | 單字闖關開局 / 答題 / 提早結束（`POST /runs/{id}/finish`）/ 道具（`POST /runs/{id}/assist`）/ 每日挑戰榜（`GET /daily`）/ 個人統計 / 錯題清單（`GET /mistakes`）/ 週期排行榜（en / ja） |
 | `/settings/public` | 公開設定（白名單，如 `site_theme`，無認證） |
-| `/blogs` | 部落格查詢（列表 / tags / tags 計數（`GET /tags/counts` 回 `{ total, tags }`，依篇數排，可選 `?author=` 只算該作者）/ 單篇 / 單篇留言，公開；列表、單篇、兩支 tags 帶 `Cache-Control: s-maxage=60`，`?q=` 關鍵字上限 100 字） |
+| `/blogs` | 部落格查詢（列表 / 標籤代號與各語系名稱（`GET /tags`）/ 標籤計數（`GET /tags/counts` 回 `{ total, tags }`，依篇數排，可選 `?author=` 只算該作者）/ 單篇 / 單篇留言，公開；列表、單篇、兩支 tags 帶 `Cache-Control: s-maxage=60`，`?q=` 關鍵字上限 100 字） |
 | `/messages` | 站內留言 |
 | `/ws` | WebSocket 連線、線上清單（`/ws/connections`）、點對點訊息（`/ws/messages`）、一次性連線票（`/ws/ticket`）、對戰遊戲配對/對戰（象棋/五子棋/暗棋/西洋棋/圍棋/阿瓦隆/農場經營）、後台檔案直傳 WebRTC signaling（`transfer_*`，協定見 `protocol/transfer-wire.md`） |
 | `/roster` | 排班計算（公開無認證，套 tools 的 rate limit；回班表 + 實際採用的每日人力 `plan` + 機器可讀 `warnings`）|
@@ -65,14 +65,14 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 
 分頁端點統一 `?page=1&per_page=N`（per_page 上限 200）；POST 建立資源回 `201`，更新／刪除無內容回 `204`。
 
-關鍵字搜尋（`/blogs?q=`、`/admin/blogs?q=`，比對內文與標籤）上限 **100 字元**（非 bytes），超過回 `422`。這個上限只是「別讓無界輸入走進 SQL 與 log」，**不是效能防線** —— 2026-08-27 實測長 pattern 並不比短的貴。
+關鍵字搜尋（`/blogs?q=`、`/admin/blogs?q=`，比對內文與標籤名稱）上限 **100 字元**（非 bytes），超過回 `422`。這個上限只是「別讓無界輸入走進 SQL 與 log」，**不是效能防線** —— 2026-08-27 實測長 pattern 並不比短的貴。
 
 搜尋真正的成本在「命中大量文章的常見詞」：`count` 那一半無法靠 LIMIT 提早結束，一個請求 ≈ 60ms PG CPU。三層分工：
 
 | 層 | 管什麼 |
 |---|---|
 | nginx `search` limit_req zone（帶 `?q=` 才計數，20r/m；api 與前端兩個 vhost 都掛） | 擋量，**主要防線** |
-| `blogs.markdown` 的 pg_trgm GIN 索引 | 正常搜尋的速度（選擇性高的詞 2.3ms→0.13ms；三字以下與「全中」的詞吃不到） |
+| `blog_contents.markdown` 的 pg_trgm GIN 索引 | 正常搜尋的速度（選擇性高的詞 2.3ms→0.13ms；三字以下與「全中」的詞吃不到） |
 | `MAX_SEARCH_LEN` | 輸入有界 |
 
 根路徑 `/` 沒有路由，打了回 `404` —— 這是正常的，要探測服務是否活著請打 `/health`。

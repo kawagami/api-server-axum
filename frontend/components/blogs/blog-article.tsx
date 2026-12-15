@@ -10,6 +10,7 @@ import { countImages, extractHeadings, readingMinutes, rehypeBlogTidy, tocHeadin
 import PageShell from '@/components/page-shell';
 import MarkdownImage from '@/components/blogs/markdown-image';
 import ImageLightbox from '@/components/blogs/image-lightbox';
+import type { NamedTag } from '@/libs/blog-tags';
 import type { BlogNeighbor, ImagePlaceholder } from '@/types';
 import 'highlight.js/styles/github-dark.css';   // 深色高亮主題，配 prose 的深色 pre 底（亮/暗模式皆一致）
 
@@ -40,7 +41,7 @@ export default async function BlogArticle({ markdown, images, comments, createdA
     /** 有給才顯示日期列（後台編輯預覽不給） */
     createdAt?: string;
     updatedAt?: string;
-    tags?: string[];
+    tags?: NamedTag[];
     /** 前一篇（較舊）／下一篇（較新）。兩個都沒給就不顯示底部導覽 */
     prev?: BlogNeighbor | null;
     next?: BlogNeighbor | null;
@@ -100,13 +101,13 @@ export default async function BlogArticle({ markdown, images, comments, createdA
                                     {t('updated')} <time dateTime={updatedAt}>{updated}</time>
                                 </span>
                             )}
-                            {tags?.map((tag) => (
+                            {tags?.map(({ slug, name }) => (
                                 <Link
-                                    key={tag}
-                                    href={{ pathname: '/blogs', query: { tag } }}
+                                    key={slug}
+                                    href={{ pathname: '/blogs', query: { tag: slug } }}
                                     className="rounded-sm bg-primary-100 px-2.5 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-200 dark:bg-primary-900 dark:text-primary-300 dark:hover:bg-primary-800"
                                 >
-                                    {tag}
+                                    {name}
                                 </Link>
                             ))}
                             {minutes !== null && (

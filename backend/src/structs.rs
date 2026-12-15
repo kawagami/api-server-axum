@@ -3,6 +3,7 @@ pub mod audit_logs;
 pub mod auth;
 pub mod batch;
 pub mod blog_comments;
+pub mod blog_tags;
 pub mod blogs;
 pub mod config;
 pub mod features;

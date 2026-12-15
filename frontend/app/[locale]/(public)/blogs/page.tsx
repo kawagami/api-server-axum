@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { localeAlternates, DEFAULT_OG_IMAGES } from '@/libs/seo';
 import BlogList from '@/components/blogs/blog-list';
+import { getBlogTags } from '@/api/blogs';
+import { findTag, nameTags } from '@/libs/blog-tags';
 
 interface Props {
     params: Promise<{ locale: string }>
@@ -12,7 +14,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     const [{ locale }, { tag }] = await Promise.all([params, searchParams]);
     const t = await getTranslations({ locale, namespace: 'BlogList' });
 
-    const title = tag ? t('metaTaggedTitle', { tag }) : t('metaTitle');
+    let title = t('metaTitle');
+    if (tag) {
+        const tags = await getBlogTags().catch(() => []);
+        const [{ name }] = nameTags([findTag(tag, tags)?.slug ?? tag], tags, locale);
+        title = t('metaTaggedTitle', { tag: name });
+    }
 
     return {
         title,

@@ -5,41 +5,47 @@ import { useRouter } from "next/navigation";
 import { Pencil, Trash2, Tags } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import ConfirmDialog from "@/components/confirm-dialog";
-import TagRenameModal from "@/components/blogs/tag-rename-modal";
-import { renameBlogTag, deleteBlogTag } from "@/api/blogs.actions";
+import TagEditModal from "@/components/blogs/tag-edit-modal";
+import { updateBlogTag, mergeBlogTag, deleteBlogTag } from "@/api/blogs.actions";
 import { callAction, type ActionResult } from "@/libs/api-error";
-import type { TagCount } from "@/types";
+import type { BlogTag } from "@/types";
 
-// 後台全站 tag 管理：改名/合併、刪除。一般 admin 只影響自己的文章，super_admin 全站（後端 owner scope 決定）。
+/** 後台用的標籤：各語系名稱 + 中文顯示名 + 篇數（沒有文章在用是 0） */
+export type AdminTag = BlogTag & { name: string; count: number };
+
+// 後台標籤管理：改名稱（含翻譯）與代號、合併、刪除。標籤是全站共用的，後端只讓 super_admin 改，
+// 所以呼叫端也只在 super_admin 時才渲染。
 //
 // 位置刻意在清單**上方**且預設收合：排在文章清單之後的話，一頁 50 篇
 // 要捲過整份清單才看得到，等於實質不可達。
-export default function TagManager({ tags, onChanged }: { tags: TagCount[]; onChanged?: () => void }) {
+export default function TagManager({ tags, onChanged }: { tags: AdminTag[]; onChanged?: () => void }) {
     const router = useRouter();
-    const [busy, setBusy] = useState<string | null>(null);
-    const [renaming, setRenaming] = useState<string | null>(null);
-    const [deleting, setDeleting] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [editing, setEditing] = useState<AdminTag | null>(null);
+    const [deleting, setDeleting] = useState<AdminTag | null>(null);
     const [, startTransition] = useTransition();
     // 成功/失敗都是一次性提示（成功訊息 ErrorBanner 做不到），統一走 useToast，不用 window.alert
     const { toast, showToast } = useToast();
 
-    async function run(tag: string, fn: () => Promise<ActionResult<number>>, done: (n: number) => string) {
-        setBusy(tag);
+    async function run<T>(fn: () => Promise<ActionResult<T>>, done: (data: T) => string) {
+        setBusy(true);
         const res = await callAction(fn);
-        setBusy(null);
+        setBusy(false);
         if (!res.ok) {
             showToast("error", res.message ?? "操作失敗，請稍後再試");
             return;
         }
-        // router.refresh 重抓 server 端的 tag 統計；onChanged 讓列表那側也跟著更新（每列的 tag 會變）
+        // router.refresh 重抓 server 端的標籤與篇數；onChanged 讓列表那側也跟著更新（代號可能變了）
         startTransition(() => router.refresh());
         onChanged?.();
-        setRenaming(null);
+        setEditing(null);
         setDeleting(null);
         showToast("success", done(res.data));
     }
 
     if (tags.length === 0) return null;
+
+    const untranslated = tags.filter((t) => !t.labels.en || !t.labels.ja).length;
 
     // modal 與 Toast 放在 <details> **外面**：details 關閉時會隱藏所有非 summary 的子元素，
     // 擺在裡面的話收合狀態下的提示會整個看不見
@@ -50,31 +56,34 @@ export default function TagManager({ tags, onChanged }: { tags: TagCount[]; onCh
                 <Tags size={16} />
                 管理標籤
                 <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400">
-                    {tags.length} 個 — 可改名、合併或移除
+                    {tags.length} 個 — 可改名、翻譯、合併或刪除
                 </span>
             </summary>
             <div className="px-4 pb-4 sm:px-6 sm:pb-6">
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-4">
-                    改名可用來合併重複 tag（例：把「rust」合併進「Rust」）；只會影響你有權限的文章。
+                    標籤全站共用，修改會影響所有文章。
+                    {untranslated > 0 && ` 有「*」的 ${untranslated} 個缺英文或日文名稱，那些語系會顯示中文名稱。`}
                 </p>
                 <ul className="flex flex-wrap gap-2">
-                    {tags.map(({ tag, count }) => (
+                    {tags.map((tag) => (
                         <li
-                            key={tag}
+                            key={tag.slug}
                             className="flex items-center gap-1.5 bg-primary-50 dark:bg-primary-900/40 border border-primary-200 dark:border-primary-800 rounded-lg pl-3 pr-1.5 py-1"
                         >
-                            <span className="text-sm text-neutral-700 dark:text-neutral-200">{tag}</span>
-                            <span className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">{count}</span>
+                            <span className="text-sm text-neutral-700 dark:text-neutral-200" title={tag.slug}>
+                                {tag.name}{(!tag.labels.en || !tag.labels.ja) && "*"}
+                            </span>
+                            <span className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">{tag.count}</span>
                             <button
-                                onClick={() => setRenaming(tag)}
-                                aria-label={`改名 ${tag}`}
+                                onClick={() => setEditing(tag)}
+                                aria-label={`編輯 ${tag.name}`}
                                 className="ml-1 p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
                             >
                                 <Pencil size={14} />
                             </button>
                             <button
                                 onClick={() => setDeleting(tag)}
-                                aria-label={`刪除 ${tag}`}
+                                aria-label={`刪除 ${tag.name}`}
                                 className="p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
                             >
                                 <Trash2 size={14} />
@@ -85,31 +94,34 @@ export default function TagManager({ tags, onChanged }: { tags: TagCount[]; onCh
             </div>
         </details>
 
-            {renaming && (
-                <TagRenameModal
-                    tag={renaming}
+            {editing && (
+                <TagEditModal
+                    tag={editing}
                     tags={tags}
-                    busy={busy === renaming}
-                    onClose={() => setRenaming(null)}
-                    onConfirm={to =>
-                        run(renaming, () => renameBlogTag(renaming, to), n => `已將 ${n} 篇文章的「${renaming}」改為「${to}」`)
+                    busy={busy}
+                    onClose={() => setEditing(null)}
+                    onSave={(next) =>
+                        run(() => updateBlogTag(editing.slug, next), () => `已更新標籤「${next.labels["zh-TW"]?.trim()}」`)
+                    }
+                    onMerge={(into) =>
+                        run(() => mergeBlogTag(editing.slug, into.slug), (n) => `已將 ${n} 篇文章的「${editing.name}」併進「${into.name}」`)
                     }
                 />
             )}
 
             {deleting && (
                 <ConfirmDialog
-                    title="移除這個標籤？"
-                    confirmLabel="移除"
-                    busyLabel="移除中…"
-                    busy={busy === deleting}
+                    title="刪除這個標籤？"
+                    confirmLabel="刪除"
+                    busyLabel="刪除中…"
+                    busy={busy}
                     onClose={() => setDeleting(null)}
                     onConfirm={() =>
-                        run(deleting, () => deleteBlogTag(deleting), n => `已從 ${n} 篇文章移除「${deleting}」`)
+                        run(() => deleteBlogTag(deleting.slug), (n) => `已刪除「${deleting.name}」，原本用在 ${n} 篇文章`)
                     }
                 >
-                    將從所有文章移除「<span className="font-medium text-neutral-900 dark:text-neutral-100">{deleting}</span>」
-                    （{tags.find(t => t.tag === deleting)?.count ?? 0} 篇）。文章本身不會被刪除，但此操作無法復原。
+                    將刪除「<span className="font-medium text-neutral-900 dark:text-neutral-100">{deleting.name}</span>」與它的翻譯，
+                    並從 {deleting.count} 篇文章移除。文章本身不會被刪除，但此操作無法復原。
                 </ConfirmDialog>
             )}
 

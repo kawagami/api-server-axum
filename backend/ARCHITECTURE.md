@@ -378,12 +378,15 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 - **`title` / `excerpt` / `cover_url` / `image_count` 是 `blog_contents` 表欄位，存檔時算**（`services/blogs.rs::list_summary` 是唯一算法）。列表查詢因此不撈 markdown。摘要規則：標題行、「整行只有一個連結」的行不進摘要，code block 先剝；只有圖片的文章摘要為空，前端改顯示「N 張照片」。
 - `excerpt IS NULL` = 尚未算過，啟動時 `backfill_summaries` 補算。⚠️ **改了摘要演算法、或用 SQL 直接改寫 `blog_contents.markdown` 時，要另寫 migration 把 `excerpt` 設回 NULL**，否則列表一直顯示舊值。
 - `GET /blogs/{id}` 回 `BlogDetail` = 文章 + `images`（markdown 圖片 URL → 寬高與模糊預覽，只收站內圖）+ `prev` / `next`（依 `(created_at, id)`）。
-- **後台文章管理的擁有者只由 session 決定**（不吃 author 參數）：列表、修改、刪除、tag 批次改名 / 移除都只動自己的文章，super_admin 全站。後台列表項（`AdminBlogListItem`）不含 markdown；PUT 收 `{ markdown, tags, locale?, translations? }`，**標題不收**，由後端取 markdown 的第一個標題（`services/blogs.rs::extract_title`，沒有就 NULL）。
+- **後台文章管理的擁有者只由 session 決定**（不吃 author 參數）：列表、修改、刪除都只動自己的文章，super_admin 全站。後台列表項（`AdminBlogListItem`）不含 markdown；PUT 收 `{ markdown, tags, locale?, translations? }`，**標題不收**，由後端取 markdown 的第一個標題（`services/blogs.rs::extract_title`，沒有就 NULL）。
 - **文章分兩張表**：`blogs` 只放各語系共用的（作者、標籤、時間、`original_locale`），內容在 `blog_contents`（`(blog_id, locale)` 一列，**原文也是其中一列**）。原文可以是任一語系，建立時由 PUT 的 `locale` 決定（省略 = zh-TW）、之後不能改（422）。原文那列一定存在：與文章同一個 transaction 寫入、service 不讓刪，讀取端的 INNER JOIN 靠這點。
 - **讀取**：公開的 `GET /blogs`、`GET /blogs/{id}` 收 `?locale=`，有該語系就整份用它（標題、摘要、封面、內文、前後篇標題都來自同一列，`repositories/blogs.rs::content_join`），沒有就回原文、不是錯誤；單篇回 `locale`（實際語系）與 `locales`（有哪些版本，**原文在最前**，前端 canonical 靠這個順序），列表只回 `locales`。後台不帶 locale、一律看原文。
 - **寫入**：PUT 的 `markdown` 是原文，其他語系放 `translations: { <locale>: string | null }`。**沒列到的語系不動**（後台編輯器只送原文），`null` = 刪除。語系是封閉列舉 `ContentLocale`，前端 `i18n/routing.ts` 加語系時要同步（`scripts/kawa-post` 的 `CONTENT_LOCALES` 也是）。翻譯是否落後原文可由 `blog_contents.updated_at` 比出來（同一次 PUT 寫的值相同），目前沒有畫面用到。
 - ⚠️ **圖片引用要算所有語系**（`services/blogs.rs::diff_images`）：unused 的圖一小時後連檔案一起刪，只看原文的話英文版專用的圖表會在下次改原文時消失。
-- 公開與後台列表的 `q` 同時比對內文（**任一語系**，吃 `blog_contents.markdown` 的 trgm 索引）與標籤。
+- **標籤三張表**（`services/blog_tags.rs`）：`tags`（`slug` = 網址 `?tag=` 的代號）、`tag_labels`（各語系名稱，**zh-TW 一定有**，其他語系沒有就退回它）、`blog_tags`（文章 ↔ 標籤，`position` 保留作者排的順序）。**文章回應的 `tags` 只有代號**，名稱一律由 `GET /blogs/tags` 給，翻譯只有一份來源。
+- **PUT 文章的 `tags` 收名稱**（任一語系）或代號，不分大小寫；沒有的就地建立（名稱記在 zh-TW、代號由 `slugify` 產生，中文名的代號就是中文，之後在後台改）。所以**一個字串只能對到一個標籤**：新增、修改時代號與名稱不能和別的標籤的代號或任一語系名稱相同（409）。
+- **標籤是全站共用的**：有 `blog:update` 可以新增，改、合併、刪除僅 super_admin（會動到別人的文章）。這些操作不動 `blogs.updated_at`。沒有文章在用的標籤不會自動刪（留著翻譯），計數端點不列它。
+- 公開與後台列表的 `q` 同時比對內文（**任一語系**，吃 `blog_contents.markdown` 的 trgm 索引）與標籤名稱（同樣任一語系）。
 
 ## 環境變數
 

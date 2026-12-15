@@ -13,6 +13,7 @@ use uuid::Uuid;
 pub struct PutBlog {
     /// 原文
     pub markdown: String,
+    /// 標籤的名稱（任一語系）或代號，沒有的會自動建立（`services::blog_tags::resolve_or_create_in_tx`）
     pub tags: Vec<String>,
     /// 原文的語系，**建立時決定、之後不能改**。省略 = 沿用既有文章的；新文章是 zh-TW
     #[serde(default)]
@@ -50,6 +51,7 @@ pub struct BlogLocaleQuery {
 /// blogs 公開列表的過濾條件（分頁走共用 `PageQuery`）。tag / author 可各自獨立或並用。
 #[derive(Deserialize)]
 pub struct BlogFilter {
+    /// 標籤代號（`tags.slug`）
     pub tag: Option<String>,
     /// 作者頁用：只列此 admin（users.name）的文章
     pub author: Option<String>,
@@ -70,13 +72,6 @@ pub struct PublicListQuery<'a> {
     pub locale: Option<&'a str>,
 }
 
-/// `GET /blogs/tags/counts` 的過濾條件：作者頁側欄只算該作者的標籤
-/// （不給作者 = 全站）。
-#[derive(Debug, Deserialize)]
-pub struct TagCountFilter {
-    pub author: Option<String>,
-}
-
 /// 後台列表的過濾條件（分頁走共用 `PageQuery`）。
 ///
 /// 刻意不重用公開的 `BlogFilter`：後台**沒有 `author`** —— 擁有者由 session 決定
@@ -84,6 +79,7 @@ pub struct TagCountFilter {
 /// 就能列出不屬於自己的文章。
 #[derive(Deserialize)]
 pub struct AdminBlogFilter {
+    /// 標籤代號（`tags.slug`）
     pub tag: Option<String>,
     /// 關鍵字：對 markdown 內容 ILIKE 模糊比對（含標題，因標題也在 markdown 內）
     pub q: Option<String>,
@@ -131,6 +127,7 @@ pub struct AdminBlogListItem {
     pub id: Uuid,
     /// 文章標題，見 `services::blogs::extract_title`
     pub title: Option<String>,
+    /// 標籤代號，名稱查 `GET /blogs/tags`
     pub tags: Vec<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -146,6 +143,7 @@ pub struct PublicBlogListItem {
     pub id: Uuid,
     /// 文章標題，見 `services::blogs::extract_title`
     pub title: Option<String>,
+    /// 標籤代號，名稱查 `GET /blogs/tags`
     pub tags: Vec<String>,
     pub excerpt: String,
     pub created_at: DateTime<Utc>,
@@ -168,49 +166,13 @@ pub struct BlogCover {
     pub placeholder: ImagePlaceholder,
 }
 
-/// tag 與其文章數（公開列表側欄用）
-#[derive(Serialize, FromRow)]
-pub struct TagCount {
-    pub tag: String,
-    pub count: i64,
-}
-
-/// `GET /blogs/tags/counts` 的回應。
-///
-/// `total` 是範圍內（全站或該作者）的**文章**總數，不是各標籤篇數加總 ——
-/// 一篇多個標籤會重複算、沒標籤的文章不會算到，側欄的「全部」要的是這個數。
-/// `tags` 依篇數多到少、同篇數依名稱排（側欄直接照順序顯示）。
-#[derive(Serialize)]
-pub struct TagCounts {
-    pub total: i64,
-    pub tags: Vec<TagCount>,
-}
-
-/// 後台改名/合併 tag 請求
-#[derive(Deserialize)]
-pub struct RenameTagRequest {
-    pub from: String,
-    pub to: String,
-}
-
-/// 後台全站刪除 tag 的查詢參數
-#[derive(Deserialize)]
-pub struct DeleteTagQuery {
-    pub tag: String,
-}
-
-/// tag 變更結果：回受影響文章數
-#[derive(Serialize)]
-pub struct TagMutationResponse {
-    pub affected: u64,
-}
-
 #[derive(Serialize, Deserialize, FromRow, Default)]
 pub struct DbBlog {
     pub id: Uuid,
     pub markdown: String,
     /// 文章標題，見 `services::blogs::extract_title`
     pub title: Option<String>,
+    /// 標籤代號，名稱查 `GET /blogs/tags`
     pub tags: Vec<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,

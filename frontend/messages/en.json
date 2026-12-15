@@ -253,6 +253,8 @@
     "sortLabel": "Sort",
     "sortNewest": "Newest",
     "sortOldest": "Oldest",
+    "moreTags": "More tags ({count})",
+    "fewerTags": "Show fewer",
     "clearFilters": "Clear filters",
     "resultsSearch": "{count, plural, one {# post} other {# posts}} matching “{q}”",
     "resultsTag": "{count, plural, one {# post} other {# posts}} tagged “{tag}”",

@@ -13,16 +13,26 @@ SELECT u.id, r.id FROM users u
 JOIN roles r ON r.name = CASE u.name WHEN 'tester' THEN 'super_admin' ELSE 'admin' END;
 
 -- 文章：A 給存檔與留言用，B 給刪除用
-WITH posts (id, markdown, title, tags, excerpt) AS (VALUES
-    ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid, E'# 測試文章\n\nhello', '測試文章', ARRAY['test', 'C++'], 'hello'),
-    ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid, E'# 要刪的文章\n\nbye', '要刪的文章', ARRAY['test'], 'bye')
+WITH posts (id, markdown, title, excerpt) AS (VALUES
+    ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid, E'# 測試文章\n\nhello', '測試文章', 'hello'),
+    ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid, E'# 要刪的文章\n\nbye', '要刪的文章', 'bye')
 ), ins AS (
-    INSERT INTO blogs (id, tags, original_locale, created_at, updated_at, author_id)
-    SELECT p.id, p.tags, 'zh-TW', now(), now(), u.id FROM posts p, users u WHERE u.name = 'tester'
+    INSERT INTO blogs (id, original_locale, created_at, updated_at, author_id)
+    SELECT p.id, 'zh-TW', now(), now(), u.id FROM posts p, users u WHERE u.name = 'tester'
     RETURNING id
 )
 INSERT INTO blog_contents (blog_id, locale, markdown, title, excerpt)
 SELECT p.id, 'zh-TW', p.markdown, p.title, p.excerpt FROM posts p JOIN ins USING (id);
+
+INSERT INTO tags (slug) VALUES ('test'), ('cpp');
+INSERT INTO tag_labels (tag_id, locale, label)
+SELECT id, 'zh-TW', CASE slug WHEN 'cpp' THEN 'C++' ELSE slug END FROM tags;
+INSERT INTO blog_tags (blog_id, tag_id, position)
+SELECT v.blog_id::uuid, t.id, v.position FROM (VALUES
+    ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'test', 1),
+    ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'cpp', 2),
+    ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'test', 1)
+) AS v (blog_id, slug, position) JOIN tags t USING (slug);
 
 -- 聯絡訊息
 INSERT INTO messages (name, content, created_at) VALUES

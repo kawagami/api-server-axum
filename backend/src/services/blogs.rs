@@ -1,10 +1,11 @@
 use crate::{
     errors::{AppError, RequestError},
-    repositories::{blogs as blogs_repo, images as images_repo},
+    repositories::{blog_tags as tags_repo, blogs as blogs_repo, images as images_repo},
+    services::blog_tags,
     structs::auth::AuthenticatedUser,
     structs::blogs::{
         AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogCover, BlogDetail, BlogFilter,
-        ContentLocale, ListSummary, PublicBlogListItem, PublicListQuery, PutBlog, TagCounts,
+        ContentLocale, ListSummary, PublicBlogListItem, PublicListQuery, PutBlog,
     },
     structs::pagination::{PageQuery, Paginated},
 };
@@ -15,23 +16,6 @@ use std::sync::OnceLock;
 use uuid::Uuid;
 
 static MD_IMAGE_RE: OnceLock<Regex> = OnceLock::new();
-
-/// 寫入前正規化 tag 陣列：去頭尾空白、去空字串、大小寫不敏感去重（保留首次出現的顯示形）。
-/// 避免同篇出現「Rust / rust」或含空白的重複標籤。跨篇的統一改由後台 rename/merge 處理。
-pub fn normalize_tags(tags: Vec<String>) -> Vec<String> {
-    let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    for tag in tags {
-        let trimmed = tag.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        if seen.insert(trimmed.to_lowercase()) {
-            out.push(trimmed.to_string());
-        }
-    }
-    out
-}
 
 /// 抓出 markdown 內文所有圖片 URL（`![](url)`），不篩來源。
 /// 是否為站內上傳圖交給下游 `images` table 的 `url = ANY($1)` 精確比對決定：
@@ -321,55 +305,6 @@ pub async fn get_admin_blogs(
     Ok(Paginated::new(data, total))
 }
 
-pub async fn get_tags(pool: &Pool<Postgres>) -> Result<Vec<String>, AppError> {
-    blogs_repo::get_all_tags(pool).await
-}
-
-/// 側欄用：各標籤篇數 + 範圍內的文章總數（`total` 與公開列表同一份 `count_blogs`，
-/// 數字才會跟「沒選標籤時的列表總數」對得上）
-pub async fn get_tag_counts(
-    pool: &Pool<Postgres>,
-    author: Option<String>,
-) -> Result<TagCounts, AppError> {
-    let author = author.as_deref();
-    let (total, tags) = tokio::try_join!(
-        blogs_repo::count_blogs(pool, None, author, None),
-        blogs_repo::get_tag_counts(pool, author),
-    )?;
-    Ok(TagCounts { total, tags })
-}
-
-/// 全站改名/合併 tag。owner=None → super_admin 動全部；Some(id) → 只動自己的文章。
-pub async fn rename_tag(
-    pool: &Pool<Postgres>,
-    owner: Option<i64>,
-    from: String,
-    to: String,
-) -> Result<u64, AppError> {
-    let from = from.trim();
-    let to = to.trim();
-    if from.is_empty() || to.is_empty() {
-        return Err(RequestError::UnprocessableContent("tag 不可為空".into()).into());
-    }
-    if from == to {
-        return Ok(0);
-    }
-    blogs_repo::rename_tag(pool, owner, from, to).await
-}
-
-/// 全站移除某 tag。owner 語意同 `rename_tag`。
-pub async fn delete_tag(
-    pool: &Pool<Postgres>,
-    owner: Option<i64>,
-    tag: String,
-) -> Result<u64, AppError> {
-    let tag = tag.trim();
-    if tag.is_empty() {
-        return Err(RequestError::UnprocessableContent("tag 不可為空".into()).into());
-    }
-    blogs_repo::delete_tag(pool, owner, tag).await
-}
-
 /// 建立或更新一篇文章，回傳標題。
 ///
 /// **擁有者檢查在這裡**：既有文章只能改自己的（super_admin 例外），
@@ -470,10 +405,10 @@ async fn upsert_blog_inner(
             .collect()
     };
 
-    let tags = normalize_tags(blog.tags);
-
     let mut tx = pool.begin().await?;
-    blogs_repo::upsert_blog_in_tx(&mut tx, id, &tags, original, author_id).await?;
+    blogs_repo::upsert_blog_in_tx(&mut tx, id, original, author_id).await?;
+    let tag_ids = blog_tags::resolve_or_create_in_tx(&mut tx, blog.tags).await?;
+    tags_repo::set_blog_tags(&mut tx, id, &tag_ids).await?;
     for (locale, markdown) in writes {
         match markdown {
             Some(markdown) => {
@@ -545,7 +480,7 @@ async fn delete_blog_with_images_inner(pool: &Pool<Postgres>, id: Uuid) -> Resul
 #[cfg(test)]
 mod tests {
     use super::{
-        diff_images, extract_title, first_image_url, list_summary, make_excerpt, normalize_tags,
+        diff_images, extract_title, first_image_url, list_summary, make_excerpt,
         resolve_original_locale, validate_search, EXCERPT_MAX_CHARS, MAX_SEARCH_LEN,
     };
     use crate::structs::blogs::ContentLocale::{self, En, Ja, ZhTw};
@@ -666,36 +601,6 @@ mod tests {
         assert_eq!(
             make_excerpt("| a | b |\n|---|:-:|\n| 1 | 2 |"),
             "| a | b | | 1 | 2 |"
-        );
-    }
-
-    fn v(items: &[&str]) -> Vec<String> {
-        items.iter().map(|s| s.to_string()).collect()
-    }
-
-    #[test]
-    fn trims_and_drops_empty() {
-        assert_eq!(
-            normalize_tags(v(&["  rust ", "", "   ", "後端"])),
-            v(&["rust", "後端"])
-        );
-    }
-
-    #[test]
-    fn dedupes_case_insensitively_keeping_first_display_form() {
-        assert_eq!(normalize_tags(v(&["Rust", "rust", "RUST"])), v(&["Rust"]));
-    }
-
-    #[test]
-    fn dedupes_after_trim() {
-        assert_eq!(normalize_tags(v(&["tag", " tag "])), v(&["tag"]));
-    }
-
-    #[test]
-    fn preserves_order() {
-        assert_eq!(
-            normalize_tags(v(&["b", "a", "c", "A"])),
-            v(&["b", "a", "c"])
         );
     }
 
