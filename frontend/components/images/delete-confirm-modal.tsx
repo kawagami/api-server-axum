@@ -2,17 +2,20 @@
 
 import Image from "next/image";
 import Modal from "@/components/modal";
+import ErrorBanner from "@/components/admin/error-banner";
 import type { ManagedImage } from "@/hooks/useImageManager";
 import PendingButton from "@/components/pending-button";
 
 interface Props {
     image: ManagedImage;
     deleting: boolean;
+    /** 上一次按刪除的失敗原因 */
+    error: string | null;
     onConfirm: () => void;
     onClose: () => void;
 }
 
-export default function DeleteConfirmModal({ image, deleting, onConfirm, onClose }: Props) {
+export default function DeleteConfirmModal({ image, deleting, error, onConfirm, onClose }: Props) {
     return (
         // 刪除進行中不讓 Esc / 點背景關掉（避免以為取消了但請求已送出）
         <Modal label="刪除圖片" onClose={onClose} dismissible={!deleting} className="p-6">
@@ -36,6 +39,7 @@ export default function DeleteConfirmModal({ image, deleting, onConfirm, onClose
                     此操作無法復原。
                 </p>
             )}
+            {error && <div className="mb-4"><ErrorBanner message={error} /></div>}
             <div className="flex gap-2">
                 <button
                     onClick={onClose}

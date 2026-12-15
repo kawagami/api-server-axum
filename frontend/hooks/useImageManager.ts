@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { deleteImage } from '@/api/images.actions';
 import { callAction } from '@/libs/api-error';
+import { DELETE_FAILED } from '@/components/admin/error-banner';
 import { summarizeUpload, type UploadProgress } from '@/libs/upload-limits';
 import { compressAndUploadEach } from '@/libs/client-image';
 import { uploadImageFile } from '@/libs/upload-image';
@@ -93,16 +94,15 @@ export const useImageManager = ({
         }
     };
 
-    const handleDelete = async (image: ManagedImage) => {
+    /** 回失敗原因（成功回 null），由呼叫端顯示在確認框裡 */
+    const handleDelete = async (image: ManagedImage): Promise<string | null> => {
         setDeletingImage(image.id);
         const res = await callAction(() => deleteImage(image.id));
         setDeletingImage(null);
-        if (!res.ok) {
-            // 失敗就留在列表上（例如非擁有者的 404），不要讓畫面以為已刪除
-            console.error('Delete error:', res.status, res.message);
-            return;
-        }
+        // 失敗就留在列表上（例如非擁有者的 404），不要讓畫面以為已刪除
+        if (!res.ok) return res.message ?? DELETE_FAILED;
         onDeleted(image);
+        return null;
     };
 
     const handleCopy = async (url: string) => {

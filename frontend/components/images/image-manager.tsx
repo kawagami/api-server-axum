@@ -37,6 +37,7 @@ export default function ImageManager({ initialPage, initialFilter, initialSummar
     const [filter, setFilter] = useState<Filter>(initialFilter);
     const [summary, setSummary] = useState(initialSummary);
     const [pendingDelete, setPendingDelete] = useState<ManagedImage | null>(null);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
     const { items: images, prependItems, removeItems, hasMore, isPending, failed, load, loadMore } = usePagedList<Image>(
         { items: initialPage.data, total: initialPage.total, fetcher: fetcherFor(initialFilter) },
         { keyOf: i => i.id },
@@ -73,10 +74,18 @@ export default function ImageManager({ initialPage, initialFilter, initialSummar
         { key: 'unused', label: '未使用' },
     ];
 
+    const requestDelete = (image: ManagedImage) => {
+        setDeleteError(null);
+        setPendingDelete(image);
+    };
+
     const confirmDelete = async () => {
         if (!pendingDelete) return;
-        await handleDelete(pendingDelete);
-        setPendingDelete(null);
+        setDeleteError(null);
+        const error = await handleDelete(pendingDelete);
+        // 失敗時框留著、原因顯示在框裡：這頁是整頁捲動，頁首的 ErrorBanner 捲到下面就看不到
+        if (error) setDeleteError(error);
+        else setPendingDelete(null);
     };
 
     return (
@@ -131,7 +140,7 @@ export default function ImageManager({ initialPage, initialFilter, initialSummar
                 <ImageGrid
                     images={images}
                     copiedImage={copiedImage}
-                    onRequestDelete={setPendingDelete}
+                    onRequestDelete={requestDelete}
                     onCopy={handleCopy}
                     emptyHint={filter === 'all' ? '尚無圖片，拖放或點選上方區塊上傳' : '此分類沒有圖片'}
                 />
@@ -148,6 +157,7 @@ export default function ImageManager({ initialPage, initialFilter, initialSummar
                 <DeleteConfirmModal
                     image={pendingDelete}
                     deleting={deletingImage === pendingDelete.id}
+                    error={deleteError}
                     onConfirm={confirmDelete}
                     onClose={() => setPendingDelete(null)}
                 />

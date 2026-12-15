@@ -164,6 +164,42 @@ test.describe("圖片頁", () => {
     });
 });
 
+test("刪除失敗：原因顯示在確認框裡、框留著可再按，關掉重開不殘留", async ({ page, actions }) => {
+    const insert = (key: string) => sql(`insert into images (storage_key, url, status, owner_id, size_bytes, created_at, updated_at)
+        select '${key}', 'https://media.kawa.homes/${key}', 'unused', id, 1000, now(), now() from users where name = 'tester'`);
+    insert("e2e-delete.webp");
+    await page.goto("/admin/images");
+    const open = () => page.getByRole("button", { name: "刪除圖片" }).first().click();
+    const dialog = page.getByRole("dialog");
+    const confirm = dialog.getByRole("button", { name: "刪除", exact: true });
+    const alert = dialog.getByRole("alert");
+
+    await open();
+    actions.drop();
+    await confirm.click();
+    await expect(alert).toHaveText("刪除失敗，請稍後再試");
+    actions.restore();
+
+    // 別的分頁先刪掉了：後端 404，要顯示後端的原因而不是通用文案
+    sql("delete from images where storage_key = 'e2e-delete.webp'");
+    await confirm.click();
+    await expect(alert).not.toHaveText("刪除失敗，請稍後再試");
+    await expect(alert).toHaveText(/\S/);
+    await expect(dialog).toBeVisible();
+
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await open();
+    await expect(dialog).toBeVisible();
+    await expect(alert).toBeHidden();
+
+    insert("e2e-delete-2.webp");
+    await page.reload();
+    await open();
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    expect(uploaded()).toEqual([]);
+});
+
 test("編輯器上傳：插入 markdown，存檔後圖片轉使用中，從文章拿掉後轉回未使用", async ({ page }) => {
     const markdown = () => sql(`select markdown from blog_contents where blog_id = '${BLOG_A}' and locale = 'zh-TW'`);
     const original = markdown();
