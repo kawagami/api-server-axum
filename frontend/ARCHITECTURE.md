@@ -74,7 +74,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
   - ceremony 用 `@simplewebauthn/browser`，`optionsJSON` 一律傳後端回傳物件的 **`.publicKey` 內層**；`AbortError` / `NotAllowedError` 是取消不是錯誤（StrictMode double-effect 也會觸發）要吞掉
   - **login/finish 失敗分兩種狀態碼**：410 = 挑戰過期（5 分鐘）或已用過，Conditional UI 靜默重掛一輪、按鈕路徑顯示「驗證逾時，請再試一次」；401 = 簽章不過 / passkey 已在後台刪除，一律顯示錯誤（當成過期重試的話，裝置上還留著已刪 passkey 的人選了之後畫面毫無反應）。`libs/admin-session.ts` 的 `loginFailure` 要原樣透傳 410。401 文案要提示「已刪除就改用密碼」，不能叫人「再試一次」
   - begin 失敗（多半是限流）時使用者還沒動作，autofill 不跳錯；begin 的錯誤物件也要帶 status，否則限流只會顯示籠統的「登入失敗」
-  - 本機用 CDP `WebAuthn.addVirtualAuthenticator`（`automaticPresenceSimulation`）可跑完整流程，但虛擬驗證器會**自動完成 Conditional UI**（真瀏覽器要使用者點選），測按鈕路徑前要先拔掉驗證器、頁面掛好再插回（`getCredentials` → `addCredential`）
+  - 本機用 CDP `WebAuthn.addVirtualAuthenticator`（`automaticPresenceSimulation`）可跑完整流程，但虛擬驗證器會**自動完成 Conditional UI**（真瀏覽器要使用者點選），測按鈕路徑前要先拔掉驗證器、頁面掛好再插回（`getCredentials` → `addCredential`）。已寫成 `e2e/admin-passkey.e2e.ts`（建立、按鈕登入、自動填入登入），改登入頁或升 `@simplewebauthn/browser` / `webauthn-rs` 後跑 `pnpm e2e admin-passkey`；系統視窗與 autofill 選單仍要真裝置看
 - `proxy.ts` 保護 `/admin/*` 與 `/{locale}/` 下的 `dashboard`、`profile`、`portfolio`、`food-log`（`memberPaths`；功能的設定子頁由所屬 prefix 涵蓋，不另列）；admin 未登入 → `/admin/login`，member 未登入 → `/{locale}/login`
 - 401 回應由 `adminApi` / `memberApi` 統一處理並 redirect 到對應 login
 - **已登入管理員打開 `/admin/login` 由 proxy 導走**（`?redirect=` 或 `/admin`）。⚠️ 判斷「已登入」**不能只驗 JWT 簽章**：後端撤銷的 session（別處登出、改密碼、帳號被刪）JWT 仍有效，導去 `/admin` 後 401 又導回登入頁，兩頁無限互跳 —— 所以 `hasLiveAdminSession` 簽章過了還打一次 `/admin/auth/me`（1.5s 逾時，失敗一律顯示登入頁）；`?redirect=/admin/login` 也要改成 `/admin`，否則導回自己
