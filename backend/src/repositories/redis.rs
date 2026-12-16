@@ -370,7 +370,7 @@ mod tests {
     //! CI 以 valkey service container 提供並設 `REDIS_TEST_REQUIRED=1`；
     //! 本機無 Redis 時自動跳過。設了 REDIS_TEST_REQUIRED 卻連不上會 panic，
     //! 避免 service 掛掉時測試靜默略過而假綠。
-    //! 本機要跑：docker run -d -p 6379:6379 valkey/valkey:alpine
+    //! 本機要跑：docker run -d -p 6379:6379 valkey/valkey:9.2.2-alpine
     //! 想連別的位址就設 `REDIS_URL`（含 port，不必再映射到 6379）。
     use super::*;
     use bb8::Pool;
