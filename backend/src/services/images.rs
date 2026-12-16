@@ -234,7 +234,7 @@ pub async fn cleanup_unused_images(state: &AppState) {
     let records = match images_repo::take_old_unused_images(pool).await {
         Ok(r) => r,
         Err(e) => {
-            tracing::error!("cleanup_unused_images db error: {}", e);
+            tracing::error!("cleanup_unused_images db error: {:?}", e);
             return;
         }
     };

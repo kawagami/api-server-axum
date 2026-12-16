@@ -45,7 +45,7 @@ async fn sync_active_inner(state: AppState) {
         {
             Ok(rows) => rows,
             Err(e) => {
-                tracing::error!("sync_active db error: {e}");
+                tracing::error!("sync_active db error: {e:?}");
                 return;
             }
         };
@@ -72,7 +72,7 @@ async fn queue_pressure(state: &AppState) -> bool {
     match torrents_repo::count_resumable(state.get_pool()).await {
         Ok(total) => total > max_active(state) as i64,
         Err(e) => {
-            tracing::warn!("count_resumable failed: {e}");
+            tracing::warn!("count_resumable failed: {e:?}");
             true
         }
     }
@@ -87,7 +87,7 @@ async fn run_torrent(state: AppState, row: Torrent) {
     let attempt = torrents_repo::mark_attempt(state.get_pool(), id)
         .await
         .unwrap_or_else(|e| {
-            tracing::warn!("torrent {id} mark_attempt failed: {e}");
+            tracing::warn!("torrent {id} mark_attempt failed: {e:?}");
             1
         });
 
@@ -119,7 +119,7 @@ async fn run_torrent(state: AppState, row: Torrent) {
         tracing::warn!("torrent {id} {reason}");
         if let Err(e) = torrents_repo::set_retry_pending(state.get_pool(), id, &reason).await {
             tracing::error!(
-                "torrent {id} set_retry_pending failed: {e}（狀態可能卡在 downloading）"
+                "torrent {id} set_retry_pending failed: {e:?}（狀態可能卡在 downloading）"
             );
         }
         state.broadcast_to_admins(
@@ -129,7 +129,7 @@ async fn run_torrent(state: AppState, row: Torrent) {
     } else {
         tracing::error!("torrent {id} start failed: {reason}");
         if let Err(e) = torrents_repo::set_failed(state.get_pool(), id, &reason).await {
-            tracing::error!("torrent {id} set_failed failed: {e}（狀態可能卡在 downloading）");
+            tracing::error!("torrent {id} set_failed failed: {e:?}（狀態可能卡在 downloading）");
         }
         broadcast_failed(&state, id, row.name.as_deref(), &reason);
     }
@@ -213,7 +213,7 @@ async fn start_torrent(
             // 刪不掉就是 librqbit session 裡留了一個沒人管的 torrent（繼續佔頻寬與磁碟），
             // 而外層只會看到「任務已被移除」這個預期內的錯誤 —— 不記就查不出殘留從哪來
             if let Err(e) = manager.session.delete(handle.id().into(), true).await {
-                tracing::warn!("torrent {} 佔位格消失後回收 session 失敗: {}", row.id, e);
+                tracing::warn!("torrent {} 佔位格消失後回收 session 失敗: {:#}", row.id, e);
             }
             return Err(StartFailure::Fatal("任務已於啟動期間被移除".to_string()));
         }
@@ -273,7 +273,7 @@ async fn watch_torrent(state: AppState, id: i32, handle: Arc<ManagedTorrent>) {
     )
     .await
     {
-        tracing::error!("torrent {id} metadata db update failed: {e}");
+        tracing::error!("torrent {id} metadata db update failed: {e:?}");
     }
 
     // 3. 輪詢進度：5 秒一次、有變動才推播
@@ -319,7 +319,7 @@ async fn finish_completed(
 ) {
     remove_from_session(state, id, handle, false).await;
     if let Err(e) = torrents_repo::set_completed(state.get_pool(), id).await {
-        tracing::error!("torrent {id} set_completed failed: {e}");
+        tracing::error!("torrent {id} set_completed failed: {e:?}");
     }
     tracing::info!("torrent {id} ({name}) completed");
     state.broadcast_to_admins(
@@ -359,7 +359,7 @@ async fn finish_failed(state: &AppState, id: i32, handle: &Arc<ManagedTorrent>, 
     remove_from_session(state, id, handle, false).await;
     let name = handle.name();
     if let Err(e) = torrents_repo::set_failed(state.get_pool(), id, reason).await {
-        tracing::error!("torrent {id} set_failed failed: {e}");
+        tracing::error!("torrent {id} set_failed failed: {e:?}");
     }
     tracing::warn!("torrent {id} failed: {reason}");
     broadcast_failed(state, id, name.as_deref(), reason);

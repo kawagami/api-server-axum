@@ -83,7 +83,7 @@ async fn identity_or_load(
     // 回寫失敗不擋這次請求（值已經拿到了），但要留痕 —— 這條靜默失敗的症狀是
     // 「每個 /admin/* 請求都多兩次 DB 查詢」，在 log 上完全看不出原因
     if let Err(e) = redis::set_user_identity(redis_pool, user_id, &identity).await {
-        tracing::warn!("身分快取回寫失敗 user_id={}: {}", user_id, e);
+        tracing::warn!("身分快取回寫失敗 user_id={}: {:?}", user_id, e);
     }
     Ok(Some(identity))
 }
@@ -157,7 +157,7 @@ pub async fn change_password(
     // 密碼已經換了，這一步失敗只代表舊 session 多活最多 1 小時（access token 效期），
     // 不該把整個改密碼判定成失敗 —— 但要留下可查的 error log。
     if let Err(e) = redis::del_user_login(redis_pool, id).await {
-        tracing::error!("change_password: 撤銷 user:login:{id} 失敗: {e}");
+        tracing::error!("change_password: 撤銷 user:login:{id} 失敗: {e:?}");
     }
     Ok(())
 }

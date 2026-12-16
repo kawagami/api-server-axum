@@ -89,6 +89,10 @@ pub async fn start_run(
         })?;
 
     let now = chrono::Utc::now();
+    // 與 started_at 同一個時間點取日期:種子、鎖、當日榜歸日才不會在午夜前後對到不同天
+    let today = now
+        .with_timezone(&crate::utils::date::taipei_offset())
+        .date_naive();
     let mut run = RunState {
         member_id,
         mode,
@@ -135,23 +139,8 @@ pub async fn start_run(
             run.current = current;
             (Some(total), question)
         }
-        // 每日挑戰:全站當天同一組字;會員一天一局(開局就上鎖,開了不打也算,免得先偷看題目再重開)
+        // 每日挑戰:全站當天同一組字;會員一天一局(鎖在最後面上)
         RunMode::Daily => {
-            let today = crate::utils::date::taipei_today();
-            if let Some(mid) = member_id {
-                let fresh = redis::cache_set_nx(
-                    state.get_redis_pool(),
-                    &daily_lock_key(language, today, mid),
-                    "1",
-                    DAILY_LOCK_TTL_SECS,
-                )
-                .await?;
-                if !fresh {
-                    return Err(AppError::RequestError(RequestError::Conflict(
-                        "今天的每日挑戰已經玩過了".to_string(),
-                    )));
-                }
-            }
             let seed = daily_seed(today, language.as_str());
             run.review_queue =
                 vocab_repo::daily_word_ids(state.get_pool(), language.as_str(), &seed, DAILY_TOTAL)
@@ -178,6 +167,24 @@ pub async fn start_run(
 
     let run_id = Uuid::new_v4();
     save_run(state, run_id, &run).await?;
+
+    // 每日挑戰的一天一局鎖:開局就算,開了不打也算,免得先偷看題目再重開。
+    // 一定要是最後一步:先上鎖的話,後面任何一步失敗會員當天就不能玩了。
+    // 沒搶到鎖時題目與 run_id 都不會回出去,剛存的對局碰不到,等 TTL 過期即可。
+    if let (RunMode::Daily, Some(mid)) = (mode, member_id) {
+        let fresh = redis::cache_set_nx(
+            state.get_redis_pool(),
+            &daily_lock_key(language, today, mid),
+            "1",
+            DAILY_LOCK_TTL_SECS,
+        )
+        .await?;
+        if !fresh {
+            return Err(AppError::RequestError(RequestError::Conflict(
+                "今天的每日挑戰已經玩過了".to_string(),
+            )));
+        }
+    }
 
     Ok(StartRunResponse {
         run_id,

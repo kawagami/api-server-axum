@@ -36,10 +36,13 @@ fn first_image_url(markdown: &str) -> Option<String> {
         .map(|cap| cap[1].to_string())
 }
 
-/// markdown 圖片語法 `![alt](url)`，capture 1 = url
+/// markdown 圖片語法 `![alt](url)`，capture 1 = url。
+///
+/// 後面的標題（`![alt](url "標題")`）與 `<url>` 的角括號都不能進 capture：多抓一個字就比不中
+/// `images.url`，圖會停在 `unused`，一小時後被 `cleanup_unused_images` 連檔案刪掉。
 fn md_image_re() -> &'static Regex {
     MD_IMAGE_RE.get_or_init(|| {
-        Regex::new(r"!\[[^\]]*\]\(([^)]+)\)").expect("static regex is always valid")
+        Regex::new(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)[^)]*\)").expect("static regex is always valid")
     })
 }
 
@@ -480,8 +483,8 @@ async fn delete_blog_with_images_inner(pool: &Pool<Postgres>, id: Uuid) -> Resul
 #[cfg(test)]
 mod tests {
     use super::{
-        diff_images, extract_title, first_image_url, list_summary, make_excerpt,
-        resolve_original_locale, validate_search, EXCERPT_MAX_CHARS, MAX_SEARCH_LEN,
+        diff_images, extract_image_urls, extract_title, first_image_url, list_summary,
+        make_excerpt, resolve_original_locale, validate_search, EXCERPT_MAX_CHARS, MAX_SEARCH_LEN,
     };
     use crate::structs::blogs::ContentLocale::{self, En, Ja, ZhTw};
     use std::collections::BTreeMap;
@@ -543,6 +546,16 @@ mod tests {
             Some("https://media.example/a.webp")
         );
         assert_eq!(first_image_url("沒有圖"), None);
+    }
+
+    /// 網址多抓到標題就比不中 images 表，圖會被當成沒人用而刪檔
+    #[test]
+    fn image_url_excludes_title_and_angle_brackets() {
+        let md = r#"![a](https://m/1.webp "標題") ![b](https://m/2.webp '標題')
+![c](<https://m/3.webp>) ![d]( https://m/4.webp ) ![](https://m/5.webp)"#;
+        let want: Vec<String> = (1..=5).map(|n| format!("https://m/{n}.webp")).collect();
+        assert_eq!(extract_image_urls(md), want);
+        assert_eq!(list_summary(md).image_count, 5);
     }
 
     #[test]

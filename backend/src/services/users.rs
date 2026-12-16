@@ -74,7 +74,7 @@ pub async fn delete_user(
     redis::invalidate_user_identity(redis_pool, user_id).await;
     if let Err(e) = redis::del_user_login(redis_pool, user_id).await {
         tracing::warn!(
-            "Failed to invalidate login cache for user {}: {}",
+            "Failed to invalidate login cache for user {}: {:?}",
             user_id,
             e
         );

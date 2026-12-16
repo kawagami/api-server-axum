@@ -96,6 +96,9 @@ async fn rate_limit(
         .arg(WINDOW_SECS)
         .invoke_async(&mut *conn)
         .await?;
+    // 一定要在 `next.run` 之前還連線：留著的話整個 handler（登入含 bcrypt）期間都佔著一條，
+    // 而 handler 自己還要再借一條 —— 併發數達到池子大小就全體互等到逾時。
+    drop(conn);
 
     if count > max_requests {
         // 限流被觸發是安全訊號，不是普通 4xx：`auth` 桶（5 req/60s）打爆＝有人在試密碼，

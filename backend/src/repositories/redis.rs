@@ -177,7 +177,11 @@ pub async fn get_member_refresh_token(
 /// 失效單一 user 的身分快取 — 失敗只記 warn，不阻斷主流程
 pub async fn invalidate_user_identity(pool: &RedisPool<RedisConnectionManager>, user_id: i64) {
     if let Err(e) = del_user_identity(pool, user_id).await {
-        tracing::warn!("Failed to invalidate identity cache for {}: {}", user_id, e);
+        tracing::warn!(
+            "Failed to invalidate identity cache for {}: {:?}",
+            user_id,
+            e
+        );
     }
 }
 

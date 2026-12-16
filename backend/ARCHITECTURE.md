@@ -450,6 +450,7 @@ docker rm -f verify-pg verify-valkey   # 用完
 - **`AuthError`**（`errors.rs::is_routine_auth`）：`MissingToken` / `TokenExpired` / `InvalidToken` / `InvalidHeader` / `Unauthorized` / `WebauthnChallengeExpired` → debug（token 只有 1 小時，客戶端常態）；`Forbidden` / `ForbiddenAction` / `InvalidCredentials` / `WebauthnFailed` / `UserNotFound` → WARN（帶著身分卻被擋，每筆都值得看，可用 `request_id` 對稽核）。
 - **`RequestError`**（`is_routine_request`）：422 / 409 / 507 / 400 / `Rejection` → WARN（使用者回報最多的「存不進去」正是這些）；`NotFound`（掃站、功能關閉）、`PathRejection`（壞連結）、`TooManyRequests` → debug。⚠️ 429 刻意不逐筆記：被擋的請求是連續一整串，逐筆記等於讓攻擊者決定寫入量；`middleware/rate_limit.rs` 只在剛超過（`count == max + 1`）時記一筆 WARN。
 - `UpstreamError` / `SystemError` → ERROR。
+- **自己記 `AppError` 一律用 `{e:?}`**：它的 Display 只有「資料庫錯誤」「Redis 錯誤」這種分類，sqlx / redis 的真正原因只有 Debug 印得出來。`anyhow::Error` 用 `{e:#}`（整條原因鏈一行）。
 - **`logs` 表自己的落地失敗走 `eprintln!`**（`report_dropped` / `flush`）：用 tracing 會遞迴回 `on_event`，而壞掉的正是那條路。
 
 ### access log、request_id、panic
@@ -540,7 +541,7 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
 
 **每日挑戰**（`mode = daily`）：全站當天同一組 20 題，無命，照常發經驗、計入週期榜。
 - 種子 `daily_seed = "{台北日期}:{語言}"`：抽字走 SQL `ORDER BY md5(id::text || seed)`，題型走 `daily_roll`。**`daily_roll` 用自寫 FNV-1a，不用 std hasher**（不保證跨版本穩定，換 Rust 版本會讓同一天前後兩批人題目不同）。
-- **會員一天一局**：開局就 `cache_set_nx` 鎖 `vocab:daily:{lang}:{date}:{mid}`（TTL 2 天），開了不打也算，第二次回 409 —— 擋「先偷看題目再重開」。訪客不擋（不進榜）。
+- **會員一天一局**：開局的**最後一步**（題目與對局都存好之後）`cache_set_nx` 鎖 `vocab:daily:{lang}:{date}:{mid}`（TTL 2 天；先上鎖的話中途失敗會害會員當天不能玩），開了不打也算，第二次回 409 —— 擋「先偷看題目再重開」。訪客不擋（不進榜）。
 - 當日榜 `GET /member/vocab/daily?language=`：`correct_count DESC, 用時 ASC`，以 `started_at >= day_start` 歸日（跨午夜算開局那天，與鎖一致）。
 
 **道具 / 快答 / 錯字回頭**（道具與錯字回頭只在 survival / timed / timed_survival，`RunMode::has_extras`；快答加成所有計分模式都有）：

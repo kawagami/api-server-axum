@@ -10,7 +10,7 @@ pub(super) async fn session_delete(
     delete_files: bool,
 ) {
     if let Err(e) = manager.session.delete(target, delete_files).await {
-        tracing::warn!("session delete {target:?} failed: {e}");
+        tracing::warn!("session delete {target:?} failed: {e:#}");
     }
 }
 

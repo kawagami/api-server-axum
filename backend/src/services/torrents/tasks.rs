@@ -165,7 +165,7 @@ pub async fn cleanup_expired(state: &AppState) -> Result<(), AppError> {
             torrent.name.as_deref().unwrap_or("-")
         );
         if let Err(e) = delete_by_id(state, torrent.id).await {
-            tracing::error!("cleanup torrent {} failed: {e}", torrent.id);
+            tracing::error!("cleanup torrent {} failed: {e:?}", torrent.id);
         }
     }
     Ok(())
