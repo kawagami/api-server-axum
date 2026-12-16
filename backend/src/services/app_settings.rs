@@ -170,12 +170,6 @@ fn validate_enabled_features(value: &str) -> Result<(), AppError> {
             return Err(unprocessable(format!("enabled_features 有重複項目 {item}")));
         }
     }
-    // 依賴規則：portfolio 的市價/股名靠 stocks 的排程 job 餵資料
-    if seen.contains(&Feature::Portfolio) && !seen.contains(&Feature::Stocks) {
-        return Err(unprocessable(
-            "enabled_features 啟用 portfolio 時必須同時啟用 stocks",
-        ));
-    }
     Ok(())
 }
 
@@ -510,7 +504,6 @@ mod tests {
         assert!(validate("enabled_features", "all").is_ok());
         assert!(validate("enabled_features", "[]").is_ok());
         assert!(validate("enabled_features", r#"["blog","tools","games"]"#).is_ok());
-        assert!(validate("enabled_features", r#"["portfolio","stocks"]"#).is_ok());
     }
 
     #[test]
@@ -521,8 +514,6 @@ mod tests {
         assert!(validate("enabled_features", r#"["not_a_feature"]"#).is_err());
         // 重複
         assert!(validate("enabled_features", r#"["blog","blog"]"#).is_err());
-        // portfolio 依賴 stocks
-        assert!(validate("enabled_features", r#"["portfolio"]"#).is_err());
     }
 
     #[test]

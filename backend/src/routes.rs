@@ -18,10 +18,8 @@ mod messages;
 mod metrics;
 mod oauth;
 mod permissions;
-mod portfolio;
 mod roles;
 mod roster;
-mod stocks;
 mod tools;
 mod torrents;
 mod users;
@@ -114,7 +112,7 @@ pub(super) fn with_auth(state: AppState, router: Router<AppState>) -> Router<App
 /// `/member/*` 一直是直接掛 `authorize_member`、跳過 audit 的，於是「會員改了什麼、
 /// 刪了什麼」零紀錄，出事只能靠 DB 現值猜。
 ///
-/// **只有資料 CRUD 的 portfolio 走這裡**。
+/// **只有資料 CRUD 的 food_log 走這裡**。
 /// `vocab` 刻意不掛：它每答一題就是一個 `POST /runs/{id}/answer`，掛上去等於用 180 天
 /// 保留期的稽核表存遊戲操作，而那些事件的稽核價值近乎零。
 /// audit middleware 對 member 也只記非 GET（見 `middleware/audit.rs`）。
@@ -211,14 +209,6 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
                 state.clone(),
                 Feature::Message,
                 messages::new(state.clone()),
-            ),
-        )
-        .nest(
-            "/member/portfolio",
-            with_feature(
-                state.clone(),
-                Feature::Portfolio,
-                portfolio::new(state.clone()),
             ),
         )
         .nest(

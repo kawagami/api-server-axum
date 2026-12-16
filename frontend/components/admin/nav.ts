@@ -1,7 +1,6 @@
 import {
     FileText,
     Users,
-    TrendingUp,
     Wrench,
     ScrollText,
     Settings,
@@ -34,16 +33,6 @@ export const adminNavGroups: AdminNavGroup[] = [
             { label: "訪客留言", href: "/admin/messages", permission: "message:read", feature: "message" },
             { label: "圖片", href: "/admin/images", permission: "image:read", feature: "blog" },
             { label: "單字題庫", href: "/admin/vocab", permission: "vocab:read", feature: "vocab" },
-        ],
-    },
-    {
-        label: "股票",
-        icon: TrendingUp,
-        items: [
-            { label: "異動列表", href: "/admin/stocks/list", permission: "stock:read", feature: "stocks" },
-            { label: "回購計畫", href: "/admin/stocks/get-buyback-plans", permission: "stock:read", feature: "stocks" },
-            { label: "未完成回購", href: "/admin/stocks/get-unfinished-buyback-price-gap", permission: "stock:read", feature: "stocks" },
-            { label: "當日全部", href: "/admin/stocks/stock-day-all", permission: "stock:read", feature: "stocks" },
         ],
     },
     {

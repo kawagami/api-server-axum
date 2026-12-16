@@ -89,8 +89,16 @@ mod tests {
 
     #[test]
     fn member_reads_are_skipped_writes_are_kept() {
-        assert!(should_skip("member", &Method::GET, "/member/portfolio"));
-        assert!(!should_skip("member", &Method::POST, "/member/portfolio"));
+        assert!(should_skip(
+            "member",
+            &Method::GET,
+            "/member/food_log/summary"
+        ));
+        assert!(!should_skip(
+            "member",
+            &Method::POST,
+            "/member/food_log/entries"
+        ));
     }
 
     #[test]

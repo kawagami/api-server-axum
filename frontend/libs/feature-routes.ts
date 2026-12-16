@@ -25,7 +25,6 @@ const RULES: readonly Rule[] = [
     { prefix: '/tools', features: ['tools', 'roster'], exact: true },
     { prefix: '/tools/roster', features: ['roster'] },
     { prefix: '/tools', features: ['tools'] },
-    { prefix: '/portfolio', features: ['portfolio'] },
     { prefix: '/food-log', features: ['food_log'] },
 ];
 

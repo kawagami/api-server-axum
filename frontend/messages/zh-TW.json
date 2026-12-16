@@ -35,7 +35,6 @@
     "dashboard": "儀表板",
     "profile": "個人資料",
     "notifications": "通知",
-    "portfolio": "投資組合",
     "foodLog": "飲食紀錄",
     "vocab": "單字闖關",
     "openMenu": "開啟導覽選單",
@@ -79,46 +78,6 @@
     "title": "404 - 頁面不存在",
     "backHome": "回首頁",
     "description": "這個網址沒有對應的頁面，可能已經移除或打錯了。"
-  },
-  "Portfolio": {
-    "title": "投資組合",
-    "addEntry": "新增持股",
-    "editEntry": "編輯持股",
-    "deleteEntry": "刪除",
-    "sharesCount": "{count} 股",
-    "currentPriceValue": "現價：{price}",
-    "stockCodePlaceholder": "例：2330",
-    "deleteConfirm": "再按一次刪除",
-    "stockCode": "股票代號",
-    "buyDate": "買入日期",
-    "costPerShare": "每股成本",
-    "shares": "股數",
-    "save": "儲存",
-    "cancel": "取消",
-    "viewHistory": "查看漲跌",
-    "historyTitle": "每日漲跌",
-    "date": "日期",
-    "closePrice": "收盤價",
-    "dailyChange": "漲跌",
-    "pnl": "盈虧",
-    "pnlPercent": "報酬率",
-    "loading": "載入中...",
-    "noEntries": "尚無持股記錄，點擊新增",
-    "noHistory": "無資料",
-    "errorLoad": "載入失敗",
-    "errorSave": "儲存失敗",
-    "errorInvalid": "輸入內容有誤，請檢查股票代號與日期",
-    "errorDelete": "刪除失敗，請稍後再試",
-    "period": {
-      "day": "今日",
-      "week": "近一週",
-      "month": "近一月",
-      "all": "全部"
-    },
-    "partialSuffix": "（部分）",
-    "totalCost": "總成本",
-    "currentValue": "目前市值",
-    "noPriceData": "無報價"
   },
   "FoodLog": {
     "title": "飲食紀錄",
@@ -229,7 +188,6 @@
     "items": {
       "profile": "查看帳號資料與單字闖關的會員等級。",
       "notifications": "即時站內通知。",
-      "portfolio": "持股即時損益與歷史走勢。",
       "vocab": "英文單字闖關，答題賺經驗值升級。",
       "foodLog": "記錄每餐吃了什麼、花了多少，常吃的點一下就記好。"
     }
@@ -370,9 +328,6 @@
     "waiting": "等待事件…",
     "waitingHint": "有新文章發布或站長發送訊息時，會即時顯示在這裡；離開頁面後不保留。",
     "blogCreated": "新文章發布",
-    "stockCompleted": "股票完成 ✓",
-    "stockFailed": "股票失敗 ✗",
-    "stockNo": "股票代號：{no}",
     "adminMessage": "管理員訊息",
     "disconnected": "連線中斷，重新連線中…若持續未恢復請重新整理頁面"
   },
@@ -1395,7 +1350,7 @@
   },
   "Home": {
     "metaTitle": "Kawa's Homes — 個人部落格與工具整合平台",
-    "metaDescription": "個人部落格，結合投資組合、單字闖關、對戰遊戲等多種實用工具的整合平台。",
+    "metaDescription": "個人部落格，結合單字闖關、對戰遊戲等多種實用工具的整合平台。",
     "title": "Kawa's Homes",
     "tagline": "一個結合部落格與多種實用工具的個人整合平台。",
     "features": {
@@ -1411,10 +1366,6 @@
         "title": "遊戲",
         "desc": "象棋、五子棋、圍棋、阿瓦隆等即時多人對戰，還有單人掛機經營。"
       },
-      "portfolio": {
-        "title": "投資組合",
-        "desc": "持股即時損益，含除權息還原成本。"
-      },
       "tools": {
         "title": "實用工具",
         "desc": "倒數計時、排班、密碼產生器等小工具。"
@@ -1429,8 +1380,7 @@
       "viewAll": "看全部文章",
       "untitled": "未命名文章",
       "photos": "{count} 張照片"
-    },
-    "loginRequired": "需登入"
+    }
   },
   "ToolsHub": {
     "metaTitle": "實用工具",

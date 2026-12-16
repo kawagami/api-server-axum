@@ -35,7 +35,6 @@
     "dashboard": "Dashboard",
     "profile": "Profile",
     "notifications": "Notifications",
-    "portfolio": "Portfolio",
     "foodLog": "Food Log",
     "vocab": "Vocab Challenge",
     "openMenu": "Open navigation menu",
@@ -79,46 +78,6 @@
     "title": "404 - Page Not Found",
     "backHome": "Back to Home",
     "description": "There is no page at this address — it may have been removed or mistyped."
-  },
-  "Portfolio": {
-    "title": "Portfolio",
-    "addEntry": "Add Position",
-    "editEntry": "Edit Position",
-    "deleteEntry": "Delete",
-    "sharesCount": "{count} shares",
-    "currentPriceValue": "Price: {price}",
-    "stockCodePlaceholder": "e.g. 2330",
-    "deleteConfirm": "Tap again to delete",
-    "stockCode": "Stock Code",
-    "buyDate": "Buy Date",
-    "costPerShare": "Cost per Share",
-    "shares": "Shares",
-    "save": "Save",
-    "cancel": "Cancel",
-    "viewHistory": "View History",
-    "historyTitle": "Daily Price History",
-    "date": "Date",
-    "closePrice": "Close",
-    "dailyChange": "Change",
-    "pnl": "P&L",
-    "pnlPercent": "Return",
-    "loading": "Loading...",
-    "noEntries": "No positions yet. Click Add to get started.",
-    "noHistory": "No data",
-    "errorLoad": "Failed to load",
-    "errorSave": "Failed to save",
-    "errorInvalid": "Invalid input. Please check the stock code and date",
-    "errorDelete": "Failed to delete. Please try again later",
-    "period": {
-      "day": "Today",
-      "week": "1 Week",
-      "month": "1 Month",
-      "all": "All"
-    },
-    "partialSuffix": " (partial)",
-    "totalCost": "Total Cost",
-    "currentValue": "Current Value",
-    "noPriceData": "No quote"
   },
   "FoodLog": {
     "title": "Food Log",
@@ -229,7 +188,6 @@
     "items": {
       "profile": "View your account and vocabulary-challenge level.",
       "notifications": "Real-time in-site notifications.",
-      "portfolio": "Live holdings P&L and history.",
       "vocab": "Vocabulary survival quiz — earn EXP and level up.",
       "foodLog": "Log what you ate and what it cost — your usual picks are one tap away."
     }
@@ -370,9 +328,6 @@
     "waiting": "Waiting for events…",
     "waitingHint": "New posts and messages from the site owner appear here in real time; they are not kept after you leave the page.",
     "blogCreated": "New post published",
-    "stockCompleted": "Stock completed ✓",
-    "stockFailed": "Stock failed ✗",
-    "stockNo": "Stock code: {no}",
     "adminMessage": "Admin message",
     "disconnected": "Connection lost, reconnecting… If it does not recover, please refresh the page"
   },
@@ -1395,7 +1350,7 @@
   },
   "Home": {
     "metaTitle": "Kawa's Homes — Personal blog & tools platform",
-    "metaDescription": "A personal blog combined with a suite of tools: portfolio tracking, vocabulary drills, and multiplayer games.",
+    "metaDescription": "A personal blog combined with a suite of tools: vocabulary drills, multiplayer games, and handy online utilities.",
     "title": "Kawa's Homes",
     "tagline": "A personal platform blending a blog with a suite of handy tools.",
     "features": {
@@ -1411,10 +1366,6 @@
         "title": "Games",
         "desc": "Real-time multiplayer chess, gomoku, go, Avalon and more, plus a single-player idle sim."
       },
-      "portfolio": {
-        "title": "Portfolio",
-        "desc": "Live holdings P&L with dividend-adjusted cost basis."
-      },
       "tools": {
         "title": "Tools",
         "desc": "Countdown, roster, password generator and other handy utilities."
@@ -1429,8 +1380,7 @@
       "viewAll": "View all posts",
       "untitled": "Untitled post",
       "photos": "{count, plural, one {# photo} other {# photos}}"
-    },
-    "loginRequired": "Sign-in required"
+    }
   },
   "ToolsHub": {
     "metaTitle": "Tools",

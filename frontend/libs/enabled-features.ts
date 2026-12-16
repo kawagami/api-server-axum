@@ -8,8 +8,6 @@ export const BACKEND_FEATURES = [
     { key: "tools", label: "實用工具" },
     { key: "roster", label: "排班工具" },
     { key: "games", label: "遊戲（對戰＋單人）" },
-    { key: "stocks", label: "股票追蹤" },
-    { key: "portfolio", label: "投資組合" },
     { key: "vocab", label: "單字闖關" },
     { key: "torrents", label: "Torrent 下載" },
     { key: "gov_tenders", label: "政府標案" },

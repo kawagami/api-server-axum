@@ -47,7 +47,7 @@ WHERE name = 'tester';
 
 -- 會員（fixtures.ts 用 JWT_SECRET 自簽 access_token，sub 指向這筆）
 INSERT INTO members (name, created_at, exp) VALUES ('會員甲', now(), 0);
-INSERT INTO portfolio (id, member_id, stock_code, buy_date, cost_per_share, shares, created_at, updated_at)
-SELECT gen_random_uuid(), id, code, '2025-01-02', cost, shares, now(), now()
-FROM members, (VALUES ('2330', 600, 1000), ('0050', 150, 2000)) AS p (code, cost, shares)
+INSERT INTO food_log_entries (member_id, eaten_on, meal, store, item, amount)
+SELECT id, (now() AT TIME ZONE 'Asia/Taipei')::date, f.meal, f.store, f.item, f.amount
+FROM members, (VALUES ('lunch', '麵店', '牛肉麵', 180), ('breakfast', '早餐店', '豆漿', 25)) AS f (meal, store, item, amount)
 WHERE name = '會員甲';

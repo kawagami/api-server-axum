@@ -3,12 +3,7 @@ pub mod cleanup_expired_torrents;
 pub mod cleanup_observability;
 pub mod cleanup_unused_images;
 pub mod collect_system_metrics;
-pub mod consume_pending_stock_change;
-pub mod fetch_buyback_periods;
 pub mod fetch_gov_tenders;
-pub mod fetch_historical_closing_prices;
-pub mod fetch_stock_day_all;
-pub mod sync_buyback_to_pending;
 
 pub(super) async fn run_with_retries<F, Fut, E>(
     label: &str,

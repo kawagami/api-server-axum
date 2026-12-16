@@ -24,7 +24,6 @@ sqlx = { version = "0.8", features = [
     "postgres",
     "chrono",
     "uuid",
-    "rust_decimal",
     "json",
 ] }
 dotenvy = "0.15.7"
@@ -51,7 +50,6 @@ thiserror = "2"
 anyhow = "1.0"
 regex = "1"
 form_urlencoded = "1.2.1"
-rust_decimal = { version = "1", features = ["serde"] }
 axum-extra = { version = "0.12.6", features = ["typed-header"] }
 zhconv = "0.4.1"
 # `pool`：讓 AsyncSmtpTransport 保留連線重用。沒有它時每封信都是一次完整的

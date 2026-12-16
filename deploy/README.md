@@ -45,7 +45,7 @@ postgres 大版本不會開 PR，照「PG 大版本升級」手動做。
 - 中斷但不登出：單字闖關 run（30m）、passkey challenge（5m）、oauth state（5m）、ws ticket（30s），重來即可。
 - **永久誤差**：當天的不重複訪客 HyperLogLog（`visitors:{日期}`）沒了，台北 00:05 的 `aggregate_visitors`
   只會寫入重啟後累積的數字，那天永久偏低；後台「近 N 天不重複」會整段歸零重新累積。已落地 DB 的歷史不受影響。
-- 無感：身分 / 權限快取（1h）、持股收盤價與除權息快取，會自動回頭查 DB 或重抓 TWSE。
+- 無感：身分 / 權限快取（1h），會自動回頭查 DB。
 
 `docker compose restart valkey`、整機重開、valkey image 更新都會踢人。valkey 刻意不吃 kawa.env，
 所以改 env 的部署不會重建它。哪天覺得代價太大，就掛 `/srv/kawa/valkey:/data` + `--appendonly yes`。

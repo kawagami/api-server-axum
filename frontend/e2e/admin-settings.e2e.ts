@@ -37,10 +37,10 @@ test("設定頁：數字與布林存檔後 DB 與重新整理後的值一致", a
 });
 
 test("平台頁：功能開關在「全部」與清單兩種形狀之間來回", async ({ page }) => {
-    // stocks 沒有前台路由：關掉它不會讓之後的 smoke 撞到 404（proxy 會快取開關 30 秒）
+    // torrents 沒有前台路由：關掉它不會讓之後的 smoke 撞到 404（proxy 會快取開關 30 秒）
     const picker = page.locator("div.rounded-lg.p-4", { has: page.getByText("enabled_features", { exact: true }) });
     const allMode = page.getByLabel("全部啟用（含未來新增的功能）");
-    const stocks = page.getByRole("button", { name: /股票追蹤/ });
+    const torrents = page.getByRole("button", { name: /Torrent 下載/ });
     const save = async () => {
         await picker.getByRole("button", { name: "儲存" }).click();
         await expect(picker.getByText("有未儲存的變更")).toBeHidden();
@@ -50,16 +50,16 @@ test("平台頁：功能開關在「全部」與清單兩種形狀之間來回",
     await expect(allMode).toBeChecked();
     try {
         await allMode.uncheck();
-        await expect(stocks).toHaveAttribute("aria-pressed", "true");
-        await stocks.click();
+        await expect(torrents).toHaveAttribute("aria-pressed", "true");
+        await torrents.click();
         await save();
         const value = JSON.parse(stored("enabled_features")) as string[];
         expect(value).toContain("blog");
-        expect(value).not.toContain("stocks");
+        expect(value).not.toContain("torrents");
 
         await page.reload();
         await expect(allMode).not.toBeChecked();
-        await expect(stocks).toHaveAttribute("aria-pressed", "false");
+        await expect(torrents).toHaveAttribute("aria-pressed", "false");
     } finally {
         // 後端把設定快取在記憶體，直接改 DB 不會生效 —— 一定要走 API 改回去
         await page.goto("/admin/platform");

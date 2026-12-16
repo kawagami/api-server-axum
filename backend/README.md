@@ -13,11 +13,9 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 - Admin passkey 登入（WebAuthn，密碼登入的可選升級）
 - Runtime 設定管理（admin 頁面熱更新，不需重啟）
 - instance 功能開關（`enabled_features`，關閉的功能連路由都回 404）
-- 股票資料（全市場行情、庫藏股計畫、股價變動追蹤）
 - 圖片上傳 / 管理（本機儲存）
 - Torrent 下載（磁力連結 → 內嵌 librqbit session 下載 → 短效簽名連結取檔，併發上限 / 容量配額 / 完成 email 通知）
 - 使用者 / 角色 / 權限管理
-- 投資組合管理（member 持股 CRUD，即時損益 + 今日／近一週／近一月增減，除權息還原）
 - 排班（roster，環狀 pattern：每日各班人力是輸入而非副作用，工時／班別均衡，晚班不接隔日早班，連續上班天數上限；人力不足時仍排得出來但回警告碼）
 - 單字闖關（member 生存模式，英文 / 日文，週期排行榜）
 - 政府採購網標案追蹤（依關鍵字每日抓取，新公告 email 通知）
@@ -39,7 +37,6 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `/admin/audit_logs` | 操作稽核紀錄 |
 | `/admin/blogs` | 部落格列表（分頁 + `?tag=&q=&sort=`）/ 修改 / 刪除；標籤：新增（`POST /tags`，需 `blog:update`）、改代號與各語系名稱（`PUT /tags/{slug}`）、合併（`POST /tags/{slug}/merge`）、刪除（`DELETE /tags/{slug}`），後三支僅 super_admin，合併與刪除回 `{ affected }` |
 | `/admin/images` | 圖片上傳 / 刪除 / 清單 |
-| `/admin/stocks` | 股票資料查詢、pending change 管理 |
 | `/admin/torrents` | torrent 下載任務（新增 / 列表 / 簽名下載連結 / 刪除）、代查 sukebei 搜尋 |
 | `/admin/games` | 即時對局總覽（各遊戲等待 / 進行中桌數、在玩人數、排隊、大廳） |
 | `/admin/stats` | 每日不重複到訪統計（today 即時 PFCOUNT + 近 N 天去重 + 歷史） |
@@ -49,7 +46,6 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `/admin/blog_comments` | 文章留言管理 |
 | `/oauth` | member OAuth 登入（Google / GitHub / LINE）、token refresh |
 | `/members` | member 管理 |
-| `/member/portfolio` | member 投資組合 CRUD、即時損益總覽（含今日 / 近一週 / 近一月增減）、歷史價格 / 還原成本（需 Bearer token） |
 | `/member/food_log` | member 飲食紀錄：品項 CRUD、時間軸（`GET /days?from=&to=`，依日依餐別分組含當日合計與備註）、當日備註（`PUT /days/{date}`）、一鍵帶入選項（`GET /suggestions`）、今日 / 本週 / 本月花費（`GET /summary`）、統計（`GET /stats?days=`：近 30 天每日 / 近 12 月花費、本月至今 vs 上月同期、區間總覽與店家 / 品項排行）（需 Bearer token） |
 | `/member/vocab` | 單字闖關開局 / 答題 / 提早結束（`POST /runs/{id}/finish`）/ 道具（`POST /runs/{id}/assist`）/ 每日挑戰榜（`GET /daily`）/ 個人統計 / 錯題清單（`GET /mistakes`）/ 週期排行榜（en / ja） |
 | `/settings/public` | 公開設定（白名單，如 `site_theme`，無認證） |
@@ -83,19 +79,14 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 
 | Job | 週期 | 說明 |
 |-----|------|------|
-| `ConsumePendingStockChange` | 每分鐘 | 消費一筆 pending stock_change，查詢 TWSE 股價 |
-| `FetchHistoricalClosingPrices` | 每分鐘 | 補缺起始日收盤價 |
 | `CleanupUnusedImages` | 每小時 | 清除 status=unused 且逾時的孤立圖片 |
 | `CleanupExpiredTorrents` | 每小時 :30 | 清除逾期 torrent（DB + 磁碟） |
 | `CollectSystemMetrics` | 每分鐘 | 採一筆系統指標寫入 `system_metrics` |
 | `CleanupObservability` | 每日 UTC 16:20 | 清理逾期的 `logs`（14 天）/ `system_metrics`（90 天）/ `admin_audit_logs`（180 天） |
-| `FetchStockDayAll` | 每日 UTC 20:00 | 抓全市場行情寫入 `stock_day_all` |
-| `FetchBuybackPeriods` | 每日 UTC 20:00 | 抓庫藏股計畫 HTML 寫入 `stock_buyback_periods`；有新未來庫藏股時 email 通知（需設定 `smtp_username` / `smtp_password`） |
-| `SyncBuybackToPending` | 每日 UTC 20:10 | 將 `stock_buyback_periods` 同步為 pending stock_changes；若 end_date 有異動，自動更新 pending 狀態的記錄 |
 | `AggregateVisitors` | 每日 UTC 16:05（台北 00:05） | 落地前一台北日不重複到訪 PFCOUNT → `daily_visitor_stats` |
 | `FetchGovTenders` | 每日 UTC 23:00（台北 07:00） | 依 `gov_tender_keywords` 抓政府採購網標案，新公告寄 email 通知 |
 
-共 11 支，權威清單在 `src/structs/jobs.rs` 的 `AppJob::ALL`（`scheduler.rs` 從那裡迭代）。
+共 6 支，權威清單在 `src/structs/jobs.rs` 的 `AppJob::ALL`（`scheduler.rs` 從那裡迭代）。
 
 ## 技術棧
 
@@ -109,7 +100,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 - `tower` — `ServiceExt::oneshot`（torrent 簽名下載把請求交給 `ServeFile`）
 - `bcrypt` — 密碼 hash
 - `lettre` — SMTP email 通知
-- `regex` — 庫藏股 HTML 解析（原用 `scraper`，2026-08-19 改 regex，省 28 個 crate）／文章 markdown 解析（圖片 URL、TOC 標題）。民國日期解析不走 regex，是 `utils/date.rs` 的手刻 split
+- `regex` — 文章 markdown 解析（圖片 URL、TOC 標題）
 - `librqbit 9` — 內嵌 BitTorrent session（rustls）
 - `image 0.25` + `webp 0.3` — 圖片上傳 decode 驗證 + lossy WebP 轉檔（libwebp）
 - `webauthn-rs 0.6`（+ `webauthn-rs-proto`，兩者須同版一起升）— admin passkey 登入；0.6 起純 Rust 密碼學，全依賴樹零 OpenSSL

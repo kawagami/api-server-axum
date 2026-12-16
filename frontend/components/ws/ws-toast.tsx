@@ -12,11 +12,6 @@ interface ToastItemProps {
 
 type ToastComponent = React.ComponentType<ToastItemProps>;
 
-interface StockData {
-    stock_name?: string;
-    stock_no?: string;
-}
-
 interface BlogData {
     title?: string;
 }
@@ -51,28 +46,6 @@ function BlogCreatedToast({ data, onDismiss }: ToastItemProps) {
     );
 }
 
-function StockCompletedToast({ data, onDismiss }: ToastItemProps) {
-    const t = useTranslations('Ws');
-    const s = data as StockData;
-    return (
-        <ToastShell bg="bg-green-600 dark:bg-green-700" onDismiss={onDismiss}>
-            <p className="font-semibold">{t('stockCompleted')}</p>
-            <p>{s.stock_name}（{s.stock_no}）</p>
-        </ToastShell>
-    );
-}
-
-function StockFailedToast({ data, onDismiss }: ToastItemProps) {
-    const t = useTranslations('Ws');
-    const s = data as StockData;
-    return (
-        <ToastShell bg="bg-red-600 dark:bg-red-700" onDismiss={onDismiss}>
-            <p className="font-semibold">{t('stockFailed')}</p>
-            <p>{t('stockNo', { no: s.stock_no ?? '' })}</p>
-        </ToastShell>
-    );
-}
-
 function AdminMessageToast({ data, onDismiss }: ToastItemProps) {
     const t = useTranslations('Ws');
     const m = data as AdminMessageData;
@@ -89,8 +62,6 @@ const TOAST_MAP: Record<WsNotifyEventType, ToastComponent> = {
     user_joined: UserJoinedToast,
     user_left: UserLeftToast,
     blog_created: BlogCreatedToast,
-    stock_completed: StockCompletedToast,
-    stock_failed: StockFailedToast,
     admin_message: AdminMessageToast,
 };
 

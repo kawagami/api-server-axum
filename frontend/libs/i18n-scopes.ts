@@ -30,7 +30,6 @@ export const SCOPED_MESSAGES = {
     contact: ['Contact'],
     'food-log': ['FoodLog', 'FoodLogStats'],
     login: ['Login'],
-    portfolio: ['Portfolio'],
     vocab: ['Vocab'],
     // vocab-ja 直接 render ../vocab/vocab-client
     'vocab-ja': ['Vocab'],

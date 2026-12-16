@@ -26,14 +26,14 @@ struct ErrorResponse {
 #[allow(clippy::enum_variant_names)]
 #[derive(Error, Debug)]
 pub enum AppError {
-    /// 外部服務失敗（TWSE、OAuth provider、採購網、sukebei…）→ **502**：連不上、回非 2xx、
+    /// 外部服務失敗（OAuth provider、採購網、sukebei…）→ **502**：連不上、回非 2xx、
     /// 回應解析不了，全部歸這裡。錯的不是呼叫我們的人，也不是我們的程式。
     ///
-    /// Display 只有摘要（`www.twse.com.tw/rwd/... 回 503`），回應開頭那段放在 source 裡，
+    /// Display 只有摘要（`pcc-api.openfun.app/api/... 回 503`），回應開頭那段放在 source 裡，
     /// 只隨 `{:?}` 進 log、不出站 —— 建構一律走 `utils::reqwest::upstream_error`。
     ///
-    /// **別歸成 `RequestError::InvalidContent`（400）**：排程靠這個分辨暫時 / 永久失敗，
-    /// 混用的話 TWSE 暫時掛掉會被當資料錯誤永久標 failed，持股頁也會對 member 回 400。
+    /// **別歸成 `RequestError::InvalidContent`（400）**：那代表請求內容不對，
+    /// 混用的話上游暫時掛掉會對呼叫端回 400，看起來像是他送錯。
     #[error("外部服務失敗: {0}")]
     UpstreamError(#[source] anyhow::Error),
 

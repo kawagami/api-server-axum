@@ -194,19 +194,19 @@ test.describe("後台 token 續期（libs/token-refresh.ts 每 50 分鐘一次�
 
 test.describe("會員", () => {
     test("沒登入開會員頁：導去登入頁帶 redirect", async ({ page }) => {
-        await page.goto("/zh-TW/portfolio");
-        await expect(page).toHaveURL(/\/zh-TW\/login\?redirect=%2Fzh-TW%2Fportfolio$/);
+        await page.goto("/zh-TW/food-log");
+        await expect(page).toHaveURL(/\/zh-TW\/login\?redirect=%2Fzh-TW%2Ffood-log$/);
     });
 
     // proxy.ts 續期後靠 req.cookies.set + next-intl 轉發 request header 讓「同一次 render」讀到新 token；
     // 升 Next / next-intl 後必跑這條（ARCHITECTURE.md「認證」）
     test("access_token 過期只剩 refresh_token：proxy 續期後同一次 render 就是登入狀態", async ({ page, context }) => {
         const oldJti = await giveMemberRefreshTokenOnly(context);
-        const res = await page.goto("/zh-TW/portfolio");
+        const res = await page.goto("/zh-TW/food-log");
         expect(res?.status()).toBe(200);
-        await expect(page).toHaveURL(/\/zh-TW\/portfolio$/);
-        // 種子的兩筆持股（member-portfolio 會刪掉一筆，這裡不假設剩哪筆）
-        await expect(page.getByText(/^(2330|0050)/).first()).toBeVisible();
+        await expect(page).toHaveURL(/\/zh-TW\/food-log$/);
+        // 種子的兩筆飲食紀錄（member-food-log 會刪掉一筆，這裡不假設剩哪筆）
+        await expect(page.getByRole("button", { name: /牛肉麵|豆漿/ }).first()).toBeVisible();
 
         const cookies = await context.cookies();
         expect(cookies.find((c) => c.name === "access_token")?.value, "response 要寫回新的 access_token").toBeTruthy();

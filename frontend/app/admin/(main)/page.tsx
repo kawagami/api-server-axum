@@ -98,7 +98,7 @@ function StatCard({ label, href, icon: Icon, load }: Stat) {
     );
 }
 
-/** `?denied=` 的權限轉成頁名（同一權限可能對應多頁，例如 stock:read）；格式不對就不顯示，避免把任意字串印上頁面 */
+/** `?denied=` 的權限轉成頁名（同一權限可能對應多頁，例如 blog:read）；格式不對就不顯示，避免把任意字串印上頁面 */
 function deniedNotice(raw: string | string[] | undefined): string | null {
     const permission = typeof raw === "string" ? raw : null;
     if (!permission || !/^[a-z_]+:[a-z_]+$/.test(permission)) return null;

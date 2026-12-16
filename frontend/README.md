@@ -34,7 +34,6 @@
 | `/{locale}/vocab` · `/{locale}/vocab-ja` | 單字闖關（英文 / 日文）：生存／限時／限時生存／錯題複習／每日挑戰（可分享成績），選擇與拼字題、日文讀音題、英文反向題，道具與快答加成，排行榜 |
 | `/{locale}/dashboard` | 個人儀表板（需登入） |
 | `/{locale}/dashboard/notifications` | 通知列表（需登入） |
-| `/{locale}/portfolio` | 投資組合追蹤，記錄持股並查看每日漲跌盈虧（需登入） |
 | `/{locale}/food-log` | 飲食紀錄，吃過的品項一鍵帶入、時間軸、今日 / 本週 / 本月花費（需登入） |
 | `/{locale}/food-log/stats` | 飲食統計：每日 / 每月花費圖、本月至今 vs 上月同期、店家 / 品項排行（需登入） |
 | `/{locale}/profile` | 個人資料（需登入） |
@@ -42,7 +41,7 @@
 | `/{locale}/about` | 關於頁面 |
 | `/{locale}/contact` | 聯絡表單 |
 | `/{locale}/login` | OAuth 登入（Google；GitHub / LINE 前端仍標「規劃中」，後端已支援） |
-| `/admin/*` | 後台管理（需登入，無 locale prefix）：文章／文章留言、圖片、股票（4 個子頁）、會員、角色、使用者、WS、檔案直傳（手機 ↔ PC，WebRTC）、對局總覽、Torrents（含 sukebei 搜尋一鍵加入）、單字題庫、標案、留言、日誌／稽核日誌／系統指標、到訪統計、passkey、改密碼、設定、平台設定 |
+| `/admin/*` | 後台管理（需登入，無 locale prefix）：文章／文章留言、圖片、會員、角色、使用者、WS、檔案直傳（手機 ↔ PC，WebRTC）、對局總覽、Torrents（含 sukebei 搜尋一鍵加入）、單字題庫、標案、留言、日誌／稽核日誌／系統指標、到訪統計、passkey、改密碼、設定、平台設定 |
 
 ---
 
@@ -53,7 +52,7 @@
 - **i18n**：next-intl v4，支援 zh-TW / ja / en
 - **Markdown**：react-markdown（rehype-highlight 程式碼高亮、rehype-slug 標題錨點 + 自動目錄 TOC）
 - **圖片**：next/image（自動 WebP 轉換、lazy loading、縮圖）；公開網域 `media.kawa.homes`（nginx 直出 VPS 上的 `/srv/kawa/uploads`），`remotePatterns` 只放行這一個 host
-- **認證**：JWT（`jose`），`proxy.ts`（Next 16 起 middleware 改名）保護 `/admin/*` 與 `/{locale}/dashboard|profile|portfolio|food-log`（`proxy.ts` 的 `memberPaths`；各功能的設定子頁由所屬 prefix 涵蓋，沒有獨立的 `/{locale}/settings`）
+- **認證**：JWT（`jose`），`proxy.ts`（Next 16 起 middleware 改名）保護 `/admin/*` 與 `/{locale}/dashboard|profile|food-log`（`proxy.ts` 的 `memberPaths`；各功能的設定子頁由所屬 prefix 涵蓋，沒有獨立的 `/{locale}/settings`）
 - **後端 API**：`https://api.kawa.homes`（Rust Axum；舊名 `axum.kawa.homes` 仍為有效 alias）
 - **WebSocket**：`wss://api.kawa.homes`
 - **部署**：Docker multi-stage build，standalone output

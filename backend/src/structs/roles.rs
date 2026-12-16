@@ -51,8 +51,6 @@ perms! {
     ImageRead      => "image:read",
     ImageCreate    => "image:create",
     ImageDelete    => "image:delete",
-    StockRead      => "stock:read",
-    StockUpdate    => "stock:update",
     UserRead       => "user:read",
     UserCreate     => "user:create",
     UserDelete     => "user:delete",

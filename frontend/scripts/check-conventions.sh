@@ -42,7 +42,6 @@ forbid 'types/ 一律從 barrel `@/types` 引入' "from ['\"]@/types/"
 CLIENT_READ_ALLOW="
 app/[locale]/(public)/food-log/food-log-client.tsx getFoodLogDays
 app/[locale]/(public)/food-log/stats/stats-client.tsx getFoodLogStats
-app/[locale]/(public)/portfolio/stock-history-table.tsx getPortfolioHistory
 app/[locale]/(public)/vocab/vocab-client.tsx getVocabLeaderboard
 app/[locale]/(public)/vocab/vocab-client.tsx getVocabMe
 app/[locale]/(public)/vocab/vocab-client.tsx getVocabMistakes

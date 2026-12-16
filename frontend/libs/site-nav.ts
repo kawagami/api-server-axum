@@ -15,10 +15,6 @@ import {
     LayoutDashboard,
     User,
     Bell,
-    TrendingUp,
-    Wallet,
-    ReceiptText,
-    Ticket,
     Utensils,
     type LucideIcon,
 } from "lucide-react";
@@ -57,7 +53,6 @@ export const MEMBER_LINKS: readonly SiteNavItem[] = [
     { key: "dashboard", href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
     { key: "profile", href: "/profile", labelKey: "profile", icon: User },
     { key: "notifications", href: "/dashboard/notifications", labelKey: "notifications", icon: Bell },
-    { key: "portfolio", href: "/portfolio", labelKey: "portfolio", icon: TrendingUp, feature: "portfolio" },
     { key: "foodLog", href: "/food-log", labelKey: "foodLog", icon: Utensils, feature: "food_log" },
 ] as const;
 

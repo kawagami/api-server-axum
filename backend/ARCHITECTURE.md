@@ -24,10 +24,10 @@ src/
 ├── jobs/              # 排程觸發點：只管觸發時機、重試、記錄結果，流程一律呼叫 services
 ├── repositories/      # DB + Redis 查詢（大檔拆成 <name>/mod.rs + 子模組 + pub use）
 ├── routes/            # handler：抽參數、檢查權限、呼叫 service
-├── services/          # 業務邏輯；大的拆成目錄：vocab/、portfolio/、torrents/、stocks/、ws/
+├── services/          # 業務邏輯；大的拆成目錄：vocab/、torrents/、ws/
 ├── storage/           # 儲存抽象（目前只有 LocalStorage）
 ├── structs/           # request / response / 領域型別（API 回應型別一律住這裡）
-└── utils/             # reqwest（對外呼叫唯一出口）、date（台北日、民國日期）、net（client_ip）、redact、text
+└── utils/             # reqwest（對外呼叫唯一出口）、date（台北日）、net（client_ip）、redact、text
 migrations/            # sqlx migration，啟動時自動執行
 ```
 
@@ -128,8 +128,8 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 
 每套部署可開關的功能（instance-per-merchant 的基礎）。
 
-- **key 權威 = `structs/features.rs` 的 `Feature` enum**（blog / tools / roster / games / stocks / portfolio / vocab / torrents / gov_tenders / message / food_log / file_transfer）。核心永不受控：admin 基礎、members/oauth、ws 連線、logs/metrics、uploads。
-- 值：`all` = 全開（新功能自動開）；key 陣列 = 白名單（新功能預設關）。PATCH 嚴格驗證（未知 key、重複、`portfolio` 沒帶 `stocks` 都 422）。
+- **key 權威 = `structs/features.rs` 的 `Feature` enum**（blog / tools / roster / games / vocab / torrents / gov_tenders / message / food_log / file_transfer）。核心永不受控：admin 基礎、members/oauth、ws 連線、logs/metrics、uploads。
+- 值：`all` = 全開（新功能自動開）；key 陣列 = 白名單（新功能預設關）。PATCH 嚴格驗證（未知 key、重複都 422）。
 - **平台保留 key**（`services/app_settings.rs::RESERVED_KEYS`：`enabled_features`、`webauthn_rp_id`、`webauthn_rp_origin`、`new_user_default_roles`）：沒有 `platform:read` 的人 GET 看不到、PATCH 要 `platform:update`。商家管理員拿 `setting:*` 管日常設定，碰不到這幾個 —— `new_user_default_roles` 列在這裡是因為能改它等於能指派角色。
 - 檢查是 sync set lookup：`state.get_settings().feature_enabled(Feature::X)`，熱更新即時生效。三個攔截點：
   1. route：`routes.rs::with_feature`，關閉回 **404**（包在 auth 外層，連 401 都不回，不暴露功能存在）
@@ -137,20 +137,6 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
   3. ws：`dispatch_game` / `dispatch_transfer` 入口檢查，回 `error` / `transfer_error`（`reason: feature_disabled`）。啟動期唯一 gate：torrents 關閉時跳過 `sync_active`
 - **新增可開關功能**：`Feature` 加 variant（+ `as_str` / `from_key` / `ALL`）→ route 掛 `with_feature` → 有 job 就補 `AppJob::feature()` → 前端 `libs/enabled-features.ts` 的 `BACKEND_FEATURES` 同步。
 - 對照 `home_features`：純展示的清單容忍前端當權威，會影響 API 行為的開關不行。
-
-## stock_changes 資料流
-
-流程在 `services/stocks/pipeline.rs`，job 只觸發。`status`：`pending` → `completed` / `failed`；`start_date` / `end_date` 是 `DATE`（西元）。
-
-1. `FetchBuybackPeriods`（每日 UTC 20:00）抓 mopsov 庫藏股計畫 → `stock_buyback_periods`，有新的未來庫藏股寄通知
-2. `SyncBuybackToPending`（每日 UTC 20:10）同步成 pending stock_changes；pending 的 `end_date` 有異動會更新，completed / failed 不動
-3. `ConsumePendingStockChange`（每分鐘）取一筆 `end_date <= 今日` 的 pending：收盤價先查 `stock_closing_prices`，miss 才打 TWSE；股名從 `stock_day_all` 取。成功 → completed + 廣播 `stock_completed`
-   - **失敗分兩種**：`InvalidContent`（TWSE 明確給了不可用的資料：stat 非 OK、查無資料）→ 標 failed、廣播 `stock_failed`、記 WARN 帶原因；`UpstreamError`（5xx、被擋、連不上）→ 留在 pending，下一分鐘重試
-4. `FetchHistoricalClosingPrices`（每分鐘）補一筆缺起始日收盤價的庫藏股期間。TWSE 明確回「查無資料」（`get_stock_day_avg_or_none` 的 `Ok(None)`）就寫 `start_price_unavailable_at` 不再回補，否則這筆每分鐘被重撿、卡住後面所有期間。其他錯誤都可能是暫時的，下一分鐘重試。
-
-- **只接 TWSE，上櫃股算不出來**：上櫃股、或期間跨到轉上市前的股票，STOCK_DAY_AVG 回「沒有符合條件的資料」→ 判 failed。要支援得另接 TPEx。
-- 殘餘卡點（未遇過）：抓到資料但起始日 +3 天內沒有收盤價（起始日落在月底連假），job 只抓起始日那個月。
-- `PATCH /admin/stocks/changes/{id}/pending`：重設為 pending（清空價格），回 204。
 
 ## Torrent 下載（/admin/torrents）
 
@@ -212,8 +198,8 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 ## WebSocket 推送
 
 - `AppState::broadcast(event, data)` 推給**所有**連線（含匿名訪客）—— **只用於公開資訊**（目前只有 `blog_created`）。
-- `AppState::broadcast_to_admins(event, data)` 只推給 ticket 換來的 admin 連線（持 `ws:read`）—— **含個資（IP / UA / 管理員名）或後台作業的事件一律走這個**：`user_joined` / `user_left`、`torrent_*`、`stock_completed` / `stock_failed`。
-  - 代價：收得到的條件是「有 `ws:read`」而不是 `torrent:read` / `stock:read`。目前只有 super_admin 用這兩個功能所以無感；**商家 instance 要把 torrents / stocks 開給分權角色時，得把權限集存進 `TrackedConnection`、改成依權限過濾**。
+- `AppState::broadcast_to_admins(event, data)` 只推給 ticket 換來的 admin 連線（持 `ws:read`）—— **含個資（IP / UA / 管理員名）或後台作業的事件一律走這個**：`user_joined` / `user_left`、`torrent_*`。
+  - 代價：收得到的條件是「有 `ws:read`」而不是 `torrent:read`。目前只有 super_admin 用這個功能所以無感；**商家 instance 要把 torrents 開給分權角色時，得把權限集存進 `TrackedConnection`、改成依權限過濾**。
 - 事件型別是 `structs/ws.rs::WsEvent`。新增事件：加 variant + `as_str`，**同步前端 `types/ws.ts` 的 `WsEventType`**。事件名不要在 route 裡手寫字串（前端對照表會跟著漏）。
 - 所有送出端走 `envelope(type, data)` / `game_envelope(game, type, data)`，應用層訊息一律 `{ type, data, game? }`。`process_message` 收到非 JSON / 未知訊息一律忽略（不 echo）。admin 點對點直送 = `{ type: "admin_message", data: { content, from } }`。
 
@@ -368,7 +354,7 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 - **同時只處理一張**（`MAX_CONCURRENT_IMAGE_JOBS` = 1）：單張峰值可到 200MB+，backend `mem_limit` 320m。**這個值看記憶體不看核心數**，要調高先調 `mem_limit`。permit move 進 `spawn_blocking` 閉包、處理完才放（留在 async 函式裡的話，client 斷線 drop future 時 permit 先放掉而 decode 還在跑）。
 - 統一轉 lossy WebP（順帶剝 EXIF）；GIF 驗證後保留原檔（避免動畫被壓成第一幀）。品質讀 `image_webp_quality`，壞值 fallback 80。
 - **WebP 原檔保留**：已是 WebP、長邊 ≤ `image_client_max_edge`、`is_clean_webp` 通過，三者全中就存原 bytes（避免前端已壓過的圖再二次有損）。`is_clean_webp` 是 RIFF chunk **白名單**（`VP8 ` / `VP8L` / `VP8X` / `ALPH` / `ICCP`）+ RIFF 長度必須等於檔案長度：EXIF/XMP（GPS 洩漏）、動畫、未知 chunk、尾端夾帶資料一律退回重編碼。
-- **CPU 密集的呼叫一律包 `spawn_blocking`**（1 核機上同步跑會佔住 async worker）：bcrypt（`services/auth.rs` 三處）、`process_image`、`services/tools.rs::convert_text`（zhconv）。**公開端點另限輸入長度**：`convert_text` 限 256KB（主要擋記憶體，CPU 成本不高）。尚未包的：`parse_buyback_stock_raw_html` 的 regex（只在排程跑、使用者觸發不到）。
+- **CPU 密集的呼叫一律包 `spawn_blocking`**（1 核機上同步跑會佔住 async worker）：bcrypt（`services/auth.rs` 三處）、`process_image`、`services/tools.rs::convert_text`（zhconv）。**公開端點另限輸入長度**：`convert_text` 限 256KB（主要擋記憶體，CPU 成本不高）。
 - multipart 只處理有 `file_name` 的欄位。
 - `images.size_bytes` = 實際落地 bytes；`width` / `height` / `blur_data_url`（長邊 16px 的 WebP q50 data URL，約 160 bytes；編碼失敗為 NULL 不擋上傳）在 `process_image` 順手產生。舊圖已回填完畢、回填程式已移除；**還原這些欄位上線前的 DB 備份時**，回填程式在 commit `e9cd39b`（size）與 `1c54ee8`（placeholder）撈得回來。
 
@@ -488,24 +474,6 @@ python3 stdlib，走 HTTPS 打 `api.kawa.homes`，子命令 `rid` / `errors` / `
 - API 也打不通時只能上 VPS `docker exec database psql`（backend 是 distroless，只能 `docker logs backend`）。
 - 後台 `/admin/logs` 每列可展開看 `request_id` 與 `fields`（`self` 排第一），並可按「整條軌跡」。
 
-## 持股損益（portfolio）
-
-`GET /member/portfolio/summary` 與 `/{id}/history` 走三層快取（Redis → `stock_closing_prices` / `stock_ex_rights` → TWSE，抓到就回寫下層）。
-
-- **上游預算**（`UpstreamBudget`）：單次請求最多 `MAX_UPSTREAM_FETCHES`(6) 次 TWSE、`UPSTREAM_TIME_BUDGET`(8s)，summary 的多筆持股共用一份。沒有它，一個三年前買入、持股十檔的 member 按一次就是 ~360 次序列上游請求，還會把 TWSE 的全域 semaphore 從排程手上搶走。**代價**：逾預算的月份當沒資料，下次請求從 DB 命中接著補 —— 剛加入的舊持股，歷史圖要多按幾次才長齊。
-  - ⚠️ **時間上限靠 `UpstreamBudget::wait`，不是 `try_take`**：後者只擋還沒開始的，排隊中與已送出的（單次可達 30 秒）都不受限，曾讓 summary 等到 20 秒。上游工作一律 `tokio::spawn` 再 `wait`：逾時只是不等，背景跑完照樣寫 DB，下次請求接著補；改成直接取消的話，慢的那段每次從頭來、永遠補不進去。還在排 semaphore 的過了 deadline 自己放棄（`twse::fetch_json_before`），所以背景最多留一個。
-  - **summary 先把每檔的最新月份抓完，才進除權息**（除權息一段約 5 秒，混著排的話後面的持股連現價都沒有）。這一輪次數另計（`separate_quota`），不然 6 檔以上會把除權息的額度吃光。
-- **DB 那面也有上限**：持股用 `stream::buffered(SUMMARY_CONCURRENCY = 4)`（無界 fan-out 會讓 20 檔瞬間 40 個查詢搶連線池，`acquire_timeout` 一到整個 5xx）；`buffered` 依序產出，順序不變。股名一次批次取。
-- ⚠️ **收盤價月份由新到舊抓**：預算有限時先花在最新的月（現價取 `closes.last()`），**改迴圈時不要「順手」改回正序**。
-- **期間增減** `changes = { day, week, month }`：目標日用日曆算，基準取最後一個不晚於目標日的交易日，期間內除權息還原到基準價；基準比目標早超過 `MAX_BASE_LOOKBACK_DAYS`(10) 就回 `null`（拿三個月前的價格謊稱「近一週」比顯示「-」更糟）。期間切換是純前端。
-- **還原因子只有一支** `math.rs::ex_adjust_factor`（`compute_latest` / `build_history` / `period_change` 共用）= 減除股利參考價 / 除權息前收盤價，涵蓋現金股利與配股。刻意不用「除權息參考價」（含現金增資認購，那要另外掏錢）。
-- **除權息（TWT49U）**：
-  - **欄位依名稱找**（`TwseResponse::field_indices`），TWSE 改欄位順序會被發現而不是靜默讀錯欄。找不到欄名 / stat 非 OK / 日期解析失敗 → WARN 且**不標記已確認**；只有 stat 明確是「沒有符合條件的資料」才算確認過沒有。
-  - `stock_ex_rights_checked.covered_until` = 已向 TWSE 確認到哪天，每次從那天接著查；涵蓋到今天的 `EX_RIGHTS_RECHECK_HOURS`(6) 後重查今天。Redis 只快取完整涵蓋的結果。
-  - **分段、由舊到新**（與收盤價相反）：TWT49U 回全市場，一年約 5 秒，長區間會逼近 30 秒逾時，所以切 365 天一段、每段吃一次預算；還原因子要從買進日累乘，缺舊段整條都錯。
-  - ⚠️ **`upsert_ex_rights_checked` 只能寫在該段 `upsert_ex_rights` 成功之後，且預算檢查必須在它之前 return**：那筆紀錄代表「DB 沒有的就是真的沒有」，沒真的問或沒存進去就寫，等於騙自己。
-- Redis 快取的編解碼是 `cache_get_json` / `cache_set_json` + serde derive 的 `DayClose` / `ExEvent`。存量 key 是舊的陣列形式，serde derive 的 struct 也吃陣列，所以**這兩個 struct 的欄位順序不能改**（`cache_codec_round_trips` 測試守著）。兩條快取管線的流程刻意不合併（停止條件、預算位置、寫回時機都不同）。
-
 ## 飲食紀錄（food_log）
 
 `/member/food_log`：吃了什麼、在哪買、花多少、評分與心得。重點是金額與日記，**不記熱量**（要加就補可空的 `kcal` 欄）。
@@ -536,13 +504,13 @@ python3 stdlib，走 HTTPS 打 `api.kawa.homes`，子命令 `rid` / `errors` / `
 **唯一入口 `utils::reqwest::send_checked(builder)`**：呼叫端用 `RequestBuilder` 組請求，`send_checked` 負責重試與非 2xx 轉錯誤；要 JSON 再過 `read_json`；自己解析回應的（採購網、sukebei RSS）失敗時用 `upstream_error(摘要, body)`。`clippy.toml` 禁用 `RequestBuilder::send`，唯一例外是同檔私有的 `send_retrying`。
 
 - **上游失敗一律 `AppError::UpstreamError`（502）**：連不上、非 2xx、回應解析失敗。Display 只有 `host/path 回 503` 這種摘要（不含 query 與 body，會出站）；回應開頭 200 字在 source 裡，只隨 `{:?}` 進 log —— **印 `AppError` 一律用 `{:?}`**。
-- **`InvalidContent`（400）只代表請求內容不對、或上游明確給了不可用的資料**（TWSE stat 非 OK、查無資料）。排程靠這個區分永久 / 暫時失敗，別把傳輸層失敗塞進去。
-- **只重試 `is_connect()`**（DNS、TCP connect、connect 逾時），4 次、退避 250 / 500 / 1000ms。整體 30 秒逾時**不重試**：請求可能已送達（OAuth code 只能換一次；TWSE TWT49U 本來就要 ~25 秒）。connect 階段由 client 的 `connect_timeout(3s)` 收斂（reqwest 的 connect 逾時在 connector 內產生，算 `is_connect()`）。
+- **`InvalidContent`（400）只代表請求內容不對、或上游明確給了不可用的資料**。別把傳輸層失敗塞進去。
+- **只重試 `is_connect()`**（DNS、TCP connect、connect 逾時），4 次、退避 250 / 500 / 1000ms。整體 30 秒逾時**不重試**：請求可能已送達（OAuth code 只能換一次）。connect 階段由 client 的 `connect_timeout(3s)` 收斂（reqwest 的 connect 逾時在 connector 內產生，算 `is_connect()`）。
 - 為什麼要重試：這台機器偶發單發的 connect / DNS 失敗（Docker 內嵌 DNS 回 AAAA-only、或解析整個失敗），**重新 resolve 就通**；不重試的話一次抖動就讓會員登入 502、或讓排程掉到 job 層退避半小時到一小時。成因與證據見 `deploy/INCIDENTS.md`，部署側的修法（`dns_opt`）見 `deploy/README.md`。
 - ⚠️ **放寬重試次數或 `connect_timeout` 前先算登入路徑**：每支最壞 4 × 3s + 1.75s，GitHub 登入序列 3 支合計約 41 秒，要留在 60 秒 request timeout 內。
 - 重試前記一筆 WARN（字串「對外請求暫時性失敗」是 `deploy/README.md` 的監控條件，別改），用 `error_chain` 印整條 source chain（errno 在底下）。
 - **寄信**（`services/email.rs`）同樣的形狀：往 source chain 找 `io::Error` 的連線類 kind 才重試；**信一旦進了 SMTP 對話就不重試**（重送會寄兩次）。transport 依憑證快取並開 lettre `pool`（兩者缺一都等於每封信重新握手）。
-- ⚠️ **寄信失敗一律不標記已通知**：`mark_notified` 只能放在寄送 `Ok` 之後，否則那筆通知永久遺失。目前有 `mark_notified` 的只有標案；庫藏股通知沒有已通知欄，寄失敗無從補寄（要補就先加欄位）。
+- ⚠️ **寄信失敗一律不標記已通知**：`mark_notified` 只能放在寄送 `Ok` 之後，否則那筆通知永久遺失。目前用到的是標案通知。
 
 ## 系統指標（system metrics）
 
@@ -590,11 +558,10 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
 
 只列**還沒處理**的項目，做完就刪掉（過程寫在 commit message，不留在這裡）。
 
-- ⚠️ **`services/portfolio/math.rs` 有無償配股時金額算錯**（未修，要先確認語意）：`ex_adjust_factor` 只把成本往下調，`shares` 沒跟著放大，所以 `current_value` / `pnl` / `value_change` 這幾個金額欄位被低估，`pnl_pct` 因分子分母約掉反而對。要決定的是 `shares` 是否預期由使用者自己改。難點：TWT49U 只給權值+息值合計，要放大股數得另找配股率來源。現有測試 `stock_dividend_scales_cost_down` 只驗除權當日 `pnl ≈ 0`，沒覆蓋這個 bug。
 - **sqlx 全走 runtime query，SQL 沒有編譯期驗證**，改欄位名或型別要到 runtime 才炸。要補走 `cargo sqlx prepare` offline 模式（`.sqlx/` 進版控、編譯時 `SQLX_OFFLINE=true`；⚠️ CI 只有 valkey 沒有 PG）。
 - **遊戲共用框架零測試**：`games/common/room.rs` + `common/service.rs` 約 940 行，7 個遊戲共用，一個 bug = 7 個遊戲一起壞。IO 已用 `outbox: Vec<(SocketAddr, String)>` 隔開，測試不需要真 WS。
-- **其他測試空缺**：`services/twse.rs`；`services/vocab/engine.rs` 的 `resolve_duration_minutes`；`portfolio/math.rs` 的 `build_history`（逐日還原成本那條路徑）。
-- **`tokio-cron-scheduler` 可換成自寫排程，省 10 個獨占 crate**：11 個 job 的 cron 秒數全是 0、形狀只有三種（每分鐘 / 每小時 `:mm` / 每日 UTC `hh:mm`），next-fire 可以變成可單測的純函式。**沒做的理由**：失敗形式是「某個 job 靜默不跑」，單元測試證明不了準時觸發（要本機實跑 + 上線觀察一天）。搬時三件語意不能掉：`tokio::spawn(...).await` 接 panic、功能開關每次觸發時檢查、防重疊跳過時記 WARN。
+- **其他測試空缺**：`services/vocab/engine.rs` 的 `resolve_duration_minutes`。
+- **`tokio-cron-scheduler` 可換成自寫排程，省 10 個獨占 crate**：6 個 job 的 cron 秒數全是 0、形狀只有三種（每分鐘 / 每小時 `:mm` / 每日 UTC `hh:mm`），next-fire 可以變成可單測的純函式。**沒做的理由**：失敗形式是「某個 job 靜默不跑」，單元測試證明不了準時觸發（要本機實跑 + 上線觀察一天）。搬時三件語意不能掉：`tokio::spawn(...).await` 接 panic、功能開關每次觸發時檢查、防重疊跳過時記 WARN。
 - migration 命名有兩套：多數是手寫整點時間戳（`HHMMSS = 000000`），`20260710155453_vocab_seed_ja_pilot` / `20260710162925_vocab_seed_ja_n5n4` 是 `sqlx migrate add` 生成的秒級時間戳。排序無害；新 migration 照手寫整點格式。
 - `migrations/20260713000000_logs_retention.up.sql` 的註解引用已改名的 `jobs/cleanup_logs.rs`。**不能改**：已套用 migration 的內容（含註解）動了 checksum 就起不來。
 

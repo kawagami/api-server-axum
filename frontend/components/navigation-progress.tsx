@@ -103,18 +103,9 @@ function Bar() {
             if (url.pathname === location.pathname && url.search === location.search) return;
             startRef.current();
         }
-        // 原生 GET 表單（不經 JS、整頁重載）：瀏覽器只有分頁上的小轉圈。
-        // 掛冒泡階段：React 的 onSubmit 有 preventDefault 的是自己處理，跳過
-        function onSubmit(e: SubmitEvent) {
-            const form = e.target as HTMLFormElement;
-            if (e.defaultPrevented || form.method !== "get" || (form.target && form.target !== "_self")) return;
-            startRef.current();
-        }
         document.addEventListener("click", onClick, true);
-        document.addEventListener("submit", onSubmit);
         return () => {
             document.removeEventListener("click", onClick, true);
-            document.removeEventListener("submit", onSubmit);
             clearTimers();
         };
     }, []);

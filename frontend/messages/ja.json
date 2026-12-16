@@ -35,7 +35,6 @@
     "dashboard": "ダッシュボード",
     "profile": "プロフィール",
     "notifications": "通知",
-    "portfolio": "ポートフォリオ",
     "foodLog": "食事記録",
     "vocab": "単語チャレンジ",
     "openMenu": "ナビゲーションメニューを開く",
@@ -79,46 +78,6 @@
     "title": "404 - ページが見つかりません",
     "backHome": "ホームへ",
     "description": "この URL に対応するページはありません。削除されたか、URL が間違っている可能性があります。"
-  },
-  "Portfolio": {
-    "title": "ポートフォリオ",
-    "addEntry": "保有株を追加",
-    "editEntry": "保有株を編集",
-    "deleteEntry": "削除",
-    "sharesCount": "{count} 株",
-    "currentPriceValue": "現在値：{price}",
-    "stockCodePlaceholder": "例：2330",
-    "deleteConfirm": "もう一度押して削除",
-    "stockCode": "銘柄コード",
-    "buyDate": "購入日",
-    "costPerShare": "1株あたりコスト",
-    "shares": "株数",
-    "save": "保存",
-    "cancel": "キャンセル",
-    "viewHistory": "騰落を見る",
-    "historyTitle": "日次騰落",
-    "date": "日付",
-    "closePrice": "終値",
-    "dailyChange": "騰落",
-    "pnl": "損益",
-    "pnlPercent": "リターン",
-    "loading": "読み込み中...",
-    "noEntries": "保有株の記録がありません。クリックして追加",
-    "noHistory": "データなし",
-    "errorLoad": "読み込みに失敗しました",
-    "errorSave": "保存に失敗しました",
-    "errorInvalid": "入力内容に誤りがあります。銘柄コードと日付を確認してください",
-    "errorDelete": "削除に失敗しました。しばらくしてからもう一度お試しください",
-    "period": {
-      "day": "今日",
-      "week": "1週間",
-      "month": "1か月",
-      "all": "すべて"
-    },
-    "partialSuffix": "（一部）",
-    "totalCost": "総コスト",
-    "currentValue": "現在の評価額",
-    "noPriceData": "株価なし"
   },
   "FoodLog": {
     "title": "食事記録",
@@ -229,7 +188,6 @@
     "items": {
       "profile": "アカウント情報と単語チャレンジの会員レベルを確認。",
       "notifications": "リアルタイムのサイト内通知。",
-      "portfolio": "保有株のリアルタイム損益と推移。",
       "vocab": "英単語チャレンジ。正解で経験値を稼いでレベルアップ。",
       "foodLog": "毎食の内容と支出を記録。よく食べるものはワンタップで記録。"
     }
@@ -370,9 +328,6 @@
     "waiting": "イベントを待機中…",
     "waitingHint": "新しい記事の公開や管理者からのメッセージがここにリアルタイムで表示されます。ページを離れると消えます。",
     "blogCreated": "新しい記事が公開されました",
-    "stockCompleted": "銘柄 完了 ✓",
-    "stockFailed": "銘柄 失敗 ✗",
-    "stockNo": "銘柄コード：{no}",
     "adminMessage": "管理者からのメッセージ",
     "disconnected": "接続が切れました。再接続中…復旧しない場合はページを再読み込みしてください"
   },
@@ -1395,7 +1350,7 @@
   },
   "Home": {
     "metaTitle": "Kawa's Homes — 個人ブログとツールの統合プラットフォーム",
-    "metaDescription": "個人ブログに、ポートフォリオ、単語チャレンジ、対戦ゲームなど多彩な便利ツールを組み合わせた統合プラットフォーム。",
+    "metaDescription": "個人ブログに、単語チャレンジ、対戦ゲームなど多彩な便利ツールを組み合わせた統合プラットフォーム。",
     "title": "Kawa's Homes",
     "tagline": "ブログと多彩な便利ツールを組み合わせた個人の統合プラットフォーム。",
     "features": {
@@ -1411,10 +1366,6 @@
         "title": "ゲーム",
         "desc": "シャンチー、五目並べ、囲碁、アヴァロンなどのリアルタイム多人数対戦と、ひとりで遊べる放置型経営。"
       },
-      "portfolio": {
-        "title": "ポートフォリオ",
-        "desc": "保有株のリアルタイム損益。配当・権利落ち調整後のコストにも対応。"
-      },
       "tools": {
         "title": "便利ツール",
         "desc": "カウントダウン、シフト作成、パスワード生成などの小さなツール。"
@@ -1429,8 +1380,7 @@
       "viewAll": "すべての記事を見る",
       "untitled": "無題の記事",
       "photos": "写真 {count} 枚"
-    },
-    "loginRequired": "ログインが必要"
+    }
   },
   "ToolsHub": {
     "metaTitle": "便利ツール",

@@ -9,8 +9,6 @@ import type { WsNotifyEventType } from "@/types";
 import { formatSiteDate } from "@/libs/public-datetime";
 
 const EVENT_TYPES: WsNotifyEventType[] = [
-    'stock_completed',
-    'stock_failed',
     'blog_created',
     'user_joined',
     'user_left',
@@ -34,10 +32,6 @@ function describeEntry(entry: FeedEntry, t: WsT): { title: string; body?: string
     switch (entry.type) {
         case "blog_created":
             return { title: t("blogCreated"), body: d.title };
-        case "stock_completed":
-            return { title: t("stockCompleted"), body: d.stock_name ? `${d.stock_name}（${d.stock_no ?? ""}）` : d.stock_no };
-        case "stock_failed":
-            return { title: t("stockFailed"), body: t("stockNo", { no: d.stock_no ?? "" }) };
         case "admin_message":
             return { title: t("adminMessage"), body: d.content, from: d.from };
         default:

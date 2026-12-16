@@ -411,14 +411,14 @@ impl AppState {
     }
 
     /// 推給**所有**連線，含匿名訪客 —— 只能用在公開資訊（目前只有 `blog_created`）。
-    /// 後台作業的事件（torrent 檔名、股票排程結果）一律 `broadcast_to_admins`，
+    /// 後台作業的事件（例如 torrent 檔名）一律 `broadcast_to_admins`，
     /// 否則任何訪客連上 `/ws` 就看得到管理員在下載什麼。
     pub fn broadcast(&self, event: WsEvent, data: serde_json::Value) {
         self.broadcast_filtered(crate::structs::ws::envelope(event.as_str(), data), false);
     }
 
     /// 只推給已通過 admin 驗證的連線（user_name 有值，即持 `ws:read` 換過 ticket 的）——
-    /// 含個資（IP / UA）與後台作業（torrent、股票排程）的事件走這裡
+    /// 含個資（IP / UA）與後台作業（torrent）的事件走這裡
     pub fn broadcast_to_admins(&self, event: WsEvent, data: serde_json::Value) {
         self.broadcast_filtered(crate::structs::ws::envelope(event.as_str(), data), true);
     }

@@ -28,17 +28,7 @@ export default function EnabledFeaturesPicker({ initial }: { initial: string[] |
     const dirty = fingerprint(currentValue) !== saved;
 
     function toggle(key: string) {
-        setSelected((prev) => {
-            if (prev.includes(key)) {
-                let next = prev.filter((k) => k !== key);
-                // portfolio 依賴 stocks（市價/股名靠股票排程餵）：關 stocks 連帶關 portfolio
-                if (key === "stocks") next = next.filter((k) => k !== "portfolio");
-                return next;
-            }
-            const next = [...prev, key];
-            if (key === "portfolio" && !next.includes("stocks")) next.push("stocks");
-            return next;
-        });
+        setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
     }
 
     async function save() {
@@ -124,7 +114,6 @@ export default function EnabledFeaturesPicker({ initial }: { initial: string[] |
             {error && <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
             <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
                 關閉的功能：API 回 404、排程停跑、前台/後台導航隱藏（公開頁最多延遲 60 秒）。
-                投資組合依賴股票追蹤的排程資料，會連動開關。
             </p>
         </div>
     );

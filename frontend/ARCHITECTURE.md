@@ -34,7 +34,7 @@ libs/admin-queries.ts ← 後台讀取的 client 端版本（打 app/api/admin/*
 types/index.ts        ← 後端 API 共用型別（barrel）
 ```
 
-- **一個資源一檔**：同資源的 CRUD 全放同檔 named exports（`api/portfolio.ts` 匯出 `getPortfolioSummary` / `postPortfolio` / `putPortfolio` / `deletePortfolio`）
+- **一個資源一檔**：同資源的 CRUD 全放同檔 named exports（例：`api/food-log.ts`）
 - **`libs/backend.ts` 三個 client**：`publicApi`（不帶 token、10s、可用 `next: { revalidate, tags }`；**非 GET 自動轉發訪客 IP**，GET 不轉以免快取按 IP 分裂）、`adminApi`（`session` cookie、30s、no-store、轉發 IP，401 → `/admin/login?redirect=<referer 路徑>`）、`memberApi`（`access_token`，401 → `/{locale}/login`）。403 不導頁，照一般錯誤丟出
   - **只收 `/` 開頭的路徑**（`ApiPath`），base URL 在 `backendFetch` 內拼；**路徑帶變數一律 `` path`/blogs/${id}` ``**（`encodeURIComponent`，`.` / `..` / 空字串直接丟錯）。query 用 `{ query: { page, tag } }`：`null` / `undefined` / 空字串略過、`0` / `false` 照送（「false 就不送」在呼叫端寫 `x || undefined`）。JSON body 用 `{ json }`，FormData 用 `{ body }`
   - **`get / post / put / patch / delete<T>()` 回應必須是 JSON**：2xx 沒 body 或 parse 不了就丟 ApiError（不帶 status），**不會回 null 冒充 T**，所以呼叫端不要補 `?? { data: [], total: 0 }`。後端回 204 的寫入用 **`send(method, path, opts)`**（不讀 body）。後端慣例：有資料的回 JSON、純寫入回 204
@@ -75,7 +75,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
   - **login/finish 失敗分兩種狀態碼**：410 = 挑戰過期（5 分鐘）或已用過，Conditional UI 靜默重掛一輪、按鈕路徑顯示「驗證逾時，請再試一次」；401 = 簽章不過 / passkey 已在後台刪除，一律顯示錯誤（當成過期重試的話，裝置上還留著已刪 passkey 的人選了之後畫面毫無反應）。`libs/admin-session.ts` 的 `loginFailure` 要原樣透傳 410。401 文案要提示「已刪除就改用密碼」，不能叫人「再試一次」
   - begin 失敗（多半是限流）時使用者還沒動作，autofill 不跳錯；begin 的錯誤物件也要帶 status，否則限流只會顯示籠統的「登入失敗」
   - 本機用 CDP `WebAuthn.addVirtualAuthenticator`（`automaticPresenceSimulation`）可跑完整流程，但虛擬驗證器會**自動完成 Conditional UI**（真瀏覽器要使用者點選），測按鈕路徑前要先拔掉驗證器、頁面掛好再插回（`getCredentials` → `addCredential`）。已寫成 `e2e/admin-passkey.e2e.ts`（建立、按鈕登入、自動填入登入），改登入頁或升 `@simplewebauthn/browser` / `webauthn-rs` 後跑 `pnpm e2e admin-passkey`；系統視窗與 autofill 選單仍要真裝置看
-- `proxy.ts` 保護 `/admin/*` 與 `/{locale}/` 下的 `dashboard`、`profile`、`portfolio`、`food-log`（`memberPaths`；功能的設定子頁由所屬 prefix 涵蓋，不另列）；admin 未登入 → `/admin/login`，member 未登入 → `/{locale}/login`
+- `proxy.ts` 保護 `/admin/*` 與 `/{locale}/` 下的 `dashboard`、`profile`、`food-log`（`memberPaths`；功能的設定子頁由所屬 prefix 涵蓋，不另列）；admin 未登入 → `/admin/login`，member 未登入 → `/{locale}/login`
 - 401 回應由 `adminApi` / `memberApi` 統一處理並 redirect 到對應 login
 - **已登入管理員打開 `/admin/login` 由 proxy 導走**（`?redirect=` 或 `/admin`）。⚠️ 判斷「已登入」**不能只驗 JWT 簽章**：後端撤銷的 session（別處登出、改密碼、帳號被刪）JWT 仍有效，導去 `/admin` 後 401 又導回登入頁，兩頁無限互跳 —— 所以 `hasLiveAdminSession` 簽章過了還打一次 `/admin/auth/me`（1.5s 逾時，失敗一律顯示登入頁）；`?redirect=/admin/login` 也要改成 `/admin`，否則導回自己
 - **已登入會員打開 `/{locale}/login` 也由 proxy 導走**（`?redirect=` 或 `/{locale}/dashboard`）。這裡**只驗 JWT 就夠**：`isMemberToken` 的條件與後端 `authorize_member` 一致（簽章 + 未過期 + role=member + 數字 sub，後端不查 DB），判定有效的後端不會回 401。放在會員 token 續期之後。登出（`actions/auth.ts`）導去 `/{locale}/login` 要帶語系前綴（導去裸 `/login` 網址列會停在 `/login`）
@@ -105,7 +105,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
   - **日期＋星期不能一起格式化**：Node 與舊 Chromium 差在有沒有空白，`plainSpaces` 救不了，用 `dateWithWeekday` 分開格式化再組成「12月3日（週四）」
   - **client component 的 state 初始值不要 `new Date()`**（server 在 UTC、瀏覽器在當地，算出的時刻不同就 #418）；要用 `useSyncExternalStore` + server snapshot 回 null（例：`hooks/useAlarm.ts`）
   - blog 卡片共用 `components/blogs/show-client-time.tsx`
-- **前台數字（金額、盈虧、漲跌 %）**：用 `libs/format-number.ts`（`formatInt` / `formatSignedInt` / `formatSignedPct`），locale 一律傳 `useLocale()` 的值。**不要寫不帶 locale 的 `n.toLocaleString()`**：server 與瀏覽器的預設語系不同，千分位符號不一樣就是 #418
+- **前台數字（金額、數量）**：用 `libs/format-number.ts` 的 `formatInt`，locale 一律傳 `useLocale()` 的值。**不要寫不帶 locale 的 `n.toLocaleString()`**：server 與瀏覽器的預設語系不同，千分位符號不一樣就是 #418
 
 ### 全域狀態
 
@@ -121,7 +121,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 
 - **主題系統：runtime 切換、全站設定**。色階走 CSS variables（`:root`=forest 與 `[data-theme="ocean|sky|sunset|sakura|grape|mono"]` 共 7 套），`@theme` 的 `--color-primary-*` / `--color-neutral-*` 以 `rgb(var(--primary-500))` 引用（**不要**把色值直接寫進 `@theme`，那會讓 runtime 換主題失效）。主題值存後端 settings（`site_theme`），root layout 經 `getPublicSettings()` 設 `<html data-theme>`；`libs/site-theme.ts` 管常數/resolve
 - 元件用色一律 `primary-*` 與 `neutral-*`，**不用** `gray` / `stone` / `blue` / `indigo` 等具體色名（conventions 腳本擋 `gray`/`slate`/`zinc`/`indigo`）
-- **語意色保留**：紅=錯誤、`libs/badge-styles.ts` 的 HTTP method / log level 色、股票紅漲綠跌（台股慣例）、**橘／琥珀 = 警示或未知值**、**遊戲資產色**（棋盤木紋與棋子、阿瓦隆圓桌與任務卡、farm 作物與座位色）。這些不算違規，換成 `primary-*` 會失去語意
+- **語意色保留**：紅=錯誤、`libs/badge-styles.ts` 的 HTTP method / log level 色、**橘／琥珀 = 警示或未知值**、**遊戲資產色**（棋盤木紋與棋子、阿瓦隆圓桌與任務卡、farm 作物與座位色）。這些不算違規，換成 `primary-*` 會失去語意
 - **主色實心底（白字）一律 `bg-primary-700`、hover `bg-primary-800`**：`500` 上的白字 7 個主題有 5 個不到 4.5:1，`600` 仍有 3 個不及格，`700` 全部 ≥ 5.18。適用按鈕、選中的 chip／分頁、toast 等**有白字的實心底**；同字串的 `border-primary-*` 跟著 700。不另外加 `dark:bg-primary-500`。700 上的副標用 `text-primary-100`。沒有文字的主色塊（進度條、圓點）維持 500
 - **淺色模式的彩色文字一律 `-700`（紅色 `-600`），深色模式 `-400`**：寫法固定 `text-primary-700 dark:text-primary-400`、`text-red-600 dark:text-red-400`；**沒寫 `dark:` 的話深色模式會直接用到 700，比原本更暗**。hover 同理。狀態色（green/amber/yellow/orange）也用 `-700`。例外：單字闖關的連擊／愛心特效（`COMBO_TIER`）刻意保留高彩度
   - 對比驗證法：無頭瀏覽器用 TreeWalker 走每個文字節點，前景色乘上祖先 opacity、底色往上找第一個不透明背景並疊加半透明層；腳本沒進版控，要重做照這個算法寫
@@ -141,9 +141,9 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 - **會折行的內容不要用 `inline-flex`**（表格 cell 尤其容易中）：`inline-flex` 只以**第一行**的基線參與外層行框，折到第二行就疊到下面的元素上。圖示 + 可能折行的文字要嘛走純 inline 流（圖示 `inline-block` + `align-[-2px]`），要嘛整個改 `flex`
 - **焦點樣式（全站）**：`globals.css` 有一條全域 `:is(a,button,input,select,textarea,summary,[tabindex]):focus-visible` 的 outline。**元件不要自己寫 `focus:ring-*` / `focus:outline-*` / `focus:border-*`**（逐一補一定會漏，且會疊成雙層框；conventions 腳本擋 `focus:outline`）。SVG 由 `svg [tabindex]:focus:not(:focus-visible) { outline: none }` 統一處理（滑鼠點也會畫預設框）。有 `tabIndex` 的非原生元素自動吃到這條
 - **點擊回饋（慢網路）**分三層，新功能照這個順序挑：
-  1. **換頁**：`components/navigation-progress.tsx`（root layout）攔站內 `<a>` 點擊跑頂部進度條；150ms 內完成不顯示、20 秒保底收掉、跳過 `defaultPrevented` 的點擊。**`router.push` / `router.replace` 一律包 `navigateWithProgress(() => router.push(…))`**（同檔匯出）才有進度條；原生 GET 表單也會自動跑。例外：按鈕自己撐到換頁完成的（登入、登出、新增文章）。目標頁有 `loading.tsx` 且已預抓時骨架屏立刻出現，進度條不顯示是正常的。`useLinkStatus` 只能用在單一 `<Link>` 底下，做不到全域
+  1. **換頁**：`components/navigation-progress.tsx`（root layout）攔站內 `<a>` 點擊跑頂部進度條；150ms 內完成不顯示、20 秒保底收掉、跳過 `defaultPrevented` 的點擊。**`router.push` / `router.replace` 一律包 `navigateWithProgress(() => router.push(…))`**（同檔匯出）才有進度條；原生 GET 表單（整頁重載、不經 JS）沒有進度條，要用就自己補。例外：按鈕自己撐到換頁完成的（登入、登出、新增文章）。目標頁有 `loading.tsx` 且已預抓時骨架屏立刻出現，進度條不顯示是正常的。`useLinkStatus` 只能用在單一 `<Link>` 底下，做不到全域
   2. **按下**：`globals.css` 的 `:where(a, button, …):active { opacity: .7 }`（特異度 0，`disabled` / `aria-disabled` 不套）。這是全域互動樣式中唯一的一條（另一條是焦點框），不要再加
-  3. **主動作按鈕**（送出／儲存／刪除確認／載入更多）用 `components/pending-button.tsx`：後台 `PendingButton`、前台 `PublicPendingButton`（走 `Common.slow`）。pending 時轉圈 + `pendingLabel`，**超過 8 秒換成「網路較慢，仍在處理…」**；用 `aria-disabled` + `aria-busy` 而不是 `disabled`（停用會丟焦點），重複點擊與 Enter 送出在 onClick 擋掉。**動作完成後要換頁的，`router.push` 用 `useTransition` 包住、pending 撐到新頁面出現**（例：後台登入），否則 API 一回來按鈕就恢復，看起來像沒按到。登出（後台側欄、前台 header）共用 `hooks/useLogout.ts`：同樣撐到登入頁出現，沒送達時顯示失敗（session 是 httpOnly cookie，client 刪不掉，人還在登入狀態）；不要寫回 `<form action={logout}>`，斷線時會整頁變 error boundary。版面 class 由呼叫端給。只給「被點的那一顆」：一組按鈕共用 `busy` 停用時，另存「按的是哪一顆」（例：單字闖關 `starting` / `sending` / `ending`），全部一起變淡等於沒回饋。**存完要 `router.refresh()` 再收表單／確認框的，兩者放進同一個 `startTransition`**（例：持股、刪管理員），先收的話清單還是舊的，看起來像沒存進去。另一個 `disabled` 條件寫成 `disabled={!pending && !dirty}`，否則 pending 期間轉圈卻灰掉。**能樂觀更新的動作優先樂觀更新**（例：飲食紀錄快速新增）。刻意沒換的：自動存檔的 toggle（同一個 `isPending` 不知道點的是哪顆）、後台清單的搜尋（表格已有 `isPending` 淡化）、對戰遊戲（有自己的逾時）
+  3. **主動作按鈕**（送出／儲存／刪除確認／載入更多）用 `components/pending-button.tsx`：後台 `PendingButton`、前台 `PublicPendingButton`（走 `Common.slow`）。pending 時轉圈 + `pendingLabel`，**超過 8 秒換成「網路較慢，仍在處理…」**；用 `aria-disabled` + `aria-busy` 而不是 `disabled`（停用會丟焦點），重複點擊與 Enter 送出在 onClick 擋掉。**動作完成後要換頁的，`router.push` 用 `useTransition` 包住、pending 撐到新頁面出現**（例：後台登入），否則 API 一回來按鈕就恢復，看起來像沒按到。登出（後台側欄、前台 header）共用 `hooks/useLogout.ts`：同樣撐到登入頁出現，沒送達時顯示失敗（session 是 httpOnly cookie，client 刪不掉，人還在登入狀態）；不要寫回 `<form action={logout}>`，斷線時會整頁變 error boundary。版面 class 由呼叫端給。只給「被點的那一顆」：一組按鈕共用 `busy` 停用時，另存「按的是哪一顆」（例：單字闖關 `starting` / `sending` / `ending`），全部一起變淡等於沒回饋。**存完要 `router.refresh()` 再收表單／確認框的，兩者放進同一個 `startTransition`**（例：刪管理員），先收的話清單還是舊的，看起來像沒存進去。另一個 `disabled` 條件寫成 `disabled={!pending && !dirty}`，否則 pending 期間轉圈卻灰掉。**能樂觀更新的動作優先樂觀更新**（例：飲食紀錄快速新增）。刻意沒換的：自動存檔的 toggle（同一個 `isPending` 不知道點的是哪顆）、後台清單的搜尋（表格已有 `isPending` 淡化）、對戰遊戲（有自己的逾時）
 - **一次性提示**：`components/toast.tsx` 的 `useToast()` + `<Toast toast={toast} />`，**前後台通用**（只吃字串、不碰 i18n）。**不要用 `alert()`**（lint 擋）。分工：行內動作回饋與成功訊息走 Toast，頁面層級的「載入／操作失敗」走 `ErrorBanner`
 - **對話框**：置中彈窗一律用 `components/modal.tsx` 的 `<Modal label onClose dismissible size surface backdrop className />`，它包掉遮罩、`role="dialog"` / `aria-modal`、以及 `hooks/useDialog.ts` 的 Esc 關閉／焦點鎖／背景捲動鎖／關閉還原焦點。`dismissible={false}` 用在請求進行中。`className` 只放內距／捲動／排版，**底色圓角陰影寬度由元件給**。`surface` 分 `admin`（`dark:bg-neutral-900`）與 `public`（`dark:bg-neutral-800`）。**不收非置中的浮層**（抽屜、header 手機選單、命令面板、遊戲結局遮罩；文章圖片燈箱 `components/blogs/image-lightbox.tsx` 是全螢幕黑底、要左右滑換張，同樣自建並直接用 `useDialog`）
   - **開啟時的焦點用 `data-autofocus`，不要用 React 的 `autoFocus`**：`autoFocus` 在掛載時就先把焦點移進來，`useDialog` 記下的「關閉後要還的元素」會變成那個欄位，而且隨後又被「聚焦第一個」蓋掉
@@ -176,10 +176,10 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 - **`/tools` 各頁同一套外觀**：卡片 `bg-white dark:bg-neutral-800 shadow-lg rounded-lg`、卡片標題 `text-lg font-semibold`、欄位 `PUBLIC_INPUT`、每頁 `PageTitle` 帶 `description`。動作鈕只有兩階：主要動作 `primary-700` 實心、其餘中性外框（`tools/timers/timer-card.tsx` 的 `PRIMARY_BTN` / `SECONDARY_BTN`）—— 紅色實心會被讀成「錯誤／危險」。開／關型設定用 `role="switch"` 的開關。寬表格放進 `components/scroll-fade.tsx`（右側還有內容時疊漸層提示可橫捲）
 - **前台導航單一來源**：`libs/site-nav.ts` 的 `TOOLS` / `GAMES` / `MEMBER_LINKS`。header 下拉與 `/tools`、`/games` index 頁共用前兩者（兩個 index 頁都是 `components/nav-hub-page.tsx` 的 `NavHubPage` + `navHubMetadata`）；會員下拉與 `/dashboard` 共用 `MEMBER_LINKS`。新增項目＝site-nav 加一行 + `Header` labelKey + 對應 hub namespace（`ToolsHub` / `GamesHub` / `Dashboard`）的 `items.{key}`（三語系同步）
 - **instance 功能開關**：後端 `enabled_features`（`"all"` 或字串陣列，`GET /settings/public` 下發），`libs/enabled-features.ts` 的 `resolveEnabledFeatures`（null = 全開）+ `isFeatureEnabled`；key 權威在後端 `Feature` enum，`BACKEND_FEATURES` 只給後台 picker 列選項（兩邊同步加）。過濾點：Header/tools/games/dashboard 走 `filterNavByFeatures`（item 的 `feature` 欄，省略 = 核心不受控）、首頁卡片 = `home_features` ∩ `enabled_features`、後台側欄走 `filterNavByPermissions` 第三參數、頁面本身在 proxy（見「`notFound()` 在 (public) 下回 200」）
-  - 管理 UI 是專頁 `/admin/platform`（`enabled-features-picker.tsx`，portfolio 依賴 stocks 會連動；`webauthn-settings.tsx` 管 `webauthn_rp_id` / `webauthn_rp_origin` —— 配對規則的**權威在後端**，兩個 key 走 `PATCH /admin/settings` 批次端點一次寫入，前端同一份檢查只是即時回饋）。nav 標 `permission: "platform:read"`，商家管理員看不到
+  - 管理 UI 是專頁 `/admin/platform`（`enabled-features-picker.tsx`；`webauthn-settings.tsx` 管 `webauthn_rp_id` / `webauthn_rp_origin` —— 配對規則的**權威在後端**，兩個 key 走 `PATCH /admin/settings` 批次端點一次寫入，前端同一份檢查只是即時回饋）。nav 標 `permission: "platform:read"`，商家管理員看不到
   - 與 `home_features` 職責不同：前者 = 站有沒有這功能（影響 API 404），後者 = 首頁展示與排序（純展示）
 - **首頁**（`project-intro.tsx` / `latest-posts.tsx`）：卡片清單走 `libs/home-features.ts` 的 `HOME_FEATURES` registry（icon/href/後台中文 label 單一來源），顯示與排序由後端 `home_features` 控制（`resolveHomeFeatures`：未知 key 忽略、缺值/壞值 fallback 全顯示、空陣列＝全隱藏），admin settings 頁 `home-features-picker.tsx` 管理。新增首頁卡片＝registry 加一行 + `Home.features.{key}` 三語系
-  - 卡片共用 `components/feature-card.tsx`；手機排兩欄只留 icon＋標題（`compactOnMobile`）。`requiresLogin`（目前只有 portfolio）讓卡片對訪客標「需登入」。欄數由 `gridClass(count)` 決定（1 張置中、2 或 4 張兩欄、其餘三欄），避免關功能後出現孤兒列
+  - 卡片共用 `components/feature-card.tsx`；手機排兩欄只留 icon＋標題（`compactOnMobile`）。欄數由 `gridClass(count)` 決定（1 張置中、2 或 4 張兩欄、其餘三欄），避免關功能後出現孤兒列
   - 「最新文章」抓 4 篇（只有平板兩欄顯示第 4 篇），受 `blog` 功能開關控制、包在 `<Suspense>` 內讓 hero 先出來、後端掛掉 catch 成空陣列後整段不渲染；有封面的放 72px 方形縮圖
 - **前台 metadata / SEO**：`app/layout.tsx` 設 `title: { template: '%s｜Kawa's Homes', default: … }`，各頁 `metadata.title` 只填自己的短名（首頁例外用 `title: { absolute }`）。canonical + hreflang 一律用 `libs/seo.ts` 的 `localeAlternates(locale, path)`，**不要手寫 `alternates: { canonical }`**（少了 `languages` 三語系會被當重複內容）。文章頁另傳第三個參數 `blog.locales`：只有真的有翻譯的語系才宣告 hreflang，其餘語系顯示的是原文、canonical 指回原文那一頁（`locales` 的第一個；sitemap 同規則）。`app/sitemap.ts`（依 `enabled_features` 過濾、文章清單抓不到時靜默略過；**用 `await connection()` 強制請求時產生**，預渲染的話 CI build 連不到後端，每次部署後會有一段時間沒有文章）、`app/robots.ts`、`app/opengraph-image.tsx`（**只能用拉丁字母**，ImageResponse 預設字型沒有中日韓字）。`proxy.ts` 的 matcher 要排除 `opengraph-image`（沒副檔名會被加 locale prefix 而 404）
   - **頁面自己寫 `openGraph` 一定要帶 `images: DEFAULT_OG_IMAGES`**：metadata 是淺合併，子頁定義 `openGraph` 會把預設圖整個蓋掉。文章頁 `title` 只放文章標題，站名交給 template
@@ -319,7 +319,7 @@ libs/                 # 工具函式庫
 - **檔名一律 kebab-case**。例外：hook 檔用 camelCase（`hooks/usePagedList.ts`），以及 **`games/**` 維持 PascalCase**（自成子系統、內部一致，改名會擴散到 `_shared` 全部 import）。元件識別字仍是 PascalCase
 - **只被單一 route 用的元件 colocate 在該 route 目錄**，用相對路徑 import。被多頁共用的才放 `components/`
 - **metadata 擺放看 page 是不是 client component**：server page 直接 export；client page → 同目錄 `layout.tsx`（`tools/convert-text`、`new-password`、`roster` 的 pass-through layout 是必要的，別想合併）
-- **例外：admin-only 元件仍留在 `components/`**（`images/`、`stocks/`、`blogs/` 的編輯器）。`components/blogs/` 混著前台用的元件，要拆得先逐支判歸屬
+- **例外：admin-only 元件仍留在 `components/`**（`images/`、`blogs/` 的編輯器）。`components/blogs/` 混著前台用的元件，要拆得先逐支判歸屬
 - **Server Actions 擺放**：單一 route 用就 colocate 成 `actions.ts`，跨 route 共用才放頂層 `actions/`（目前只有 `auth.ts`）；純資料存取一律進 `api/{resource}.ts`
 - **`components/[feature]/` 子目錄至少要有兩支檔案**才成立
 
@@ -334,7 +334,7 @@ libs/                 # 工具函式庫
   - `e2e/run.sh` 一手包辦：一次性 PG / Valkey 容器（`kawa-e2e-*`，**映像檔版本從 `deploy/docker-compose.yml` 讀**，與 production 同一份來源，升級自動跟上；valkey 的 `redis-cli` 是 `valkey-cli` 的連結，fixtures 照用）→ `cargo run` 後端（啟動時跑 migration）→ 灌 `e2e/seed.sql` → `next build` + `next start` → `playwright test` → 全部收掉（含 `.next/cache/fetch-cache`，那裡存的是測試資料）。埠 15432 / 16379 / 18057 / 13100 與本機開發不衝突；JWT_SECRET 用測試專用值經 process env 蓋過兩邊的 .env 檔。其餘參數原樣交給 playwright（`pnpm e2e --grep 權限`）；只改測試時 `E2E_SKIP_BUILD=1` 沿用現有 `.next`。產物（log、trace、HTML 報告）在 `e2e/.artifacts/`
   - **第一次先跑 `e2e/install-browser.sh`**（升 `@playwright/test` 後也要重跑）。Playwright 1.5x 起不認 Ubuntu 20.04，腳本在 20.04 借 `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu22.04-x64` 下載（chromium 執行檔各版同一份，只有下載時要覆寫）；缺的系統 lib 沒有 sudo 就 `apt-get download` 解到 `e2e/.deps`，run.sh 自動帶 `LD_LIBRARY_PATH`
   - 檔名用 `*.e2e.ts`，**不要用 `*.spec.ts` / `*.test.ts`**（vitest 預設 include 會撿走）。共用的東西在 `e2e/fixtures.ts`：`page` 自動檢查沒有未捕捉例外、`actions.drop()` 攔掉 Server Action 請求模擬沒送達、`sql()` / `redis()` 直接看 DB、`withoutAdminPermission()` 暫時拔權限、`withAdminPermissions()` 暫時補權限（`editor` 是零權限起步的 admin 角色，只有 migration 給的幾項；兩者都會清 Redis 的 `user:identity:*`，不清後端照吃舊權限）、`page` 一律攔下 `/_next/image` 回 1×1（seed 的圖片網址不存在，放行的話 404 會記進 next.log，被 run.sh 判失敗）、`loginAdmin()` 走真登入頁（先清 `rate_limit:auth:*`，後端每 IP 每分鐘 5 次；`submitAdminLogin()` 是已在登入頁時只填表送出，測 `?redirect=` 用）、`loginMember()` 用 JWT_SECRET 自簽 access_token、`giveMemberRefreshTokenOnly()` 自簽 refresh token 並把 jti 寫進 Redis `member:refresh:{id}`（模擬 access_token 過期的會員）、`resetRateLimit(scope)` 清限流計數
-  - **改設定要走 UI／API 還原，不能直接改 DB**：後端把 app_settings 快取在記憶體。功能開關的測試只動沒有前台路由的 `stocks`（proxy 會快取開關 30 秒，關掉有前台頁的功能會讓後面的 smoke 撞 404）
+  - **改設定要走 UI／API 還原，不能直接改 DB**：後端把 app_settings 快取在記憶體。功能開關的測試只動沒有前台路由的 `torrents`（proxy 會快取開關 30 秒，關掉有前台頁的功能會讓後面的 smoke 撞 404）
   - `smoke.e2e.ts` 從 `app/` 掃出所有不帶動態參數的頁面與 `api/admin/**` 的 GET Route Handler，逐頁開、檢查沒落到 error boundary —— **新頁面自動納入**，不用手動登記。前台頁面對 `messages/` 底下**每個語系**各跑一輪（新增語系也自動納入），瀏覽器 console 出現 `MISSING_MESSAGE` 算失敗；server 元件缺翻譯只印在 next.log，由 run.sh 一併判失敗
   - **寫入成功後要到前台確認立刻反映**（`admin-blogs.e2e.ts`）：先開前台把 Data Cache 暖起來再改。漏了 `updateTag` 時 DB 是對的、前台要等 revalidate（文章頁 300 秒、列表 60 秒）才變，什麼錯都不報。2026-12-15 反向驗證過：拿掉 `updateTag` 三個測試都在這一步失敗
   - **點擊回饋在 `click-feedback.e2e.ts`**：用 fixtures 的 `holdRequests()` 把請求扣住，斷言等待期間看得出按了哪一顆。這類問題本機與快網路看不到、功能測試也全綠；新增會等伺服器的按鈕時照這個寫法補
@@ -351,7 +351,7 @@ libs/                 # 工具函式庫
 base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.homes` 仍為 alias）。下列只記前端會踩到的形狀與規則，完整端點看 `api/` 實作與後端 `README.md`。
 
 - 分頁參數全站統一 `page`（從 1 起算）/ `per_page`（上限 200），回 `{ data, total }`（後端 `Paginated<T>`，**不回 `page` / `per_page`**）。唯一多欄的是錯題本 `GET /member/vocab/mistakes`（多 `reviewable`）
-- 建立類（`POST /admin/roles`、`POST /admin/users`、`POST /member/portfolio`）回 201 + entity；純寫入回 204
+- 建立類（`POST /admin/roles`、`POST /admin/users`）回 201 + entity；純寫入回 204
 - `GET /blogs/` — 文章列表，`page`（預設 1）/ `per_page`（預設 10）/ `tag` / `author` / `q` / `sort`。**列表項沒有 `markdown`，改帶後端算好的 `excerpt`**（規則在後端 `services/blogs.rs::make_excerpt`；全文走 `GET /blogs/:id`）。另帶 `cover`（內文第一張站內圖 + 寬高 + 模糊預覽，沒有就 null）、`image_count`；`q` 同時比對內文（任一語系）與標籤。卡片只顯示到日、更新日不同天（台北）才另外標；作者只在同一頁出現兩位以上作者時顯示
 - `GET /blogs/tags`（`BlogTag[]` = `{ slug, labels: { <locale>: 名稱 } }`，含沒有文章在用的）、`GET /blogs/tags/counts`（`{ total, tags: TagCount[] }`，`tag` 是代號，依篇數多到少，可選 `author`）
 - **文章的 `tags` 是代號不是名稱**，顯示前一律過 `libs/blog-tags.ts` 的 `nameTags(slugs, allTags, locale)`（沒翻譯退回中文、查不到顯示代號）。後台固定用中文名稱，編輯器送出的也是名稱（後端用名稱找標籤，沒有的會建立）。`?tag=` 用代號；給名稱的舊網址（`?tag=經濟`）由 `BlogList` 轉到代號的網址
@@ -363,12 +363,10 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - `DELETE /admin/users/:id`（刪自己 403）、`PUT /admin/users/:id/roles`（改自己 403）
 - `POST /roster` — 排班。`rule` 是後端 enum（未知值 422；slots 兩者同給或同省），回 `{ status, data, plan, warnings }`。**`warnings` 是機器碼**，文案在 `Roster` namespace（`roster-result.tsx` 的 `WARNING_KEYS`）。`libs/roster.ts` 的 `MAX_NAMES` / `MAX_NAME_LEN` / `MAX_DAYS` 要與 `backend/src/structs/roster.rs` 同步
 - `POST /ws/ticket` — 換發 WS 一次性連線票，前端經同源 `/api/auth/ws-ticket` 代打
-- ⚠️ `GET /admin/stocks/day_all` 的價格欄位是後端 `Decimal`，**序列化成字串**（`types/stock.ts` 照實宣告 `string | null`），要算數先 `Number()`
 - `GET /logs` — query `level`（逗號分隔多值）/ `q` / `target` / `request_id` / `from` / `to`；`Log` 的 `fields.self` 才是真正的錯誤細節，`message` 只是固定字串。`GET /logs/request/:request_id` 回單一請求的完整軌跡（不分頁）
 - `GET /admin/audit_logs` — query `actor` / `method` / `path` / `from` / `to` / `actor_type`（`admin` / `member`；member 只記非 GET，且較早的列只有 admin）
 - `GET /settings/public` — 公開設定白名單。**值已是該有的型別**（`theme_rotation` 物件、`home_features` / `enabled_features` 陣列或 `"all"`、`image_client_compress` 布林、數字類是數字）。DB 值壞掉時後端原樣退回字串，所以 `PublicSettings` 欄位型別刻意寫 `unknown`，各 resolver 遇到型別不對一律走預設（**不要再 `JSON.parse` 字串**：後端 parse 不了的，前端也 parse 不了）
 - `GET /admin/settings` 的 `value` 與 `PATCH` 的 body 用**同一組型別**（`SettingValue`：整數、布林、物件／陣列，其餘字串），**寫入前不要 `JSON.stringify`**。`PATCH /admin/settings/:key` body `{ value }`，非法值 422；`PATCH /admin/settings` 批次 `{ values: {...} }` 一次原子寫入。從分類清單取單一 key 用 `api/settings.ts` 的 `findSetting`；通用設定表單的欄位型別（`field-config.ts` 的 `number` / `boolean`）決定送出時轉成什麼
-- `GET /member/portfolio/summary` — 持股 + 市價 + 盈虧 + `changes: { day, week, month }`（`PeriodChange` 或 `null`：新持股、行情沒補齊、或基準日太舊時寧可 null）。基準價已還原除權息，**前端不要自己算**。端點沒有 `period` 參數，切換是純前端（`portfolio/period-tabs.tsx`）
 - **飲食紀錄** `GET /member/food_log/days?from=&to=`（台北日、兩端皆含、最多 92 天）/ `suggestions` / `summary` / `stats?days=`，寫入 `POST /entries`（201）/ `PUT|DELETE /entries/:id` / `PUT /days/:date`（空白＝刪除）
   - `getFoodLogOverview(from, to)` 在 server 端**併發**打前三支；**寫入 action 都回 `ActionResult<FoodLogOverview>`（寫完順手重抓整份）**，因為 Server Action 一次只送一個，寫入後再分開讀三支會排成四趟
   - **快速新增與刪除是樂觀更新**（`useOptimistic` + `model.ts` 的 `applyOptimistic`）：暫存筆用負 id（`isPendingEntry`）、淡化不可編輯，summary 先在前端近似加減（週從週一起，與後端 `week_start` 對齊），伺服器回應的整份 overview 取代、失敗自動退回並出 toast。同一品項還在送出中再點視為連點而忽略
@@ -495,7 +493,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 - 全站用 `libs/ws-context.tsx` 的 `WsProvider`（layout 注入），建立單一 WS 連線
 - **admin 身分連線走一次性 ticket**：root layout 只傳 `hasSession` 布林（token 不進 RSC payload），client 連線前打同源 `POST /api/auth/ws-ticket`（server 端用 session cookie 換 30 秒一次性票），再以 `?ticket=` 連 WS；**每次重連都換新票**，換票失敗退回匿名連線。JWT 不出現在 WS URL / access log
-- `user_joined` / `user_left`、`torrent_*`、`stock_completed` / `stock_failed` **只推給 admin 連線**；推給所有人的只有 `blog_created`（理由見 backend ARCHITECTURE「WebSocket 推送」）
+- `user_joined` / `user_left`、`torrent_*` **只推給 admin 連線**；推給所有人的只有 `blog_created`（理由見 backend ARCHITECTURE「WebSocket 推送」）
 - 訊息格式 `{ type, data, game? }`（`WsMessage`；`game` 只有對戰遊戲用）。`types/ws.ts` 的 `WsEventType` 與後端 `structs/ws.rs` 的 `WsEvent` enum **一一對應**（新增事件兩邊同步加）；`WsNotifyEventType` 是會彈 toast / 進通知列表的子集（排除每秒推一次的 `torrent_*`）
 - 訂閱用 `useWsContext()` 的 `subscribe(type, fn)` / `unsubscribe(type, fn)`（listener 第二參數拿到整則 `WsMessage`）；上行用 `send(type, data?, game?)`（連線未開時暫存，onopen flush）
 - 通知頁 `app/[locale]/(public)/dashboard/notifications/`（`components/ws/notification-feed.tsx`）。要再開 debug 頁記得同時加進 `proxy.ts` 的 `memberPaths`

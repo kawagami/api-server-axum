@@ -15,7 +15,7 @@ const SITEMAP_MAX_BLOG_PAGES = 50;
 
 const BASE = "https://kawa.homes";
 
-// 需登入的會員頁（portfolio / dashboard / profile）不進 sitemap。
+// 需登入的會員頁（dashboard / profile / food-log）不進 sitemap。
 // 功能開關由 libs/feature-routes.ts 依路徑判斷（與 proxy 回 404 的規則同一份）——
 // 不要在這裡各自標 feature：漏標的話功能關掉時 sitemap 仍列出會 404 的頁
 const CORE_PATHS: { path: string; priority: number }[] = [

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import FeatureCard from "@/components/feature-card";
 import PageShell from "@/components/page-shell";
@@ -19,13 +18,10 @@ function gridClass(count: number): string {
 }
 
 export default async function ProjectIntro() {
-    const [t, settings, cookieStore] = await Promise.all([
+    const [t, settings] = await Promise.all([
         getTranslations("Home"),
         getPublicSettings(),
-        cookies(),
     ]);
-    // 只看有沒有 token（驗簽在 layout 做）：過期 token 也有 refresh 流程，不必為了標記多驗一次
-    const isMember = !!cookieStore.get("access_token")?.value;
     // 卡片清單 = home_features（顯示+排序）∩ enabled_features（instance 功能開關）
     const enabled = resolveEnabledFeatures(settings.enabled_features);
     const features = resolveHomeFeatures(settings.home_features)
@@ -43,14 +39,13 @@ export default async function ProjectIntro() {
             {/* 功能卡片 */}
             {features.length > 0 && (
                 <section className={`grid gap-3 sm:gap-4 ${gridClass(features.length)}`}>
-                    {features.map(({ key, href, icon, requiresLogin }) => (
+                    {features.map(({ key, href, icon }) => (
                         <FeatureCard
                             key={key}
                             href={href}
                             icon={icon}
                             title={t(`features.${key}.title`)}
                             desc={t(`features.${key}.desc`)}
-                            loginBadge={requiresLogin && !isMember ? t("loginRequired") : undefined}
                             compactOnMobile
                         />
                     ))}

@@ -59,62 +59,6 @@ test.describe("按鈕換頁也有頂部進度條", () => {
         await expectBarWhile(page, nav);
         await expect(page).toHaveURL(/\/admin\/vocab/);
     });
-
-    test("原生 GET 表單（全市場行情查詢）", async ({ page }) => {
-        await loginAdmin(page, "tester");
-        await page.goto("/admin/stocks/stock-day-all");
-        const nav = await holdRequests(page, (r) => r.isNavigationRequest() && r.url().includes("stock_code=2330"));
-        // 整頁導覽期間 Playwright 的查詢會卡到新頁載入完，所以由頁面自己記下等待中的樣子
-        await page.evaluate(() =>
-            document.addEventListener("submit", () =>
-                setTimeout(() => {
-                    const bar = document.querySelector("div.fixed.top-0.h-0\\.5");
-                    sessionStorage.setItem("bar", bar?.className.includes("opacity-100") ? "shown" : "missing");
-                }, 500),
-            ),
-        );
-        await page.fill("#day-all-code", "2330");
-        await page.press("#day-all-code", "Enter", { noWaitAfter: true });
-        await nav.reached;
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        nav.release();
-        await page.waitForURL(/stock_code=2330/);
-        expect(await page.evaluate(() => sessionStorage.getItem("bar"))).toBe("shown");
-    });
-});
-
-test("編輯持股：存好到清單更新之間表單不收、儲存鈕一直是進行中", async ({ page, context }) => {
-    await loginMember(context);
-    await page.goto("/zh-TW/portfolio");
-    await page.getByRole("button", { name: "編輯持股" }).first().click();
-    const save = page.locator('form button[type="submit"]');
-    await page.getByLabel("股數").fill("1234");
-    const refresh = await holdRequests(page, isNavigation("/zh-TW/portfolio"));
-    await save.click();
-    await refresh.reached;
-    await page.waitForTimeout(300);
-    await expect(save).toHaveAttribute("aria-busy", "true");
-    refresh.release();
-    await expect(save).toBeHidden();
-    await expect(page.getByText("1,234").first()).toBeVisible();
-});
-
-test("刪除持股：只有按下的那一列是進行中", async ({ page, context }) => {
-    sql(`insert into portfolio (id, member_id, stock_code, buy_date, cost_per_share, shares, created_at, updated_at)
-         select gen_random_uuid(), id, '2317', '2025-01-02', 100, 10, now(), now() from members where name = '會員甲'`);
-    await loginMember(context);
-    await page.goto("/zh-TW/portfolio");
-    const rows = page.getByRole("button", { name: "刪除", exact: true });
-    await expect(rows.first()).toBeVisible(); // 清單是串流出來的，先等到再數
-    const total = await rows.count();
-    expect(total).toBeGreaterThan(1);
-    const action = await holdRequests(page, isAction);
-    await rows.first().click();
-    await page.getByRole("button", { name: "再按一次刪除" }).click();
-    await action.reached;
-    await expect(page.locator('button[aria-busy="true"]')).toHaveCount(1);
-    action.release();
-    await expect(rows).toHaveCount(total - 1);
 });
 
 test("刪除管理員：確認框撐到清單更新完才收", async ({ page }) => {

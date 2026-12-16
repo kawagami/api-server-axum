@@ -26,13 +26,6 @@ export const TORRENT_STATUS_BADGE: Record<string, string> = {
     failed: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400",
 };
 
-/** 股票異動查詢狀態的中文顯示；查不到就顯示原字串 */
-export const STOCK_STATUS_LABEL: Record<string, string> = {
-    pending: "等待中",
-    completed: "已完成",
-    failed: "失敗",
-};
-
 /** 後台顯示用的中文狀態；查不到就顯示原字串（後端新增狀態不會變成空白） */
 export const TORRENT_STATUS_LABEL: Record<string, string> = {
     pending: "等待中",

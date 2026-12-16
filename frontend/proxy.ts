@@ -276,7 +276,7 @@ export default async function proxy(req: NextRequest) {
     }
 
     // 本 instance 關掉的功能（與 GITHUB_REPO 沒設的 /changelog）：回真的 404。
-    // 要在會員頁檢查之前 —— 否則關掉的會員功能（投資組合、飲食紀錄）會先把訪客導去登入頁
+    // 要在會員頁檢查之前 —— 否則關掉的會員功能（飲食紀錄）會先把訪客導去登入頁
     if (pathLocale) {
         const rest = path.slice(pathLocale.length + 1) || '/';
         if (!(await pageExists(rest))) return rewriteToMissing(req, pathLocale, tokens);
@@ -284,7 +284,7 @@ export default async function proxy(req: NextRequest) {
 
     // Member-only routes — check access_token
     // 功能的 settings 子頁由所屬 prefix 涵蓋，不另列
-    const memberPaths = ['/dashboard', '/profile', '/portfolio', '/food-log'];
+    const memberPaths = ['/dashboard', '/profile', '/food-log'];
     const isMemberRoute = routing.locales.some(locale =>
         memberPaths.some(p => path === `/${locale}${p}` || path.startsWith(`/${locale}${p}/`))
     );

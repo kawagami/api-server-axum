@@ -1,8 +1,6 @@
 // 後端會推的所有事件名，與 backend/src/structs/ws.rs 的 `WsEvent` enum 一一對應
 // （新增事件兩邊要同步加，否則兩邊各自漂移）。
 export type WsEventType =
-  | 'stock_completed'
-  | 'stock_failed'
   | 'blog_created'
   | 'user_joined'
   | 'user_left'

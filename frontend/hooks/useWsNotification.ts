@@ -15,8 +15,6 @@ export function useWsNotification() {
         }, 5000);
     };
 
-    useWsSubscribe('stock_completed', addNotification('stock_completed'));
-    useWsSubscribe('stock_failed', addNotification('stock_failed'));
     useWsSubscribe('blog_created', addNotification('blog_created'));
     useWsSubscribe('user_joined', addNotification('user_joined'));
     useWsSubscribe('user_left', addNotification('user_left'));
