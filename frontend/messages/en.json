@@ -30,6 +30,8 @@
     "about": "About",
     "login": "Login",
     "logout": "Logout",
+    "loggingOut": "Logging out…",
+    "logoutFailed": "Couldn’t log out. Check your connection and try again.",
     "dashboard": "Dashboard",
     "profile": "Profile",
     "notifications": "Notifications",

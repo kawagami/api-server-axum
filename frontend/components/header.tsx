@@ -4,7 +4,9 @@ import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { Link, usePathname } from '@/i18n/navigation';
 import ThemeButton from "@/components/theme-button";
 import KawaLogo from "@/components/kawa-logo";
-import { logout } from '@/actions/auth';
+import { logout as logoutAction } from '@/actions/auth';
+import useLogout from '@/hooks/useLogout';
+import { PublicPendingButton } from '@/components/pending-button';
 import { User, ChevronDown, X, Menu } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import LocaleSwitcher from '@/components/locale-switcher';
@@ -90,6 +92,9 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
         menu.toggle();
     };
     const t = useTranslations('Header');
+    const { pending: loggingOut, failed: logoutFailed, logout } = useLogout(logoutAction);
+    // 登出期間撐開：滑鼠一移開選單就收掉的話，「登出中…」也跟著不見，等於沒有回饋
+    const memberMenuShown = isMemberOpen || loggingOut;
     // ThemeButton 前後台共用、拿不到 intl context，文案由這裡餵進去
     const themeLabels = {
         light: t('colorModeLight'),
@@ -255,24 +260,29 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                             <button
                                 className="flex items-center gap-1 px-4 rounded-sm hover:text-primary-700 dark:hover:text-primary-300"
                                 aria-label={t('openMemberMenu')}
-                                aria-expanded={isMemberOpen}
+                                aria-expanded={memberMenuShown}
                                 onClick={toggleOnly(memberMenu)}
                             >
                                 <User size={16} />
-                                <ChevronDown size={14} className={`transition-transform duration-200 motion-reduce:transition-none ${isMemberOpen ? 'rotate-180' : ''}`} />
+                                <ChevronDown size={14} className={`transition-transform duration-200 motion-reduce:transition-none ${memberMenuShown ? 'rotate-180' : ''}`} />
                             </button>
-                            <DesktopDropdown isOpen={isMemberOpen} align="right">
+                            <DesktopDropdown isOpen={memberMenuShown} align="right">
                                 {memberLinks.map(({ href, labelKey, icon: Icon }) => (
-                                    <Link key={href} href={href} tabIndex={isMemberOpen ? 0 : -1} className={`${dropdownItemClass} text-sm`} onClick={() => setIsMemberOpen(false)}>
+                                    <Link key={href} href={href} tabIndex={memberMenuShown ? 0 : -1} className={`${dropdownItemClass} text-sm`} onClick={() => setIsMemberOpen(false)}>
                                         <Icon size={14} />
                                         {t(labelKey)}
                                     </Link>
                                 ))}
-                                <form action={logout}>
-                                    <button type="submit" tabIndex={isMemberOpen ? 0 : -1} className={`w-full ${dropdownItemClass} text-sm text-red-600 dark:text-red-400`}>
-                                        {t('logout')}
-                                    </button>
-                                </form>
+                                <PublicPendingButton
+                                    onClick={logout}
+                                    pending={loggingOut}
+                                    pendingLabel={t('loggingOut')}
+                                    tabIndex={memberMenuShown ? 0 : -1}
+                                    className={`w-full ${dropdownItemClass} text-sm text-red-600 dark:text-red-400`}
+                                >
+                                    {t('logout')}
+                                </PublicPendingButton>
+                                {logoutFailed && <p role="alert" className="px-4 pb-2 text-xs text-red-600 dark:text-red-400">{t('logoutFailed')}</p>}
                             </DesktopDropdown>
                         </div>
                     ) : (
@@ -373,11 +383,15 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                                         {t(labelKey)}
                                     </Link>
                                 ))}
-                                <form action={logout}>
-                                    <button type="submit" className={`w-full ${mobileItemClass} flex items-center gap-2 text-sm text-red-600 dark:text-red-400`}>
-                                        {t('logout')}
-                                    </button>
-                                </form>
+                                <PublicPendingButton
+                                    onClick={logout}
+                                    pending={loggingOut}
+                                    pendingLabel={t('loggingOut')}
+                                    className={`w-full ${mobileItemClass} flex items-center gap-2 text-sm text-red-600 dark:text-red-400`}
+                                >
+                                    {t('logout')}
+                                </PublicPendingButton>
+                                {logoutFailed && <p role="alert" className="px-4 text-xs text-red-600 dark:text-red-400">{t('logoutFailed')}</p>}
                             </>
                         ) : (
                             <Link href="/login" className={mobileItemClass} onClick={closeAll}>{t('login')}</Link>

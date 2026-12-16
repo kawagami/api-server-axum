@@ -7,6 +7,8 @@ import { ChevronRight, Menu, X, LogOut, ExternalLink, Search } from "lucide-reac
 import { clearSession } from "@/app/admin/login/actions";
 import { stopTokenRefresh } from "@/libs/token-refresh";
 import useDialog from "@/hooks/useDialog";
+import useLogout from "@/hooks/useLogout";
+import PendingButton from "@/components/pending-button";
 import AdminCommandPalette from "@/components/admin/command-palette";
 import ThemeButton from "@/components/theme-button";
 import type { UserColorMode } from "@/libs/color-mode";
@@ -27,6 +29,8 @@ interface SidebarFooterProps {
 
 /** 側欄底部：我是誰 + 深淺色切換 + 快速跳頁 + 回前台 + 登出 */
 function SidebarFooter({ admin, colorMode, defaultIsDark, onOpenPalette, onNavigate }: SidebarFooterProps) {
+    const { pending, failed, logout } = useLogout(clearSession, stopTokenRefresh);
+
     return (
         <div className="border-t border-neutral-200 dark:border-neutral-700 p-3 space-y-1">
             <div className="flex items-center gap-2 px-1 py-2">
@@ -69,16 +73,16 @@ function SidebarFooter({ admin, colorMode, defaultIsDark, onOpenPalette, onNavig
                 回前台
             </Link>
 
-            <button
-                onClick={() => {
-                    stopTokenRefresh();
-                    clearSession();
-                }}
+            <PendingButton
+                onClick={logout}
+                pending={pending}
+                pendingLabel="登出中…"
                 className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
             >
                 <LogOut size={16} />
                 登出
-            </button>
+            </PendingButton>
+            {failed && <p role="alert" className="px-4 text-xs text-red-600 dark:text-red-400">登出失敗，請檢查網路後再試</p>}
         </div>
     );
 }

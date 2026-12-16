@@ -30,6 +30,8 @@
     "about": "このサイトについて",
     "login": "ログイン",
     "logout": "ログアウト",
+    "loggingOut": "ログアウト中…",
+    "logoutFailed": "ログアウトできませんでした。通信環境を確認して、もう一度お試しください。",
     "dashboard": "ダッシュボード",
     "profile": "プロフィール",
     "notifications": "通知",

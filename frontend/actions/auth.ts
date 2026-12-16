@@ -4,7 +4,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getLocale } from 'next-intl/server'
 
-export async function logout() {
+export async function logout(): Promise<never> {
     const cookieStore = await cookies()
     cookieStore.delete('access_token')
     cookieStore.delete('refresh_token')

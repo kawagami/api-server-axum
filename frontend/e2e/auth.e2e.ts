@@ -1,9 +1,11 @@
+import type { Request } from "@playwright/test";
 import {
     adminId,
     expect,
     giveMemberRefreshTokenOnly,
     holdRequests,
     loginAdmin,
+    loginMember,
     memberRefreshJti,
     PASSWORD,
     redis,
@@ -99,6 +101,68 @@ test.describe("後台登入", () => {
         await loginAdmin(page, "tester");
         await page.goto("/admin/login?redirect=%2Fadmin%2Fblogs");
         await expect(page).toHaveURL(/\/admin\/blogs$/);
+    });
+});
+
+test.describe("登出", () => {
+    const isAction = (r: Request) => r.method() === "POST" && !!r.headers()["next-action"];
+
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 800 }]) {
+        test(`後台（寬 ${viewport.width}）：按下就顯示登出中，撐到登入頁出現`, async ({ page, context }) => {
+            await page.setViewportSize(viewport);
+            await loginAdmin(page, "tester");
+            if (viewport.width < 640) await page.getByRole("button", { name: "開啟選單" }).click();
+            const action = await holdRequests(page, isAction);
+            await page.getByRole("button", { name: "登出" }).click();
+            await action.reached;
+            await expect(page.getByRole("button", { name: "登出中…" })).toHaveAttribute("aria-busy", "true");
+            action.release();
+            await expect(page).toHaveURL(/\/admin\/login$/);
+            expect((await context.cookies()).find((c) => c.name === "session")).toBeUndefined();
+        });
+
+        test(`會員（寬 ${viewport.width}）：按下就顯示登出中，撐到登入頁出現`, async ({ page, context }) => {
+            await page.setViewportSize(viewport);
+            await loginMember(context);
+            await page.goto("/zh-TW/about");
+            const desktop = viewport.width >= 1024;
+            await page.getByRole("button", { name: desktop ? "開啟會員選單" : "開啟導覽選單" }).click();
+            const action = await holdRequests(page, isAction);
+            await page.getByRole("button", { name: "登出" }).click();
+            await action.reached;
+            // 桌面下拉在滑鼠移開時會收起來：登出期間要撐著，不然看不到「登出中…」
+            await page.mouse.move(5, viewport.height - 5);
+            await page.waitForTimeout(300);
+            const busy = page.getByRole("button", { name: "登出中…" });
+            await expect(busy).toBeVisible();
+            await expect(busy).toHaveAttribute("aria-busy", "true");
+            action.release();
+            await expect(page).toHaveURL(/\/zh-TW\/login$/);
+            expect((await context.cookies()).find((c) => c.name === "access_token")).toBeUndefined();
+            await expect(page.locator("#mobile-nav"), "手機選單不該還蓋在登入頁上").toHaveCount(0);
+        });
+    }
+
+    test("沒送達：後台與會員都顯示失敗、人還在原頁，恢復後可再登出", async ({ page, context, actions }) => {
+        await loginAdmin(page, "tester");
+        actions.drop();
+        await page.getByRole("button", { name: "登出" }).click();
+        await expect(page.getByText("登出失敗，請檢查網路後再試")).toBeVisible();
+        await expect(page).toHaveURL(/\/admin$/);
+        actions.restore();
+        await page.getByRole("button", { name: "登出" }).click();
+        await expect(page).toHaveURL(/\/admin\/login$/);
+
+        await loginMember(context);
+        await page.goto("/zh-TW/about");
+        await page.getByRole("button", { name: "開啟會員選單" }).click();
+        actions.drop();
+        await page.getByRole("button", { name: "登出" }).click();
+        await expect(page.getByText("登出失敗，請檢查網路後再試")).toBeVisible();
+        await expect(page).toHaveURL(/\/zh-TW\/about$/);
+        actions.restore();
+        await page.getByRole("button", { name: "登出" }).click();
+        await expect(page).toHaveURL(/\/zh-TW\/login$/);
     });
 });
 
