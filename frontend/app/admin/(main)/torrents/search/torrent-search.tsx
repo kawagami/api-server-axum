@@ -15,6 +15,7 @@ import { ADMIN_FILTER_INPUT } from "@/libs/input-styles";
 import { formatBytes } from "@/libs/format-bytes";
 import { formatDateTime } from "@/libs/admin-datetime";
 import { addErrorMessage } from "../add-torrent-form";
+import { extractProductCode } from "./product-code";
 import type { TorrentSearchResult } from "@/types";
 
 // 與後端 services/torrents/search.rs 的 CATEGORIES 白名單一致
@@ -134,9 +135,10 @@ export default function TorrentSearch({ canCreate }: { canCreate: boolean }) {
         setSort(s => (s.key === key ? { key, desc: !s.desc } : { key, desc: true }));
     }
 
-    async function copyTitle(r: TorrentSearchResult) {
+    /** 只複製番號；標題裡抽不到番號才複製整個標題 */
+    async function copyCode(r: TorrentSearchResult) {
         try {
-            await navigator.clipboard.writeText(r.title);
+            await navigator.clipboard.writeText(extractProductCode(r.title) ?? r.title);
         } catch {
             return; // 非 HTTPS 或使用者拒絕剪貼簿權限：不顯示「已複製」，看得出沒成功
         }
@@ -227,15 +229,16 @@ export default function TorrentSearch({ canCreate }: { canCreate: boolean }) {
                             {sorted.length === 0 && <AdminEmptyRow colSpan={canCreate ? 7 : 6}>沒有符合的結果</AdminEmptyRow>}
                             {sorted.map(r => {
                                 const row = rows[r.info_hash];
+                                const code = extractProductCode(r.title);
                                 return (
                                     <AdminRow key={r.info_hash} tone={r.remake ? "bg-red-50/60 dark:bg-red-900/10" : undefined}>
                                         <AdminTd className="px-3 py-2 min-w-64">
                                             <div className="flex items-start gap-1">
                                                 <button
                                                     type="button"
-                                                    onClick={() => copyTitle(r)}
+                                                    onClick={() => copyCode(r)}
                                                     title={r.title}
-                                                    aria-label={`複製標題「${r.title}」`}
+                                                    aria-label={code ? `複製番號 ${code}（${r.title}）` : `複製標題「${r.title}」`}
                                                     className="inline-flex items-start gap-1 text-left break-all hover:text-primary-700 dark:hover:text-primary-400 transition-colors"
                                                 >
                                                     {r.trusted && (
@@ -244,8 +247,8 @@ export default function TorrentSearch({ canCreate }: { canCreate: boolean }) {
                                                     <span className="line-clamp-3">{r.title}</span>
                                                 </button>
                                                 {copiedHash === r.info_hash && (
-                                                    <span role="status" className="shrink-0 mt-0.5 inline-flex items-center gap-0.5 text-xs text-green-700 dark:text-green-400">
-                                                        <Check className="w-3.5 h-3.5" aria-hidden /> 已複製
+                                                    <span role="status" className="shrink-0 mt-0.5 inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-green-700 dark:text-green-400">
+                                                        <Check className="w-3.5 h-3.5" aria-hidden /> 已複製{code ? ` ${code}` : "標題"}
                                                     </span>
                                                 )}
                                                 <a
