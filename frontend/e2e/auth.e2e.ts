@@ -6,7 +6,7 @@ import {
     holdRequests,
     loginAdmin,
     loginMember,
-    memberRefreshJti,
+    memberRefreshTtls,
     PASSWORD,
     redis,
     resetRateLimit,
@@ -210,6 +210,8 @@ test.describe("會員", () => {
 
         const cookies = await context.cookies();
         expect(cookies.find((c) => c.name === "access_token")?.value, "response 要寫回新的 access_token").toBeTruthy();
-        expect(memberRefreshJti(), "後端要輪換 refresh token 的 jti").not.toBe(oldJti);
+        const ttls = memberRefreshTtls();
+        expect([...ttls.keys()].some((jti) => jti !== oldJti), "後端要發新的 jti").toBe(true);
+        expect(ttls.get(oldJti) ?? 0, "舊的只剩 60 秒寬限").toBeLessThanOrEqual(60);
     });
 });

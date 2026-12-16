@@ -1,5 +1,5 @@
 use crate::{
-    errors::AppError,
+    errors::{AppError, SystemError},
     structs::members::{Member, MemberDetail},
 };
 use chrono::{DateTime, Utc};
@@ -72,15 +72,7 @@ pub async fn find_or_create_by_oauth(
     email: Option<&str>,
     avatar_url: Option<&str>,
 ) -> Result<i64, AppError> {
-    let existing: Option<(i64,)> = sqlx::query_as(
-        "SELECT member_id FROM member_oauth WHERE provider = $1 AND provider_id = $2",
-    )
-    .bind(provider)
-    .bind(provider_id)
-    .fetch_optional(pool)
-    .await?;
-
-    if let Some((member_id,)) = existing {
+    if let Some(member_id) = find_by_oauth(pool, provider, provider_id).await? {
         return Ok(member_id);
     }
 
@@ -95,13 +87,42 @@ pub async fn find_or_create_by_oauth(
     .fetch_one(&mut *tx)
     .await?;
 
-    sqlx::query("INSERT INTO member_oauth (member_id, provider, provider_id) VALUES ($1, $2, $3)")
-        .bind(member_id)
-        .bind(provider)
-        .bind(provider_id)
-        .execute(&mut *tx)
-        .await?;
+    let linked = sqlx::query(
+        "INSERT INTO member_oauth (member_id, provider, provider_id) VALUES ($1, $2, $3)
+         ON CONFLICT (provider, provider_id) DO NOTHING",
+    )
+    .bind(member_id)
+    .bind(provider)
+    .bind(provider_id)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected()
+        == 1;
 
-    tx.commit().await?;
-    Ok(member_id)
+    if linked {
+        tx.commit().await?;
+        return Ok(member_id);
+    }
+
+    // 同一人的另一個首次登入請求搶先建好了：丟掉剛建的 members 列，用對方那筆
+    tx.rollback().await?;
+    find_by_oauth(pool, provider, provider_id)
+        .await?
+        .ok_or_else(|| {
+            SystemError::Internal("member_oauth 撞唯一鍵後查不到既有綁定".to_string()).into()
+        })
+}
+
+async fn find_by_oauth(
+    pool: &Pool<Postgres>,
+    provider: &str,
+    provider_id: &str,
+) -> Result<Option<i64>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT member_id FROM member_oauth WHERE provider = $1 AND provider_id = $2",
+    )
+    .bind(provider)
+    .bind(provider_id)
+    .fetch_optional(pool)
+    .await?)
 }

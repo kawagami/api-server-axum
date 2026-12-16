@@ -128,13 +128,13 @@ export async function loginMember(context: BrowserContext) {
 
 /**
  * 只給 refresh_token、不給 access_token：模擬 access_token 過期（cookie 跟 JWT 同為 1 小時）的會員。
- * 後端驗 refresh token 是「簽章 + jti 與 Redis `member:refresh:{id}` 相符」（services/oauth.rs），
+ * 後端驗 refresh token 是「簽章 + Redis 有 `member:refresh:{id}:{jti}`」（services/oauth.rs），
  * 所以自簽一張並把 jti 寫進 Redis，就等於後端剛發過這組。回傳寫進去的 jti，用來確認續期有輪換。
  */
 export async function giveMemberRefreshTokenOnly(context: BrowserContext): Promise<string> {
     const memberId = sql("select id from members where name = '會員甲'");
     const jti = crypto.randomUUID();
-    redis("set", `member:refresh:${memberId}`, jti, "EX", "3600");
+    redis("set", `member:refresh:${memberId}:${jti}`, "1", "EX", "3600");
     const token = await new SignJWT({ sub: memberId, jti })
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt()
@@ -144,7 +144,12 @@ export async function giveMemberRefreshTokenOnly(context: BrowserContext): Promi
     return jti;
 }
 
-export const memberRefreshJti = () => redis("get", `member:refresh:${sql("select id from members where name = '會員甲'")}`);
+/** 會員甲目前在 Redis 裡的 refresh token（jti → 剩餘秒數） */
+export function memberRefreshTtls(): Map<string, number> {
+    const prefix = `member:refresh:${sql("select id from members where name = '會員甲'")}:`;
+    const keys = redis("--scan", "--pattern", `${prefix}*`).split("\n").filter(Boolean);
+    return new Map(keys.map((k) => [k.slice(prefix.length), Number(redis("ttl", k))]));
+}
 
 /** 1×1 透明 PNG */
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");

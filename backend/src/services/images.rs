@@ -333,7 +333,7 @@ pub async fn upload_image(
             .await
             .map_err(|e| SystemError::Internal(format!("儲存圖片失敗: {e}")))?;
         let p = &processed.placeholder;
-        return images_repo::insert_image(
+        let inserted = images_repo::insert_image(
             pool,
             NewImage {
                 storage_key: &storage_key,
@@ -347,6 +347,13 @@ pub async fn upload_image(
             },
         )
         .await;
+        // 清理排程照 images 表刪檔，沒有對應列的檔案永遠不會被清掉，只能在這裡收
+        if inserted.is_err() {
+            if let Err(e) = storage.delete(&storage_key).await {
+                tracing::error!("寫入 DB 失敗後刪檔也失敗，留下孤兒檔 {storage_key}: {e}");
+            }
+        }
+        return inserted;
     }
 
     Err(RequestError::InvalidContent("no file provided".into()).into())

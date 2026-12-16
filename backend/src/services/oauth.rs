@@ -208,15 +208,14 @@ pub async fn refresh_member_token(
         .parse()
         .map_err(|_| AppError::AuthError(AuthError::InvalidToken))?;
 
-    let stored_jti = redis::get_member_refresh_token(redis_pool, member_id)
+    let old_key = redis::find_member_refresh_key(redis_pool, member_id, &refresh_claims.jti)
         .await?
         .ok_or(AppError::AuthError(AuthError::Unauthorized))?;
 
-    if stored_jti != refresh_claims.jti {
-        return Err(AppError::AuthError(AuthError::Unauthorized));
-    }
-
-    issue_tokens(redis_pool, config, member_id).await
+    // 先發新的再作廢舊的：反過來的話，發新的失敗會員就被登出了
+    let tokens = issue_tokens(redis_pool, config, member_id).await?;
+    redis::retire_member_refresh_key(redis_pool, &old_key).await?;
+    Ok(tokens)
 }
 
 async fn issue_tokens(

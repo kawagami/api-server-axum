@@ -43,6 +43,8 @@ const IDENTITY_TTL_SECS: u64 = 3600;
 const OAUTH_STATE_TTL_SECS: u64 = 300;
 /// member refresh token 效期（30 天）。
 const MEMBER_REFRESH_TTL_SECS: u64 = 30 * 24 * 3600;
+/// 續期後舊 refresh token 還能用多久（同時續期的另一個分頁用）。
+const MEMBER_REFRESH_GRACE_SECS: u64 = 60;
 /// WS 一次性連線票效期 —— 只夠拿到票後立刻握手，不夠被撿走重用。
 const WS_TICKET_TTL_SECS: u64 = 30;
 
@@ -153,25 +155,74 @@ pub async fn consume_oauth_state(
     Ok(deleted > 0)
 }
 
+// ---- member refresh token ----
+//
+// **一張 token 一把 key**（`member:refresh:{member_id}:{jti}`），所以每個裝置各自續期，
+// 在第二台登入不會讓第一台失效。
+
+fn member_refresh_key(member_id: i64, jti: &str) -> String {
+    format!("member:refresh:{member_id}:{jti}")
+}
+
+/// 舊格式：每個會員只有一把 key、值是 jti。只讀不寫，讓改格式前登入的會員不必重新登入。
+fn legacy_member_refresh_key(member_id: i64) -> String {
+    format!("member:refresh:{member_id}")
+}
+
 pub async fn set_member_refresh_token(
     pool: &RedisPool<RedisConnectionManager>,
     member_id: i64,
     jti: &str,
 ) -> Result<(), crate::errors::AppError> {
     let mut conn = get_redis_conn(pool).await?;
-    let key = format!("member:refresh:{}", member_id);
-    conn.set_ex::<_, _, ()>(key, jti, MEMBER_REFRESH_TTL_SECS)
-        .await?;
+    conn.set_ex::<_, _, ()>(
+        member_refresh_key(member_id, jti),
+        "1",
+        MEMBER_REFRESH_TTL_SECS,
+    )
+    .await?;
     Ok(())
 }
 
-pub async fn get_member_refresh_token(
+/// 這張 refresh token 還有效的話，回傳存它的 key（交給 [`retire_member_refresh_key`] 作廢用）。
+pub async fn find_member_refresh_key(
     pool: &RedisPool<RedisConnectionManager>,
     member_id: i64,
+    jti: &str,
 ) -> Result<Option<String>, crate::errors::AppError> {
     let mut conn = get_redis_conn(pool).await?;
-    let key = format!("member:refresh:{}", member_id);
-    Ok(conn.get(key).await?)
+    let key = member_refresh_key(member_id, jti);
+    let legacy_key = legacy_member_refresh_key(member_id);
+    let (exists, legacy_jti): (bool, Option<String>) = redis::pipe()
+        .exists(&key)
+        .get(&legacy_key)
+        .query_async(&mut *conn)
+        .await?;
+    Ok(if exists {
+        Some(key)
+    } else if legacy_jti.as_deref() == Some(jti) {
+        Some(legacy_key)
+    } else {
+        None
+    })
+}
+
+/// 換發新 token 後讓舊的作廢，但留 [`MEMBER_REFRESH_GRACE_SECS`] 寬限：同一個瀏覽器的兩個分頁
+/// 會同時拿同一張來換，立刻刪掉的話後到的那個會被當成未登入。
+///
+/// `LT` = 只縮短不延長，寬限期內重複使用不會把它一直續下去。
+pub async fn retire_member_refresh_key(
+    pool: &RedisPool<RedisConnectionManager>,
+    key: &str,
+) -> Result<(), crate::errors::AppError> {
+    let mut conn = get_redis_conn(pool).await?;
+    redis::cmd("EXPIRE")
+        .arg(key)
+        .arg(MEMBER_REFRESH_GRACE_SECS)
+        .arg("LT")
+        .query_async::<()>(&mut *conn)
+        .await?;
+    Ok(())
 }
 
 /// 失效單一 user 的身分快取 — 失敗只記 warn，不阻斷主流程
@@ -455,16 +506,61 @@ mod tests {
         del_user_identity(&p, uid).await.unwrap();
     }
 
+    async fn ttl_of(p: &Pool<RedisConnectionManager>, key: &str) -> i64 {
+        let mut conn = get_redis_conn(p).await.unwrap();
+        conn.ttl(key).await.unwrap()
+    }
+
+    /// 每個裝置各自一張：第二台登入、第二台續期都不能動到第一台。
     #[tokio::test]
-    async fn member_refresh_token_roundtrip() {
+    async fn member_refresh_tokens_are_per_device() {
         let Some(p) = pool().await else { return };
         let mid = 9_000_000 + (rand::random::<u32>() % 100_000) as i64;
-        assert_eq!(get_member_refresh_token(&p, mid).await.unwrap(), None);
-        set_member_refresh_token(&p, mid, "jti-abc").await.unwrap();
+        let find = |jti: &'static str| find_member_refresh_key(&p, mid, jti);
+        assert_eq!(find("phone").await.unwrap(), None);
+
+        set_member_refresh_token(&p, mid, "phone").await.unwrap();
+        set_member_refresh_token(&p, mid, "laptop").await.unwrap();
+        let phone = find("phone").await.unwrap().expect("第二台登入後仍有效");
+        let laptop = find("laptop").await.unwrap().expect("剛登入");
+        assert_eq!(find("forged").await.unwrap(), None);
+
+        retire_member_refresh_key(&p, &laptop).await.unwrap();
+        assert!(ttl_of(&p, &phone).await > MEMBER_REFRESH_GRACE_SECS as i64);
+        assert!(ttl_of(&p, &laptop).await <= MEMBER_REFRESH_GRACE_SECS as i64);
+        assert!(find("laptop").await.unwrap().is_some(), "寬限期內仍可用");
+
+        cache_del(&p, &phone).await.unwrap();
+        cache_del(&p, &laptop).await.unwrap();
+    }
+
+    /// 寬限期只能縮短：拿作廢中的 token 一直換，不能讓它一直活著。
+    #[tokio::test]
+    async fn retiring_twice_does_not_extend_grace() {
+        let Some(p) = pool().await else { return };
+        let k = uniq("retire");
+        cache_set(&p, &k, "1", 5).await.unwrap();
+        retire_member_refresh_key(&p, &k).await.unwrap();
+        assert!((1..=5).contains(&ttl_of(&p, &k).await));
+        cache_del(&p, &k).await.unwrap();
+    }
+
+    /// 改格式前登入的會員（每人一把 key、值是 jti）不能被登出。
+    #[tokio::test]
+    async fn legacy_member_refresh_token_still_works() {
+        let Some(p) = pool().await else { return };
+        let mid = 9_000_000 + (rand::random::<u32>() % 100_000) as i64;
+        let legacy = legacy_member_refresh_key(mid);
+        cache_set(&p, &legacy, "old-jti", 600).await.unwrap();
         assert_eq!(
-            get_member_refresh_token(&p, mid).await.unwrap(),
-            Some("jti-abc".into())
+            find_member_refresh_key(&p, mid, "old-jti").await.unwrap(),
+            Some(legacy.clone())
         );
+        assert_eq!(
+            find_member_refresh_key(&p, mid, "other").await.unwrap(),
+            None
+        );
+        cache_del(&p, &legacy).await.unwrap();
     }
 
     /// 登入 session 的三個操作必須是一組：set 之後查得到、del 之後查不到。

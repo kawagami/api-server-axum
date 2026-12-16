@@ -283,6 +283,7 @@ Server-authoritative，匿名可玩。回合制 2 人：象棋 chess / 五子棋
 | table | `users` | `members` + `member_oauth` |
 | RBAC | 有 | 無 |
 | 續期 | `POST /admin/auth/refresh`（未過期 Bearer → 新 1h token） | `POST /oauth/refresh`（jti rotation） |
+| 裝置 | 每 user 一把 `user:login:{id}`，登出 / 改密碼 = 全部裝置 | 每張 refresh token 一把 `member:refresh:{member_id}:{jti}`，各裝置獨立；續期後舊的留 60 秒寬限給同時續期的分頁 |
 | 回應 | `{ access_token }` | `{ access_token, refresh_token }` |
 
 兩套完全獨立，不共用 JWT、middleware、table。admin 的登入識別是 `users.name`（不是 email）。
@@ -563,6 +564,7 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
 - **遊戲共用框架零測試**：`games/common/room.rs` + `common/service.rs` 約 940 行，7 個遊戲共用，一個 bug = 7 個遊戲一起壞。IO 已用 `outbox: Vec<(SocketAddr, String)>` 隔開，測試不需要真 WS。
 - **其他測試空缺**：`services/vocab/engine.rs` 的 `resolve_duration_minutes`。
 - **`tokio-cron-scheduler` 可換成自寫排程，省 10 個獨占 crate**：6 個 job 的 cron 秒數全是 0、形狀只有三種（每分鐘 / 每小時 `:mm` / 每日 UTC `hh:mm`），next-fire 可以變成可單測的純函式。**沒做的理由**：失敗形式是「某個 job 靜默不跑」，單元測試證明不了準時觸發（要本機實跑 + 上線觀察一天）。搬時三件語意不能掉：`tokio::spawn(...).await` 接 panic、功能開關每次觸發時檢查、防重疊跳過時記 WARN。
+- `repositories/redis.rs` 的 `legacy_member_refresh_key`（舊格式 `member:refresh:{member_id}`，值是 jti）只為了不把改版前登入的會員登出；refresh token 效期 30 天，**改版上線滿 30 天後可整段刪掉**。
 - migration 命名有兩套：多數是手寫整點時間戳（`HHMMSS = 000000`），`20260710155453_vocab_seed_ja_pilot` / `20260710162925_vocab_seed_ja_n5n4` 是 `sqlx migrate add` 生成的秒級時間戳。排序無害；新 migration 照手寫整點格式。
 - `migrations/20260713000000_logs_retention.up.sql` 的註解引用已改名的 `jobs/cleanup_logs.rs`。**不能改**：已套用 migration 的內容（含註解）動了 checksum 就起不來。
 

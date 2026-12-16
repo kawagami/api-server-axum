@@ -85,12 +85,11 @@ async function isMemberToken(token: string | undefined): Promise<boolean> {
  * access_token 沒了（cookie 與 JWT 同為 1 小時）或快過期、且手上有 refresh_token 時，
  * 向後端 `POST /oauth/refresh` 換一組新的。拿不到就回 null，這次請求照「未登入」處理。
  *
- * - 失敗時**不刪** refresh_token cookie：後端每次續期都會輪換 jti，兩個請求同時拿同一張
- *   refresh token 來換時，後到的那個必然失敗；這時刪 cookie 會把先到那個剛寫下的新 token
- *   一起蓋掉。真正失效的 refresh token 由它自己的 30 天效期或下次登入覆寫收掉。
+ * - 失敗時**不刪** refresh_token cookie：後端每次續期都會輪換 jti，舊的只留 60 秒寬限給同時
+ *   續期的請求。更晚到的會失敗，這時刪 cookie 會把先到那個剛寫下的新 token 一起蓋掉。真正失效的 refresh token 由它自己的 30 天效期或下次登入覆寫收掉。
  * - refresh token 本身已過期 / 簽章不對就不打後端，省一趟必敗的請求。
  * - router prefetch 不續期：頁面載入時會一次平行發多個 prefetch，全都帶同一張 refresh
- *   token 去換，只有一個會成功，其餘反而撞上上面那種輪換競態。
+ *   token 去換，會白發好幾組 token。
  */
 async function refreshMemberTokens(req: NextRequest): Promise<MemberTokens | null> {
     if (req.headers.has('next-router-prefetch')) return null;
