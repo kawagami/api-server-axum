@@ -354,16 +354,10 @@ async fn cleanup_connection(state: &AppState, who: SocketAddr) {
         hub.disconnect(state, who).await;
     }
 
-    let (user_name, real_ip, transfer_ready) = {
-        let mut connections = state.get_connections().lock().unwrap();
-        let name = connections.get(&who).and_then(|c| c.user_name.clone());
-        let ip = connections
-            .get(&who)
-            .map(|c| c.real_ip.clone())
-            .unwrap_or_else(|| who.ip().to_string());
-        let ready = connections.get(&who).is_some_and(|c| c.transfer_ready);
-        connections.remove(&who);
-        (name, ip, ready)
+    let removed = state.get_connections().lock().unwrap().remove(&who);
+    let (user_name, real_ip, transfer_ready) = match removed {
+        Some(c) => (c.user_name, c.real_ip, c.transfer_ready),
+        None => (None, who.ip().to_string(), false),
     };
     // 開著檔案傳輸頁的裝置斷線：同帳號其他裝置的清單要拿掉它
     if let (true, Some(name)) = (transfer_ready, user_name.as_deref()) {

@@ -52,7 +52,11 @@ test.describe("按鈕換頁也有頂部進度條", () => {
     test("後台命令面板按 Enter", async ({ page }) => {
         const nav = await holdRequests(page, (r) => !!r.headers()["rsc"] && new URL(r.url()).pathname === "/admin/vocab");
         await loginAdmin(page, "tester");
-        await page.keyboard.press("Control+k");
+        // 登入後網址先變、側欄的快捷鍵晚幾十 ms 才裝好，太早按會落空（實測過），所以按到打開為止
+        await expect(async () => {
+            await page.keyboard.press("Control+k");
+            await expect(page.getByRole("combobox")).toBeVisible({ timeout: 500 });
+        }).toPass();
         await page.getByRole("combobox").fill("單字");
         await page.keyboard.press("Enter");
         await expect(page.getByRole("dialog")).toBeHidden();

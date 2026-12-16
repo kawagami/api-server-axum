@@ -1,5 +1,5 @@
 use crate::{
-    errors::{AppError, AuthError, SystemError},
+    errors::{AppError, AuthError, RequestError, SystemError},
     repositories::{members, redis},
     state::AppState,
     state::Settings,
@@ -70,12 +70,12 @@ impl OAuthProvider {
             ),
         };
 
+        // 沒填 client_id = 這個站沒開這種登入，對外就是「沒有這個東西」，不是伺服器故障。
+        // 填了 client_id 卻缺 redirect_url 才是設定漏了，下面照樣回 500。
         let client_id = settings
             .get(id_key)
             .filter(|v| !v.is_empty())
-            .ok_or_else(|| {
-                AppError::SystemError(SystemError::Internal(format!("{} not configured", id_key)))
-            })?;
+            .ok_or(RequestError::NotFound)?;
 
         let redirect_url = settings
             .get(redirect_key)
@@ -161,8 +161,9 @@ pub async fn generate_oauth_url(
     let config = state.get_config();
     let settings = &state.get_settings();
     let state_value = Uuid::new_v4().to_string();
+    let url = get_oauth_url(&state_value, provider, config, settings)?;
     redis::set_oauth_state(redis_pool, &state_value).await?;
-    get_oauth_url(&state_value, provider, config, settings)
+    Ok(url)
 }
 
 pub async fn exchange_code(

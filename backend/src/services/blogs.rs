@@ -51,6 +51,11 @@ static MD_HEADING_RE: OnceLock<Regex> = OnceLock::new();
 static MD_HEADING_TRAILER_RE: OnceLock<Regex> = OnceLock::new();
 static PLAIN_TEXT_RES: OnceLock<[(Regex, &'static str); 7]> = OnceLock::new();
 
+/// fenced code block（含前後的 ```）
+fn md_fence_re() -> &'static Regex {
+    MD_FENCE_RE.get_or_init(|| Regex::new(r"(?s)```.*?```").expect("static regex is always valid"))
+}
+
 /// 列表卡片摘要的長度上限（**字元數**）
 const EXCERPT_MAX_CHARS: usize = 120;
 
@@ -96,9 +101,7 @@ fn excerpt_skip_line_re() -> &'static Regex {
 /// 不另收 `title` 去剝開頭的標題字：標題行已整行不收，再剝會誤傷剛好以標題字開頭的第一句。
 pub fn make_excerpt(markdown: &str) -> String {
     // code block 要先剝：裡面的 `# 註解` 不是標題，不能讓下面那條把它當標題刪掉後留下殘缺的程式碼
-    let without_code = MD_FENCE_RE
-        .get_or_init(|| Regex::new(r"(?s)```.*?```").expect("static regex is always valid"))
-        .replace_all(markdown, " ");
+    let without_code = md_fence_re().replace_all(markdown, " ");
     let body = excerpt_skip_line_re().replace_all(&without_code, "");
     let text = markdown_to_plain_text(&body);
     if text.chars().count() <= EXCERPT_MAX_CHARS {
@@ -153,8 +156,7 @@ pub async fn backfill_summaries(pool: &Pool<Postgres>) {
 /// 先剝掉 fenced code block（否則程式碼裡的 `# 註解` 會被當標題），
 /// 再去掉行尾的 closing `#`。
 pub fn extract_title(markdown: &str) -> Option<String> {
-    let fence = MD_FENCE_RE
-        .get_or_init(|| Regex::new(r"(?s)```.*?```").expect("static regex is always valid"));
+    let fence = md_fence_re();
     let heading = MD_HEADING_RE.get_or_init(|| {
         Regex::new(r"(?m)^#{1,6}[ \t]+(.+)$").expect("static regex is always valid")
     });

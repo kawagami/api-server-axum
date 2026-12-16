@@ -317,7 +317,7 @@ SELECT p.resource||':'||p.action FROM role_permissions rp
 
 ### super_admin
 
-- 自動擁有所有 permissions（`repositories/roles.rs::get_user_permission_strings_by_id` 偵測到 super_admin 直接回整張 `permissions` 表）。
+- 自動擁有所有 permissions（`repositories/roles.rs::get_permission_strings` 對 super_admin 直接回整張 `permissions` 表）。
 - **不能透過 API 指派**（`services/roles.rs::ensure_assignable`：建立使用者、`PUT /admin/users/{id}/roles`、`new_user_default_roles` 三條路都擋），連 super_admin 自己也不行，回 403 `ForbiddenAction`。要多一位只能改 DB。
 
 ### 內建角色

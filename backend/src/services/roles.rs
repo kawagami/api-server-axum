@@ -44,7 +44,7 @@ pub async fn ensure_assignable(
 /// `user:create` + `role:assign` 建帳號掛上去 → 用那組帳密登入，就拿到了除
 /// super_admin 外的全部權限。有了這條，任何人能授出的權限上限就是自己擁有的那組。
 ///
-/// super_admin 直接放行：其權限來自程式（`get_user_permission_strings_by_id` 偵測到
+/// super_admin 直接放行：其權限來自程式（`get_permission_strings` 偵測到
 /// 該 role 就回傳整張 permissions 表），本來就是全集。
 ///
 /// ⚠️ 檢查對象是**授出後的整組權限**而非「新增的那些」。所以非 super_admin 也改不動

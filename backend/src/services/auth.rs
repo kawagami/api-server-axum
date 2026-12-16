@@ -21,9 +21,9 @@ static DUMMY_HASH: LazyLock<String> =
 ///
 /// 回 `None` = 帳號已不存在（token / session 還沒過期，視同未授權）。
 ///
-/// 兩個呼叫端：`services::torrents::resolve_download_file`（簽名連結即時重查發行者權限）與
-/// 登入預熱（`complete_admin_login`）。每個 `/admin/*` 請求走的是 [`authenticate_admin`]
-/// （連 session 一起查），兩者共用同一份 DB fallback（私有的 `identity_or_load`）。
+/// 呼叫端是 `services::torrents::resolve_download_file`（簽名連結即時重查發行者權限）。
+/// 每個 `/admin/*` 請求走的是 [`authenticate_admin`]（連 session 一起查），兩者與登入預熱
+/// （`complete_admin_login`）共用同一份 DB fallback（私有的 `identity_or_load`）。
 pub async fn load_identity(
     state: &AppState,
     user_id: i64,
@@ -66,14 +66,11 @@ async fn identity_or_load(
         return Ok(Some(cached));
     }
 
-    // miss 才碰 DB，兩支查詢併發（沒有先後依賴）
-    let (identity, permissions) = tokio::try_join!(
-        users::get_identity_by_id(pool, user_id),
-        roles_repo::get_user_permission_strings_by_id(pool, user_id),
-    )?;
-    let Some((name, is_super_admin)) = identity else {
+    // miss 才碰 DB
+    let Some((name, is_super_admin)) = users::get_identity_by_id(pool, user_id).await? else {
         return Ok(None);
     };
+    let permissions = roles_repo::get_permission_strings(pool, user_id, is_super_admin).await?;
 
     let identity = CachedIdentity {
         name,
@@ -113,10 +110,9 @@ pub async fn complete_admin_login(state: &AppState, id: i64) -> Result<String, A
     let jwt_secret = state.get_config().jwt_secret.as_str();
     redis::set_user_login(redis_pool, id).await?;
 
-    // 先失效再載入：登入是「重新確認這個人是誰」的時點，不該沿用上一輪的快取值。
-    // 載入順帶把快取寫回去，登入後的第一個請求就不必回頭查 DB。
-    redis::invalidate_user_identity(redis_pool, id).await;
-    load_identity(state, id)
+    // 當作快取 miss：登入是「重新確認這個人是誰」的時點，不該沿用上一輪的快取值。
+    // 載入順帶用新值蓋掉快取，登入後的第一個請求就不必回頭查 DB。
+    identity_or_load(state.get_pool(), redis_pool, id, None)
         .await?
         .ok_or(AppError::AuthError(AuthError::Unauthorized))?;
 

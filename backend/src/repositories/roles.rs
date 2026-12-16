@@ -105,23 +105,12 @@ pub async fn get_role_ids_by_names(
     )
 }
 
-pub async fn get_user_permission_strings_by_id(
+/// 使用者的權限（`resource:action`）。super_admin 直接拿全部，不看 `role_permissions`。
+pub async fn get_permission_strings(
     pool: &Pool<Postgres>,
-    id: i64,
+    user_id: i64,
+    is_super_admin: bool,
 ) -> Result<Vec<String>, AppError> {
-    let is_super_admin: bool = sqlx::query_scalar(
-        r#"
-        SELECT EXISTS (
-            SELECT 1 FROM user_roles ur
-            JOIN roles r ON ur.role_id = r.id
-            WHERE ur.user_id = $1 AND r.name = 'super_admin'
-        )
-        "#,
-    )
-    .bind(id)
-    .fetch_one(pool)
-    .await?;
-
     if is_super_admin {
         let rows: Vec<(String, String)> =
             sqlx::query_as("SELECT resource, action FROM permissions")
@@ -142,7 +131,7 @@ pub async fn get_user_permission_strings_by_id(
         WHERE ur.user_id = $1
         "#,
     )
-    .bind(id)
+    .bind(user_id)
     .fetch_all(pool)
     .await?;
 
