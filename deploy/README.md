@@ -325,7 +325,7 @@ docker compose up -d && rm -rf /var/tmp/restore
 
 ```bash
 docker run -d --name restore-test -m 256m -e POSTGRES_USER=kawa -e POSTGRES_DB=kawa -e PGUSER=kawa \
-  -e POSTGRES_PASSWORD=x postgres:18-alpine && sleep 10
+  -e POSTGRES_PASSWORD=x postgres:18.7-alpine && sleep 10
 docker exec -i restore-test pg_restore -d kawa --no-owner --exit-on-error < /var/tmp/restore/db.dump
 docker exec restore-test psql -d kawa -Atc "select count(*) from users"
 docker rm -f restore-test && rm -rf /var/tmp/restore

@@ -389,7 +389,7 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 ```bash
 # WSL 上 55432 可能落在 Windows 保留 port 範圍，換一個（如 15432）並同步 DATABASE_URL
 docker run -d --name verify-pg -e POSTGRES_DB=kawa -e POSTGRES_USER=kawa \
-  -e POSTGRES_PASSWORD=verify -p 55432:5432 postgres:18-alpine
+  -e POSTGRES_PASSWORD=verify -p 55432:5432 postgres:18.7-alpine
 docker run -d --name verify-valkey -p 6379:6379 valkey/valkey:9.2.2-alpine
 
 # migration 啟動時自動跑；3000 被佔就帶 APP_PORT
