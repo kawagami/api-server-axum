@@ -25,10 +25,10 @@ jobs:
         working-directory: backend
     # repositories/redis.rs 的整合測試需要真實 Redis（權限快取 / OAuth state /
     # refresh token / WS ticket 都靠它，升 redis crate 時光看編譯過不夠）。
-    # 版本與 production 的 deploy/docker-compose.yml 對齊。
+    # 版本與 production 的 deploy/docker-compose.yml 同版；dependabot 只會升 compose 那份，合那個 PR 時這裡要一起改。
     services:
       valkey:
-        image: valkey/valkey:alpine
+        image: valkey/valkey:9.2.2-alpine
         ports:
           - 6379:6379
         options: >-
