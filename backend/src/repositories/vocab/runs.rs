@@ -6,7 +6,6 @@ use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, Pool, Postgres};
 use uuid::Uuid;
 
-/// 落地一局結果
 /// 落地一局成績。由 caller 持有 transaction —— 必須與發經驗同生同死，否則
 /// vocab_runs 有紀錄（會被排行榜聚合）但 member_vocab_exp 沒加，排行榜總和
 /// 與玩家等級會長期不一致。
@@ -73,8 +72,7 @@ pub async fn bests(
     Ok(rows)
 }
 
-/// 加分語言經驗值,回傳加完後該語言總 exp(members.exp 已凍結,不再讀寫)
-/// 發經驗並回新的累計值。由 caller 持有 transaction（理由同 insert_run_in_tx）。
+/// 發該語言的經驗,回傳加完後的累計值(members.exp 已凍結,不再讀寫)。由 caller 持有 transaction（理由同 insert_run_in_tx）。
 pub async fn upsert_vocab_exp_in_tx(
     conn: &mut PgConnection,
     member_id: i64,

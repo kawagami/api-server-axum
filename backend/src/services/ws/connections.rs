@@ -11,7 +11,7 @@ pub(super) fn to_iso(t: SystemTime) -> String {
 }
 
 /// 目前所有 WS 連線（新連線在前）。呼叫端須先確認有 `ws:read` 權限。
-pub async fn list_connections(state: &AppState) -> Vec<DisplayTrackedConnection> {
+pub fn list_connections(state: &AppState) -> Vec<DisplayTrackedConnection> {
     let mut result: Vec<DisplayTrackedConnection> = {
         let connections = state.get_connections().lock().unwrap();
         connections
@@ -40,7 +40,7 @@ pub async fn list_connections(state: &AppState) -> Vec<DisplayTrackedConnection>
 /// admin 點對點直送一則 `admin_message`。呼叫端須先確認有 `ws:read` 權限。
 ///
 /// 失敗一律回錯誤（route 轉成非 2xx），別回 200 加錯誤字串 —— 呼叫端只看 status 會把失敗顯示成成功。
-pub async fn send_admin_message(
+pub fn send_admin_message(
     state: &AppState,
     from: &str,
     addr: &str,

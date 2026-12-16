@@ -45,12 +45,7 @@ async fn add_job(scheduler: &JobScheduler, state: AppState, job: &'static AppJob
             // 預設 hook 那行仍會印（帶檔名行號），與這裡的 log 互補。
             if let Err(e) = tokio::spawn(job.run(state)).await {
                 if e.is_panic() {
-                    let payload = e.into_panic();
-                    let msg = payload
-                        .downcast_ref::<&str>()
-                        .copied()
-                        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-                        .unwrap_or("<non-string panic payload>");
+                    let msg = crate::errors::panic_message(&*e.into_panic());
                     tracing::error!("job {} panicked: {}", job.name(), msg);
                 }
             }

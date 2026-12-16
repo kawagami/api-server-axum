@@ -105,7 +105,6 @@ pub async fn count_all(pool: &Pool<Postgres>) -> Result<i64, AppError> {
     Ok(total)
 }
 
-/// 刪除一則留言;不存在回 RowNotFound(→ 404)
 /// 這則留言所屬文章的作者。外層 Option = 留言不存在；內層 Option = 文章沒有作者
 /// （舊資料，只有 super_admin 動得了）。形狀與 blogs::get_author 一致，
 /// 好讓呼叫端沿用同一套 require_owner 判斷。
@@ -122,6 +121,7 @@ pub async fn get_blog_author(
     Ok(row.map(|(author,)| author))
 }
 
+/// 刪除一則留言;不存在回 RowNotFound(→ 404)
 pub async fn delete(pool: &Pool<Postgres>, id: i64) -> Result<(), AppError> {
     let res = sqlx::query("DELETE FROM blog_comments WHERE id = $1")
         .bind(id)

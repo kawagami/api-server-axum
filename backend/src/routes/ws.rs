@@ -1,6 +1,6 @@
 use crate::extract::{Json, Query};
 use crate::{
-    errors::AppError,
+    errors::{AppError, RequestError},
     middleware::auth,
     services::{stats as stats_service, ws as ws_service},
     state::{AppState, DisplayTrackedConnection},
@@ -82,7 +82,7 @@ async fn ws_handler(
     // 不會在任何遊戲 hub 佔桌／佔房，也不會有 socket task 與 ping task。
     // admin（ticket 身分）不受限 —— 後台本來就會開好幾個分頁，且那條路徑已要求 `ws:read`。
     if user_name.is_none() {
-        let existing = ws_service::ip_connection_count(&state, &real_ip).await;
+        let existing = ws_service::ip_connection_count(&state, &real_ip);
         if existing >= ws_service::MAX_CONNECTIONS_PER_IP {
             // 與 middleware/rate_limit.rs 同理：限流觸發是安全訊號，必須留下紀錄，
             // 否則只有對方收到 429、我方零紀錄。
@@ -90,11 +90,10 @@ async fn ws_handler(
                 "WS 連線數超限：ip={real_ip} 已有 {existing} 條，上限 {}，拒絕握手",
                 ws_service::MAX_CONNECTIONS_PER_IP
             );
-            return (
-                axum::http::StatusCode::TOO_MANY_REQUESTS,
-                "too many websocket connections",
-            )
-                .into_response();
+            return AppError::from(RequestError::TooManyRequests(
+                "連線數過多，請關閉其他分頁後再試".to_string(),
+            ))
+            .into_response();
         }
     }
 
@@ -138,7 +137,7 @@ async fn list_connections(
 ) -> Result<Json<Vec<DisplayTrackedConnection>>, AppError> {
     auth_user.require_permission(Perm::WsRead)?;
 
-    Ok(Json(ws_service::list_connections(&state).await))
+    Ok(Json(ws_service::list_connections(&state)))
 }
 
 /// 失敗一律回非 2xx（理由見 `services::ws::connections::send_admin_message`）。
@@ -149,7 +148,7 @@ async fn send_message(
 ) -> Result<Json<SendMessageResponse>, AppError> {
     auth_user.require_permission(Perm::WsRead)?;
 
-    ws_service::send_admin_message(&state, &auth_user.name, &params.addr, &params.message).await?;
+    ws_service::send_admin_message(&state, &auth_user.name, &params.addr, &params.message)?;
     Ok(Json(SendMessageResponse { sent: true }))
 }
 

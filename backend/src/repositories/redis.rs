@@ -236,10 +236,25 @@ pub async fn invalidate_user_identity(pool: &RedisPool<RedisConnectionManager>, 
     }
 }
 
+/// 批次版的 [`invalidate_user_identity`]（改角色權限時，掛該角色的人全部要失效）
 pub async fn invalidate_identity_for_ids(pool: &RedisPool<RedisConnectionManager>, ids: &[i64]) {
-    for id in ids {
-        invalidate_user_identity(pool, *id).await;
+    // 不帶 key 的 DEL 是語法錯誤
+    if ids.is_empty() {
+        return;
     }
+    let keys: Vec<String> = ids.iter().map(|id| identity_key(*id)).collect();
+    if let Err(e) = del_keys(pool, &keys).await {
+        tracing::warn!("Failed to invalidate identity cache for {ids:?}: {e:?}");
+    }
+}
+
+async fn del_keys(
+    pool: &RedisPool<RedisConnectionManager>,
+    keys: &[String],
+) -> Result<(), crate::errors::AppError> {
+    let mut conn = get_redis_conn(pool).await?;
+    conn.del::<_, ()>(keys).await?;
+    Ok(())
 }
 
 /// 撤銷登入 session（登出 / 改密碼）。
@@ -490,6 +505,27 @@ mod tests {
 
         del_user_identity(&p, uid).await.unwrap();
         assert!(get_user_identity(&p, uid).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn batch_invalidation_clears_every_id() {
+        let Some(p) = pool().await else { return };
+        let base = 9_200_000 + (rand::random::<u32>() % 100_000) as i64 * 3;
+        let identity = CachedIdentity {
+            name: "kawa".to_string(),
+            is_super_admin: false,
+            permissions: vec![],
+        };
+        let ids = [base, base + 1, base + 2];
+        for id in ids {
+            set_user_identity(&p, id, &identity).await.unwrap();
+        }
+        invalidate_identity_for_ids(&p, &[]).await;
+        invalidate_identity_for_ids(&p, &ids[..2]).await;
+        assert!(get_user_identity(&p, ids[0]).await.unwrap().is_none());
+        assert!(get_user_identity(&p, ids[1]).await.unwrap().is_none());
+        assert!(get_user_identity(&p, ids[2]).await.unwrap().is_some());
+        del_user_identity(&p, ids[2]).await.unwrap();
     }
 
     /// 壞掉的快取值（換過形狀的舊 `user:permissions:` 內容）必須視同 miss，

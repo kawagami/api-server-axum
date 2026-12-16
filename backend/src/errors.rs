@@ -355,6 +355,17 @@ pub fn handle_panic(err: Box<dyn std::any::Any + Send + 'static>) -> Response {
     AppError::SystemError(SystemError::Internal(format!("handler panic: {detail}"))).into_response()
 }
 
+/// 撞唯一鍵 → 409 帶 `msg`，其餘照一般 DB 錯誤。給 INSERT / UPDATE 的 `map_err` 用，
+/// 不轉的話使用者只會看到 500，看不出是重複。
+pub fn conflict_if_duplicate(err: sqlx::Error, msg: impl Into<String>) -> AppError {
+    match err {
+        sqlx::Error::Database(db) if db.is_unique_violation() => {
+            RequestError::Conflict(msg.into()).into()
+        }
+        e => e.into(),
+    }
+}
+
 // 便利函數
 impl From<anyhow::Error> for AppError {
     fn from(err: anyhow::Error) -> Self {

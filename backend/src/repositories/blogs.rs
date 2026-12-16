@@ -242,13 +242,13 @@ pub async fn delete_blog_in_tx(conn: &mut PgConnection, id: uuid::Uuid) -> Resul
     Ok(())
 }
 
-/// 既有文章的原文語系；文章不存在回 None。
-pub async fn get_original_locale(
+/// 既有文章的作者與原文語系（存檔前的擁有者檢查用）；文章不存在回 None。
+pub async fn get_author_and_locale(
     pool: &Pool<Postgres>,
     id: uuid::Uuid,
-) -> Result<Option<ContentLocale>, AppError> {
+) -> Result<Option<(Option<i64>, ContentLocale)>, AppError> {
     Ok(
-        sqlx::query_scalar("SELECT original_locale FROM blogs WHERE id = $1")
+        sqlx::query_as("SELECT author_id, original_locale FROM blogs WHERE id = $1")
             .bind(id)
             .fetch_optional(pool)
             .await?,

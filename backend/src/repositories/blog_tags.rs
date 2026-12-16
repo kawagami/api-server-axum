@@ -1,17 +1,12 @@
 use crate::{
-    errors::{AppError, RequestError},
+    errors::{conflict_if_duplicate, AppError},
     structs::blog_tags::{TagCount, TagLabelRow, TagLabels},
 };
 use sqlx::{PgConnection, Pool, Postgres};
 
 /// 撞到 slug 或名稱的唯一索引 → 409。service 已先查過，這裡接的是兩個請求同時寫的情況
 fn map_unique(e: sqlx::Error) -> AppError {
-    match e {
-        sqlx::Error::Database(db) if db.is_unique_violation() => {
-            RequestError::Conflict("標籤代號或名稱已被使用".into()).into()
-        }
-        e => e.into(),
-    }
+    conflict_if_duplicate(e, "標籤代號或名稱已被使用")
 }
 
 /// 全部標籤的各語系名稱（含沒有文章在用的），依 slug 排

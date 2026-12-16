@@ -14,6 +14,9 @@ use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation}
 use serde::Deserialize;
 use uuid::Uuid;
 
+/// GitHub API 規定要帶 User-Agent，沒帶一律 403
+const GITHUB_USER_AGENT: &str = "kawa-web";
+
 struct OAuthConfig {
     client_id: String,
     client_secret: String,
@@ -162,7 +165,6 @@ pub async fn generate_oauth_url(
     get_oauth_url(&state_value, provider, config, settings)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub async fn exchange_code(
     state: &AppState,
     provider: &OAuthProvider,
@@ -180,7 +182,7 @@ pub async fn exchange_code(
     }
 
     let cfg = provider.config_from(config, settings)?;
-    let token_res = exchange_code_for_token(client, provider, &cfg, code).await?;
+    let token_res = exchange_code_for_token(client, &cfg, code).await?;
     let user_info = fetch_user_info(client, provider, &token_res.access_token).await?;
 
     let member_id = members::find_or_create_by_oauth(
@@ -285,7 +287,6 @@ struct OAuthUserInfo {
 
 async fn exchange_code_for_token(
     client: &reqwest::Client,
-    _provider: &OAuthProvider,
     cfg: &OAuthConfig,
     code: &str,
 ) -> Result<ProviderTokenResponse, AppError> {
@@ -373,7 +374,7 @@ async fn fetch_github_user(
             client
                 .get("https://api.github.com/user")
                 .bearer_auth(access_token)
-                .header("User-Agent", "template-axum"),
+                .header("User-Agent", GITHUB_USER_AGENT),
         )
         .await?,
     )
@@ -411,7 +412,7 @@ async fn fetch_github_primary_email(
             client
                 .get("https://api.github.com/user/emails")
                 .bearer_auth(access_token)
-                .header("User-Agent", "template-axum"),
+                .header("User-Agent", GITHUB_USER_AGENT),
         )
         .await?,
     )

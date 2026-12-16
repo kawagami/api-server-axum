@@ -1,5 +1,5 @@
 use crate::{
-    errors::{AppError, RequestError},
+    errors::{conflict_if_duplicate, AppError, RequestError},
     structs::pagination::Paginated,
     structs::torrents::{Torrent, STATUS_DOWNLOADING, STATUS_PENDING},
 };
@@ -27,12 +27,7 @@ pub async fn insert(
     .bind(owner_id)
     .fetch_one(pool)
     .await
-    .map_err(|e| match &e {
-        sqlx::Error::Database(db) if db.is_unique_violation() => {
-            RequestError::Conflict("相同 info_hash 的任務已存在".to_string()).into()
-        }
-        _ => e.into(),
-    })
+    .map_err(|e| conflict_if_duplicate(e, "相同 info_hash 的任務已存在"))
 }
 
 pub async fn get_by_id(pool: &Pool<Postgres>, id: i32) -> Result<Torrent, AppError> {
@@ -62,25 +57,25 @@ pub async fn list(
     limit: i64,
     offset: i64,
 ) -> Result<Paginated<Torrent>, AppError> {
-    let data = sqlx::query_as::<_, Torrent>(&format!(
+    let data_sql = format!(
         "SELECT {COLUMNS} FROM torrents
          WHERE {LIST_FILTER}
          ORDER BY id DESC LIMIT $3 OFFSET $4"
-    ))
-    .bind(&status)
-    .bind(owner_id)
-    .bind(limit)
-    .bind(offset)
-    .fetch_all(pool)
-    .await?;
+    );
+    let count_sql = format!("SELECT COUNT(*) FROM torrents WHERE {LIST_FILTER}");
 
-    let total: i64 = sqlx::query_scalar(&format!(
-        "SELECT COUNT(*) FROM torrents WHERE {LIST_FILTER}"
-    ))
-    .bind(&status)
-    .bind(owner_id)
-    .fetch_one(pool)
-    .await?;
+    let (data, total) = tokio::try_join!(
+        sqlx::query_as(&data_sql)
+            .bind(&status)
+            .bind(owner_id)
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(pool),
+        sqlx::query_scalar(&count_sql)
+            .bind(&status)
+            .bind(owner_id)
+            .fetch_one(pool),
+    )?;
 
     Ok(Paginated::new(data, total))
 }
@@ -209,16 +204,16 @@ pub async fn total_size_sum(pool: &Pool<Postgres>) -> Result<i64, AppError> {
     )
 }
 
-/// 逾期任務：completed 超過保留天數，或 failed 超過保留天數（以 created_at 計）
+/// 逾期任務的 `(id, name)`：completed 超過保留天數，或 failed 超過保留天數（以 created_at 計）
 pub async fn list_expired(
     pool: &Pool<Postgres>,
     retention_days: i64,
-) -> Result<Vec<Torrent>, AppError> {
-    Ok(sqlx::query_as::<_, Torrent>(&format!(
-        "SELECT {COLUMNS} FROM torrents
+) -> Result<Vec<(i32, Option<String>)>, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT id, name FROM torrents
          WHERE (status = 'completed' AND completed_at < now() - ($1 || ' days')::interval)
-            OR (status = 'failed' AND created_at < now() - ($1 || ' days')::interval)"
-    ))
+            OR (status = 'failed' AND created_at < now() - ($1 || ' days')::interval)",
+    )
     .bind(retention_days.to_string())
     .fetch_all(pool)
     .await?)

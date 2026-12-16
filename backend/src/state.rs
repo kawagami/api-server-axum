@@ -295,21 +295,6 @@ impl AppState {
         &self.0.pg_pool
     }
 
-    pub async fn get_redis_conn(
-        &self,
-    ) -> Result<bb8::PooledConnection<'_, RedisConnectionManager>, redis::RedisError> {
-        self.0.redis_pool.get().await.map_err(|e| {
-            tracing::error!("Failed to get Redis connection: {:?}", e);
-            match e {
-                bb8::RunError::User(redis_err) => redis_err,
-                bb8::RunError::TimedOut => redis::RedisError::from((
-                    redis::ErrorKind::Io,
-                    "Redis connection pool timed out",
-                )),
-            }
-        })
-    }
-
     pub fn get_redis_pool(&self) -> &RedisPool<RedisConnectionManager> {
         &self.0.redis_pool
     }

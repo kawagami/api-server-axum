@@ -23,7 +23,7 @@ pub async fn admin_list(
         Some("wrong") => "wrong_total DESC, w.id",
         _ => "w.id",
     };
-    let rows = sqlx::query_as(&format!(
+    let rows_sql = format!(
         "SELECT w.id, w.language, w.word, w.reading, w.accepted_readings, w.part_of_speech,
                 w.meaning_zh, w.example_sentence, w.difficulty, w.enabled,
                 COALESCE(s.wrong_total, 0) AS wrong_total,
@@ -34,27 +34,25 @@ pub async fn admin_list(
                     FROM member_word_stats GROUP BY word_id) s ON s.word_id = w.id
          WHERE {ADMIN_FILTER}
          ORDER BY {order} LIMIT $5 OFFSET $6"
-    ))
-    .bind(&filter.language)
-    .bind(filter.difficulty)
-    .bind(filter.enabled)
-    .bind(&filter.q)
-    .bind(limit)
-    .bind(offset)
-    .fetch_all(pool)
-    .await?;
+    );
+    let count_sql = format!("SELECT COUNT(*) FROM words w WHERE {ADMIN_FILTER}");
 
-    let (total,): (i64,) = sqlx::query_as(&format!(
-        "SELECT COUNT(*) FROM words w WHERE {ADMIN_FILTER}"
-    ))
-    .bind(&filter.language)
-    .bind(filter.difficulty)
-    .bind(filter.enabled)
-    .bind(&filter.q)
-    .fetch_one(pool)
-    .await?;
-
-    Ok((rows, total))
+    Ok(tokio::try_join!(
+        sqlx::query_as(&rows_sql)
+            .bind(&filter.language)
+            .bind(filter.difficulty)
+            .bind(filter.enabled)
+            .bind(&filter.q)
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(pool),
+        sqlx::query_scalar(&count_sql)
+            .bind(&filter.language)
+            .bind(filter.difficulty)
+            .bind(filter.enabled)
+            .bind(&filter.q)
+            .fetch_one(pool),
+    )?)
 }
 
 /// 取單字語言(更新前驗證用);不存在回 None

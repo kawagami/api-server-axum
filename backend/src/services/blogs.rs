@@ -319,11 +319,15 @@ pub async fn upsert_blog(
     id: Uuid,
     blog: PutBlog,
 ) -> Result<String, AppError> {
-    if let Some(author) = blogs_repo::get_author(pool, id).await? {
-        actor.require_owner(author)?;
-    }
-    let author_id = actor.id;
-    upsert_blog_inner(pool, id, blog, author_id).await
+    let existing_locale = match blogs_repo::get_author_and_locale(pool, id).await? {
+        Some((author, locale)) => {
+            actor.require_owner(author)?;
+            Some(locale)
+        }
+        None => None,
+    };
+    let original = resolve_original_locale(existing_locale, blog.locale)?;
+    upsert_blog_inner(pool, id, blog, original, actor.id).await
 }
 
 /// 存檔前後的圖片差異：`(存檔後仍引用的, 不再引用的)`，範圍是所有語系的內容。
@@ -372,12 +376,9 @@ async fn upsert_blog_inner(
     pool: &Pool<Postgres>,
     id: Uuid,
     blog: PutBlog,
+    original: ContentLocale,
     author_id: i64,
 ) -> Result<String, AppError> {
-    let original = resolve_original_locale(
-        blogs_repo::get_original_locale(pool, id).await?,
-        blog.locale,
-    )?;
     let mut writes = blog.translations;
     if writes.contains_key(&original) {
         return Err(RequestError::UnprocessableContent(
@@ -397,16 +398,6 @@ async fn upsert_blog_inner(
 
     let existing = blogs_repo::list_markdowns(pool, id).await?;
     let (new_urls, orphaned_urls) = diff_images(&existing, &writes);
-
-    let orphaned_ids: Vec<i32> = if orphaned_urls.is_empty() {
-        vec![]
-    } else {
-        images_repo::get_images_by_urls(pool, &orphaned_urls)
-            .await?
-            .into_iter()
-            .map(|r| r.id)
-            .collect()
-    };
 
     let mut tx = pool.begin().await?;
     blogs_repo::upsert_blog_in_tx(&mut tx, id, original, author_id).await?;
@@ -431,8 +422,8 @@ async fn upsert_blog_inner(
     if !new_urls.is_empty() {
         images_repo::mark_images_active_by_urls_in_tx(&mut tx, &new_urls).await?;
     }
-    if !orphaned_ids.is_empty() {
-        images_repo::mark_images_unused_by_ids_in_tx(&mut tx, &orphaned_ids).await?;
+    if !orphaned_urls.is_empty() {
+        images_repo::mark_images_unused_by_urls_in_tx(&mut tx, &orphaned_urls).await?;
     }
     tx.commit().await?;
 
@@ -460,20 +451,10 @@ async fn delete_blog_with_images_inner(pool: &Pool<Postgres>, id: Uuid) -> Resul
         .flat_map(|(_, markdown)| extract_image_urls(markdown))
         .collect();
 
-    let image_ids: Vec<i32> = if upload_urls.is_empty() {
-        vec![]
-    } else {
-        images_repo::get_images_by_urls(pool, &upload_urls)
-            .await?
-            .into_iter()
-            .map(|r| r.id)
-            .collect()
-    };
-
     let mut tx = pool.begin().await?;
     blogs_repo::delete_blog_in_tx(&mut tx, id).await?;
-    if !image_ids.is_empty() {
-        images_repo::mark_images_unused_by_ids_in_tx(&mut tx, &image_ids).await?;
+    if !upload_urls.is_empty() {
+        images_repo::mark_images_unused_by_urls_in_tx(&mut tx, &upload_urls).await?;
     }
     tx.commit().await?;
 

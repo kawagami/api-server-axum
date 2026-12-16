@@ -192,20 +192,12 @@ fn read_loadavg() -> io::Result<(f32, f32, f32)> {
     Ok((l1, l5, l15))
 }
 
-/// statvfs 查磁碟,回傳 (used_mb, total_mb)。used = total - free。
+/// 磁碟用量 (used_mb, total_mb)。used = total - free。
 fn read_disk(path: &str) -> io::Result<(i32, i32)> {
-    let c_path =
-        std::ffi::CString::new(path).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
-    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
-    if unsafe { libc::statvfs(c_path.as_ptr(), &mut stat) } != 0 {
-        return Err(io::Error::last_os_error());
-    }
-    let frsize = stat.f_frsize as u64;
-    let total = stat.f_blocks as u64 * frsize;
-    let free = stat.f_bfree as u64 * frsize;
-    let used = total.saturating_sub(free);
+    let disk = crate::utils::disk::disk_space(std::path::Path::new(path))?;
+    let used = disk.total.saturating_sub(disk.free);
     let mb = 1024 * 1024;
-    Ok(((used / mb) as i32, (total / mb) as i32))
+    Ok(((used / mb) as i32, (disk.total / mb) as i32))
 }
 
 #[cfg(test)]

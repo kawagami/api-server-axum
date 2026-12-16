@@ -37,7 +37,6 @@ async fn flush(pool: &Pool<Postgres>, buf: Vec<AuditEntry>) {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 pub async fn get_audit_logs(
     pool: &Pool<Postgres>,
     filter: &AuditLogQuery,

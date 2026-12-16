@@ -1,5 +1,5 @@
 use crate::{
-    errors::{AppError, RequestError},
+    errors::{conflict_if_duplicate, AppError, RequestError},
     structs::roles::{is_built_in_role, NewRole, Permission, Role, RoleWithPermissions},
 };
 use sqlx::{Pool, Postgres};
@@ -169,12 +169,7 @@ pub async fn create_role(pool: &Pool<Postgres>, new_role: &NewRole) -> Result<Ro
     .fetch_one(pool)
     .await
     // roles.name 是 UNIQUE：重複時回 409，不要變成 500
-    .map_err(|e| match &e {
-        sqlx::Error::Database(db) if db.is_unique_violation() => {
-            RequestError::Conflict(format!("角色「{}」已存在", new_role.name)).into()
-        }
-        _ => AppError::from(e),
-    })
+    .map_err(|e| conflict_if_duplicate(e, format!("角色「{}」已存在", new_role.name)))
 }
 
 pub async fn set_role_permissions(

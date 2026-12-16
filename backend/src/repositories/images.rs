@@ -18,24 +18,25 @@ pub async fn list(
     limit: i64,
     offset: i64,
 ) -> Result<Paginated<ImageRecord>, AppError> {
-    let data = sqlx::query_as(&format!(
+    let data_sql = format!(
         "SELECT {RECORD_COLUMNS} FROM images
          WHERE {LIST_FILTER}
          ORDER BY id DESC LIMIT $3 OFFSET $4"
-    ))
-    .bind(status)
-    .bind(owner_id)
-    .bind(limit)
-    .bind(offset)
-    .fetch_all(pool)
-    .await?;
+    );
+    let count_sql = format!("SELECT COUNT(*) FROM images WHERE {LIST_FILTER}");
 
-    let total: i64 =
-        sqlx::query_scalar(&format!("SELECT COUNT(*) FROM images WHERE {LIST_FILTER}"))
+    let (data, total) = tokio::try_join!(
+        sqlx::query_as(&data_sql)
             .bind(status)
             .bind(owner_id)
-            .fetch_one(pool)
-            .await?;
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(pool),
+        sqlx::query_scalar(&count_sql)
+            .bind(status)
+            .bind(owner_id)
+            .fetch_one(pool),
+    )?;
 
     Ok(Paginated::new(data, total))
 }
@@ -98,18 +99,6 @@ pub async fn insert_image(
     .await?)
 }
 
-pub async fn get_images_by_urls(
-    pool: &Pool<Postgres>,
-    urls: &[String],
-) -> Result<Vec<ImageRecord>, AppError> {
-    Ok(sqlx::query_as(&format!(
-        "SELECT {RECORD_COLUMNS} FROM images WHERE url = ANY($1)"
-    ))
-    .bind(urls)
-    .fetch_all(pool)
-    .await?)
-}
-
 /// 有版位資訊的圖片（寬高為 NULL 的列不含），供 blog 內文的模糊預覽。
 pub async fn get_placeholders_by_urls(
     pool: &Pool<Postgres>,
@@ -135,12 +124,12 @@ pub async fn mark_images_active_by_urls_in_tx(
     Ok(())
 }
 
-pub async fn mark_images_unused_by_ids_in_tx(
+pub async fn mark_images_unused_by_urls_in_tx(
     conn: &mut PgConnection,
-    ids: &[i32],
+    urls: &[String],
 ) -> Result<(), AppError> {
-    sqlx::query("UPDATE images SET status = 'unused' WHERE id = ANY($1)")
-        .bind(ids)
+    sqlx::query("UPDATE images SET status = 'unused' WHERE url = ANY($1)")
+        .bind(urls)
         .execute(&mut *conn)
         .await?;
     Ok(())

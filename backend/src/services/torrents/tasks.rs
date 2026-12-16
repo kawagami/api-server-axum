@@ -158,14 +158,13 @@ pub async fn detail(
 pub async fn cleanup_expired(state: &AppState) -> Result<(), AppError> {
     let retention_days = setting(state, "torrent_retention_days", 7i64);
     let expired = torrents_repo::list_expired(state.get_pool(), retention_days).await?;
-    for torrent in expired {
+    for (id, name) in expired {
         tracing::info!(
-            "cleanup expired torrent {} ({})",
-            torrent.id,
-            torrent.name.as_deref().unwrap_or("-")
+            "cleanup expired torrent {id} ({})",
+            name.as_deref().unwrap_or("-")
         );
-        if let Err(e) = delete_by_id(state, torrent.id).await {
-            tracing::error!("cleanup torrent {} failed: {e:?}", torrent.id);
+        if let Err(e) = delete_by_id(state, id).await {
+            tracing::error!("cleanup torrent {id} failed: {e:?}");
         }
     }
     Ok(())

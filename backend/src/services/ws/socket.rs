@@ -323,7 +323,7 @@ async fn process_message(msg: Message, who: SocketAddr, state: &AppState) -> Con
                 if value.get("game").is_some() {
                     dispatch_game(state, who, &value).await;
                 } else {
-                    super::transfer::dispatch_transfer(state, who, &value).await;
+                    super::transfer::dispatch_transfer(state, who, &value);
                 }
             }
         }
@@ -367,7 +367,7 @@ async fn cleanup_connection(state: &AppState, who: SocketAddr) {
     };
     // 開著檔案傳輸頁的裝置斷線：同帳號其他裝置的清單要拿掉它
     if let (true, Some(name)) = (transfer_ready, user_name.as_deref()) {
-        super::transfer::push_peers(state, name).await;
+        super::transfer::push_peers(state, name);
     }
     state.broadcast_to_admins(
         crate::structs::ws::WsEvent::UserLeft,

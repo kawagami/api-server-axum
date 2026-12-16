@@ -55,7 +55,7 @@ fn send_error(state: &AppState, who: SocketAddr, reason: &str) {
 }
 
 /// 沒帶 `game` 的上行訊息入口。不是 `transfer_*` 的一律忽略（與遊戲分派同一規則）。
-pub(super) async fn dispatch_transfer(state: &AppState, who: SocketAddr, value: &Value) {
+pub(super) fn dispatch_transfer(state: &AppState, who: SocketAddr, value: &Value) {
     let Some(typ) = value.get("type").and_then(|v| v.as_str()) else {
         return;
     };
@@ -68,16 +68,14 @@ pub(super) async fn dispatch_transfer(state: &AppState, who: SocketAddr, value: 
     }
     let data = value.get("data").unwrap_or(&Value::Null);
     match typ {
-        "transfer_join" => set_ready(state, who, true).await,
-        "transfer_leave" => set_ready(state, who, false).await,
-        "transfer_offer" | "transfer_answer" | "transfer_reject" => {
-            relay(state, who, typ, data).await
-        }
+        "transfer_join" => set_ready(state, who, true),
+        "transfer_leave" => set_ready(state, who, false),
+        "transfer_offer" | "transfer_answer" | "transfer_reject" => relay(state, who, typ, data),
         _ => {}
     }
 }
 
-async fn set_ready(state: &AppState, who: SocketAddr, ready: bool) {
+fn set_ready(state: &AppState, who: SocketAddr, ready: bool) {
     let user_name = {
         let mut conns = state.get_connections().lock().unwrap();
         let Some(conn) = conns.get_mut(&who) else {
@@ -91,10 +89,10 @@ async fn set_ready(state: &AppState, who: SocketAddr, ready: bool) {
         conn.transfer_ready = ready;
         name
     };
-    push_peers(state, &user_name).await;
+    push_peers(state, &user_name);
 }
 
-async fn relay(state: &AppState, who: SocketAddr, typ: &str, data: &Value) {
+fn relay(state: &AppState, who: SocketAddr, typ: &str, data: &Value) {
     if data.to_string().len() > MAX_RELAY_BYTES {
         send_error(state, who, "too_large");
         return;
@@ -128,7 +126,7 @@ async fn relay(state: &AppState, who: SocketAddr, typ: &str, data: &Value) {
 
 /// 推 `transfer_peers` 給 `user_name` 在房的每條連線，各自的清單不含自己。
 /// 斷線清理（`socket::cleanup_connection`）也走這裡：連線已從 map 移除，自然不在清單裡。
-pub(super) async fn push_peers(state: &AppState, user_name: &str) {
+pub(super) fn push_peers(state: &AppState, user_name: &str) {
     let members: Vec<(SocketAddr, Value)> = {
         let conns = state.get_connections().lock().unwrap();
         conns
