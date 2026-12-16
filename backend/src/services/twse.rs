@@ -10,7 +10,10 @@ use chrono::NaiveDate;
 use reqwest::{header, Client, RequestBuilder};
 use serde::Deserialize;
 use std::sync::LazyLock;
-use tokio::sync::Semaphore;
+use tokio::{
+    sync::{Semaphore, SemaphorePermit},
+    time::{timeout_at, Instant},
+};
 
 static TWSE_SEMAPHORE: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(1));
 
@@ -67,24 +70,50 @@ pub async fn fetch_json<T: serde::de::DeserializeOwned>(
     read_json(send_checked(get(client, url)).await?).await
 }
 
+/// 排隊等 TWSE 通道，到 `start_by` 還沒輪到就回 `None`。
+async fn permit_before(
+    semaphore: &'static Semaphore,
+    start_by: Instant,
+) -> Option<SemaphorePermit<'static>> {
+    let permit = timeout_at(start_by, semaphore.acquire()).await.ok()?;
+    Some(permit.expect("semaphore closed"))
+}
+
+/// 互動端點用的 [`fetch_json`]：到 `start_by` 還沒輪到就不送、回 `Ok(None)`。
+///
+/// 只限制「開始」的時間，已送出的請求照樣跑完 —— 呼叫端等不等是它自己的事。
+async fn fetch_json_before<T: serde::de::DeserializeOwned>(
+    client: &Client,
+    url: &str,
+    start_by: Instant,
+) -> Result<Option<T>, AppError> {
+    let Some(_permit) = permit_before(&TWSE_SEMAPHORE, start_by).await else {
+        return Ok(None);
+    };
+    read_json(send_checked(get(client, url)).await?)
+        .await
+        .map(Some)
+}
+
 /// 取得 CSV / 純文字回應（沿用 TWSE headers + 全域 semaphore）
 pub async fn fetch_text(client: &Client, url: &str) -> Result<String, AppError> {
     let _permit = TWSE_SEMAPHORE.acquire().await.expect("semaphore closed");
     Ok(send_checked(get(client, url)).await?.text().await?)
 }
 
-/// 月成交資訊（STOCK_DAY）— month 取該月任一日
+/// 月成交資訊（STOCK_DAY）— month 取該月任一日。`start_by` 見 [`fetch_json_before`]
 pub async fn fetch_stock_day(
     client: &Client,
     stock_code: &str,
     month: NaiveDate,
-) -> Result<TwseResponse, AppError> {
+    start_by: Instant,
+) -> Result<Option<TwseResponse>, AppError> {
     let url = format!(
         "https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY?date={}&stockNo={}&response=json",
         month.format("%Y%m01"),
         stock_code
     );
-    fetch_json(client, &url).await
+    fetch_json_before(client, &url, start_by).await
 }
 
 /// 月平均收盤價（STOCK_DAY_AVG）
@@ -102,17 +131,18 @@ pub async fn fetch_stock_day_avg(
     fetch_json(client, &url).await
 }
 
-/// 除權除息（TWT49U）
+/// 除權除息（TWT49U）。`start_by` 見 [`fetch_json_before`]
 pub async fn fetch_ex_rights(
     client: &Client,
     start: &str,
     end: &str,
-) -> Result<TwseResponse, AppError> {
+    start_by: Instant,
+) -> Result<Option<TwseResponse>, AppError> {
     let url = format!(
         "https://www.twse.com.tw/rwd/zh/exRight/TWT49U?startDate={}&endDate={}&response=json",
         start, end
     );
-    fetch_json(client, &url).await
+    fetch_json_before(client, &url, start_by).await
 }
 
 fn timestamp_millis() -> String {
@@ -122,4 +152,21 @@ fn timestamp_millis() -> String {
         .expect("Time went backwards")
         .as_millis()
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[tokio::test]
+    async fn permit_before_gives_up_when_the_queue_is_busy() {
+        static BUSY: Semaphore = Semaphore::const_new(1);
+        let held = BUSY.acquire().await.expect("semaphore closed");
+        let soon = || Instant::now() + Duration::from_millis(30);
+
+        assert!(permit_before(&BUSY, soon()).await.is_none());
+        drop(held);
+        assert!(permit_before(&BUSY, soon()).await.is_some());
+    }
 }

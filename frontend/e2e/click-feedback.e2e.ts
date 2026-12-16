@@ -192,3 +192,23 @@ test("單字闖關：開始、作答、結束，等伺服器時只有按下的�
     finish.release();
     await expect(quit).toBeHidden();
 });
+
+// 這些清單等 JS 載完才抓資料；server 先畫出來的那一眼若是「沒有資料」，慢網路下會被當成真的沒有
+test("後台清單：server 畫出來的第一眼是載入中，不是「沒有資料」", async ({ page }) => {
+    await loginAdmin(page, "tester");
+    for (const url of ["vocab", "messages", "blog-comments", "audit_logs", "gov_tenders", "logs", "blogs"]) {
+        const html = await (await page.request.get(`/admin/${url}`)).text();
+        // loading.tsx 的骨架也有 tbody，串流來的真表格在後面：全部一起看
+        const body = (html.match(/<tbody[\s\S]*?<\/tbody>/g) ?? []).join("");
+        expect(body, url).toContain("載入中");
+        expect(body, url).not.toMatch(/沒有/);
+    }
+});
+
+test("文章編輯器：預覽延後更新，但停手後一定跟上", async ({ page }) => {
+    await loginAdmin(page, "tester");
+    await page.goto(`/admin/blogs/${crypto.randomUUID()}`);
+    await page.getByLabel("Markdown 內容").pressSequentially("# 標題\n\n一段**粗體**內文");
+    await expect(page.getByRole("heading", { name: "標題", level: 2 })).toBeVisible();
+    await expect(page.locator("strong", { hasText: "粗體" })).toBeVisible();
+});

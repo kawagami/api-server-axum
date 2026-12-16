@@ -45,7 +45,11 @@ export default function usePagedList<T>(
     const [total, setTotal] = useState(initial ? initial.total : 0);
     const [loaded, setLoaded] = useState(initial ? initial.items.length : 0);
     const [failed, setFailed] = useState(false);
-    const [isPending, startTransition] = useTransition();
+    // 還沒 load 過（沒有 initial、呼叫端在 effect 裡才抓）：server 畫出來的第一眼就要是「載入中」，
+    // 不然會先閃一下「沒有資料」，JS 載完才變成載入中
+    const [started, setStarted] = useState(!!initial);
+    const [isLoading, startTransition] = useTransition();
+    const isPending = isLoading || !started;
     const pageRef = useRef(1);
     const fetcherRef = useRef<Fetcher<T> | null>(initial ? initial.fetcher : null);
     // 最新一次請求的序號；回應時比對，不是最新的就丟棄
@@ -54,6 +58,7 @@ export default function usePagedList<T>(
     const load = useCallback((fetcher: Fetcher<T>) => {
         fetcherRef.current = fetcher;
         const reqId = ++reqIdRef.current;
+        setStarted(true);
         startTransition(async () => {
             setFailed(false);
             try {

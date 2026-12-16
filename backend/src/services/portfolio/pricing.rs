@@ -27,7 +27,11 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Arc,
 };
-use tokio::time::{Duration, Instant};
+use tokio::{
+    task::JoinHandle,
+    time::{timeout_at, Duration, Instant},
+};
+use tracing::Instrument;
 use uuid::Uuid;
 
 /// 除權息一次向 TWSE 查多長。TWT49U 沒有個股篩選、回的是全市場：實測一年約 250 KB / 5 秒，
@@ -42,7 +46,7 @@ use crate::services::twse::{self, TwseResponse};
 
 /// 單次請求能打幾個月的 TWSE。
 const MAX_UPSTREAM_FETCHES: usize = 6;
-/// 單次請求花在上游的時間上限。
+/// 單次請求花在上游的時間上限（含排隊與已送出的那一次，見 `UpstreamBudget::wait`）。
 const UPSTREAM_TIME_BUDGET: Duration = Duration::from_secs(8);
 
 /// `get_summary` 同時處理幾筆持股。
@@ -66,6 +70,9 @@ const SUMMARY_CONCURRENCY: usize = 4;
 /// 下次請求會從 DB 命中並接著往前補，幾次之後就完整。所以代價是「剛加入的舊持股，
 /// 歷史圖要多按幾次才長齊」，換到的是「任何一次請求都有上限」。
 ///
+/// **時間上限靠 [`wait`](Self::wait)，不是靠 `try_take`**：`try_take` 只擋「還沒開始的」，
+/// 排在 semaphore 後面的與已送出的（單次可達 30 秒）都不受它限制，實測曾讓 summary 等到 20 秒。
+///
 /// clone 共用同一份額度與同一個 deadline（summary 對多筆持股平行抓時要算成一份預算）。
 #[derive(Clone)]
 struct UpstreamBudget {
@@ -81,6 +88,15 @@ impl UpstreamBudget {
         }
     }
 
+    /// 同一個 deadline、次數另計。summary 先抓現價用：共用次數的話，持股 6 檔以上、一天只看一次的
+    /// member 每次都被現價用光，除權息永遠輪不到。
+    fn separate_quota(&self) -> Self {
+        Self {
+            deadline: self.deadline,
+            remaining: Arc::new(AtomicUsize::new(MAX_UPSTREAM_FETCHES)),
+        }
+    }
+
     /// 取一次額度；已用完或已逾時回 false（呼叫端不得再打上游）。
     fn try_take(&self) -> bool {
         if Instant::now() >= self.deadline {
@@ -92,6 +108,25 @@ impl UpstreamBudget {
                 (n > 0).then(|| n - 1)
             })
             .is_ok()
+    }
+
+    /// 等一個上游工作到 deadline 為止；等不到、工作 panic 都回 `None`。
+    ///
+    /// **逾時只是不等，工作會在背景跑完並寫進 DB**（所以要 `tokio::spawn` 出去，不能直接 await）：
+    /// 取消掉的話，本來就要十幾秒的那一段每次都從頭來、永遠補不進去。背景最多只會留一個
+    /// 正在跑的 —— 還在排隊的過了 deadline 就自己放棄（`twse::fetch_json_before`）。
+    async fn wait<T>(&self, task: JoinHandle<Option<T>>) -> Option<T> {
+        match timeout_at(self.deadline, task).await {
+            Ok(Ok(result)) => result,
+            Ok(Err(e)) => {
+                tracing::error!("portfolio 上游工作異常結束: {e}");
+                None
+            }
+            Err(_) => {
+                tracing::debug!("portfolio 上游超過時間預算，先用現有資料回應");
+                None
+            }
+        }
     }
 }
 
@@ -159,6 +194,26 @@ pub async fn get_summary(
             tracing::warn!("批次取股名失敗，summary 照回但無股名: {:?}", e);
             std::collections::HashMap::new()
         });
+
+    // 先把每檔的最新月份抓進快取：預算要先花在現價上。除權息一段就要約 5 秒，跟它一起排隊的話，
+    // 排後面的持股等到 deadline 都輪不到，連現價都沒有。失敗不理它，下面照正常流程再走一次。
+    let price_budget = budget.separate_quota();
+    stream::iter(&codes)
+        .for_each_concurrent(SUMMARY_CONCURRENCY, |code| {
+            let budget = &price_budget;
+            async move {
+                let _ = fetch_closing_month(
+                    pool,
+                    redis_pool,
+                    client,
+                    code,
+                    today.with_day(1).expect("每月必有 1 日"),
+                    budget,
+                )
+                .await;
+            }
+        })
+        .await;
 
     let result: Vec<PortfolioSummaryEntry> = stream::iter(entries.into_iter().map(|entry| {
         let pool = pool.clone();
@@ -267,8 +322,30 @@ async fn fetch_closing_month(
         );
         return Ok(vec![]);
     }
-    let resp: TwseResponse = match twse::fetch_stock_day(client, stock_code, month).await {
-        Ok(r) => r,
+    let (pool, redis_pool, client) = (pool.clone(), redis_pool.clone(), client.clone());
+    let (stock_code, start_by) = (stock_code.to_string(), budget.deadline);
+    let task = tokio::spawn(
+        async move {
+            let closes =
+                fetch_and_store_month(&pool, &client, &stock_code, month, start_by).await?;
+            cache_set_json(&redis_pool, &cache_key, &closes, ttl).await;
+            Some(closes)
+        }
+        .in_current_span(),
+    );
+    Ok(budget.wait(task).await.unwrap_or_default())
+}
+
+/// 向 TWSE 抓一個月的收盤價並寫進 DB。沒輪到或上游失敗回 `None`（呼叫端不得快取）。
+async fn fetch_and_store_month(
+    pool: &Pool<Postgres>,
+    client: &Client,
+    stock_code: &str,
+    month: NaiveDate,
+    start_by: Instant,
+) -> Option<Vec<DayClose>> {
+    let resp = match twse::fetch_stock_day(client, stock_code, month, start_by).await {
+        Ok(r) => r?,
         Err(e) => {
             tracing::warn!(
                 "TWSE STOCK_DAY fetch failed {}/{}: {}",
@@ -276,7 +353,7 @@ async fn fetch_closing_month(
                 month.format("%Y%m"),
                 e
             );
-            return Ok(vec![]);
+            return None;
         }
     };
 
@@ -297,7 +374,6 @@ async fn fetch_closing_month(
         vec![]
     };
 
-    // 4. Write DB
     if !closes.is_empty() {
         let prices: Vec<NewStockClosingPrice> = closes
             .iter()
@@ -312,10 +388,7 @@ async fn fetch_closing_month(
         }
     }
 
-    // 5. Write Redis
-    cache_set_json(redis_pool, &cache_key, &closes, ttl).await;
-
-    Ok(closes)
+    Some(closes)
 }
 
 /// 序列化後寫快取。失敗要留痕 —— 不記的話 Redis
@@ -431,27 +504,15 @@ async fn fetch_ex_events(
             );
             break;
         }
-        let Some(events) = fetch_ex_chunk(client, stock_code, start, end).await else {
-            break;
-        };
-
-        if !events.is_empty() {
-            let rows: Vec<StockExRight> = events
-                .iter()
-                .map(|e| StockExRight {
-                    stock_no: stock_code.to_string(),
-                    ex_date: e.date,
-                    close_before: e.close_before,
-                    ref_price: e.ref_price,
-                })
-                .collect();
-            if let Err(e) = upsert_ex_rights(pool, &rows).await {
-                tracing::warn!("upsert_ex_rights failed {}: {}", stock_code, e);
-                break;
+        let (pool, client, code) = (pool.clone(), client.clone(), stock_code.to_string());
+        let start_by = budget.deadline;
+        let task = tokio::spawn(
+            async move {
+                fetch_and_store_ex_chunk(&pool, &client, &code, from, start, end, start_by).await
             }
-        }
-        if let Err(e) = upsert_ex_rights_checked(pool, stock_code, from, end).await {
-            tracing::warn!("upsert_ex_rights_checked failed {}: {}", stock_code, e);
+            .in_current_span(),
+        );
+        if budget.wait(task).await.is_none() {
             break;
         }
 
@@ -481,18 +542,52 @@ async fn fetch_ex_events(
     Ok(events)
 }
 
-/// 查一段期間的除權息。回 `None` = 這段**不能**當成已確認（上游失敗或回應格式變了），
+/// 抓一段除權息、寫進 DB、**最後**才記「確認到 `end`」。任何一步失敗都回 `None` 且不記。
+async fn fetch_and_store_ex_chunk(
+    pool: &Pool<Postgres>,
+    client: &Client,
+    stock_code: &str,
+    from: NaiveDate,
+    start: NaiveDate,
+    end: NaiveDate,
+    start_by: Instant,
+) -> Option<()> {
+    let events = fetch_ex_chunk(client, stock_code, start, end, start_by).await?;
+    if !events.is_empty() {
+        let rows: Vec<StockExRight> = events
+            .iter()
+            .map(|e| StockExRight {
+                stock_no: stock_code.to_string(),
+                ex_date: e.date,
+                close_before: e.close_before,
+                ref_price: e.ref_price,
+            })
+            .collect();
+        if let Err(e) = upsert_ex_rights(pool, &rows).await {
+            tracing::warn!("upsert_ex_rights failed {}: {}", stock_code, e);
+            return None;
+        }
+    }
+    if let Err(e) = upsert_ex_rights_checked(pool, stock_code, from, end).await {
+        tracing::warn!("upsert_ex_rights_checked failed {}: {}", stock_code, e);
+        return None;
+    }
+    Some(())
+}
+
+/// 查一段期間的除權息。回 `None` = 這段**不能**當成已確認（沒輪到、上游失敗或回應格式變了），
 /// 呼叫端不得寫 checked。
 async fn fetch_ex_chunk(
     client: &Client,
     stock_code: &str,
     start: NaiveDate,
     end: NaiveDate,
+    start_by: Instant,
 ) -> Option<Vec<ExEvent>> {
     let start_str = start.format("%Y%m%d").to_string();
     let end_str = end.format("%Y%m%d").to_string();
-    let resp = match twse::fetch_ex_rights(client, &start_str, &end_str).await {
-        Ok(r) => r,
+    let resp = match twse::fetch_ex_rights(client, &start_str, &end_str, start_by).await {
+        Ok(r) => r?,
         Err(e) => {
             tracing::warn!(
                 "TWSE TWT49U fetch failed {}/{}-{}: {}",
@@ -642,6 +737,36 @@ mod tests {
         let old: Vec<ExEvent> =
             serde_json::from_str(r#"[["2026-01-02",10.0,9.5]]"#).expect("舊格式");
         assert_eq!((old[0].close_before, old[0].ref_price), (10.0, 9.5));
+    }
+
+    fn budget(time: Duration) -> UpstreamBudget {
+        UpstreamBudget {
+            deadline: Instant::now() + time,
+            remaining: Arc::new(AtomicUsize::new(1)),
+        }
+    }
+
+    #[tokio::test]
+    async fn budget_stops_waiting_but_lets_the_work_finish() {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let budget = budget(Duration::from_millis(30));
+        let started = Instant::now();
+        let task = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            tx.send(()).expect("receiver 還在");
+            Some(1)
+        });
+
+        assert_eq!(budget.wait(task).await, None);
+        assert!(started.elapsed() < Duration::from_millis(250));
+        // 背景那份沒被取消：抓到的資料才寫得進 DB，下次請求接著補
+        rx.await.expect("背景工作應該跑完");
+    }
+
+    #[tokio::test]
+    async fn budget_returns_the_result_when_in_time() {
+        let budget = budget(Duration::from_secs(5));
+        assert_eq!(budget.wait(tokio::spawn(async { Some(1) })).await, Some(1));
     }
 
     #[test]

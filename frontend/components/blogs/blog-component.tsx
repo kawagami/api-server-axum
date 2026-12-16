@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useDeferredValue, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -138,6 +138,28 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
         pv.scrollTop = ratio * (pv.scrollHeight - pv.clientHeight);
     };
 
+    // 預覽用延後的值：整份重新解析＋上色的時間隨文章長度變長，跟著每個按鍵同步重畫的話，長文打字會卡。
+    // 只延後值不夠，元素也要 memo —— 不然打字那次 render 還是會把（沒變的）預覽整個重畫一次
+    const previewMarkdown = useDeferredValue(markdown);
+    const preview = useMemo(() => (
+        <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            rehypePlugins={[rehypeHighlight, [rehypeBlogTidy, { title: previewTitle(previewMarkdown) }]]}
+            urlTransform={(url) => url.startsWith('blob:') || url.startsWith('https://') || url.startsWith('http://') || url.startsWith('/') ? url : ''}
+            components={{
+                img: ({ src, alt }) => <MarkdownImage src={src} alt={alt} images={blog.images} />,
+                // 頁面已有 h1「編輯文章」：預覽的文章標題外觀照舊，語意降一級，整頁才只有一個 h1
+                h1: ({ children }) => (
+                    <p role="heading" aria-level={2} className="text-[2.25em] font-extrabold leading-[1.11] mt-0 mb-[0.89em] text-neutral-900 dark:text-white">
+                        {children}
+                    </p>
+                ),
+            }}
+        >
+            {previewMarkdown}
+        </ReactMarkdown>
+    ), [previewMarkdown, blog.images]);
+
     const toolBtn = "p-2 rounded-sm text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors";
 
     return (
@@ -242,22 +264,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                         />
                     </div>
                     <div ref={previewRef} className="p-4 h-full min-h-75 overflow-auto border border-neutral-300 bg-white dark:bg-neutral-800 dark:text-white rounded-sm prose max-w-none dark:prose-invert prose-code:before:content-none prose-code:after:content-none">
-                        <ReactMarkdown
-                            remarkPlugins={[remarkGfm]}
-                            rehypePlugins={[rehypeHighlight, [rehypeBlogTidy, { title: previewTitle(markdown) }]]}
-                            urlTransform={(url) => url.startsWith('blob:') || url.startsWith('https://') || url.startsWith('http://') || url.startsWith('/') ? url : ''}
-                            components={{
-                                img: ({ src, alt }) => <MarkdownImage src={src} alt={alt} images={blog.images} />,
-                                // 頁面已有 h1「編輯文章」：預覽的文章標題外觀照舊，語意降一級，整頁才只有一個 h1
-                                h1: ({ children }) => (
-                                    <p role="heading" aria-level={2} className="text-[2.25em] font-extrabold leading-[1.11] mt-0 mb-[0.89em] text-neutral-900 dark:text-white">
-                                        {children}
-                                    </p>
-                                ),
-                            }}
-                        >
-                            {markdown}
-                        </ReactMarkdown>
+                        {preview}
                     </div>
                 </div>
             </div>

@@ -493,6 +493,8 @@ python3 stdlib，走 HTTPS 打 `api.kawa.homes`，子命令 `rid` / `errors` / `
 `GET /member/portfolio/summary` 與 `/{id}/history` 走三層快取（Redis → `stock_closing_prices` / `stock_ex_rights` → TWSE，抓到就回寫下層）。
 
 - **上游預算**（`UpstreamBudget`）：單次請求最多 `MAX_UPSTREAM_FETCHES`(6) 次 TWSE、`UPSTREAM_TIME_BUDGET`(8s)，summary 的多筆持股共用一份。沒有它，一個三年前買入、持股十檔的 member 按一次就是 ~360 次序列上游請求，還會把 TWSE 的全域 semaphore 從排程手上搶走。**代價**：逾預算的月份當沒資料，下次請求從 DB 命中接著補 —— 剛加入的舊持股，歷史圖要多按幾次才長齊。
+  - ⚠️ **時間上限靠 `UpstreamBudget::wait`，不是 `try_take`**：後者只擋還沒開始的，排隊中與已送出的（單次可達 30 秒）都不受限，曾讓 summary 等到 20 秒。上游工作一律 `tokio::spawn` 再 `wait`：逾時只是不等，背景跑完照樣寫 DB，下次請求接著補；改成直接取消的話，慢的那段每次從頭來、永遠補不進去。還在排 semaphore 的過了 deadline 自己放棄（`twse::fetch_json_before`），所以背景最多留一個。
+  - **summary 先把每檔的最新月份抓完，才進除權息**（除權息一段約 5 秒，混著排的話後面的持股連現價都沒有）。這一輪次數另計（`separate_quota`），不然 6 檔以上會把除權息的額度吃光。
 - **DB 那面也有上限**：持股用 `stream::buffered(SUMMARY_CONCURRENCY = 4)`（無界 fan-out 會讓 20 檔瞬間 40 個查詢搶連線池，`acquire_timeout` 一到整個 5xx）；`buffered` 依序產出，順序不變。股名一次批次取。
 - ⚠️ **收盤價月份由新到舊抓**：預算有限時先花在最新的月（現價取 `closes.last()`），**改迴圈時不要「順手」改回正序**。
 - **期間增減** `changes = { day, week, month }`：目標日用日曆算，基準取最後一個不晚於目標日的交易日，期間內除權息還原到基準價；基準比目標早超過 `MAX_BASE_LOOKBACK_DAYS`(10) 就回 `null`（拿三個月前的價格謊稱「近一週」比顯示「-」更糟）。期間切換是純前端。
