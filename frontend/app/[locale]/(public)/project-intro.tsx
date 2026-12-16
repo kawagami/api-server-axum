@@ -9,11 +9,12 @@ import { resolveHomeFeatures } from "@/libs/home-features";
 import { resolveEnabledFeatures, isFeatureEnabled } from "@/libs/enabled-features";
 
 // 卡片網格欄數跟著卡片數走：instance 關掉功能後只剩 1~2 張時不要被拉成超寬卡片，
-// 剛好 4 張時走 2x2 而不是 3+1 的孤兒列。手機兩張以上就排兩欄（卡片在手機只留 icon＋標題）
+// 剛好 4 張時桌機排一列（與下方文章區同寬）、窄螢幕 2x2，不走 3+1 的孤兒列。
+// 手機兩張以上就排兩欄（卡片在手機只留 icon＋標題）
 function gridClass(count: number): string {
     if (count <= 1) return "grid-cols-1 max-w-sm mx-auto";
     if (count === 2) return "grid-cols-2 max-w-3xl mx-auto";
-    if (count === 4) return "grid-cols-2 max-w-3xl mx-auto";
+    if (count === 4) return "grid-cols-2 lg:grid-cols-4";
     return "grid-cols-2 lg:grid-cols-3";
 }
 
