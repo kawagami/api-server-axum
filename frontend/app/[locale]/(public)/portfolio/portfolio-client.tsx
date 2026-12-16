@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Plus, Pencil, Trash2, BarChart2 } from "lucide-react";
+import { Plus, Pencil, Trash2, BarChart2, Loader2 } from "lucide-react";
 import { deletePortfolio, postPortfolio, putPortfolio } from "@/api/portfolio.actions";
 import { callAction, type ActionResult } from "@/libs/api-error";
 import PortfolioForm from "./portfolio-form";
@@ -48,7 +48,8 @@ export default function PortfolioClient({ initialEntries }: Props) {
     const router = useRouter();
     const [entries, setEntries] = useState<PortfolioSummaryEntry[]>(initialEntries);
     const [mode, setMode] = useState<Mode>({ type: 'list' });
-    const [mutating, setMutating] = useState(false);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [refreshing, startRefresh] = useTransition();
     const [deleteError, setDeleteError] = useState(false);
     const [period, setPeriod] = useState<PeriodKey>('day');
 
@@ -62,8 +63,11 @@ export default function PortfolioClient({ initialEntries }: Props) {
     async function save(run: () => Promise<ActionResult<unknown>>): Promise<ActionResult<unknown>> {
         const res = await callAction(run);
         if (res.ok) {
-            router.refresh();
-            setMode({ type: 'list' });
+            // 表單跟著重抓的清單一起收：先關的話，清單還是舊的，看不出存進去了沒
+            startRefresh(() => {
+                router.refresh();
+                setMode({ type: 'list' });
+            });
         }
         return res;
     }
@@ -88,10 +92,10 @@ export default function PortfolioClient({ initialEntries }: Props) {
         }
         setArmedDelete(null);
         setDeleteError(false);
-        setMutating(true);
+        setDeletingId(id);
         // 失敗要接：不接的話刪不掉時畫面毫無反應，只在 console 留一筆未處理的 rejection
         const res = await callAction(() => deletePortfolio(id));
-        setMutating(false);
+        setDeletingId(null);
         if (!res.ok) {
             setDeleteError(true);
             return;
@@ -178,6 +182,7 @@ export default function PortfolioClient({ initialEntries }: Props) {
                     <h2 className="font-semibold mb-4">{t('addEntry')}</h2>
                     <PortfolioForm
                         onSave={handleAdd}
+                        refreshing={refreshing}
                         onCancel={() => setMode({ type: 'list' })}
                     />
                 </div>
@@ -190,6 +195,7 @@ export default function PortfolioClient({ initialEntries }: Props) {
                     <PortfolioForm
                         initial={mode.entry}
                         onSave={input => handleEdit(mode.entry, input)}
+                        refreshing={refreshing}
                         onCancel={() => setMode({ type: 'list' })}
                     />
                 </div>
@@ -274,12 +280,13 @@ export default function PortfolioClient({ initialEntries }: Props) {
                                     </button>
                                     <button
                                         onClick={() => handleDelete(entry.id)}
-                                        disabled={mutating}
+                                        disabled={deletingId !== null}
+                                        aria-busy={deletingId === entry.id || undefined}
                                         title={armedDelete === entry.id ? t('deleteConfirm') : t('deleteEntry')}
                                         aria-label={armedDelete === entry.id ? t('deleteConfirm') : t('deleteEntry')}
                                         className={`flex items-center gap-1 p-2 rounded-sm disabled:opacity-50 ${armedDelete === entry.id ? 'bg-red-500 text-white text-xs' : 'hover:bg-neutral-100 dark:hover:bg-neutral-700 text-red-600 dark:text-red-400'}`}
                                     >
-                                        <Trash2 size={16} />
+                                        {deletingId === entry.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
                                         {armedDelete === entry.id && t('deleteConfirm')}
                                     </button>
                                 </div>

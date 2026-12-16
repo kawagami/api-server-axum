@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, useTransition } from "react";
 // 前後台共用、只拿來偵測「網址變了」：要的是含 locale 的原始 pathname，不用 i18n 版
 // eslint-disable-next-line no-restricted-imports
 import { usePathname, useSearchParams } from "next/navigation";
@@ -26,6 +26,19 @@ export default function NavigationProgress() {
     );
 }
 
+/** 掛載中的 Bar 提供的執行器；沒掛載（Suspense 還沒好）時為 null */
+let runNavigation: ((navigate: () => void) => void) | null = null;
+
+/**
+ * 按鈕 / 鍵盤觸發的換頁：`navigateWithProgress(() => router.push(href))`，頂部進度條從按下跑到新畫面出現，
+ * 跟點 `<a>` 一致。transition 由 Bar 持有（它掛在 root layout、換頁不會卸載），
+ * 所以按下後自己就消失的元件（命令面板、確認框）也能用；網址沒變時 transition 結束就收，不會卡住。
+ */
+export function navigateWithProgress(navigate: () => void) {
+    if (runNavigation) runNavigation(navigate);
+    else navigate();
+}
+
 const SHOW_DELAY_MS = 150;
 const TRICKLE_MS = 300;
 const GIVE_UP_MS = 20_000;
@@ -38,6 +51,7 @@ function Bar() {
     // progress：null = 閒置；0~1 = 進行中；visible 控制 150ms 延遲顯示
     const [progress, setProgress] = useState<number | null>(null);
     const [visible, setVisible] = useState(false);
+    const [navigating, startNavigating] = useTransition();
     const timers = useRef<number[]>([]);
     const active = useRef(false);
 
@@ -89,12 +103,33 @@ function Bar() {
             if (url.pathname === location.pathname && url.search === location.search) return;
             startRef.current();
         }
+        // 原生 GET 表單（不經 JS、整頁重載）：瀏覽器只有分頁上的小轉圈。
+        // 掛冒泡階段：React 的 onSubmit 有 preventDefault 的是自己處理，跳過
+        function onSubmit(e: SubmitEvent) {
+            const form = e.target as HTMLFormElement;
+            if (e.defaultPrevented || form.method !== "get" || (form.target && form.target !== "_self")) return;
+            startRef.current();
+        }
         document.addEventListener("click", onClick, true);
+        document.addEventListener("submit", onSubmit);
         return () => {
             document.removeEventListener("click", onClick, true);
+            document.removeEventListener("submit", onSubmit);
             clearTimers();
         };
     }, []);
+
+    useEffect(() => {
+        runNavigation = navigate => startNavigating(navigate);
+        return () => { runNavigation = null; };
+    }, []);
+
+    // navigateWithProgress：transition 開始就跑、結束就收
+    useEffect(() => {
+        if (!navigating) return;
+        startRef.current();
+        return () => finishRef.current();
+    }, [navigating]);
 
     // 換頁完成（含上一頁 / 下一頁）→ 收尾
     useEffect(() => {

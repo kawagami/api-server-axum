@@ -4,6 +4,7 @@ import { useTransition } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useRouter, usePathname } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
+import { navigateWithProgress } from '@/components/navigation-progress'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 interface Props {
@@ -39,7 +40,7 @@ export default function Pagination({ page, totalPages }: Props) {
         const params = new URLSearchParams(searchParams.toString())
         params.set('page', String(p))
         startTransition(() => {
-            router.push(`${pathname}?${params.toString()}`)
+            navigateWithProgress(() => router.push(`${pathname}?${params.toString()}`))
         })
     }
 

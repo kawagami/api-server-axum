@@ -12,6 +12,8 @@ interface Props {
     /** 成功時由呼叫端切回列表；失敗結果交回這裡顯示 */
     onSave: (input: PortfolioEntryInput) => Promise<ActionResult<unknown>>;
     onCancel: () => void;
+    /** 已存好、正在重抓清單（表單等清單更新完才收） */
+    refreshing: boolean;
 }
 
 // 權威在後端（structs/portfolio.rs 的 MIN_BUY_YEAR + PortfolioRequest::validate，
@@ -20,7 +22,7 @@ interface Props {
 const MIN_BUY_DATE = '1992-01-01';
 
 
-export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
+export default function PortfolioForm({ initial, onSave, onCancel, refreshing }: Props) {
     const t = useTranslations('Portfolio');
     const id = useId();
     const [stockCode, setStockCode] = useState(initial?.stock_code ?? '');
@@ -32,6 +34,7 @@ export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
+        if (saving || refreshing) return;
         setSaving(true);
         setError('');
         try {
@@ -116,7 +119,7 @@ export default function PortfolioForm({ initial, onSave, onCancel }: Props) {
                 </button>
                 <PublicPendingButton
                     type="submit"
-                    pending={saving}
+                    pending={saving || refreshing}
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-sm bg-primary-700 text-white hover:bg-primary-800"
                 >
                     {t('save')}

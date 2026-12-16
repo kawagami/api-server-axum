@@ -1,7 +1,7 @@
 "use client";
 
 import type { VocabQuestion, VocabRunMode } from "@/types";
-import { BookOpenCheck, Check, Clock, Flame, Heart, X } from "lucide-react";
+import { BookOpenCheck, Check, Clock, Flame, Heart, Loader2, X } from "lucide-react";
 import { type Feedback, diffMarks, hasLives, hasTimer } from "./model";
 import { SpeakButton, type T, fmtTime } from "./ui";
 import { cjkPunct } from "@/libs/cjk-punct";
@@ -138,8 +138,10 @@ function ContinueHint({ t }: { t: T }) {
     );
 }
 
-export function ChoiceCard({ question, feedback, busy, ja, canTts, removed, onPick, onSpeak, t }: {
+export function ChoiceCard({ question, feedback, busy, sending, ja, canTts, removed, onPick, onSpeak, t }: {
     question: VocabQuestion; feedback: Feedback | null; busy: boolean; ja: boolean; canTts: boolean;
+    /** 已選、等伺服器判對錯的選項；沒有就是 null */
+    sending: number | null;
     /** 道具「刪去兩個」拿掉的選項 */
     removed: number[];
     onPick: (i: number) => void; onSpeak: (text: string) => void; t: T;
@@ -177,8 +179,12 @@ export function ChoiceCard({ question, feedback, busy, ja, canTts, removed, onPi
                     const isAnswer = feedback && i === feedback.correctChoiceIndex;
                     const isWrongPick = feedback && !isAnswer && i === feedback.selectedIndex;
                     const isRemoved = removed.includes(i);
+                    const isSending = !feedback && i === sending;
                     let cls = "border-neutral-200 dark:border-neutral-600 hover:border-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950";
-                    if (isRemoved && !isAnswer) {
+                    if (isSending) {
+                        // 對錯要等伺服器：先標出選了哪個，不然慢網路下像沒按到
+                        cls = "border-primary-500 bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-300";
+                    } else if (isRemoved && !isAnswer) {
                         cls = "border-dashed border-neutral-200 dark:border-neutral-700 opacity-30 line-through";
                     } else if (feedback) {
                         if (isAnswer) cls = "border-green-500 bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300";
@@ -187,6 +193,7 @@ export function ChoiceCard({ question, feedback, busy, ja, canTts, removed, onPi
                     }
                     return (
                         <button key={i} onClick={() => onPick(i)} disabled={busy || !!feedback || isRemoved}
+                            aria-busy={isSending || undefined}
                             className={`flex items-center gap-2 px-4 py-3 rounded-lg border text-left transition-colors ${cls}`}>
                             {/* 數字對應鍵盤 1–4,不是裝飾 */}
                             <kbd className="shrink-0 w-5 h-5 rounded border border-current/30 text-[11px] font-mono flex items-center justify-center opacity-60">
@@ -197,6 +204,7 @@ export function ChoiceCard({ question, feedback, busy, ja, canTts, removed, onPi
                                 : reverseQ
                                     ? <span className="flex-1 min-w-0 text-lg font-medium" lang="en">{opt}</span>
                                     : <span className="flex-1 min-w-0">{cjkPunct(opt)}</span>}
+                            {isSending && <Loader2 size={16} className="shrink-0 animate-spin" aria-hidden />}
                             {/* 對錯不能只靠顏色 */}
                             {isAnswer && <Check size={16} className="shrink-0" aria-label={t("correctCount")} />}
                             {isWrongPick && <X size={16} className="shrink-0" aria-label={t("wrongCount")} />}
@@ -234,8 +242,8 @@ export function ChoiceCard({ question, feedback, busy, ja, canTts, removed, onPi
     );
 }
 
-export function SpellingCard({ question, feedback, busy, ja, canTts, value, onChange, onSubmit, onSpeak, inputRef, composingRef, t }: {
-    question: VocabQuestion; feedback: Feedback | null; busy: boolean; ja: boolean; canTts: boolean;
+export function SpellingCard({ question, feedback, busy, sending, ja, canTts, value, onChange, onSubmit, onSpeak, inputRef, composingRef, t }: {
+    question: VocabQuestion; feedback: Feedback | null; busy: boolean; sending: boolean; ja: boolean; canTts: boolean;
     value: string; onChange: (v: string) => void; onSubmit: () => void; onSpeak: (text: string) => void;
     inputRef: React.RefObject<HTMLInputElement | null>;
     composingRef: React.RefObject<boolean>; t: T;
@@ -271,7 +279,9 @@ export function SpellingCard({ question, feedback, busy, ja, canTts, value, onCh
                     onCompositionEnd={(e) => { composingRef.current = false; onChange(e.currentTarget.value); }}
                     className={`flex-1 px-4 py-2 rounded-lg border border-neutral-200 dark:border-neutral-600 bg-transparent ${ja ? "font-ja" : "font-mono"}`} />
                 <button type="submit" disabled={busy || !!feedback || !value.trim()}
-                    className="px-5 py-2 rounded-lg bg-primary-700 hover:bg-primary-800 text-white font-semibold transition-colors disabled:opacity-50">
+                    aria-busy={sending || undefined}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-primary-700 hover:bg-primary-800 text-white font-semibold transition-colors disabled:opacity-50">
+                    {sending && <Loader2 size={16} className="animate-spin" aria-hidden />}
                     {t("submit")}
                 </button>
             </form>

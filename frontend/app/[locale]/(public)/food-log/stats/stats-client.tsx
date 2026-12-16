@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
@@ -29,11 +29,14 @@ export default function StatsClient({ initial, initialDays }: Props) {
     const [isPending, startTransition] = useTransition();
     const [stats, setStats] = useState(initial);
     const [days, setDays] = useState(initialDays);
+    // 按下就先亮新的區間，數字淡化到新資料回來；失敗自動退回
+    const [shownDays, showDays] = useOptimistic(days);
 
     const money = (n: number) => formatAmount(n, locale);
 
     function changeRange(next: number) {
         startTransition(async () => {
+            showDays(next);
             const result = await callAction(() => getFoodLogStats(next));
             if (!result.ok) {
                 showToast("error", t("loadFailed"));
@@ -142,12 +145,13 @@ export default function StatsClient({ initial, initialDays }: Props) {
                     </h2>
                     <Pills
                         options={RANGE_OPTIONS.map(n => ({ value: n, label: t(`range.${n}`) }))}
-                        value={days}
+                        value={shownDays}
                         onChange={changeRange}
                         disabled={isPending}
                     />
                 </div>
 
+                <div aria-busy={isPending} className={`flex flex-col gap-3 transition-opacity ${isPending ? "opacity-50" : ""}`}>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {tiles.map(tile => (
                         <div key={tile.key} className={`${CARD} px-4 py-3`}>
@@ -176,6 +180,7 @@ export default function StatsClient({ initial, initialDays }: Props) {
                         }))}
                         countText={n => t("times", { n })}
                     />
+                </div>
                 </div>
             </section>
 

@@ -3,6 +3,7 @@
 import { useLocale } from 'next-intl';
 import { useRouter, usePathname } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
+import { navigateWithProgress } from '@/components/navigation-progress';
 
 const LOCALE_LABELS: Record<string, string> = {
     'zh-TW': '繁中',
@@ -16,7 +17,8 @@ export default function LocaleSwitcher() {
     const pathname = usePathname();
 
     const handleChange = (next: string) => {
-        router.replace(pathname, { locale: next });
+        if (next === locale) return;
+        navigateWithProgress(() => router.replace(pathname, { locale: next }));
     };
 
     return (

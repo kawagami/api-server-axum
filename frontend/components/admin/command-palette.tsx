@@ -6,6 +6,7 @@ import { shouldBlockLeave } from "@/libs/leave-guard";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import useDialog from "@/hooks/useDialog";
+import { navigateWithProgress } from "@/components/navigation-progress";
 import type { AdminNavGroup } from "@/components/admin/nav";
 
 interface Entry {
@@ -82,7 +83,7 @@ export default function AdminCommandPalette({
             if (target) {
                 onClose();
                 // 編輯器有未存檔內容時由它接手（開確認框）；點滑鼠走 <Link>，由 useLeaveGuard 的點擊攔截處理
-                if (!shouldBlockLeave(target.href)) router.push(target.href);
+                if (!shouldBlockLeave(target.href)) navigateWithProgress(() => router.push(target.href));
             }
         }
     }

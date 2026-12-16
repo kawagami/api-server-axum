@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useRouter, usePathname } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
+import { navigateWithProgress } from '@/components/navigation-progress'
 import type { NamedTag } from '@/libs/blog-tags'
 
 /** 標籤會一直增加：先列篇數最多的這些，其餘收在「更多」裡 */
@@ -30,7 +31,7 @@ export default function TagFilterBar({ tags, selectedTag, variant = 'sidebar', t
 
     function navigate(params: URLSearchParams) {
         startTransition(() => {
-            router.push(`${pathname}?${params.toString()}`)
+            navigateWithProgress(() => router.push(`${pathname}?${params.toString()}`))
         })
     }
 

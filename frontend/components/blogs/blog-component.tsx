@@ -16,6 +16,7 @@ import { useMarkdownTextarea } from '@/hooks/useMarkdownTextarea';
 import { useBlogDraft } from './useBlogDraft';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import ConfirmDialog from '@/components/confirm-dialog';
+import { navigateWithProgress } from '@/components/navigation-progress';
 import TagEditorModal from './tag-editor-modal';
 import MarkdownImage from './markdown-image';
 import { extractHeadings, rehypeBlogTidy } from '@/libs/blog-markdown';
@@ -267,7 +268,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                     confirmLabel="離開"
                     onConfirm={() => {
                         setLeaveTo(null);
-                        router.push(leaveTo);
+                        navigateWithProgress(() => router.push(leaveTo));
                     }}
                     onClose={() => setLeaveTo(null)}
                 >

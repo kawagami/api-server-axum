@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import ErrorBanner, { DELETE_FAILED } from "@/components/admin/error-banner";
@@ -16,7 +16,9 @@ interface Props {
 
 export default function DeleteUserButton({ user, isSelf }: Props) {
     const router = useRouter();
-    const [isDeleting, setIsDeleting] = useState(false);
+    const [deleteSent, setDeleteSent] = useState(false);
+    const [refreshing, startRefresh] = useTransition();
+    const isDeleting = deleteSent || refreshing;
     // 原生 confirm() 換成後台確認框（瀏覽器停用對話框時 confirm 直接回 false，按了沒反應）
     const [confirming, setConfirming] = useState(false);
     // 操作失敗一律走 ErrorBanner，不用 window.alert
@@ -35,14 +37,18 @@ export default function DeleteUserButton({ user, isSelf }: Props) {
 
     const handleDelete = async () => {
         if (isDeleting) return;
-        setIsDeleting(true);
+        setDeleteSent(true);
         setError(null);
         const res = await callAction(() => deleteUser(user.id));
-        setIsDeleting(false);
-        setConfirming(false);
+        setDeleteSent(false);
         if (res.ok) {
-            router.refresh();
+            // 確認框跟著重抓的清單一起收：先關的話，那一列還留在表上，看起來像沒刪掉
+            startRefresh(() => {
+                router.refresh();
+                setConfirming(false);
+            });
         } else {
+            setConfirming(false);
             setError(res.message ?? DELETE_FAILED);
         }
     };

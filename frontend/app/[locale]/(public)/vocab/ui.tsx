@@ -2,7 +2,7 @@
 
 import type { VocabMe } from "@/types";
 import { Link } from "@/i18n/navigation";
-import { Flame, GraduationCap, LogIn, Speech, Volume2, VolumeX } from "lucide-react";
+import { Flame, GraduationCap, Loader2, LogIn, Speech, Volume2, VolumeX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { GuestStats } from "./prefs";
@@ -31,21 +31,23 @@ export function SpeakButton({ text, canTts, onSpeak, t, size = 16 }: {
     );
 }
 
-export function ModeButton({ label, desc, best, busy, last, onClick, t }: {
-    label: string; desc: string; best?: number; busy: boolean; last: boolean; onClick: () => void; t: T;
+export function ModeButton({ label, desc, best, busy, starting, last, onClick, t }: {
+    label: string; desc: string; best?: number; busy: boolean; starting: boolean; last: boolean; onClick: () => void; t: T;
 }) {
     return (
         <button
             onClick={onClick}
             disabled={busy}
-            className="relative flex flex-col items-center justify-center gap-1 px-4 py-4 rounded-lg bg-primary-700 hover:bg-primary-800 text-white font-semibold transition-colors disabled:opacity-50"
+            aria-busy={starting || undefined}
+            // 按的那顆維持實色 + 轉圈，其餘變淡：四顆一起變淡看不出按了哪一顆
+            className={`relative flex flex-col items-center justify-center gap-1 px-4 py-4 rounded-lg bg-primary-700 hover:bg-primary-800 text-white font-semibold transition-colors ${starting ? "" : "disabled:opacity-50"}`}
         >
             {last && (
                 <span className="absolute top-1 right-2 text-[10px] font-normal text-primary-100">
                     {t("lastPlayed")}
                 </span>
             )}
-            <span>{label}</span>
+            <span className="flex items-center gap-1.5">{starting && <Loader2 size={16} className="animate-spin" />}{label}</span>
             <span className="text-xs font-normal text-primary-100">{desc}</span>
             {best != null && <span className="text-xs font-normal text-primary-100">{t("bestShort", { n: best })}</span>}
         </button>
@@ -69,16 +71,18 @@ export function MuteButton({ muted, onToggle, t }: { muted: boolean; onToggle: (
  * 結束這局：第一次按只「上膛」、字樣換成再按一次確認，3 秒內沒再按就自動取消（呼叫端管 armed）。
  * 手機上很容易誤觸，直接結束會把正在衝的局斷掉
  */
-export function QuitButton({ armed, disabled, onClick, t }: { armed: boolean; disabled: boolean; onClick: () => void; t: T }) {
+export function QuitButton({ armed, disabled, ending, onClick, t }: { armed: boolean; disabled: boolean; ending: boolean; onClick: () => void; t: T }) {
     return (
         <button
             type="button"
             onClick={onClick}
-            disabled={disabled}
-            className={`shrink-0 rounded-lg px-3 py-2 text-sm transition-colors disabled:opacity-50 ${armed
+            disabled={disabled || ending}
+            aria-busy={ending || undefined}
+            className={`inline-flex items-center gap-1.5 shrink-0 rounded-lg px-3 py-2 text-sm transition-colors disabled:opacity-50 ${armed
                 ? "bg-red-500 text-white hover:bg-red-600"
                 : "text-neutral-500 hover:bg-neutral-100 hover:text-red-600 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-red-400"}`}
         >
+            {ending && <Loader2 size={14} className="animate-spin" />}
             {armed ? t("quitConfirm") : t("quit")}
         </button>
     );

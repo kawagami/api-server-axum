@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useRouter, usePathname } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
+import { navigateWithProgress } from '@/components/navigation-progress'
 import { Search, X } from 'lucide-react'
 
 interface Props {
@@ -24,7 +25,7 @@ export default function BlogSearchBar({ q, sort }: Props) {
         next.delete('page')
         startTransition(() => {
             const qs = next.toString()
-            router.push(qs ? `${pathname}?${qs}` : pathname)
+            navigateWithProgress(() => router.push(qs ? `${pathname}?${qs}` : pathname))
         })
     }
 

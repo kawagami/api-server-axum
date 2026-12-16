@@ -2,7 +2,7 @@
 
 // 單字闖關的附加機制:速度計時條、道具列、回頭再考標記、本局錯字回顧、每日挑戰卡。
 
-import type { VocabDaily, VocabQuestionKind } from "@/types";
+import type { VocabAssistKind, VocabDaily, VocabQuestionKind } from "@/types";
 import { CalendarDays, Check, Loader2, RotateCcw, Scissors, Share2, SkipForward, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cjkPunct } from "@/libs/cjk-punct";
@@ -35,8 +35,10 @@ export function RevengeBadge({ t }: { t: T }) {
 }
 
 /** 道具列:持有數 + 刪去兩個 / 跳過 */
-export function ItemBar({ items, canFifty, disabled, onFifty, onSkip, t }: {
+export function ItemBar({ items, canFifty, disabled, using, onFifty, onSkip, t }: {
     items: number; canFifty: boolean; disabled: boolean;
+    /** 正在等伺服器的道具 */
+    using: VocabAssistKind | null;
     onFifty: () => void; onSkip: () => void; t: T;
 }) {
     const btn = "flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 border-neutral-200 dark:border-neutral-600 enabled:hover:border-primary-400 enabled:hover:text-primary-700 dark:enabled:hover:text-primary-400";
@@ -52,10 +54,10 @@ export function ItemBar({ items, canFifty, disabled, onFifty, onSkip, t }: {
                 </span>
             </span>
             <button type="button" onClick={onFifty} disabled={disabled || items <= 0 || !canFifty} className={btn}>
-                <Scissors size={14} aria-hidden />{t("itemFifty")}
+                {using === "fifty" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Scissors size={14} aria-hidden />}{t("itemFifty")}
             </button>
             <button type="button" onClick={onSkip} disabled={disabled || items <= 0} className={btn}>
-                <SkipForward size={14} aria-hidden />{t("itemSkip")}
+                {using === "skip" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <SkipForward size={14} aria-hidden />}{t("itemSkip")}
             </button>
         </div>
     );
@@ -148,8 +150,8 @@ function GridView({ grid }: { grid: string }) {
 }
 
 /** 入口畫面的每日挑戰卡:今天還沒玩 → 開始;玩過 → 成績 + 分享;下方今日榜 */
-export function DailyCard({ daily, record, played, busy, shareText, onStart, t }: {
-    daily: VocabDaily; record: DailyRecord | null; played: boolean; busy: boolean;
+export function DailyCard({ daily, record, played, busy, starting, shareText, onStart, t }: {
+    daily: VocabDaily; record: DailyRecord | null; played: boolean; busy: boolean; starting: boolean;
     shareText: string | null; onStart: () => void; t: T;
 }) {
     return (
@@ -166,7 +168,7 @@ export function DailyCard({ daily, record, played, busy, shareText, onStart, t }
                 {!played && (
                     <button type="button" onClick={onStart} disabled={busy}
                         className="shrink-0 rounded-lg bg-amber-500 px-5 py-2.5 font-semibold text-white shadow-sm transition-colors hover:bg-amber-600 disabled:opacity-50">
-                        {busy ? <Loader2 size={18} className="animate-spin" /> : t("dailyStart")}
+                        {starting ? <Loader2 size={18} className="animate-spin" /> : t("dailyStart")}
                     </button>
                 )}
             </div>

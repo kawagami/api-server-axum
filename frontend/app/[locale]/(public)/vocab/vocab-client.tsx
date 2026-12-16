@@ -4,7 +4,7 @@ import { answerVocabRun, assistVocabRun, finishVocabRun, getVocabLeaderboard, ge
 import { callAction } from "@/libs/api-error";
 import type { VocabAssistKind, VocabDaily, VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakesPage, VocabQuestion, VocabRunMode, VocabRunResult } from "@/types";
 import { Link } from "@/i18n/navigation";
-import { BookOpenCheck, Clock } from "lucide-react";
+import { BookOpenCheck, Clock, Loader2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { vocabSound } from "./sound";
@@ -39,6 +39,11 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     const [durationMin, setDurationMin] = useState<number>(10);
     const [lastMode, setLastMode] = useState<VocabRunMode | null>(null);
     const [busy, setBusy] = useState(false);
+    // busy 只負責停用；下面幾個記「按的是哪一顆」，等伺服器時由那一顆顯示進行中
+    const [starting, setStarting] = useState<VocabRunMode | null>(null);
+    const [sending, setSending] = useState<{ choice: number | null } | null>(null);
+    const [usingItem, setUsingItem] = useState<VocabAssistKind | null>(null);
+    const [ending, setEnding] = useState(false);
     const [quitArmed, setQuitArmed] = useState(false);
     // 結算卡標題用：只有倒數歸零才是「時間到」（不能看模式判斷：限時生存命用完不是時間到）
     const [endedByTime, setEndedByTime] = useState(false);
@@ -263,7 +268,9 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         if (timerRef.current) clearTimeout(timerRef.current);
         pendingRef.current = null;
         vocabSound.timeUp();
+        setEnding(true);
         const res = await callAction(() => finishVocabRun(runIdRef.current));
+        setEnding(false);
         if (!res.ok) {
             setError(true);
             return;
@@ -292,7 +299,9 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         endedRef.current = true;
         if (timerRef.current) clearTimeout(timerRef.current);
         pendingRef.current = null;
+        setEnding(true);
         const res = await callAction(() => finishVocabRun(runIdRef.current));
+        setEnding(false);
         if (!res.ok) {
             setError(true);
             return;
@@ -350,6 +359,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     async function start(runMode: VocabRunMode) {
         vocabSound.warmup(); // 使用者手勢內解 autoplay 鎖
         setBusy(true);
+        setStarting(runMode);
         setError(false);
         try {
             const started = await callAction(() => startVocabRun(runMode, hasTimer(runMode) ? durationMin : undefined, language));
@@ -386,6 +396,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             savePrefs({ duration: durationMin, lastMode: res.mode, autoSpeak });
         } finally {
             setBusy(false);
+            setStarting(null);
         }
     }
 
@@ -405,6 +416,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     async function submit(input: { choice_index?: number; text?: string }) {
         if (busy || feedback || endedRef.current) return;
         setBusy(true);
+        setSending({ choice: input.choice_index ?? null });
         setError(false);
         try {
             const answered = await callAction(() => answerVocabRun(runIdRef.current, input));
@@ -455,6 +467,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             timerRef.current = setTimeout(advance, res.correct ? FEEDBACK_MS_CORRECT : FEEDBACK_MS_WRONG);
         } finally {
             setBusy(false);
+            setSending(null);
         }
     }
 
@@ -462,9 +475,11 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     async function applyItem(kind: VocabAssistKind) {
         if (busy || feedback || endedRef.current || items <= 0) return;
         setBusy(true);
+        setUsingItem(kind);
         setError(false);
         const res = await callAction(() => assistVocabRun(runIdRef.current, kind));
         setBusy(false);
+        setUsingItem(null);
         if (!res.ok) {
             setError(true);
             return;
@@ -549,7 +564,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                     <div className="order-1 ml-auto flex items-center gap-3 sm:order-2">
                         {canTts && <AutoSpeakButton on={autoSpeak} onToggle={toggleAutoSpeak} t={t} />}
                         <MuteButton muted={muted} onToggle={toggleMute} t={t} />
-                        <QuitButton armed={quitArmed} disabled={busy} onClick={() => void quit()} t={t} />
+                        <QuitButton armed={quitArmed} disabled={busy} ending={ending} onClick={() => void quit()} t={t} />
                     </div>
                 </div>
                 {/* 回饋期間整塊可點 = 立刻續題 */}
@@ -561,11 +576,11 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                     {/* 快答計時條;複習不計經驗,不給 */}
                     {mode !== "review" && <SpeedBar kind={question.kind} hidden={!!feedback} t={t} />}
                     {question.kind !== "spelling" ? (
-                        <ChoiceCard question={question} feedback={feedback} busy={busy} ja={ja} t={t}
+                        <ChoiceCard question={question} feedback={feedback} busy={busy || ending} sending={sending?.choice ?? null} ja={ja} t={t}
                             canTts={canTts} onSpeak={say} removed={removed}
                             onPick={(i) => submit({ choice_index: i })} />
                     ) : (
-                        <SpellingCard question={question} feedback={feedback} busy={busy} ja={ja} t={t}
+                        <SpellingCard question={question} feedback={feedback} busy={busy || ending} sending={sending !== null} ja={ja} t={t}
                             canTts={canTts} onSpeak={say}
                             value={spellInput} onChange={handleSpellChange} inputRef={inputRef}
                             composingRef={composingRef}
@@ -593,7 +608,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                     )}
                 </div>
                 {hasExtras(mode) && (
-                    <ItemBar items={items} disabled={busy || !!feedback}
+                    <ItemBar items={items} disabled={busy || ending || !!feedback} using={usingItem}
                         canFifty={question.kind !== "spelling" && removed.length === 0}
                         onFifty={() => void applyItem("fifty")} onSkip={() => void applyItem("skip")} t={t} />
                 )}
@@ -646,27 +661,28 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             {me ? <LevelCard me={me} t={t} /> : <GuestBanner loginHref={loginHref} t={t} />}
             {!isMember && guest && guest.runs > 0 && <GuestStatsCard stats={guest} t={t} />}
             {daily && (
-                <DailyCard daily={daily} record={dailyRecord} played={dailyPlayed} busy={busy}
+                <DailyCard daily={daily} record={dailyRecord} played={dailyPlayed} busy={busy} starting={starting === "daily"}
                     shareText={shareText} onStart={() => start("daily")} t={t} />
             )}
             <div className="bg-white dark:bg-neutral-800 rounded-xl p-6 shadow-sm flex flex-col gap-5">
                 <div className="grid grid-cols-2 gap-3">
                     <ModeButton label={t("modeSurvival")} desc={t("modeSurvivalDesc")}
-                        best={bestOf("survival")?.correct_count} busy={busy} last={lastMode === "survival"}
+                        best={bestOf("survival")?.correct_count} busy={busy} starting={starting === "survival"} last={lastMode === "survival"}
                         onClick={() => start("survival")} t={t} />
                     <ModeButton label={t("modeTimedSurvival")} desc={t("modeTimedSurvivalDesc")}
-                        best={bestOf("timed_survival")?.correct_count} busy={busy} last={lastMode === "timed_survival"}
+                        best={bestOf("timed_survival")?.correct_count} busy={busy} starting={starting === "timed_survival"} last={lastMode === "timed_survival"}
                         onClick={() => start("timed_survival")} t={t} />
                     <ModeButton label={t("modeTimed")} desc={t("modeTimedDesc")}
-                        best={bestOf("timed")?.correct_count} busy={busy} last={lastMode === "timed"}
+                        best={bestOf("timed")?.correct_count} busy={busy} starting={starting === "timed"} last={lastMode === "timed"}
                         onClick={() => start("timed")} t={t} />
                     <button
                         onClick={() => start("review")}
                         disabled={busy || reviewDisabled}
+                        aria-busy={starting === "review" || undefined}
                         title={!isMember ? t("loginToReview") : reviewableCount === 0 ? t("noReview") : undefined}
                         className="flex flex-col items-center justify-center gap-1 px-4 py-4 rounded-lg border border-primary-500 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950 font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                        <span className="flex items-center gap-1"><BookOpenCheck size={18} />{t("reviewMistakes", { count: isMember ? reviewableCount : 0 })}</span>
+                        <span className="flex items-center gap-1">{starting === "review" ? <Loader2 size={18} className="animate-spin" /> : <BookOpenCheck size={18} />}{t("reviewMistakes", { count: isMember ? reviewableCount : 0 })}</span>
                         <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400">{isMember ? t("reviewMode") : t("memberOnly")}</span>
                     </button>
                 </div>

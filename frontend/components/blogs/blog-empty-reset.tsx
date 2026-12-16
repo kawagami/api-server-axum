@@ -3,6 +3,7 @@
 import { useTransition } from 'react'
 import { useRouter, usePathname } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
+import { navigateWithProgress } from '@/components/navigation-progress'
 
 // 清除 tag / 關鍵字 / 分頁（保留 author，因它在路徑而非 query）。空狀態與篩選結果列共用
 export default function BlogEmptyReset({ className = 'mt-3' }: { className?: string }) {
@@ -13,7 +14,7 @@ export default function BlogEmptyReset({ className = 'mt-3' }: { className?: str
 
     return (
         <button
-            onClick={() => startTransition(() => router.push(pathname))}
+            onClick={() => startTransition(() => navigateWithProgress(() => router.push(pathname)))}
             disabled={isPending}
             className={`${className} text-sm font-semibold text-primary-700 dark:text-primary-300 hover:underline disabled:opacity-50`}
         >
