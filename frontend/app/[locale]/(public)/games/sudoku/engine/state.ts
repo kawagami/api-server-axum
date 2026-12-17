@@ -1,6 +1,6 @@
 // 一局數獨的狀態與玩家操作。操作一律回傳新物件，沒有變化時回傳原物件（store 靠這個判斷要不要存檔）。
 
-import { CELLS, PEERS, SIZE, UNITS, bit, conflictsOf, type Difficulty } from './grid';
+import { CELLS, PEERS, SIZE, UNITS, bit, candidatesOf, conflictsOf, type Difficulty } from './grid';
 import { solveUnique } from './solver';
 import { nextStep, type Placement, type Technique } from './techniques';
 
@@ -69,6 +69,18 @@ export function placeDigit(g: Game, cell: number, digit: number): Game {
 export function toggleNote(g: Game, cell: number, digit: number): Game {
     if (!editable(g, cell) || g.values[cell]) return g;
     return apply(g, [[cell, 0, g.notes[cell] ^ bit(digit)]]);
+}
+
+/**
+ * 一鍵筆記：每個空格換成依規則還能放的數字（原本的筆記蓋掉），一次復原就回來。
+ * 只看盤面不看答案，所以不算提示；填錯的數字也照樣排除別人
+ */
+export function fillNotes(g: Game): Game {
+    if (g.done) return g;
+    const cands = candidatesOf(g.values);
+    const changes = cands.flatMap((mask, i): [number, number, number][] =>
+        (g.values[i] === 0 && g.notes[i] !== mask ? [[i, 0, mask]] : []));
+    return changes.length ? apply(g, changes) : g;
 }
 
 export function erase(g: Game, cell: number): Game {

@@ -10,7 +10,7 @@ import type { Difficulty } from './engine/grid';
 import { dailyPuzzle, freePuzzle } from './engine/pick';
 import { recordWin } from './engine/records';
 import { newSave, type SaveFile } from './engine/save';
-import { erase, findHint, newGame, placeDigit, restart, soundOf, toggleNote, undo, type Game, type Hint, type Mode } from './engine/state';
+import { erase, findHint, newGame, placeDigit, restart, soundOf, fillNotes, toggleNote, undo, type Game, type Hint, type Mode } from './engine/state';
 import { discardBrokenSave, isSaveKey, readSave, writeSave } from './sudoku-storage';
 
 export interface SudokuSnapshot {
@@ -211,6 +211,7 @@ class SudokuStore {
         place: (cell: number, digit: number) => this.editCell(cell, g => placeDigit(g, cell, digit)),
         note: (cell: number, digit: number) => this.editCell(cell, g => toggleNote(g, cell, digit)),
         erase: (cell: number) => this.editCell(cell, g => erase(g, cell)),
+        fillNotes: () => { if (this.edit(fillNotes)) sound.sudoku('note'); },
         undo: () => { if (this.edit(undo)) sound.sudoku('undo'); },
         restart: () => { if (this.edit(restart)) sound.sudoku('erase'); },
         /** 同一個提示還在畫面上時再按不重複計次。回傳提示的格子 */

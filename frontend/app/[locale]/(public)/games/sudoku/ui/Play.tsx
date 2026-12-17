@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowLeft, Eraser, Lightbulb, Pause, Pencil, Play as PlayIcon, Undo2 } from 'lucide-react';
+import { ArrowLeft, Eraser, Lightbulb, Pause, Pencil, Play as PlayIcon, Undo2, WandSparkles } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { ConfirmTwiceButton } from '../../_shared/ConfirmTwice';
 import { streakOf, type Records } from '../engine/records';
@@ -59,6 +59,7 @@ export function Play({ game, records, today, paused, pendingMs, hint, newBest, a
         else if (key === 'n') setNoteMode(!noteMode);
         else if (key === 'u') actions.undo();
         else if (key === 'h') askHint();
+        else if (key === 'a') actions.fillNotes();
         else return;
         e.preventDefault();
     };
@@ -111,10 +112,11 @@ export function Play({ game, records, today, paused, pendingMs, hint, newBest, a
                                         disabled={paused}
                                         onDigit={d => input(d, noteMode)}
                                     />
-                                    <div className="grid grid-cols-4 gap-2">
+                                    <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                                         <Tool icon={Undo2} label={t('undo')} disabled={paused || game.undo.length === 0} onClick={actions.undo} />
                                         <Tool icon={Eraser} label={t('erase')} disabled={paused} onClick={() => actions.erase(selected)} />
                                         <Tool icon={Pencil} label={t('notes')} disabled={paused} pressed={noteMode} onClick={() => setNoteMode(!noteMode)} />
+                                        <Tool icon={WandSparkles} label={t('fillNotes')} title={t('fillNotesTitle')} disabled={paused} onClick={actions.fillNotes} />
                                         <Tool icon={Lightbulb} label={t('hint')} disabled={paused} onClick={askHint} />
                                     </div>
                                 </div>
@@ -156,20 +158,22 @@ function Pad({ game, noteMode, disabled, onDigit }: { game: Game; noteMode: bool
                     )}
                 >
                     <span className="text-xl leading-7 font-medium">{n + 1}</span>
-                    <span className={cn('text-xs leading-4 tabular-nums', MUTED)}>{left}</span>
+                    <span className={cn('text-[0.65rem] leading-4 whitespace-nowrap tabular-nums sm:text-xs', MUTED)}>{t('padLeft', { left })}</span>
                 </button>
             ))}
         </div>
     );
 }
 
-function Tool({ icon: Icon, label, pressed, disabled, onClick }: {
-    icon: typeof Undo2; label: string; pressed?: boolean; disabled: boolean; onClick: () => void;
+function Tool({ icon: Icon, label, title, pressed, disabled, onClick }: {
+    icon: typeof Undo2; label: string; title?: string; pressed?: boolean; disabled: boolean; onClick: () => void;
 }) {
     return (
         <button
             type="button"
             aria-pressed={pressed}
+            aria-label={title}
+            title={title}
             disabled={disabled}
             onClick={onClick}
             className={cn(
@@ -180,7 +184,7 @@ function Tool({ icon: Icon, label, pressed, disabled, onClick }: {
             )}
         >
             <Icon className="h-5 w-5" />
-            <span>{label}</span>
+            <span className="whitespace-nowrap">{label}</span>
         </button>
     );
 }

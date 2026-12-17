@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CELLS, DIFFICULTIES, UNITS, bit, conflictsOf } from './grid';
+import { CELLS, DIFFICULTIES, UNITS, bit, candidatesOf, conflictsOf } from './grid';
 import { decodePuzzle, encodePuzzle, fromDigits, toDigits } from './codec';
 import { PUZZLES } from './puzzles';
 import { dailyDifficulty, dailyPuzzle, dayNumber, freePuzzle } from './pick';
@@ -7,7 +7,7 @@ import { emptyRecords, recordWin, streakOf } from './records';
 import { createRng, hashSeed } from './rng';
 import { newSave, parseSave, serializeSave } from './save';
 import { solveUnique } from './solver';
-import { erase, findHint, newGame, placeDigit, remainingOf, restart, soundOf, toggleNote, undo, type Game } from './state';
+import { erase, fillNotes, findHint, newGame, placeDigit, remainingOf, restart, soundOf, toggleNote, undo, type Game } from './state';
 import { TECHNIQUES, gradeOf, hardestTechnique, nextStep } from './techniques';
 import { transform } from './transform';
 
@@ -131,6 +131,26 @@ describe('操作', () => {
     it('重來不會洗掉時間與提示次數', () => {
         const g = { ...fillUntil(game(), 5), elapsedMs: 9000, hints: 2 };
         expect(restart(g)).toMatchObject({ values: g.givens, undo: [], elapsedMs: 9000, hints: 2 });
+    });
+});
+
+describe('自動筆記', () => {
+    it('空格寫上規則允許的數字，蓋掉舊筆記，一次復原回來', () => {
+        const g = game();
+        const cell = blanks(g)[0];
+        const noted = toggleNote(g, cell, 1);
+        const filled = fillNotes(noted);
+        const cands = candidatesOf(g.values);
+        expect(blanks(g).every(i => filled.notes[i] === cands[i])).toBe(true);
+        expect(g.givens.every((v, i) => !v || filled.notes[i] === 0)).toBe(true);
+        expect(filled.hints).toBe(0);
+        expect(undo(filled).notes).toEqual(noted.notes);
+        expect(fillNotes(filled)).toBe(filled);
+    });
+
+    it('答案一定在筆記裡（沒填錯時）', () => {
+        const g = fillNotes(fillUntil(game(3), 20));
+        expect(blanks(g).every(i => g.notes[i] & bit(g.solution[i]))).toBe(true);
     });
 });
 

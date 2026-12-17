@@ -25,6 +25,13 @@ test("數獨：鍵盤填數字與筆記、復原、重新整理後接著玩", as
     await page.keyboard.press("Backspace");
     await expect(cell).toHaveAccessibleName(/空格$/);
 
+    // 自動筆記：一次寫滿、一次復原
+    await page.getByRole("button", { name: /^自動筆記/ }).click();
+    await expect(cell).toHaveAccessibleName(/筆記 [\d ]+$/);
+    await expect(page.getByRole("button", { name: /^填 1，還差 \d 個$/ })).toContainText(/剩\d/);
+    await page.keyboard.press("u");
+    await expect(cell).toHaveAccessibleName(/空格$/);
+
     // 滑鼠按數字鍵盤也一樣
     await page.getByRole("button", { name: /^填 7，/ }).click();
     await expect(cell).toHaveText("7");

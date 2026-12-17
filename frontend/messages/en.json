@@ -1357,6 +1357,8 @@
       "Fill every row, column, and 3×3 box with 1 to 9, without repeats.",
       "Select a cell, then press a digit. Press the same digit again to clear it.",
       "With Notes on, digits are written small so you can track candidates. Placing a digit removes it from the notes of related cells.",
+      "Auto notes fills every empty cell with the digits that still fit (doesn't count as a hint).",
+      "The small “N left” under each digit is how many of that digit are still missing; digits already placed 9 times fade out.",
       "Repeated digits turn red.",
       "Hint first checks for a wrong entry; if there is none, it points to the next cell you can work out. Games with hints don't count towards best times.",
       "The clock stops when you leave or switch tabs, and progress is saved automatically.",
@@ -1411,7 +1413,7 @@
     "erase": "Erase",
     "notes": "Notes",
     "hint": "Hint",
-    "keys": "Keyboard: arrows to move, 1–9 to place, Shift+digit for a note, N toggles notes, Backspace erases, U undoes, H for a hint.",
+    "keys": "Keyboard: arrows to move, 1–9 to place, Shift+digit for a note, N toggles notes, Backspace erases, U undoes, H for a hint, A for auto notes.",
     "restart": "Restart puzzle",
     "restartConfirm": "Press again to clear the board (clock keeps its time)",
     "hintWrong": "The highlighted cell is wrong.",
@@ -1437,7 +1439,10 @@
     "winBody": "{difficulty}, {time}, {hints, plural, =0 {no hints} one {# hint} other {# hints}}.",
     "newBest": "New best time!",
     "bestTime": "Best time {time}",
-    "again": "Another one ({difficulty})"
+    "again": "Another one ({difficulty})",
+    "fillNotes": "Auto",
+    "fillNotesTitle": "Auto notes: write every possible digit in each empty cell",
+    "padLeft": "{left} left"
   },
   "Home": {
     "metaTitle": "Kawa's Homes — Personal blog & tools platform",
