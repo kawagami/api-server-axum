@@ -9,7 +9,7 @@
 
 | 服務 | Image | 說明 |
 |------|-------|------|
-| nginx | nginx | 反向代理（`kawa.homes` → frontend、`api.kawa.homes` → backend，舊名 `axum.kawa.homes` 為 alias，其 `/uploads/` 301 到 media）＋ `media.kawa.homes` 直出上傳圖片（唯讀掛 `/srv/kawa/uploads`） |
+| nginx | nginx | 反向代理（`kawa.homes` → frontend、`api.kawa.homes` → backend，舊名 `axum.kawa.homes` 為 alias；api vhost 的 `/uploads/` 一律 301 到 media）＋ `media.kawa.homes` 直出上傳圖片（唯讀掛 `/srv/kawa/uploads`） |
 | certbot | certbot/dns-cloudflare | Let's Encrypt wildcard 憑證自動 renew（DNS-01） |
 | database | postgres 18 | 資料庫 |
 | valkey | valkey/valkey | Cache（Redis 相容）。**無持久化**，見下節 |
@@ -19,6 +19,9 @@
 第三方 image 釘確切版本（以 compose 為準），dependabot（`docker-compose`）每週一個 image 一個 PR。merge 後 deploy-env
 只重建那個服務，所以**挑時間合**：valkey = 全站登出、postgres 小版本 = 重啟約 10 秒、nginx / certbot 無感。
 postgres 大版本不會開 PR，照「PG 大版本升級」手動做。
+dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動同步寫死的版本**：`.github/workflows/backend.yml` 的 valkey service、
+`backend/src/repositories/redis.rs` 與 `backend/ARCHITECTURE.md` 的本機指令、本檔「還原演練」（`git grep -nE 'postgres:18\.|valkey:9\.'` 找）。
+`frontend/e2e/run.sh` 直接讀 compose，不用改。
 
 ## 邊界原則
 
@@ -43,9 +46,10 @@ postgres 大版本不會開 PR，照「PG 大版本升級」手動做。
 - **後台立刻被登出**：admin session（`user:login:{id}`，TTL 1h）是 `middleware::auth` 每個請求都查的唯一判斷，
   `/admin/auth/refresh` 本身也在認證牆後，key 沒了下一個請求就 401。
 - 中斷但不登出：單字闖關 run（30m）、passkey challenge（5m）、oauth state（5m）、ws ticket（30s），重來即可。
+- 單字每日挑戰的「今天開過局」鎖（`vocab:daily:*`）消失：當天已玩過的會員可以再開一局。
 - **永久誤差**：當天的不重複訪客 HyperLogLog（`visitors:{日期}`）沒了，台北 00:05 的 `aggregate_visitors`
   只會寫入重啟後累積的數字，那天永久偏低；後台「近 N 天不重複」會整段歸零重新累積。已落地 DB 的歷史不受影響。
-- 無感：身分 / 權限快取（1h），會自動回頭查 DB。
+- 無感：身分 / 權限快取（1h），會自動回頭查 DB；限流計數（`rate_limit:*`）歸零。
 
 `docker compose restart valkey`、整機重開、valkey image 更新都會踢人。valkey 刻意不吃 kawa.env，
 所以改 env 的部署不會重建它。哪天覺得代價太大，就掛 `/srv/kawa/valkey:/data` + `--appendonly yes`。

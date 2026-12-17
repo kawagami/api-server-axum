@@ -2,7 +2,7 @@
 
 個人部落格與工具整合平台，Next.js 16 + React 19，後端對接 Rust Axum API (`api.kawa.homes`)。
 
-內部架構、慣例、踩過的坑與已知技術債見 [`ARCHITECTURE.md`](ARCHITECTURE.md)；對戰遊戲 WS 協定見 [`../protocol/games-wire.md`](../protocol/games-wire.md)。
+內部架構、慣例、踩過的坑與已知技術債見 [`ARCHITECTURE.md`](ARCHITECTURE.md)；對戰遊戲 WS 協定見 [`../protocol/games-wire.md`](../protocol/games-wire.md)，後台檔案直傳 signaling 見 [`../protocol/transfer-wire.md`](../protocol/transfer-wire.md)。
 
 ---
 
@@ -13,12 +13,12 @@
 | 路由 | 說明 |
 |------|------|
 | `/{locale}` | 首頁，功能卡片（顯示與排序由後端 `home_features` 控制） |
-| `/{locale}/blogs` | 文章列表（標籤篩選、分頁） |
-| `/{locale}/blogs/[id]` | 文章內容（Markdown 渲染 + TOC + 留言） |
+| `/{locale}/blogs` | 文章列表（標籤篩選、關鍵字搜尋、排序、分頁） |
+| `/{locale}/blogs/[id]` | 文章內容（Markdown 渲染 + TOC + 留言）；有該語系翻譯就顯示翻譯，沒有顯示原文並提示 |
 | `/{locale}/blogs/author/[name]` | 依作者篩選文章 |
 | `/{locale}/tools` | 工具 hub（清單來源 `libs/site-nav.ts` 的 `TOOLS`） |
 | `/{locale}/tools/timers` | 計時工具四合一：整點報時（Web Speech API TTS）／久坐提醒（坐／動自動循環，音效 + 語音 + 系統通知）／倒數計時／鬧鐘，四張卡同頁並存可同時跑（舊網址 `/tools/{countdown,alarm,hourly-chime}` 已 301 到此） |
-| `/{locale}/tools/convert-text` | 文字轉換工具 |
+| `/{locale}/tools/convert-text` | 文字繁簡轉換（後端 `zhconv`） |
 | `/{locale}/tools/new-password` | 密碼產生工具 |
 | `/{locale}/tools/roster` | 排班功能（貼名單一次多筆、每日人力／連上上限、起始日期與週末標色、按人／按日視圖、點格子手動改班、統計、CSV 匯出／複製；參數存 localStorage）|
 | `/{locale}/tools/fgo` | FGO 周回規劃器（台服）：組隊、逐回合排技能與寶具，算傷害、擊殺機率與 NP 回收；支援場地條件與場地變化、我方換人（Order Change）、後排遞補與觸發型效果；可從台服關卡匯入敵人，也能用日服資料預覽台服未來活動、選台服未實裝的從者／禮裝；常用隊伍存在瀏覽器、可產生分享連結（狀態壓縮進網址 hash）；資料由瀏覽器直接向 Atlas Academy 抓（IndexedDB 快取），後端不參與；設定存 localStorage。架構見 `ARCHITECTURE.md`「FGO 周回規劃器」 |
@@ -51,7 +51,7 @@
 - **框架**：Next.js 16 (App Router, Turbopack)
 - **UI**：React 19 + Tailwind CSS + lucide-react；主題系統 runtime 切換（7 套主題 + auto 每日輪播，admin 設定全站生效，CSS variables）
 - **i18n**：next-intl v4，支援 zh-TW / ja / en
-- **Markdown**：react-markdown（rehype-highlight 程式碼高亮、rehype-slug 標題錨點 + 自動目錄 TOC）
+- **Markdown**：react-markdown + remark-gfm（rehype-highlight 程式碼高亮、rehype-slug 標題錨點 + 自動目錄 TOC）
 - **圖片**：next/image（自動 WebP 轉換、lazy loading、縮圖）；公開網域 `media.kawa.homes`（nginx 直出 VPS 上的 `/srv/kawa/uploads`），`remotePatterns` 只放行這一個 host
 - **認證**：JWT（`jose`），`proxy.ts`（Next 16 起 middleware 改名）保護 `/admin/*` 與 `/{locale}/dashboard|profile|food-log`（`proxy.ts` 的 `memberPaths`；各功能的設定子頁由所屬 prefix 涵蓋，沒有獨立的 `/{locale}/settings`）
 - **後端 API**：`https://api.kawa.homes`（Rust Axum；舊名 `axum.kawa.homes` 仍為有效 alias）

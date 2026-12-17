@@ -9,7 +9,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 - JWT 驗證（admin 登入 / 登出 / token refresh / Redis session）
 - OAuth 登入（Google / GitHub / LINE）+ member token refresh
 - WebSocket 即時推送（逐連線 sender，廣播直接迭代連線 map）
-- 部落格 CRUD + 文章留言
+- 部落格 CRUD + 文章留言、標籤、英 / 日文翻譯（沒翻譯的語系回原文）、隱藏文章（公開端點視同不存在）
 - Admin passkey 登入（WebAuthn，密碼登入的可選升級）
 - Runtime 設定管理（admin 頁面熱更新，不需重啟）
 - instance 功能開關（`enabled_features`，關閉的功能連路由都回 404）
@@ -37,7 +37,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `/admin/audit_logs` | 操作稽核紀錄 |
 | `/admin/blogs` | 部落格列表（分頁 + `?tag=&q=&sort=`）/ 單篇 / 修改 / 刪除；隱藏與重新公開（`PUT /{id}/visibility`，body `{ hidden }`）；標籤：各標籤篇數含隱藏文章（`GET /tag-counts`）、新增（`POST /tags`，需 `blog:update`）、改代號與各語系名稱（`PUT /tags/{slug}`）、合併（`POST /tags/{slug}/merge`）、刪除（`DELETE /tags/{slug}`），後三支僅 super_admin，合併與刪除回 `{ affected }` |
 | `/admin/images` | 圖片上傳 / 刪除 / 清單 |
-| `/admin/torrents` | torrent 下載任務（新增 / 列表 / 簽名下載連結 / 刪除）、代查 sukebei 搜尋 |
+| `/admin/torrents` | torrent 下載任務（新增 / 列表 / 單筆 / 刪除 / 重設 pending）、容量統計（`GET /storage`）、簽名下載連結、代查 sukebei 搜尋；取檔 `GET /{id}/files/{file_index}` 只驗短效簽名 token、不掛 JWT |
 | `/admin/games` | 即時對局總覽（各遊戲等待 / 進行中桌數、在玩人數、排隊、大廳） |
 | `/admin/stats` | 每日不重複到訪統計（today 即時 PFCOUNT + 近 N 天去重 + 歷史） |
 | `/admin/gov_tenders` | 政府採購網標案列表 / 類型清單（需 `gov_tender:read`） |
@@ -45,18 +45,18 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `/admin/messages` | 站內留言管理 |
 | `/admin/blog_comments` | 文章留言管理 |
 | `/oauth` | member OAuth 登入（Google / GitHub / LINE）、token refresh |
-| `/members` | member 管理 |
+| `/members` | member 管理（列表 / 單一，需 `member:read`）、`GET /me`（member 自己，需 Bearer token） |
 | `/member/food_log` | member 飲食紀錄：品項 CRUD、時間軸（`GET /days?from=&to=`，依日依餐別分組含當日合計與備註）、當日備註（`PUT /days/{date}`）、一鍵帶入選項（`GET /suggestions`）、今日 / 本週 / 本月花費（`GET /summary`）、統計（`GET /stats?days=`：近 30 天每日 / 近 12 月花費、本月至今 vs 上月同期、區間總覽與店家 / 品項排行）（需 Bearer token） |
 | `/member/vocab` | 單字闖關開局 / 答題 / 提早結束（`POST /runs/{id}/finish`）/ 道具（`POST /runs/{id}/assist`）/ 每日挑戰榜（`GET /daily`）/ 個人統計 / 錯題清單（`GET /mistakes`）/ 週期排行榜（en / ja） |
 | `/settings/public` | 公開設定（白名單，如 `site_theme`，無認證） |
-| `/blogs` | 部落格查詢（列表 / 標籤代號與各語系名稱（`GET /tags`）/ 標籤計數（`GET /tags/counts` 回 `{ total, tags }`，依篇數排，可選 `?author=` 只算該作者）/ 單篇 / 單篇留言，公開；列表、單篇、兩支 tags 帶 `Cache-Control: s-maxage=60`，`?q=` 關鍵字上限 100 字） |
+| `/blogs` | 部落格查詢（列表 / 標籤代號與各語系名稱（`GET /tags`）/ 標籤計數（`GET /tags/counts` 回 `{ total, tags }`，依篇數排，可選 `?author=` 只算該作者）/ 單篇 / 單篇留言，公開；列表與單篇吃 `?locale=` 回該語系翻譯，沒有就回原文；留言提交 `POST /{id}/comments` 不需登入（per-IP rate limit，帶 member token 則綁定會員）；列表、單篇、兩支 tags 帶 `Cache-Control: s-maxage=60`，`?q=` 關鍵字上限 100 字） |
 | `/messages` | 站內留言 |
 | `/ws` | WebSocket 連線、線上清單（`/ws/connections`）、點對點訊息（`/ws/messages`）、一次性連線票（`/ws/ticket`）、對戰遊戲配對/對戰（象棋/五子棋/暗棋/西洋棋/圍棋/阿瓦隆/農場經營）、後台檔案直傳 WebRTC signaling（`transfer_*`，協定見 `protocol/transfer-wire.md`） |
 | `/roster` | 排班計算（公開無認證，套 tools 的 rate limit；回班表 + 實際採用的每日人力 `plan` + 機器可讀 `warnings`）|
 | `/logs` | 應用日誌查詢（列表 + 單一 request 完整軌跡，需 `log:read`） |
 | `/metrics` | 系統指標時間序列（需 `metric:read`，`?hours=` clamp 1–168） |
 | `/uploads/*` | 本機靜態檔案（**生產打不到**：`media.kawa.homes` 由 nginx 直出磁碟，api vhost 的 `/uploads/` 已 301 過去；這條留給本機開發） |
-| `/tools` | 工具 |
+| `/tools` | 繁簡轉換（`POST /convert_text`） |
 | `/health` | 存活探針，回 `200 {"status":"ok"}`（無認證、不查 DB / Redis，給外部 uptime 監控用） |
 
 分頁端點統一 `?page=1&per_page=N`（per_page 上限 200）；POST 建立資源回 `201`，更新／刪除無內容回 `204`。
