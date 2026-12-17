@@ -21,6 +21,7 @@ export const SCOPED_MESSAGES = {
     'games/farm': ['GameLobby', 'Farm'],
     'games/go': ['GameLobby', 'Go'],
     'games/gomoku': ['GameLobby', 'Gomoku'],
+    'games/sudoku': ['GameLobby', 'Sudoku'],
     'games/western-chess': ['GameLobby', 'WesternChess'],
     'tools/convert-text': ['ConvertText'],
     'tools/fgo': ['FgoPlanner'],

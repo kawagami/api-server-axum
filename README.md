@@ -42,6 +42,7 @@
 - **會員系統**:OAuth 登入(Google / GitHub / LINE)、單字闖關、飲食紀錄(`/{locale}/food-log`,依日依餐別記錄、花費統計;`/{locale}/food-log/stats` 趨勢圖與店家 / 品項排行)、即時通知(`/{locale}/dashboard/notifications`,走 WebSocket)
 - **單字闖關**:英文 / 日文生存模式、學習進度、週期排行榜
 - **對戰遊戲平台**(WebSocket):象棋、五子棋、暗棋、西洋棋、圍棋、阿瓦隆、農場經營
+- **單人遊戲**(純前端,存檔在瀏覽器):荒原拓荒、數獨(四種難度 + 每日一題)
 - **觀測**:應用日誌、系統指標時間序列、操作稽核、不重複到訪統計(後台 `/admin/logs`、`/admin/metrics`、`/admin/audit_logs`、`/admin/stats`)
 - **工具**:排班(環狀 pattern 演算法,公開無認證)、FGO 周回規劃器(台服資料,瀏覽器直連 Atlas Academy,純前端)、計時三合一、文字繁簡轉換、密碼產生、聯絡表單(訪客留言給站長,僅後台可見)
 - **後台工具**:Torrent 下載、政府採購網標案追蹤、檔案直傳(手機 ↔ PC,WebRTC 直連不經伺服器,協定見 `protocol/transfer-wire.md`)

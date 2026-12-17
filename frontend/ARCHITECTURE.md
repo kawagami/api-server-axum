@@ -333,6 +333,7 @@ libs/                 # 工具函式庫
 - **E2E**：`pnpm e2e`（Playwright，`e2e/`，2026-12-13 起）。**只在本機跑、不進 CI**（要起 PG / Valkey / 後端，CI 成本不划算）；改到 API 層、Server Action、認證、錯誤處理時跑。
   - `e2e/run.sh` 一手包辦：一次性 PG / Valkey 容器（`kawa-e2e-*`，**映像檔版本從 `deploy/docker-compose.yml` 讀**，與 production 同一份來源，升級自動跟上；valkey 的 `redis-cli` 是 `valkey-cli` 的連結，fixtures 照用）→ `cargo run` 後端（啟動時跑 migration）→ 灌 `e2e/seed.sql` → `next build` + `next start` → `playwright test` → 全部收掉（含 `.next/cache/fetch-cache`，那裡存的是測試資料）。埠 15432 / 16379 / 18057 / 13100 與本機開發不衝突；JWT_SECRET 用測試專用值經 process env 蓋過兩邊的 .env 檔。其餘參數原樣交給 playwright（`pnpm e2e --grep 權限`）；只改測試時 `E2E_SKIP_BUILD=1` 沿用現有 `.next`。產物（log、trace、HTML 報告）在 `e2e/.artifacts/`
   - **第一次先跑 `e2e/install-browser.sh`**（升 `@playwright/test` 後也要重跑）。Playwright 1.5x 起不認 Ubuntu 20.04，腳本在 20.04 借 `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu22.04-x64` 下載（chromium 執行檔各版同一份，只有下載時要覆寫）；缺的系統 lib 沒有 sudo 就 `apt-get download` 解到 `e2e/.deps`，run.sh 自動帶 `LD_LIBRARY_PATH`
+  - **看中日文排版要自己給字型**：WSL 沒有 CJK 字型，截圖是方框、寬度也不準（日文溢出量不出來）。寫一份 include `/etc/fonts/fonts.conf` 再加 `<dir>/mnt/c/Windows/Fonts</dir>` 的 fontconfig，跑之前 `export FONTCONFIG_FILE=…`
   - 檔名用 `*.e2e.ts`，**不要用 `*.spec.ts` / `*.test.ts`**（vitest 預設 include 會撿走）。共用的東西在 `e2e/fixtures.ts`：`page` 自動檢查沒有未捕捉例外、`actions.drop()` 攔掉 Server Action 請求模擬沒送達、`sql()` / `redis()` 直接看 DB、`withoutAdminPermission()` 暫時拔權限、`withAdminPermissions()` 暫時補權限（`editor` 是零權限起步的 admin 角色，只有 migration 給的幾項；兩者都會清 Redis 的 `user:identity:*`，不清後端照吃舊權限）、`page` 一律攔下 `/_next/image` 回 1×1（seed 的圖片網址不存在，放行的話 404 會記進 next.log，被 run.sh 判失敗）、`loginAdmin()` 走真登入頁（先清 `rate_limit:auth:*`，後端每 IP 每分鐘 5 次；`submitAdminLogin()` 是已在登入頁時只填表送出，測 `?redirect=` 用）、`loginMember()` 用 JWT_SECRET 自簽 access_token、`giveMemberRefreshTokenOnly()` 自簽 refresh token 並把 jti 寫進 Redis `member:refresh:{id}:{jti}`（模擬 access_token 過期的會員）、`resetRateLimit(scope)` 清限流計數
   - **改設定要走 UI／API 還原，不能直接改 DB**：後端把 app_settings 快取在記憶體。功能開關的測試只動沒有前台路由的 `torrents`（proxy 會快取開關 30 秒，關掉有前台頁的功能會讓後面的 smoke 撞 404）
   - `smoke.e2e.ts` 從 `app/` 掃出所有不帶動態參數的頁面與 `api/admin/**` 的 GET Route Handler，逐頁開、檢查沒落到 error boundary —— **新頁面自動納入**，不用手動登記。前台頁面對 `messages/` 底下**每個語系**各跑一輪（新增語系也自動納入），瀏覽器 console 出現 `MISSING_MESSAGE` 算失敗；server 元件缺翻譯只印在 next.log，由 run.sh 一併判失敗
@@ -476,6 +477,22 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - **全景插圖（`ui/ColonyScene.tsx`）**：版面在純函式 `ui/scene.ts` 的 `sceneModel`（有測試）。**出遠征看 `c.away` 不看 activity**（activity 要到下一個 tick 才更新）。純裝飾，`role="img"` 的 `aria-label` 寫明內容同下方清單。⚠️ Playwright 截圖要用 `svg[viewBox="0 0 400 160"]` 找（`svg[role=img]` 第一個是網站 logo）
 - **測試要關掉每日事件**：`colony.test.ts` 用 `vi.mock('./defs', …)` 把 `EVENT_CHANCE` 設成 0；`events.test.ts` 的 mock 用 getter 讀可切換的值（`vi.hoisted`）。測試的 `colony()` 也把特質清空。raid 測試的「躲起來」情境要給殖民者事做，否則閒著練武會讓戰鬥技能變動
 - ⚠️ **本機測離線推算時，不要在遊戲頁上直接改 localStorage 再重新整理**：重新整理前的 `pagehide` 會補算並寫回存檔，蓋掉你的修改。要先離開遊戲頁再改 `lastTs`，然後回到遊戲頁
+
+---
+
+## 數獨（`games/sudoku`）
+
+單人數獨，**後端完全不參與**，沿用 `games` 功能開關。分層同荒原拓荒：`engine/`（純 TS，不碰 React / DOM / 時鐘）→ `useSudoku.ts`（外部 store：存檔、計時、多分頁）→ `ui/`。
+
+- **題庫是預先產生的**（`engine/puzzles.ts`，四種難度各 200 題），由 `scripts/generate-sudoku.mjs` 產生，不要手改。遊玩時用 `transform.ts` 換數字／行列／轉置，難度與唯一解不變。不在瀏覽器即時產題：高級以上要試很多盤才有一題，手機會卡
+- **難度 = 解題需要的最難技巧**（`engine/techniques.ts`），不是提示數：初級與中級只用唯一數（差在提示數 ≥ 36／≤ 32）、高級用到區塊排除與數組、專家用到 X-Wing／XY-Wing／劍魚。題庫每題都能用這些技巧解完，所以提示一定找得到下一步
+- **每日一題只由台北日期決定**（`dailyPuzzle`，週一最簡單、週日最難）。⚠️ `rng.ts`、`transform.ts`、`pick.ts`、題庫**任何一個改了，每天的題目都會變**：部署前後載入的人同一天拿到不同題。`sudoku.test.ts` 用 inline snapshot 釘住，要改就挑台北午夜前後部署
+- **存檔**：localStorage `games:sudoku` = `{ version, rev, games: { free, daily }, records }`，兩種模式各留一局。只存題目不存答案，讀檔時重算並確認唯一解；壞掉回 null → 顯示「存檔無法讀取」，重新開始時備份到 `games:sudoku:broken`。**格式改了要把 `SAVE_VERSION` 加一、在 `parseSave` 補轉換並加測試**。多分頁用 `rev` 判斷新舊，同荒原拓荒
+- **計時**：每秒累加到 `pendingMs`，有操作、暫停、切分頁、離開時才寫進存檔。只在看得到盤面時計時，兩次累加之間最多算 2 秒（電腦睡眠不會觸發 `visibilitychange`）。「這題重來」不歸零時間與提示次數，否則看完提示重來就能刷最佳時間
+- **紀錄**：用過提示算完成、不列入最佳時間；每日一題的成績記在題目那天（昨天沒做完的今天接著做，算昨天的）
+- **手機版面**：320×568 也要一屏看完盤面＋按鍵。提示卡在 `md` 以下**取代**按鍵區、高度補成一樣（`min-h-36`，改按鍵高度要跟著改）：接在按鍵下面小螢幕看不到「填入」，插在上面會把按鍵往下推、害人按錯。`public-sudoku.e2e.ts` 三語系守著
+- **音效**（`engine/state.ts` 的 `soundOf` 決定、`_shared/sound.ts` 的 `sudoku()` 發聲）：**只能反映畫面上看得到的事**（重複、填滿），不能拿答案比對 —— 對錯聽得出來的話，亂填聽聲音就能解題。在 store 的操作裡播，靜音偏好與全站共用
+- **按完就消失的按鈕**（填入提示、這題重來）要呼叫 `focusBoard()` 把焦點還給盤面，否則焦點掉到 body、鍵盤操作中斷
 
 ---
 

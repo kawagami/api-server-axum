@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import PageShell from '@/components/page-shell';
 import PageTitle from '@/components/page-title';
 import { cn } from '@/libs/cn';
+import { ConfirmTwiceButton } from '../_shared/ConfirmTwice';
 import { HowToPlayButton } from '../_shared/HowToPlay';
 import { useColony } from './useColony';
 import { AwaySummary } from './ui/AwaySummary';
@@ -19,7 +20,7 @@ import { ColonyScene } from './ui/ColonyScene';
 import { GoalCard } from './ui/GoalCard';
 import { ResearchPanel } from './ui/ResearchPanel';
 import { ResourceBar } from './ui/ResourceBar';
-import { CARD, ConfirmTwiceButton, MUTED } from './ui/Shared';
+import { CARD, MUTED } from './ui/Shared';
 import { WorkMatrix } from './ui/WorkMatrix';
 
 const TABS = ['colonists', 'work', 'build', 'research', 'expedition', 'log'] as const;

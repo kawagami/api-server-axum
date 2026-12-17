@@ -12,6 +12,7 @@ import {
     Castle,
     Wheat,
     Tent,
+    Grid2x2Check,
     LayoutDashboard,
     User,
     Bell,
@@ -47,6 +48,7 @@ export const GAMES: readonly SiteNavItem[] = [
     { key: "avalon", href: "/games/avalon", labelKey: "gameAvalon", icon: Castle, feature: "games" },
     { key: "farm", href: "/games/farm", labelKey: "gameFarm", icon: Wheat, feature: "games" },
     { key: "colony", href: "/games/colony", labelKey: "gameColony", icon: Tent, feature: "games" },
+    { key: "sudoku", href: "/games/sudoku", labelKey: "gameSudoku", icon: Grid2x2Check, feature: "games" },
 ] as const;
 
 export const MEMBER_LINKS: readonly SiteNavItem[] = [
