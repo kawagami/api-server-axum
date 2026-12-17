@@ -22,6 +22,14 @@ export async function putBlog(id: string, blog: BlogInput): Promise<ActionResult
     });
 }
 
+export async function setBlogHidden(id: string, hidden: boolean): Promise<ActionResult> {
+    return runAction(async () => {
+        await blogs.setBlogHidden(id, hidden);
+        updateTag('blogs');
+        updateTag(`blog:${id}`);
+    });
+}
+
 export async function deleteBlog(id: string): Promise<ActionResult> {
     return runAction(async () => {
         await blogs.deleteBlog(id);

@@ -35,7 +35,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `/admin/permissions` | 權限清單 |
 | `/admin/settings` | Runtime 設定（讀取 / 更新） |
 | `/admin/audit_logs` | 操作稽核紀錄 |
-| `/admin/blogs` | 部落格列表（分頁 + `?tag=&q=&sort=`）/ 修改 / 刪除；標籤：新增（`POST /tags`，需 `blog:update`）、改代號與各語系名稱（`PUT /tags/{slug}`）、合併（`POST /tags/{slug}/merge`）、刪除（`DELETE /tags/{slug}`），後三支僅 super_admin，合併與刪除回 `{ affected }` |
+| `/admin/blogs` | 部落格列表（分頁 + `?tag=&q=&sort=`）/ 單篇 / 修改 / 刪除；隱藏與重新公開（`PUT /{id}/visibility`，body `{ hidden }`）；標籤：各標籤篇數含隱藏文章（`GET /tag-counts`）、新增（`POST /tags`，需 `blog:update`）、改代號與各語系名稱（`PUT /tags/{slug}`）、合併（`POST /tags/{slug}/merge`）、刪除（`DELETE /tags/{slug}`），後三支僅 super_admin，合併與刪除回 `{ affected }` |
 | `/admin/images` | 圖片上傳 / 刪除 / 清單 |
 | `/admin/torrents` | torrent 下載任務（新增 / 列表 / 簽名下載連結 / 刪除）、代查 sukebei 搜尋 |
 | `/admin/games` | 即時對局總覽（各遊戲等待 / 進行中桌數、在玩人數、排隊、大廳） |

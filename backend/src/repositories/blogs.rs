@@ -15,7 +15,10 @@ use sqlx::{PgConnection, Pool, Postgres};
 /// 兩者都是**任一語系**有就算：英文版才有的字，在中文列表也搜得到那篇。
 /// 內文那半是獨立子查詢，吃得到 `blog_contents.markdown` 的 trgm 索引；
 /// 成本模型見 `services::blogs::MAX_SEARCH_LEN` 的說明。
-const PUBLIC_FILTER: &str = "($1::text IS NULL OR b.id IN (SELECT bt.blog_id FROM blog_tags bt JOIN tags t ON t.id = bt.tag_id WHERE t.slug = $1))
+///
+/// 隱藏的文章在這裡擋掉；不走這份條件的公開查詢（單篇、前後篇、標籤篇數、留言）各自帶 `NOT b.hidden`。
+const PUBLIC_FILTER: &str = "NOT b.hidden
+              AND ($1::text IS NULL OR b.id IN (SELECT bt.blog_id FROM blog_tags bt JOIN tags t ON t.id = bt.tag_id WHERE t.slug = $1))
               AND ($2::text IS NULL OR u.name = $2)
               AND ($3::text IS NULL
                    OR b.id IN (SELECT blog_id FROM blog_contents WHERE markdown ILIKE '%' || $3 || '%')
@@ -121,7 +124,7 @@ pub async fn list_for_owner(
     let order_by = sort.order_by();
     sqlx::query_as(&format!(
         r#"
-            SELECT b.id, c.title, {TAGS}, b.created_at, b.updated_at
+            SELECT b.id, c.title, {TAGS}, b.hidden, b.created_at, b.updated_at
             FROM blogs b
             JOIN blog_contents c ON c.blog_id = b.id AND c.locale = b.original_locale
             WHERE {OWNER_FILTER}
@@ -157,30 +160,33 @@ pub async fn count_for_owner(
 }
 
 /// 單篇內文。有 `locale` 的版本就回那份，沒有（或 None）回原文；實際語系在 `DbBlog.locale`。
+/// 隱藏的文章只有 `include_hidden` 時才查得到（後台用，呼叫端要先檢查擁有者），否則視同不存在。
 pub async fn get_blog_by_id(
     pool: &Pool<Postgres>,
     id: uuid::Uuid,
     locale: Option<&str>,
+    include_hidden: bool,
 ) -> Result<DbBlog, AppError> {
     let content = content_join("$2");
     sqlx::query_as(&format!(
         r#"
-            SELECT b.id, c.markdown, c.title, {TAGS}, b.created_at, b.updated_at,
+            SELECT b.id, c.markdown, c.title, {TAGS}, b.hidden, b.created_at, b.updated_at,
                    u.name AS author_name, c.locale, {LOCALES}
             FROM blogs b
             {content}
             LEFT JOIN users u ON u.id = b.author_id
-            WHERE b.id = $1
+            WHERE b.id = $1 AND ($3 OR NOT b.hidden)
             "#
     ))
     .bind(id)
     .bind(locale)
+    .bind(include_hidden)
     .fetch_one(pool)
     .await
     .map_err(AppError::from)
 }
 
-/// 文章的相鄰篇（全站、依 `created_at`，同時間再比 id 讓順序穩定）。
+/// 文章的相鄰篇（全站公開的文章、依 `created_at`，同時間再比 id 讓順序穩定）。
 /// `newer = true` 取下一篇較新的，`false` 取較舊的；沒有就是 None。
 /// 文章本身不存在時兩邊都回 None（呼叫端先查過本體，這裡不再分辨）。標題語系同 `get_blog_by_id`。
 pub async fn get_neighbor(
@@ -198,7 +204,7 @@ pub async fn get_neighbor(
             FROM blogs cur
             JOIN blogs b ON (b.created_at, b.id) {cmp} (cur.created_at, cur.id)
             {content}
-            WHERE cur.id = $1
+            WHERE cur.id = $1 AND NOT b.hidden
             ORDER BY b.created_at {order}, b.id {order}
             LIMIT 1
             "#,
@@ -257,27 +263,51 @@ pub async fn get_author_and_locale(
 
 /// 寫入文章本體（各語系共用的資料）。內容另由 `upsert_content_in_tx`、標籤由 `blog_tags::set_blog_tags` 寫，
 /// **要在同一個 transaction**。
+/// `hidden = None` 維持原狀（新文章就是公開）；回傳存檔後是否隱藏。
 pub async fn upsert_blog_in_tx(
     conn: &mut PgConnection,
     id: uuid::Uuid,
     original_locale: ContentLocale,
     author_id: i64,
-) -> Result<(), AppError> {
+    hidden: Option<bool>,
+) -> Result<bool, AppError> {
     // author_id / original_locale 只在 INSERT 生效；UPDATE 不動它們 → 保留原始擁有者與原文語系
-    sqlx::query(
+    Ok(sqlx::query_scalar(
         r#"
-            INSERT INTO blogs (id, original_locale, author_id, created_at, updated_at)
-            VALUES ($1, $2, $3, NOW(), NOW())
+            INSERT INTO blogs (id, original_locale, author_id, hidden, created_at, updated_at)
+            VALUES ($1, $2, $3, COALESCE($4, false), NOW(), NOW())
             ON CONFLICT (id)
-            DO UPDATE SET updated_at = NOW()
+            DO UPDATE SET updated_at = NOW(), hidden = COALESCE($4, blogs.hidden)
+            RETURNING hidden
             "#,
     )
     .bind(id)
     .bind(original_locale)
     .bind(author_id)
-    .execute(&mut *conn)
-    .await?;
-    Ok(())
+    .bind(hidden)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
+/// 切換隱藏。真的有變才回 `Some(原文標題)`，本來就是這個狀態回 None。
+/// 不動 `updated_at`：那是內容的更新時間，前台會顯示。
+pub async fn set_hidden(
+    pool: &Pool<Postgres>,
+    id: uuid::Uuid,
+    hidden: bool,
+) -> Result<Option<Option<String>>, AppError> {
+    Ok(sqlx::query_scalar(
+        r#"
+            UPDATE blogs b SET hidden = $2
+            WHERE b.id = $1 AND b.hidden <> $2
+            RETURNING (SELECT c.title FROM blog_contents c
+                       WHERE c.blog_id = b.id AND c.locale = b.original_locale)
+            "#,
+    )
+    .bind(id)
+    .bind(hidden)
+    .fetch_optional(pool)
+    .await?)
 }
 
 /// 寫入一個語系的內容。`title` / `summary` 由 service 從 markdown 算好一併寫入 ——

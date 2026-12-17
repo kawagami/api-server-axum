@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { getBlogTagCounts, getBlogTags } from '@/api/blogs';
+import { getAdminBlogTagCounts, getBlogTags } from '@/api/blogs';
 import BlogsClient from './blogs-client';
 import { SKELETON_HEADERS } from './skeleton-headers';
 import { ListTableSkeleton } from '@/components/loading/table-skeleton';
@@ -14,12 +14,12 @@ export const metadata: Metadata = {
 
 export default async function BlogsPage() {
     await requirePermission("blog:read");
-    const [{ permissions, is_super_admin }, allTags, { tags: counts }] = await Promise.all([
+    const [{ permissions, is_super_admin }, allTags, counts] = await Promise.all([
         getCurrentAdmin(),
         getBlogTags(),
-        getBlogTagCounts(),
+        getAdminBlogTagCounts(),
     ]);
-    // 清單顯示名稱、篩選下拉、管理面板共用。篇數為全站統計，多到少；沒有文章在用的排最後（0 篇）
+    // 清單顯示名稱、篩選下拉、管理面板共用。篇數為全站統計（含隱藏的文章），多到少；沒有文章在用的排最後（0 篇）
     const countOf = new Map(counts.map((c) => [c.tag, c.count]));
     const tags = allTags
         .map((tag) => ({
@@ -35,8 +35,8 @@ export default async function BlogsPage() {
         <Suspense fallback={<ListTableSkeleton headers={SKELETON_HEADERS} rows={10} />}>
             <BlogsClient
                 tags={tags}
-                // 沒權限就不要給按了才 403 的按鈕：建立／存檔要 blog:update，刪文要 blog:delete，標籤只有 super_admin 能改
-                canCreate={permissions.includes("blog:update")}
+                // 沒權限就不要給按了才 403 的按鈕：建立／存檔／隱藏要 blog:update，刪文要 blog:delete，標籤只有 super_admin 能改
+                canUpdate={permissions.includes("blog:update")}
                 canDelete={permissions.includes("blog:delete")}
                 canManageTags={is_super_admin}
             />

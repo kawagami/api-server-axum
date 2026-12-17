@@ -4,9 +4,10 @@ use crate::{
     services::blog_tags,
     structs::auth::AuthenticatedUser,
     structs::blogs::{
-        AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogCover, BlogDetail, BlogFilter,
-        ContentLocale, ListSummary, PublicBlogListItem, PublicListQuery, PutBlog,
+        AdminBlogFilter, AdminBlogListItem, AdminBlogSort, BlogAnnouncement, BlogCover, BlogDetail,
+        BlogFilter, ContentLocale, ListSummary, PublicBlogListItem, PublicListQuery, PutBlog,
     },
+    structs::images::ImagePlaceholder,
     structs::pagination::{PageQuery, Paginated},
 };
 use regex::Regex;
@@ -264,26 +265,79 @@ pub async fn get_blog(
     locale: Option<&str>,
 ) -> Result<BlogDetail, AppError> {
     let (blog, prev, next) = tokio::try_join!(
-        blogs_repo::get_blog_by_id(pool, id, locale),
+        blogs_repo::get_blog_by_id(pool, id, locale, false),
         blogs_repo::get_neighbor(pool, id, false, locale),
         blogs_repo::get_neighbor(pool, id, true, locale),
     )?;
-    let urls = extract_image_urls(&blog.markdown);
-    let images = if urls.is_empty() {
-        Default::default()
-    } else {
-        images_repo::get_placeholders_by_urls(pool, &urls)
-            .await?
-            .into_iter()
-            .map(|row| (row.url, row.placeholder))
-            .collect()
-    };
+    let images = image_placeholders(pool, &blog.markdown).await?;
     Ok(BlogDetail {
         blog,
         images,
         prev,
         next,
     })
+}
+
+/// 內文站內圖片的版位與模糊預覽，key 是 markdown 裡的圖片 URL
+async fn image_placeholders(
+    pool: &Pool<Postgres>,
+    markdown: &str,
+) -> Result<BTreeMap<String, ImagePlaceholder>, AppError> {
+    let urls = extract_image_urls(markdown);
+    if urls.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    Ok(images_repo::get_placeholders_by_urls(pool, &urls)
+        .await?
+        .into_iter()
+        .map(|row| (row.url, row.placeholder))
+        .collect())
+}
+
+/// 後台編輯用的單篇：只看得到自己的（super_admin 全部），**隱藏的也拿得到**，一律回原文、不帶前後篇。
+/// 編輯器不能改讀公開的 `get_blog`：隱藏的文章在那邊是 404，會被當成新文章開出空白編輯器，
+/// 一存檔就把原文蓋掉。
+pub async fn get_admin_blog(
+    pool: &Pool<Postgres>,
+    actor: &AuthenticatedUser,
+    id: Uuid,
+) -> Result<BlogDetail, AppError> {
+    require_blog_owner(pool, actor, id).await?;
+    let blog = blogs_repo::get_blog_by_id(pool, id, None, true).await?;
+    let images = image_placeholders(pool, &blog.markdown).await?;
+    Ok(BlogDetail {
+        blog,
+        images,
+        prev: None,
+        next: None,
+    })
+}
+
+/// 文章不存在、或不是自己的（super_admin 例外）→ 404
+async fn require_blog_owner(
+    pool: &Pool<Postgres>,
+    actor: &AuthenticatedUser,
+    id: Uuid,
+) -> Result<(), AppError> {
+    let author = blogs_repo::get_author(pool, id)
+        .await?
+        .ok_or(RequestError::NotFound)?;
+    actor.require_owner(author)
+}
+
+/// 隱藏或重新公開。擁有者檢查同 `upsert_blog`。從隱藏變公開時回可以廣播的內容，其餘回 None。
+pub async fn set_hidden(
+    pool: &Pool<Postgres>,
+    actor: &AuthenticatedUser,
+    id: Uuid,
+    hidden: bool,
+) -> Result<Option<BlogAnnouncement>, AppError> {
+    require_blog_owner(pool, actor, id).await?;
+    let changed = blogs_repo::set_hidden(pool, id, hidden).await?;
+    Ok(changed.filter(|_| !hidden).map(|title| BlogAnnouncement {
+        id,
+        title: title.unwrap_or_default(),
+    }))
 }
 
 /// 後台管理列表（依擁有者過濾；super_admin 傳 None 看全部）。公開列表仍走 get_blogs。
@@ -310,7 +364,7 @@ pub async fn get_admin_blogs(
     Ok(Paginated::new(data, total))
 }
 
-/// 建立或更新一篇文章，回傳標題。
+/// 建立或更新一篇文章。回可以廣播給所有訪客的內容；**文章隱藏中就是 None，標題不能外流**。
 ///
 /// **擁有者檢查在這裡**：既有文章只能改自己的（super_admin 例外），
 /// 不存在＝新建、擁有者記為 actor。放在 service 是因為「誰能改這篇」跟寫入是同一個
@@ -320,7 +374,7 @@ pub async fn upsert_blog(
     actor: &AuthenticatedUser,
     id: Uuid,
     blog: PutBlog,
-) -> Result<String, AppError> {
+) -> Result<Option<BlogAnnouncement>, AppError> {
     let existing_locale = match blogs_repo::get_author_and_locale(pool, id).await? {
         Some((author, locale)) => {
             actor.require_owner(author)?;
@@ -380,7 +434,7 @@ async fn upsert_blog_inner(
     blog: PutBlog,
     original: ContentLocale,
     author_id: i64,
-) -> Result<String, AppError> {
+) -> Result<Option<BlogAnnouncement>, AppError> {
     let mut writes = blog.translations;
     if writes.contains_key(&original) {
         return Err(RequestError::UnprocessableContent(
@@ -402,7 +456,8 @@ async fn upsert_blog_inner(
     let (new_urls, orphaned_urls) = diff_images(&existing, &writes);
 
     let mut tx = pool.begin().await?;
-    blogs_repo::upsert_blog_in_tx(&mut tx, id, original, author_id).await?;
+    let hidden =
+        blogs_repo::upsert_blog_in_tx(&mut tx, id, original, author_id, blog.hidden).await?;
     let tag_ids = blog_tags::resolve_or_create_in_tx(&mut tx, blog.tags).await?;
     tags_repo::set_blog_tags(&mut tx, id, &tag_ids).await?;
     for (locale, markdown) in writes {
@@ -429,7 +484,7 @@ async fn upsert_blog_inner(
     }
     tx.commit().await?;
 
-    Ok(title)
+    Ok((!hidden).then_some(BlogAnnouncement { id, title }))
 }
 
 /// 刪文（連同其圖片）。擁有者檢查同 `upsert_blog`；查不到作者＝文章不存在 → 404。
@@ -438,10 +493,7 @@ pub async fn delete_blog_with_images(
     actor: &AuthenticatedUser,
     id: Uuid,
 ) -> Result<(), AppError> {
-    let author = blogs_repo::get_author(pool, id)
-        .await?
-        .ok_or(RequestError::NotFound)?;
-    actor.require_owner(author)?;
+    require_blog_owner(pool, actor, id).await?;
     delete_blog_with_images_inner(pool, id).await
 }
 

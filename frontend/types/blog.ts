@@ -8,6 +8,8 @@ export interface Blog {
   tags: string[];
   /** 文章標題（後端從 markdown 解析的第一個標題，去頭尾空白）；沒有標題時 null，顯示文字由呼叫端決定 */
   title: string | null;
+  /** 隱藏中（公開端點查不到隱藏的文章，只有後台的 `GET /admin/blogs/{id}` 會是 true） */
+  hidden?: boolean;
   created_at?: string;
   updated_at?: string;
   author_name?: string | null;
@@ -90,6 +92,8 @@ export interface AdminBlogListItem {
   title: string | null;
   /** 標籤代號（見 `BlogTag`） */
   tags: string[];
+  /** 隱藏中：前台看不到，後台照常編輯 */
+  hidden: boolean;
   created_at: string;
   updated_at: string;
 }

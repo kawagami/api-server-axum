@@ -1,7 +1,7 @@
 import "server-only";
 
 import { adminApi, path, publicApi } from "@/libs/backend";
-import type { AdminBlogPaginatedResponse, Blog, BlogInput, BlogPaginatedResponse, BlogTag, TagCounts } from "@/types";
+import type { AdminBlogPaginatedResponse, Blog, BlogInput, BlogPaginatedResponse, BlogTag, TagCount, TagCounts } from "@/types";
 
 interface GetBlogsParams {
     page?: number;
@@ -48,9 +48,15 @@ export async function getAdminBlogs({ page = 1, per_page = 50, tag, q, sort }: G
     return adminApi.get("/admin/blogs", { query: { page, per_page, tag, q, sort } });
 }
 
-/** 不給 `locale` = 原文（後台編輯用）；給了但沒有該語系的翻譯，後端也回原文 */
+/** 公開的單篇。給了 `locale` 但沒有該語系的翻譯，後端回原文。
+ *  隱藏的文章是 404 —— **後台編輯要用 `getAdminBlog`**，不然會開出空白編輯器，一存檔就蓋掉原文 */
 export async function getBlog(id: string, locale?: string): Promise<Blog> {
     return publicApi.get(path`/blogs/${id}`, { query: { locale }, next: { revalidate: 300, tags: ['blogs', `blog:${id}`] } });
+}
+
+/** 後台編輯用的單篇（原文）：隱藏的也拿得到；不是自己的文章回 404（super_admin 例外）。不快取 */
+export async function getAdminBlog(id: string): Promise<Blog> {
+    return adminApi.get(path`/admin/blogs/${id}`);
 }
 
 /** 全部標籤與各語系名稱（含沒有文章在用的）。文章回應的 tags 只有代號，名稱從這裡查。
@@ -65,10 +71,20 @@ export async function getBlogTagCounts(author?: string | null): Promise<TagCount
     return publicApi.get("/blogs/tags/counts", { query: { author }, next: { tags: ['blogs'] } });
 }
 
+/** 後台用：全站各標籤篇數，**含隱藏的文章**（公開的篇數不含，拿來判斷標籤有沒有在用會看走眼） */
+export async function getAdminBlogTagCounts(): Promise<TagCount[]> {
+    return adminApi.get("/admin/blogs/tag-counts");
+}
+
 // 寫入：快取失效（updateTag）與 ActionResult 包裝在 blogs.actions.ts
 
 export async function putBlog(id: string, blog: BlogInput): Promise<void> {
     await adminApi.send("PUT", path`/admin/blogs/${id}`, { json: blog });
+}
+
+/** 隱藏 / 重新公開。不動內容、留言與更新時間 */
+export async function setBlogHidden(id: string, hidden: boolean): Promise<void> {
+    await adminApi.send("PUT", path`/admin/blogs/${id}/visibility`, { json: { hidden } });
 }
 
 export async function deleteBlog(id: string): Promise<void> {

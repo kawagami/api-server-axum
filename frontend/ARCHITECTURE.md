@@ -356,7 +356,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - `GET /blogs/tags`（`BlogTag[]` = `{ slug, labels: { <locale>: 名稱 } }`，含沒有文章在用的）、`GET /blogs/tags/counts`（`{ total, tags: TagCount[] }`，`tag` 是代號，依篇數多到少，可選 `author`）
 - **文章的 `tags` 是代號不是名稱**，顯示前一律過 `libs/blog-tags.ts` 的 `nameTags(slugs, allTags, locale)`（沒翻譯退回中文、查不到顯示代號）。後台固定用中文名稱，編輯器送出的也是名稱（後端用名稱找標籤，沒有的會建立）。`?tag=` 用代號；給名稱的舊網址（`?tag=經濟`）由 `BlogList` 轉到代號的網址
 - `GET /blogs/:id` — 全文另帶 `images`：`{ [markdown 圖片 URL]: { width, height, blur_data_url } }`（給模糊預覽；外部圖不在其中），以及 `prev` / `next`：`{ id, title } | null`
-- 文章翻譯：上面兩支都收 `locale`，沒有翻譯就回原文（不一定是中文）；單篇回實際的 `locale`，與頁面語系不同時文章頁顯示 `BlogArticle.notTranslated` 提示並在 `<article>` 標 `lang`。兩支都回 `locales`（有哪些版本，原文在最前）。後台編輯器只讀寫原文（`getBlog(id)` 不給 locale），翻譯目前只能由 `scripts/kawa-post` 送
+- 文章翻譯：上面兩支都收 `locale`，沒有翻譯就回原文（不一定是中文）；單篇回實際的 `locale`，與頁面語系不同時文章頁顯示 `BlogArticle.notTranslated` 提示並在 `<article>` 標 `lang`。兩支都回 `locales`（有哪些版本，原文在最前）。後台編輯器只讀寫原文（`getAdminBlog`），翻譯目前只能由 `scripts/kawa-post` 送
 - `GET /admin/auth/me` — `{ id, name, permissions, is_super_admin }`（`getCurrentAdmin` 以 `cache()` 去重）
 - `POST /admin/auth` / `POST /admin/auth/refresh` 都回 `{ access_token }`。三支登入類 Route Handler（`app/api/auth/{login,refresh,passkey/login/finish}`）的 cookie 寫法與錯誤對應收在 `libs/admin-session.ts`：**429 原樣透傳**（否則使用者看不出是「試太多次」），passkey 的 410 也透傳
 - **Admin passkey**：`POST /admin/auth/passkeys/register/begin|finish`（finish body `{ label, credential }`，201；409=已註冊過、422=label 超長）、`POST /admin/auth/passkeys/login/begin`（公開，回 `{ auth_id, options }`）、`POST /admin/auth/passkeys/login/finish` body `{ auth_id, credential }`（回 `{ access_token }`；挑戰過期 / 已用過 410，其餘失敗 401；挑戰 5 分鐘過期）、`GET /admin/auth/passkeys`、`DELETE /admin/auth/passkeys/:id`（204；非本人 404）
@@ -378,6 +378,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - 列表、單篇、前後篇都帶 **`title: string | null`**（第一個標題去頭尾空白，沒有就 null）；沒標題時顯示什麼由呼叫端決定（前台 `untitled`、後台「未命名文章 · id 前 8 碼」）
 - **標題由後端從 markdown 解析**（`services/blogs.rs` 的 `extract_title`），`PUT` body 沒有標題欄（編輯器送 `{ markdown, tags }`）—— 讓 client 送等於讓它決定文章標題（會進列表卡片 / WS 廣播 / SEO title）。後端規則對齊 `libs/blog-markdown.ts` 的 `extractHeadings`
 - `PUT /admin/blogs/:id` 是 upsert，UUID 不存在時自動新建
+- **隱藏文章**（後台清單的眼睛按鈕，`setBlogHidden`）：前台、sitemap、公開 API 都當它不存在，規則在後端 ARCHITECTURE。⚠️ **後台編輯頁一律用 `getAdminBlog`，不能用公開的 `getBlog`**：隱藏的文章在公開端是 404，會被當成新文章開出空白編輯器，一存檔就蓋掉原文。標籤管理的篇數同理用 `getAdminBlogTagCounts`（含隱藏）。隱藏後 10 分鐘內、剛被看過的文章網址可能回 200 + 404 頁面內容（`blog-existence` 的記憶體快取，與刪文相同），內容已經看不到
 - **快取**：`getBlogs` / `getBlog` 走 Next Data Cache（`next: { revalidate, tags: ['blogs', \`blog:${id}\`] }`），**不用 `no-store`**（public layout 讀 `cookies()` 強制動態渲染，只能靠 fetch data cache 去重後端請求）。`putBlog` / `deleteBlog` 寫入後 `updateTag('blogs')` + `updateTag(\`blog:${id}\`)`
 - **`getBlogTags` / `getBlogTagCounts` 刻意不給 `revalidate`**（每個請求都問後端）：`scripts/kawa-post` 直接打後端、不觸發 `updateTag`，有快取的話新標籤會先以代號顯示給下一位訪客
 - ⚠️ **Server Action 的寫入路徑一律用 `updateTag(tag)`，不要用 `revalidateTag(tag, 'max')`**：Next 16 的 `revalidateTag` 帶非 `expire:0` 的 profile 時刻意不設 `pathWasRevalidated`，連帶**不失效瀏覽器 Router Cache**，症狀是存檔後重新進編輯頁看到舊內容、只有 hard reload 才更新。`revalidateTag` 只留給 Route Handler（那裡不能用 `updateTag`）。設定同理：`getPublicSettings` 標 `libs/cache-tags.ts` 的 `SETTINGS_TAG`，設定寫入一律 `updateTag`

@@ -21,9 +21,11 @@ pub async fn list_labels(pool: &Pool<Postgres>) -> Result<Vec<TagLabelRow>, AppE
 
 /// 每個標籤的文章數；篇數多到少、同篇數依代號
 /// author=Some(name) → 只算該 admin（users.name）的文章（作者頁側欄用，條件同 `blogs::PUBLIC_FILTER` 的 $2）
+/// include_hidden → 隱藏的文章也算（後台用）
 pub async fn counts(
     pool: &Pool<Postgres>,
     author: Option<&str>,
+    include_hidden: bool,
 ) -> Result<Vec<TagCount>, AppError> {
     Ok(sqlx::query_as(
         r#"
@@ -32,12 +34,13 @@ pub async fn counts(
             JOIN tags t ON t.id = bt.tag_id
             JOIN blogs b ON b.id = bt.blog_id
             LEFT JOIN users u ON u.id = b.author_id
-            WHERE ($1::text IS NULL OR u.name = $1)
+            WHERE ($1::text IS NULL OR u.name = $1) AND ($2 OR NOT b.hidden)
             GROUP BY t.slug
             ORDER BY count DESC, t.slug
             "#,
     )
     .bind(author)
+    .bind(include_hidden)
     .fetch_all(pool)
     .await?)
 }

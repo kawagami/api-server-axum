@@ -19,13 +19,19 @@
     kawa-post post  FILE.md [-t a,b] [--id U]  發文(或以 --id 更新自己的舊文);印出 id 與網址
                     [--locale en]              原文不是中文時指定(建立時決定,之後不能改)
                     [--drop-translation en]    搭配 --id:刪掉線上某語系的翻譯
+                    [--hidden]                 存成隱藏(= 草稿);更新時不加就維持原狀
+    kawa-post hide  ID                         隱藏文章(前台、連結、公開 API 都看不到)
+    kawa-post show  ID                         重新公開
     kawa-post image FILE                       上傳單張圖,印出公開 URL
     kawa-post list  [-n 20]                    列出這個帳號自己的文章(標籤顯示代號)
     kawa-post tags                             列出全站標籤(代號與三語名稱)
     kawa-post tag SLUG 中文名 [--en X] [--ja Y]  新增標籤
 
 行為重點:
-  * **PUT 下去即公開,沒有草稿狀態。** 發文前先 `check`,稿子給人看過再 `post`。
+  * **`post` 下去即公開**,除非加 `--hidden`。發文前先 `check`,稿子給人看過再 `post`;
+    或先 `post --hidden`,讓人在後台看過(那裡只看得到原文,看不到翻譯),再 `show` 或在後台按公開。
+    建立時間是第一次 `post` 的時間,公開時不會重算。
+  * 用這支隱藏,前台要等快取過期才消失(列表 1 分鐘、文章頁 5 分鐘);急著下架請在後台按,會立刻生效。
   * 標題 = markdown 第一個 heading(後端 `extract_toc_texts`,code fence 內的不算),
     所以檔案開頭要有 `# 標題`;沒有 heading 會直接拒絕。
   * `post` 會把 `![alt](相對或絕對本機路徑)` 先上傳再換成公開 URL(http/https 開頭的不動)。
@@ -137,8 +143,11 @@ def login(conf):
     return token
 
 
-def api(conf, method, path, *, body=None, content_type=None):
-    """帶快取 token 打 API;401 就重登一次再試(token 只有 1 小時)。"""
+def api(conf, method, path, *, body=None, content_type=None, missing_ok=False):
+    """帶快取 token 打 API;401 就重登一次再試(token 只有 1 小時)。missing_ok:404 回 None 而不是結束"""
+    def done(status, resp):
+        return None if missing_ok and status == 404 else check(status, resp, path)
+
     url = f"{conf['KAWA_API_URL']}{path}"
     token = None
     if os.path.exists(TOKEN_CACHE):
@@ -147,9 +156,9 @@ def api(conf, method, path, *, body=None, content_type=None):
     if token:
         status, resp = request(method, url, token=token, body=body, content_type=content_type)
         if status != 401:
-            return check(status, resp, path)
+            return done(status, resp)
     status, resp = request(method, url, token=login(conf), body=body, content_type=content_type)
-    return check(status, resp, path)
+    return done(status, resp)
 
 
 def check(status, body, path):
@@ -257,10 +266,16 @@ def read_translations(path, original):
     return found
 
 
-def online_locales(conf, blog_id):
-    """線上這篇有哪些語系,原文在最前;文章還不存在回 []"""
-    status, body = request("GET", f"{conf['KAWA_API_URL']}/blogs/{blog_id}")
-    return body.get("locales") or [] if status == 200 and isinstance(body, dict) else []
+def online_blog(conf, blog_id):
+    """線上這篇的現況,還不存在(或不是自己的)回 None。走後台端點:公開的那支查不到隱藏的文章"""
+    return api(conf, "GET", f"/admin/blogs/{blog_id}", missing_ok=True)
+
+
+def parse_id(raw):
+    try:
+        return str(uuid.UUID(raw))
+    except ValueError:
+        die(f"不是合法 UUID:{raw}")
 
 
 def warn_stale_translations(online, sent):
@@ -330,15 +345,10 @@ def cmd_post(args):
     conf = load_config()
     markdown, title = read_markdown(args.file)
     tags = parse_tags(args.tags)
-    if args.id:
-        try:
-            blog_id = str(uuid.UUID(args.id))
-        except ValueError:
-            die(f"--id 不是合法 UUID:{args.id}")
-    else:
-        blog_id = str(uuid.uuid4())
+    blog_id = parse_id(args.id) if args.id else str(uuid.uuid4())
 
-    online = online_locales(conf, blog_id) if args.id else []
+    current = (online_blog(conf, blog_id) if args.id else None) or {}
+    online = current.get("locales") or []  # 原文在最前
     original = online[0] if online else args.locale or CONTENT_LOCALES[0]
     if args.locale and args.locale != original:
         die(f"這篇的原文是 {original},不能改成 {args.locale}")
@@ -383,6 +393,8 @@ def cmd_post(args):
         payload["locale"] = args.locale
     if translations or dropped:
         payload["translations"] = {**translations, **{locale: None for locale in dropped}}
+    if args.hidden:
+        payload["hidden"] = True
     payload = json.dumps(payload, ensure_ascii=False).encode()
     api(conf, "PUT", f"/admin/blogs/{blog_id}", body=payload, content_type="application/json")
     print(json.dumps({
@@ -393,7 +405,18 @@ def cmd_post(args):
         "translations": {locale: f"{conf['KAWA_SITE_URL']}/{locale}/blogs/{blog_id}"
                          for locale in translations},
         "updated": bool(args.id),
+        "hidden": args.hidden or bool(current.get("hidden")),
     }, ensure_ascii=False, indent=2))
+
+
+def cmd_visibility(args):
+    conf = load_config()
+    blog_id = parse_id(args.id)
+    api(conf, "PUT", f"/admin/blogs/{blog_id}/visibility", content_type="application/json",
+        body=json.dumps({"hidden": args.hidden}).encode())
+    print(f"{blog_id} {'已隱藏' if args.hidden else '已公開'}")
+    if args.hidden:
+        note("前台快取過期後才會消失(列表 1 分鐘、文章頁 5 分鐘);要立刻下架請在後台按")
 
 
 def cmd_image(args):
@@ -408,7 +431,8 @@ def cmd_list(args):
     for row in rows:
         title = row.get("title") or ""
         tags = ",".join(row.get("tags") or [])
-        print(f"{row['id']}  {row.get('updated_at', '')[:10]}  {title}  [{tags}]")
+        mark = "(隱藏中)" if row.get("hidden") else ""
+        print(f"{row['id']}  {row.get('updated_at', '')[:10]}  {mark}{title}  [{tags}]")
     sys.stdout.flush()
     total = body.get("total") if isinstance(body, dict) else None
     note(f"— {len(rows)} 篇" + (f" / 總計 {total}" if total is not None else ""))
@@ -441,14 +465,20 @@ def main():
     p.add_argument("--locale", choices=CONTENT_LOCALES, help="原文的語系(省略 = zh-TW,更新時 = 沿用)")
     p.set_defaults(func=cmd_check)
 
-    p = sub.add_parser("post", help="發文 / 以 --id 更新自己的舊文(立即公開)")
+    p = sub.add_parser("post", help="發文 / 以 --id 更新自己的舊文(立即公開,除非加 --hidden)")
     p.add_argument("file")
     p.add_argument("-t", "--tags", help="逗號分隔")
     p.add_argument("--locale", choices=CONTENT_LOCALES, help="原文的語系(省略 = zh-TW,更新時 = 沿用)")
     p.add_argument("--id", help="要更新的文章 UUID;省略 = 新文章")
     p.add_argument("--drop-translation", action="append", choices=CONTENT_LOCALES,
                    metavar="LOCALE", help="刪掉線上某語系的翻譯(可重複;需搭配 --id)")
+    p.add_argument("--hidden", action="store_true", help="存成隱藏(草稿);更新時省略 = 維持原狀")
     p.set_defaults(func=cmd_post)
+
+    for name, hidden, text in (("hide", True, "隱藏自己的文章"), ("show", False, "重新公開自己的文章")):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("id", help="文章 UUID")
+        p.set_defaults(func=cmd_visibility, hidden=hidden)
 
     p = sub.add_parser("image", help="上傳單張圖,印出 URL")
     p.add_argument("file")

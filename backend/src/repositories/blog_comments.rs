@@ -11,9 +11,9 @@ const SELECT_COLS: &str = "c.id, c.blog_id, c.content, c.created_at, \
      COALESCE(m.name, c.author_name) AS author_name, \
      m.avatar_url AS avatar_url";
 
-/// blog 是否存在(POST 前檢查,不存在回 404 而非讓 FK 噴 500)
-pub async fn blog_exists(pool: &Pool<Postgres>, blog_id: Uuid) -> Result<bool, AppError> {
-    let exists: Option<(i32,)> = sqlx::query_as("SELECT 1 FROM blogs WHERE id = $1")
+/// blog 是否存在且公開(POST 前檢查,不存在回 404 而非讓 FK 噴 500;隱藏的文章視同不存在)
+pub async fn blog_is_public(pool: &Pool<Postgres>, blog_id: Uuid) -> Result<bool, AppError> {
+    let exists: Option<(i32,)> = sqlx::query_as("SELECT 1 FROM blogs WHERE id = $1 AND NOT hidden")
         .bind(blog_id)
         .fetch_optional(pool)
         .await?;
@@ -46,7 +46,7 @@ pub async fn insert(
     Ok(row)
 }
 
-/// 單篇 blog 的留言分頁(舊到新:留言區順讀)
+/// 單篇 blog 的留言分頁(舊到新:留言區順讀)。隱藏的文章沒有任何留言可讀,條件與 `count_by_blog` 一致
 pub async fn list_by_blog(
     pool: &Pool<Postgres>,
     blog_id: Uuid,
@@ -55,7 +55,9 @@ pub async fn list_by_blog(
 ) -> Result<Vec<BlogComment>, AppError> {
     let rows = sqlx::query_as(&format!(
         "SELECT {SELECT_COLS}
-         FROM blog_comments c LEFT JOIN members m ON m.id = c.member_id
+         FROM blog_comments c
+         JOIN blogs b ON b.id = c.blog_id AND NOT b.hidden
+         LEFT JOIN members m ON m.id = c.member_id
          WHERE c.blog_id = $1
          ORDER BY c.created_at ASC, c.id ASC
          LIMIT $2 OFFSET $3"
@@ -69,10 +71,14 @@ pub async fn list_by_blog(
 }
 
 pub async fn count_by_blog(pool: &Pool<Postgres>, blog_id: Uuid) -> Result<i64, AppError> {
-    let (total,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM blog_comments WHERE blog_id = $1")
-        .bind(blog_id)
-        .fetch_one(pool)
-        .await?;
+    let (total,): (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM blog_comments c
+         JOIN blogs b ON b.id = c.blog_id AND NOT b.hidden
+         WHERE c.blog_id = $1",
+    )
+    .bind(blog_id)
+    .fetch_one(pool)
+    .await?;
     Ok(total)
 }
 

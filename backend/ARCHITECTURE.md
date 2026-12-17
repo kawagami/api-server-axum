@@ -197,7 +197,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 
 ## WebSocket 推送
 
-- `AppState::broadcast(event, data)` 推給**所有**連線（含匿名訪客）—— **只用於公開資訊**（目前只有 `blog_created`）。
+- `AppState::broadcast(event, data)` 推給**所有**連線（含匿名訪客）—— **只用於公開資訊**（目前只有 `blog_created`，隱藏的文章不發）。
 - `AppState::broadcast_to_admins(event, data)` 只推給 ticket 換來的 admin 連線（持 `ws:read`）—— **含個資（IP / UA / 管理員名）或後台作業的事件一律走這個**：`user_joined` / `user_left`、`torrent_*`。
   - 代價：收得到的條件是「有 `ws:read`」而不是 `torrent:read`。目前只有 super_admin 用這個功能所以無感；**商家 instance 要把 torrents 開給分權角色時，得把權限集存進 `TrackedConnection`、改成依權限過濾**。
 - 事件型別是 `structs/ws.rs::WsEvent`。新增事件：加 variant + `as_str`，**同步前端 `types/ws.ts` 的 `WsEventType`**。事件名不要在 route 裡手寫字串（前端對照表會跟著漏）。
@@ -369,6 +369,12 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 - **文章分兩張表**：`blogs` 只放各語系共用的（作者、標籤、時間、`original_locale`），內容在 `blog_contents`（`(blog_id, locale)` 一列，**原文也是其中一列**）。原文可以是任一語系，建立時由 PUT 的 `locale` 決定（省略 = zh-TW）、之後不能改（422）。原文那列一定存在：與文章同一個 transaction 寫入、service 不讓刪，讀取端的 INNER JOIN 靠這點。
 - **讀取**：公開的 `GET /blogs`、`GET /blogs/{id}` 收 `?locale=`，有該語系就整份用它（標題、摘要、封面、內文、前後篇標題都來自同一列，`repositories/blogs.rs::content_join`），沒有就回原文、不是錯誤；單篇回 `locale`（實際語系）與 `locales`（有哪些版本，**原文在最前**，前端 canonical 靠這個順序），列表只回 `locales`。後台不帶 locale、一律看原文。
 - **寫入**：PUT 的 `markdown` 是原文，其他語系放 `translations: { <locale>: string | null }`。**沒列到的語系不動**（後台編輯器只送原文），`null` = 刪除。語系是封閉列舉 `ContentLocale`，前端 `i18n/routing.ts` 加語系時要同步（`scripts/kawa-post` 的 `CONTENT_LOCALES` 也是）。翻譯是否落後原文可由 `blog_contents.updated_at` 比出來（同一次 PUT 寫的值相同），目前沒有畫面用到。
+- **隱藏文章**（`blogs.hidden`）：所有公開端點都當它不存在 —— 單篇 404、不進列表／搜尋／前後篇／標籤篇數、留言讀不到也寫不進去（404）。後台照常列出與編輯，內容、留言、標籤、圖片都不動，切換不改 `updated_at`。
+  - ⚠️ **新增任何讀 `blogs` 的公開查詢都要帶 `NOT b.hidden`**（列表共用的 `PUBLIC_FILTER` 已含，其餘各自寫），漏了沒有任何徵兆。
+  - 切換走 `PUT /admin/blogs/{id}/visibility`；PUT 文章的 `hidden` 選填，**省略 = 維持原狀**，所以編輯器存檔不會把隱藏的文章變公開。
+  - 隱藏的文章存檔**不廣播 `blog_created`**（標題會送到所有訪客），重新公開時才廣播。
+  - 後台讀單篇走 `GET /admin/blogs/{id}`（有擁有者檢查，隱藏的也拿得到）。
+  - 圖片檔本身是公開網址，隱藏文章不會擋；`GET /blogs` 系列有 60 秒的 HTTP 快取，直接打 API 的人最多晚這麼久才看不到。
 - ⚠️ **圖片引用要算所有語系**（`services/blogs.rs::diff_images`）：unused 的圖一小時後連檔案一起刪，只看原文的話英文版專用的圖表會在下次改原文時消失。
 - **標籤三張表**（`services/blog_tags.rs`）：`tags`（`slug` = 網址 `?tag=` 的代號）、`tag_labels`（各語系名稱，**zh-TW 一定有**，其他語系沒有就退回它）、`blog_tags`（文章 ↔ 標籤，`position` 保留作者排的順序）。**文章回應的 `tags` 只有代號**，名稱一律由 `GET /blogs/tags` 給，翻譯只有一份來源。
 - **PUT 文章的 `tags` 收名稱**（任一語系）或代號，不分大小寫；沒有的就地建立（名稱記在 zh-TW、代號由 `slugify` 產生，中文名的代號就是中文，之後在後台改）。所以**一個字串只能對到一個標籤**：新增、修改時代號與名稱不能和別的標籤的代號或任一語系名稱相同（409）。

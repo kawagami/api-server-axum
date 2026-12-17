@@ -22,6 +22,21 @@ pub struct PutBlog {
     /// 值給 `null` = 刪掉該語系的翻譯。
     #[serde(default)]
     pub translations: BTreeMap<ContentLocale, Option<String>>,
+    /// 是否隱藏。省略 = 維持原狀（後台編輯器不送，存檔不會把隱藏的文章變公開）；新文章預設公開
+    #[serde(default)]
+    pub hidden: Option<bool>,
+}
+
+/// `PUT /admin/blogs/{id}/visibility` 的 body
+#[derive(Deserialize)]
+pub struct BlogVisibility {
+    pub hidden: bool,
+}
+
+/// 可以告訴所有訪客的文章（WS `blog_created` 的內容）。隱藏的文章不會有這個值
+pub struct BlogAnnouncement {
+    pub id: Uuid,
+    pub title: String,
 }
 
 /// 文章內容的語系（`blog_contents.locale` / `blogs.original_locale`）= 前端 `i18n/routing.ts` 的 locales。
@@ -129,6 +144,7 @@ pub struct AdminBlogListItem {
     pub title: Option<String>,
     /// 標籤代號，名稱查 `GET /blogs/tags`
     pub tags: Vec<String>,
+    pub hidden: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -174,6 +190,8 @@ pub struct DbBlog {
     pub title: Option<String>,
     /// 標籤代號，名稱查 `GET /blogs/tags`
     pub tags: Vec<String>,
+    /// 公開端點查不到隱藏的文章，所以那邊一定是 false
+    pub hidden: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     /// 作者（admin）顯示名；公開列表/內文會 JOIN users 帶出，其餘查詢預設 None
@@ -242,6 +260,8 @@ mod tests {
         // 後台編輯器不送 translations
         let blog = parse(r##"{"markdown":"# a","tags":[]}"##).unwrap();
         assert!(blog.translations.is_empty());
+        // 也不送 hidden：None = 維持原狀，存檔不會把隱藏的文章變公開
+        assert_eq!(blog.hidden, None);
 
         let blog = parse(r##"{"markdown":"# a","tags":[],"translations":{"en":"# b","ja":null}}"##)
             .unwrap();

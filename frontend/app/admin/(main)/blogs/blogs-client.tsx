@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Trash2 } from "lucide-react";
-import { getAdminBlogs, deleteBlog } from "@/api/blogs.actions";
+import { ExternalLink, Eye, EyeOff, Loader2, Trash2 } from "lucide-react";
+import { getAdminBlogs, deleteBlog, setBlogHidden } from "@/api/blogs.actions";
 import { callAction } from "@/libs/api-error";
 import { CreateButton } from "@/components/blogs/blog-action-buttons";
+import HiddenBadge from "@/components/blogs/hidden-badge";
 import TagManager, { type AdminTag } from "@/components/blogs/tag-manager";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
 import AdminTableContainer from "@/components/admin/admin-table-container";
@@ -37,22 +38,23 @@ function blogTitle(blog: AdminBlogListItem): string {
 
 export default function BlogsClient({
     tags,
-    canCreate,
+    canUpdate,
     canDelete,
     canManageTags,
 }: {
     tags: AdminTag[];
-    canCreate: boolean;
+    canUpdate: boolean;
     canDelete: boolean;
     canManageTags: boolean;
 }) {
-    const { items: blogs, removeItems, total, hasMore, isPending, failed, load, loadMore } =
+    const { items: blogs, setItems, removeItems, total, hasMore, isPending, failed, load, loadMore } =
         usePagedList<AdminBlogListItem>();
     const { initial, write } = useFilterUrl(defaultFilters);
     const [filters, setFilters] = useState<Filters>(initial);
     const [target, setTarget] = useState<AdminBlogListItem | null>(null);
     const [deletingId, setDeletingId] = useState<string | null>(null);
-    const [deleteError, setDeleteError] = useState<string | null>(null);
+    const [togglingId, setTogglingId] = useState<string | null>(null);
+    const [actionError, setActionError] = useState<string | null>(null);
 
     const runQuery = useCallback((next: Filters) => {
         load(page => getAdminBlogs({ ...next, page, per_page: LIMIT }));
@@ -85,18 +87,33 @@ export default function BlogsClient({
 
     async function handleDelete(blog: AdminBlogListItem) {
         if (deletingId) return;
-        setDeleteError(null);
+        setActionError(null);
         setDeletingId(blog.id);
         const res = await callAction(() => deleteBlog(blog.id));
         setDeletingId(null);
         if (!res.ok) {
             // 後端原因（例如 403 不是自己的文章）照實顯示；沒送達才用通用文案
-            setDeleteError(res.message ?? DELETE_FAILED);
+            setActionError(res.message ?? DELETE_FAILED);
             return;
         }
         // 就地移除（total 一起扣），不 router.refresh() 重抓整頁
         removeItems(b => b.id === blog.id, 1);
         setTarget(null);
+    }
+
+    // 隨時能切回來，所以不跳確認框
+    async function handleToggleHidden(blog: AdminBlogListItem) {
+        if (togglingId) return;
+        const hidden = !blog.hidden;
+        setActionError(null);
+        setTogglingId(blog.id);
+        const res = await callAction(() => setBlogHidden(blog.id, hidden));
+        setTogglingId(null);
+        if (!res.ok) {
+            setActionError(res.message ?? `${hidden ? '隱藏' : '公開'}失敗，請稍後再試`);
+            return;
+        }
+        setItems(items => items.map(b => b.id === blog.id ? { ...b, hidden } : b));
     }
 
     const filtered = Boolean(filters.q || filters.tag || filters.sort);
@@ -106,7 +123,7 @@ export default function BlogsClient({
             <PageHeader
                 title="文章"
                 description={filtered ? `符合條件 ${total} 篇` : `共 ${total} 篇`}
-                actions={canCreate ? <CreateButton /> : undefined}
+                actions={canUpdate ? <CreateButton /> : undefined}
             />
 
             {/* Filter bar */}
@@ -179,7 +196,7 @@ export default function BlogsClient({
                 </div>
             )}
 
-            <ErrorBanner message={failed ? LOAD_FAILED : deleteError} />
+            <ErrorBanner message={failed ? LOAD_FAILED : actionError} />
 
             <div className={`flex min-h-0 flex-1 flex-col transition-opacity ${isPending ? 'opacity-60' : ''}`}>
                 <AdminTableContainer stickyHead fill>
@@ -190,7 +207,7 @@ export default function BlogsClient({
                                 <AdminTh className="w-[16em] hidden lg:table-cell">標籤</AdminTh>
                                 <AdminTh className="w-[11em] hidden xl:table-cell">建立</AdminTh>
                                 <AdminTh className="w-[11em]">更新</AdminTh>
-                                <AdminTh className="w-[6em]">操作</AdminTh>
+                                <AdminTh className="w-[9em]">操作</AdminTh>
                             </AdminHeadRow>
                         </thead>
                         <tbody>
@@ -203,7 +220,7 @@ export default function BlogsClient({
                                                 清除條件
                                             </button>
                                         </>
-                                    ) : canCreate ? (
+                                    ) : canUpdate ? (
                                         <div className="flex flex-col items-center gap-3">
                                             <span>還沒有文章。</span>
                                             <CreateButton label="建立第一篇" />
@@ -223,6 +240,7 @@ export default function BlogsClient({
                                             >
                                                 {blogTitle(blog)}
                                             </Link>
+                                            {blog.hidden && <HiddenBadge />}
                                         </AdminTd>
                                         <AdminTd className="hidden lg:table-cell">
                                             <div className="flex flex-wrap gap-1">
@@ -247,15 +265,34 @@ export default function BlogsClient({
                                         </AdminTd>
                                         <AdminTd className="whitespace-nowrap">
                                             <div className="flex items-center gap-1">
-                                                <Link
-                                                    href={`/zh-TW/blogs/${blog.id}`}
-                                                    target="_blank"
-                                                    title="在新分頁看公開頁"
-                                                    aria-label={`查看公開頁：${blogTitle(blog)}`}
-                                                    className="p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
-                                                >
-                                                    <ExternalLink className="w-3.5 h-3.5" />
-                                                </Link>
+                                                {/* 隱藏的文章沒有公開頁；留同寬的空位，各列按鈕才對得齊 */}
+                                                {blog.hidden ? <span className="w-6.5 shrink-0" /> : (
+                                                    <Link
+                                                        href={`/zh-TW/blogs/${blog.id}`}
+                                                        target="_blank"
+                                                        title="在新分頁看公開頁"
+                                                        aria-label={`查看公開頁：${blogTitle(blog)}`}
+                                                        className="p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+                                                    >
+                                                        <ExternalLink className="w-3.5 h-3.5" />
+                                                    </Link>
+                                                )}
+                                                {canUpdate && (
+                                                    <button
+                                                        onClick={() => handleToggleHidden(blog)}
+                                                        disabled={togglingId !== null}
+                                                        aria-busy={togglingId === blog.id}
+                                                        title={blog.hidden ? '重新公開' : '隱藏（前台看不到，連結也打不開）'}
+                                                        aria-label={`${blog.hidden ? '公開' : '隱藏'} ${blogTitle(blog)}`}
+                                                        className="p-1.5 rounded-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-300 disabled:cursor-not-allowed transition-colors"
+                                                    >
+                                                        {togglingId === blog.id
+                                                            ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                            : blog.hidden
+                                                                ? <EyeOff className="w-3.5 h-3.5" />
+                                                                : <Eye className="w-3.5 h-3.5" />}
+                                                    </button>
+                                                )}
                                                 {canDelete && (
                                                     <button
                                                         onClick={() => setTarget(blog)}

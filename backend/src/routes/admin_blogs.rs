@@ -14,8 +14,11 @@ use crate::{
     state::AppState,
     structs::{
         auth::AuthenticatedUser,
-        blog_tags::{BlogTag, MergeTagRequest, TagMutationResponse},
-        blogs::{AdminBlogFilter, AdminBlogListItem, PutBlog},
+        blog_tags::{BlogTag, MergeTagRequest, TagCount, TagMutationResponse},
+        blogs::{
+            AdminBlogFilter, AdminBlogListItem, BlogAnnouncement, BlogDetail, BlogVisibility,
+            PutBlog,
+        },
         pagination::{PageQuery, Paginated},
         roles::Perm,
         ws::WsEvent,
@@ -31,7 +34,10 @@ pub fn new(state: AppState) -> Router<AppState> {
             .route("/tags", post(create_tag))
             .route("/tags/{slug}", put(update_tag).delete(delete_tag))
             .route("/tags/{slug}/merge", post(merge_tag))
-            .route("/{id}", put(put_blog).delete(delete_blog)),
+            // 不放 /tags/counts：會遮住代號剛好叫 counts 的標籤的 PUT / DELETE /tags/{slug}
+            .route("/tag-counts", get(tag_counts))
+            .route("/{id}", get(get_blog).put(put_blog).delete(delete_blog))
+            .route("/{id}/visibility", put(set_visibility)),
     )
 }
 
@@ -50,6 +56,28 @@ async fn list_blogs(
     ))
 }
 
+/// 編輯器用的單篇（原文）。公開的 GET /blogs/{id} 查不到隱藏的文章，編輯一律走這支
+async fn get_blog(
+    Extension(auth_user): Extension<AuthenticatedUser>,
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<BlogDetail>, AppError> {
+    auth_user.require_permission(Perm::BlogRead)?;
+    Ok(Json(
+        blogs_service::get_admin_blog(state.get_pool(), &auth_user, id).await?,
+    ))
+}
+
+/// 通知所有訪客有文章（新發、更新、重新公開）。隱藏的文章在 service 就不會給內容
+fn announce(state: &AppState, blog: Option<BlogAnnouncement>) {
+    if let Some(blog) = blog {
+        state.broadcast(
+            WsEvent::BlogCreated,
+            serde_json::json!({ "id": blog.id, "title": blog.title }),
+        );
+    }
+}
+
 async fn put_blog(
     Extension(auth_user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
@@ -57,12 +85,31 @@ async fn put_blog(
     Json(blog): Json<PutBlog>,
 ) -> Result<StatusCode, AppError> {
     auth_user.require_permission(Perm::BlogUpdate)?;
-    let title = blogs_service::upsert_blog(state.get_pool(), &auth_user, id, blog).await?;
-    state.broadcast(
-        WsEvent::BlogCreated,
-        serde_json::json!({ "id": id, "title": title }),
-    );
+    let saved = blogs_service::upsert_blog(state.get_pool(), &auth_user, id, blog).await?;
+    announce(&state, saved);
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// 隱藏 / 重新公開
+async fn set_visibility(
+    Extension(auth_user): Extension<AuthenticatedUser>,
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<BlogVisibility>,
+) -> Result<StatusCode, AppError> {
+    auth_user.require_permission(Perm::BlogUpdate)?;
+    let shown = blogs_service::set_hidden(state.get_pool(), &auth_user, id, body.hidden).await?;
+    announce(&state, shown);
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// 全站各標籤篇數（含隱藏的文章）
+async fn tag_counts(
+    Extension(auth_user): Extension<AuthenticatedUser>,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<TagCount>>, AppError> {
+    auth_user.require_permission(Perm::BlogRead)?;
+    Ok(Json(tags_service::admin_counts(state.get_pool()).await?))
 }
 
 /// 新增標籤（代號 + 各語系名稱）。發文遇到沒有的標籤會自動建立，這支是給想先填好翻譯的呼叫端

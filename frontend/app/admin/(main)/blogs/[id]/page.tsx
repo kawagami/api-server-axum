@@ -1,7 +1,7 @@
-import { getBlog } from "@/api/blogs";
-import { getBlogTags } from "@/api/blogs";
+import { getAdminBlog, getBlogTags } from "@/api/blogs";
 import { getPublicSettings } from "@/api/settings";
 import BlogComponent from "@/components/blogs/blog-component";
+import HiddenBadge from "@/components/blogs/hidden-badge";
 import PageHeader from "@/components/admin/page-header";
 import { resolveImageCompressConfig } from "@/libs/image-config";
 import type { Blog } from "@/types";
@@ -21,7 +21,8 @@ export default async function BlogPage({ params }: { params: Promise<{ id: strin
     // 新增與編輯共用此頁（新文章的 id 是前端產的 UUID）；非 UUID 後端回 400，不先擋會整頁崩成 Next 內建錯誤頁
     if (!isBlogId(id)) notFound();
     const [blogResult, allTags, publicSettings] = await Promise.all([
-        getBlog(id).catch((e: unknown): Blog => {
+        // 不能用公開的 getBlog：隱藏的文章在那邊是 404，會掉進下面的「新文章」而開出空白編輯器
+        getAdminBlog(id).catch((e: unknown): Blog => {
             if (apiErrorStatus(e) === 404) return { id, markdown: '', tags: [], title: null };
             throw e;
         }),
@@ -37,7 +38,7 @@ export default async function BlogPage({ params }: { params: Promise<{ id: strin
     // 多一行說明就要再改那個公式與 loading.tsx，得不償失
     return (
         <div className="flex flex-col gap-4">
-            <PageHeader title="編輯文章" />
+            <PageHeader title={blog.hidden ? <>編輯文章 <HiddenBadge /></> : "編輯文章"} />
             <BlogComponent id={id} blog={blog} allTags={names(allTags.map((tag) => tag.slug))} compressConfig={resolveImageCompressConfig(publicSettings)} />
         </div>
     );

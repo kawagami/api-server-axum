@@ -14,7 +14,7 @@ const NAME_MAX: usize = 100;
 
 /// 驗證並建立一則留言。
 /// `member_id`:optional-auth 中介層帶入,有值 = 會員留言(忽略自填名),null = 訪客留言。
-/// content 必填非空、長度上限;訪客名選填但有長度上限。違規回 422,blog 不存在回 404。
+/// content 必填非空、長度上限;訪客名選填但有長度上限。違規回 422,blog 不存在或隱藏中回 404。
 pub async fn create(
     pool: &Pool<Postgres>,
     blog_id: Uuid,
@@ -32,7 +32,7 @@ pub async fn create(
         .into());
     }
 
-    if !repo::blog_exists(pool, blog_id).await? {
+    if !repo::blog_is_public(pool, blog_id).await? {
         return Err(RequestError::NotFound.into());
     }
 

@@ -3,7 +3,7 @@ use crate::{
     repositories::{blog_tags as tags_repo, blogs as blogs_repo},
     structs::{
         auth::AuthenticatedUser,
-        blog_tags::{BlogTag, TagCounts, TagLabelRow, TagLabels},
+        blog_tags::{BlogTag, TagCount, TagCounts, TagLabelRow, TagLabels},
         blogs::ContentLocale,
     },
 };
@@ -173,9 +173,15 @@ pub async fn counts(pool: &Pool<Postgres>, author: Option<String>) -> Result<Tag
     let author = author.as_deref();
     let (total, tags) = tokio::try_join!(
         blogs_repo::count_blogs(pool, None, author, None),
-        tags_repo::counts(pool, author),
+        tags_repo::counts(pool, author, false),
     )?;
     Ok(TagCounts { total, tags })
+}
+
+/// 後台用：全站各標籤篇數，**含隱藏的文章** —— 用公開的篇數會把只有隱藏文章在用的標籤顯示成 0 篇，
+/// 看起來像可以放心刪掉。
+pub async fn admin_counts(pool: &Pool<Postgres>) -> Result<Vec<TagCount>, AppError> {
+    tags_repo::counts(pool, None, true).await
 }
 
 /// 標籤是全站共用的：改名、合併、刪除會動到別人的文章，只有 super_admin 能做。
