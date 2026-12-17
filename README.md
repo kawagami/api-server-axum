@@ -37,7 +37,7 @@
 
 ## 主要功能
 
-- **部落格**:文章 CRUD、標籤、Markdown 閱讀頁 + TOC、文章留言
+- **部落格**:文章 CRUD、標籤、Markdown 閱讀頁 + TOC、文章留言、作者頁、英 / 日文翻譯(沒有翻譯的語系顯示原文)、隱藏文章(前台與公開 API 視同不存在,後台照常編輯)
 - **後台管理**:RBAC 權限(user/role/permission)、passkey 登入(WebAuthn)、稽核紀錄、站台設定熱更新、主題切換、平台設定頁(`platform:read`,instance 功能開關)
 - **會員系統**:OAuth 登入(Google / GitHub / LINE)、單字闖關、飲食紀錄(`/{locale}/food-log`,依日依餐別記錄、花費統計;`/{locale}/food-log/stats` 趨勢圖與店家 / 品項排行)、即時通知(`/{locale}/dashboard/notifications`,走 WebSocket)
 - **單字闖關**:英文 / 日文生存模式、學習進度、週期排行榜
@@ -87,11 +87,13 @@ cd frontend && pnpm install && pnpm dev
 
 各自需要的環境變數見 `backend/.env.example` 與 `frontend/.env.example`。
 
+測試:後端 `cargo test`(Redis 整合測試連 `REDIS_URL`,未設預設 `127.0.0.1:6379`,連不上自動跳過);前端 `pnpm test`(vitest)、`pnpm e2e`(Playwright,自起 PG / Valkey / 後端,需 Docker + cargo)。細節見 `frontend/README.md`。
+
 ## CI / 部署
 
-- **Path-based CI**:改 `backend/**` 只觸發 `backend.yml`、改 `frontend/**` 只觸發 `frontend.yml`、改 `deploy/**` 只觸發 `deploy.yml`(同步編排設定,不重 build image),互不重複執行。改 workflow 檔本身也會觸發該條。
+- **Path-based CI**:改 `backend/**` 只觸發 `backend.yml`、改 `frontend/**` 只觸發 `frontend.yml`、改 `deploy/**` 只觸發 `deploy.yml`(同步編排設定,不重 build image),互不重複執行。改 workflow 檔本身也會觸發該條(改共用的 `_deploy.yml` 只觸發 `deploy.yml`)。
 - **PR 只跑驗證**:前後端 PR 只跑 `test`、`deploy.yml` 的 PR 只跑 `nginx -t`(自簽憑證);不推 image、不碰 VPS。Dependabot PR 靠這段驗證。
-- 前後端 workflow 拆成 `test`(後端 layering 檢查 + `cargo fmt --check` + clippy + cargo test、前端 tsc --noEmit + eslint + 慣例檢查腳本)、`build`(build → 前端先起 container 跑冒煙測試、沒過不 push → push image)與 `deploy`(SSH VPS)三段。**`build` 刻意不掛 `needs: test`,與 test 並行**(build 是全新 runner、用不到 test 的產物,並行省掉整個 test 的時間);閘門掛在 `deploy: needs: [test, build]` —— **test 不過不會部署,但 image 仍會被推上 Docker Hub**,所以 `:latest` 有可能指向沒過測試的 commit,手動 `docker pull :latest` 前要留意。三條的 `deploy` 共用 `concurrency: vps-deploy`,**build 並行、部署序列化**,避免同時動 VPS 撞車。
+- 前後端 workflow 拆成 `test`(後端 layering 檢查 + `cargo fmt --check` + clippy + cargo test、前端 tsc --noEmit + eslint + 慣例檢查腳本 + vitest 單元測試;Playwright E2E 只在本機跑、不進 CI)、`build`(build → 前端先起 container 跑冒煙測試、沒過不 push → push image)與 `deploy`(SSH VPS)三段。**`build` 刻意不掛 `needs: test`,與 test 並行**(build 是全新 runner、用不到 test 的產物,並行省掉整個 test 的時間);閘門掛在 `deploy: needs: [test, build]` —— **test 不過不會部署,但 image 仍會被推上 Docker Hub**,所以 `:latest` 有可能指向沒過測試的 commit,手動 `docker pull :latest` 前要留意。三條的 `deploy` 共用 `concurrency: vps-deploy`,**build 並行、部署序列化**,避免同時動 VPS 撞車。
 - 三條 workflow 的部署都呼叫 `_deploy.yml`(同一份 SSH 腳本):`deploy.yml` push 時先在 VPS staging 驗 `docker compose config`、拉好 compose 釘版的第三方 image、`nginx -t`→ 都過才 rsync 覆蓋 `~/kawa-deploy` → `docker compose up -d` → reload nginx;backend / frontend 則 pull 新 image → `up -d`。最後都在 VPS 上打真實 URL 冒煙檢查,通過才 prune 舊 image。細節見 `deploy/README.md`。
 - image 同時推 `:latest`(部署契約)與 `:<commit sha>`(回滾用)。
 - **push `master` = 直接上 production**(test 與 build image 並行 → 兩者都過才 SSH VPS → pull + 重啟)。
