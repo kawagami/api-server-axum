@@ -393,7 +393,7 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 
 ## 本機端到端驗證（拋棄式環境）
 
-`cargo test` 只有純函式測試（加上 `repositories/redis.rs` 需要真 Redis 的測試，CI 有 valkey）；「這支端點真的擋住了嗎」得起真服務：
+`cargo test` 只有純函式測試（加上 `repositories/redis.rs` 需要真 Redis 的測試，CI 有 valkey）；「這支端點真的擋住了嗎」得起真服務。前後端整條路徑的回歸優先跑 `frontend/` 的 `pnpm e2e`（一鍵起全套拋棄式環境，見前端 ARCHITECTURE「工具鏈」）；只驗後端單一端點時手動起：
 
 ```bash
 # WSL 上 55432 可能落在 Windows 保留 port 範圍，換一個（如 15432）並同步 DATABASE_URL
@@ -569,7 +569,6 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
 
 只列**還沒處理**的項目，做完就刪掉（過程寫在 commit message，不留在這裡）。
 
-- **sqlx 全走 runtime query，SQL 沒有編譯期驗證**，改欄位名或型別要到 runtime 才炸。要補走 `cargo sqlx prepare` offline 模式（`.sqlx/` 進版控、編譯時 `SQLX_OFFLINE=true`；⚠️ CI 只有 valkey 沒有 PG）。
 - **遊戲共用框架零測試**：`games/common/room.rs` + `common/service.rs` 約 940 行，7 個遊戲共用，一個 bug = 7 個遊戲一起壞。IO 已用 `outbox: Vec<(SocketAddr, String)>` 隔開，測試不需要真 WS。
 - **其他測試空缺**：`services/vocab/engine.rs` 的 `resolve_duration_minutes`。
 - **`tokio-cron-scheduler` 可換成自寫排程，省 10 個獨占 crate**：6 個 job 的 cron 秒數全是 0、形狀只有三種（每分鐘 / 每小時 `:mm` / 每日 UTC `hh:mm`），next-fire 可以變成可單測的純函式。**沒做的理由**：失敗形式是「某個 job 靜默不跑」，單元測試證明不了準時觸發（要本機實跑 + 上線觀察一天）。搬時三件語意不能掉：`tokio::spawn(...).await` 接 panic、功能開關每次觸發時檢查、防重疊跳過時記 WARN。
@@ -578,6 +577,13 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
 - `migrations/20260713000000_logs_retention.up.sql` 的註解引用已改名的 `jobs/cleanup_logs.rs`。**不能改**：已套用 migration 的內容（含註解）動了 checksum 就起不來。
 
 ## 已查證不是問題 / 刻意如此（別再動）
+
+- **sqlx 刻意全走 runtime query，不上 `query!` 巨集 / offline 模式**。理由：
+  1. 新寫或修改的查詢在本機打那支端點就會炸，git 歷史沒有任何「SQL 打錯上線才修」的紀錄；
+  2. 約兩成查詢（36 / 178）用 `format!` 組 `{XXX_FILTER}` / `{COLUMNS}` 常數，巨集只吃字面字串，要檢查就得把常數攤平成多份 —— 正好違反「count 與 list 共用同一個 FILTER 常數」那條規則；
+  3. 代價是 140 支查詢大改 + 每次改 SQL 都要起 PG 跑 `cargo sqlx prepare` + CI 加 PG、Dockerfile 開 `SQLX_OFFLINE`。
+  剩下的真實風險是「改 migration 弄壞沒動到的查詢」，由下面那條規則擋。
+- **改了 migration（尤其欄位改名 / 改型別 / 改 NULL 約束）要跑 `pnpm e2e`**（`frontend/`）：它起真後端跑完全部 migration、灌 seed、用 Playwright 實際點頁面，e2e 涵蓋到的功能背後的 SQL 都在真 schema 上執行過，就是回歸檢查。改欄位名前也先 `grep -rn '欄位名' src/repositories` 一遍。**e2e 沒涵蓋的**（單字闖關、torrent、遊戲、標案、日誌 / 指標 / 稽核、後台會員 / 管理員、排程 job）要自己打一次對應端點。
 
 - **公開無 JWT 的 `tools` / `roster` 是刻意的**，共用 Redis 限流（20 req/60s per IP）。排班演算法 `services/roster.rs`（純函式、13 測）：長度等於人數的環狀 pattern，第 i 位第 d 天讀 `pattern[(i + d) % 人數]`，每日各班人數恆等於 pattern 裡的張數，覆蓋洞構造上不可能發生；人力不足時覆蓋優先、另回 `RosterWarning`。**警告碼不帶中文文案**（前端 i18n），字面是前端契約。
 - `AppStateInner` 封裝零違反；sync 鎖跨 `.await` 零違反（clippy 守著）；Redis TTL 不會漏（`cache_set` 的 `ttl_secs` 是必填參數）；handler 內零 inline SQL；job 註冊四處全對；migration up/down 全成對。
