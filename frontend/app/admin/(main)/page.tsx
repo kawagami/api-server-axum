@@ -1,18 +1,15 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { FileText, Users, MessageSquare, Radio, Mail, type LucideIcon } from "lucide-react";
 import PageHeader from "@/components/admin/page-header";
-import { getBlogs } from "@/api/blogs";
-import { getMembers } from "@/api/members";
-import { getAllBlogComments } from "@/api/blog-comments";
-import { getContactMessages } from "@/api/contact";
-import { getWsConnections } from "@/api/ws";
+import { getAdminOverview } from "@/api/stats";
 import { adminNavGroups, filterNavByPermissions } from "@/components/admin/nav";
 import { getMyPermissions } from "@/libs/admin-permissions";
 import { getPublicSettings } from "@/api/settings";
 import { resolveEnabledFeatures, isFeatureEnabled } from "@/libs/enabled-features";
+import type { AdminOverview } from "@/types";
 
 export const metadata: Metadata = {
     title: "儀表板",
@@ -25,37 +22,35 @@ interface Stat {
     label: string;
     href: string;
     icon: LucideIcon;
+    // 權限 / 功能開關與後端 `admin_overview` 的門檻相同：在這裡過濾是為了骨架立刻畫出正確的卡片數
     permission: string;
     feature?: string;
-    // 延遲取值：只有通過權限／功能開關過濾的卡片才會真的呼叫，沒權限的端點不打（避免白打 403）
-    load: () => Promise<number>;
+    field: keyof AdminOverview;
 }
 
 const STATS: Stat[] = [
-    { label: "文章", href: "/admin/blogs", icon: FileText, permission: "blog:read", feature: "blog",
-        load: async () => (await getBlogs({ per_page: 1 })).total },
-    { label: "文章留言", href: "/admin/blog-comments", icon: MessageSquare, permission: "comment:read", feature: "blog",
-        load: async () => (await getAllBlogComments(1, 1)).total },
-    { label: "訪客留言", href: "/admin/messages", icon: Mail, permission: "message:read", feature: "message",
-        load: async () => (await getContactMessages(1, 1)).total },
-    { label: "會員", href: "/admin/members", icon: Users, permission: "member:read",
-        load: async () => (await getMembers()).total },
-    { label: "線上連線", href: "/admin/ws", icon: Radio, permission: "ws:read",
-        load: async () => (await getWsConnections()).length },
+    { label: "文章", href: "/admin/blogs", icon: FileText, permission: "blog:read", feature: "blog", field: "blogs" },
+    { label: "文章留言", href: "/admin/blog-comments", icon: MessageSquare, permission: "comment:read", feature: "blog", field: "blog_comments" },
+    { label: "訪客留言", href: "/admin/messages", icon: Mail, permission: "message:read", feature: "message", field: "messages" },
+    { label: "會員", href: "/admin/members", icon: Users, permission: "member:read", field: "members" },
+    { label: "線上連線", href: "/admin/ws", icon: Radio, permission: "ws:read", field: "connections" },
 ];
+
+// 所有卡片共用同一個請求（React cache 依 request 去重）：後端一支 COUNT 回齊、只寫一筆稽核
+const loadOverview = cache(getAdminOverview);
 
 // 數值列與提示列的高度（text-3xl 行高 = h-9、提示列 h-4）：骨架、成功、失敗三態共用，串流替換時卡片不跳
 const VALUE_ROW = "h-9 text-3xl font-bold text-neutral-800 dark:text-neutral-100";
 const HINT_ROW = "h-4 text-xs";
 
 /**
- * 單卡取值。各卡包自己的 Suspense：慢的端點只讓那張卡停在骨架，不拖住整頁。
- * 失敗與「0」要分得出來：失敗顯示 — 並在提示列標「載入失敗」。
+ * 單卡取值（各卡包自己的 Suspense，頁框不等數字）。
+ * 失敗與「0」要分得出來：失敗或欄位缺漏顯示 — 並在提示列標「載入失敗」。
  */
-async function StatValue({ load }: { load: Stat["load"] }) {
+async function StatValue({ field }: { field: Stat["field"] }) {
     let value: number | null = null;
     try {
-        value = await load();
+        value = (await loadOverview())[field] ?? null;
     } catch (e) {
         // adminApi 401 丟的是 Next redirect，吞掉就不會導回登入頁
         unstable_rethrow(e);
@@ -81,7 +76,7 @@ function StatValueSkeleton() {
     );
 }
 
-function StatCard({ label, href, icon: Icon, load }: Stat) {
+function StatCard({ label, href, icon: Icon, field }: Stat) {
     return (
         <Link
             href={href}
@@ -92,7 +87,7 @@ function StatCard({ label, href, icon: Icon, load }: Stat) {
                 <span className="text-sm">{label}</span>
             </div>
             <Suspense fallback={<StatValueSkeleton />}>
-                <StatValue load={load} />
+                <StatValue field={field} />
             </Suspense>
         </Link>
     );

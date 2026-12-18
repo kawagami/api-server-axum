@@ -8,6 +8,24 @@ pub struct DailyVisitorStat {
     pub unique_visitors: i64,
 }
 
+/// `GET /admin/stats/overview`：後台儀表板的各項數量。
+///
+/// 每欄各自要權限（與功能開關），呼叫者沒有的欄位**整欄省略**（不是 0），前端只畫有回的卡片。
+/// 口徑比照各自的列表頁：`blogs` 與後台文章頁相同（一般管理員只算自己的、含隱藏），其餘全站。
+#[derive(Serialize)]
+pub struct AdminOverview {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blogs: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blog_comments: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub messages: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub members: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub connections: Option<usize>,
+}
+
 /// `GET /admin/stats/visitors` 的查詢參數
 #[derive(Deserialize)]
 pub struct VisitorsQuery {

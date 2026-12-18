@@ -10,6 +10,11 @@ pub(super) fn to_iso(t: SystemTime) -> String {
     chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
+/// 目前的 WS 連線數（儀表板用，不碰任何個資）。呼叫端須先確認有 `ws:read` 權限。
+pub fn connection_count(state: &AppState) -> usize {
+    state.get_connections().lock().unwrap().len()
+}
+
 /// 目前所有 WS 連線（新連線在前）。呼叫端須先確認有 `ws:read` 權限。
 pub fn list_connections(state: &AppState) -> Vec<DisplayTrackedConnection> {
     let mut result: Vec<DisplayTrackedConnection> = {

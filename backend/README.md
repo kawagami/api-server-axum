@@ -43,7 +43,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `/admin/images` | 圖片上傳 / 刪除 / 清單 |
 | `/admin/torrents` | torrent 下載任務（新增 / 列表 / 單筆 / 刪除 / 重設 pending）、容量統計（`GET /storage`）、簽名下載連結、代查 sukebei 搜尋；取檔 `GET /{id}/files/{file_index}` 只驗短效簽名 token、不掛 JWT |
 | `/admin/games` | 即時對局總覽（各遊戲等待 / 進行中桌數、在玩人數、排隊、大廳） |
-| `/admin/stats` | 每日不重複到訪統計（today 即時 PFCOUNT + 近 N 天去重 + 歷史） |
+| `/admin/stats` | 儀表板各項數量（`GET /overview`：文章 / 文章留言 / 訪客留言 / 會員 / 線上連線，每欄依呼叫者權限與功能開關各自帶不帶）、每日不重複到訪統計（`GET /visitors`：today 即時 PFCOUNT + 近 N 天去重 + 歷史） |
 | `/admin/gov_tenders` | 政府採購網標案列表 / 類型清單（需 `gov_tender:read`） |
 | `/admin/vocab` | 單字題庫管理（列表 / 修改單字，需 `vocab:read` / `vocab:update`） |
 | `/admin/messages` | 站內留言管理 |

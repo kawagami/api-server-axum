@@ -114,3 +114,15 @@ export interface PublicSettings {
     image_client_quality?: unknown;  // 前端壓縮品質（1–100）
     image_client_max_edge?: unknown; // 前端壓縮長邊上限 px
 }
+
+/**
+ * `GET /admin/stats/overview`：後台儀表板的各項數量。呼叫者沒權限（或功能關閉）的欄位整欄省略。
+ * `blogs` 口徑同後台文章頁（一般管理員只算自己的、含隱藏），其餘全站。
+ */
+export interface AdminOverview {
+  blogs?: number;
+  blog_comments?: number;
+  messages?: number;
+  members?: number;
+  connections?: number;
+}

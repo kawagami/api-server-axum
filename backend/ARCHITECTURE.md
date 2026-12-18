@@ -172,6 +172,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 - 分頁一律 `?page=1&per_page=50`（`structs/pagination.rs::PageQuery`，上限 200），回 `{ data, total }`（`Paginated<T>`）。**吃分頁參數的端點一律帶 total**：前端 `usePagedList` 是全站唯一的「載入更多」實作，缺 total 只能猜下一頁存不存在。count 與 list 用 `tokio::try_join!` 併發，**WHERE 抽成同一個 `XXX_FILTER` 常數**（兩份會漂移成 total 對不上 data）。`#[serde(flatten)] PageQuery` 行不通，別再試（見該檔註解）。
 - POST 建立回 201（有 entity 就帶 body）；更新/刪除無內容回 204。
 - **列表要給畫面顯示的關聯資料就在列表一起帶，不讓前端逐筆補查**（N+1；admin 的 GET 每支都進稽核，逐筆查等於開一次頁寫 N 筆稽核）。例：`GET /admin/users` 有 `role:read` 時每筆帶 `roles`（另一支查詢撈齊再分組）、`GET /admin/torrents` 進行中的每筆帶 `live`。關聯資料另有權限時依呼叫者權限決定帶不帶（整欄省略），不放寬。
+- **畫面只要數量就給 COUNT 端點，不借列表端點數筆數**：借列表會把整份資料（會員、含 IP 的連線清單）抓回來只為了 `total`，稽核表也被寫成「有人查了個資」。後台儀表板走 `GET /admin/stats/overview`（`services/stats.rs::admin_overview`）一支回齊，每欄門檻 = 對應列表頁的權限 + 功能開關，沒過整欄省略；口徑比照列表頁（`blogs` 依擁有者、含隱藏）。新增儀表板卡片 = 這裡加欄位 + 前端 `admin/(main)/page.tsx` 的 `STATS`。
 - 路由與 handler 名用資源名詞，不用 `get_*` / `fetch_*`。handler 名照該檔既有家族：單一資源檔用裸動詞（`list` / `detail` / `create` / `update` / `delete`），需區分才加名詞（`list_words`），批次用複數（`delete_messages`）。不要引入第三種風格。`/tools/convert_text` 是刻意的例外（計算工具不是資源）。
 - **刪除走 `DELETE /資源/{id}`，不放 body**；查無回 404。
 - **批次刪除走 `DELETE /資源?ids=1,2,3`**，回 200 `{ deleted: [...] }`；不存在的 id 略過不回 404（冪等）。有多選的資源**只開這支、不另開 `/{id}`**（兩支並存時同一個確認框會依選幾筆給不同結果）。`structs/batch.rs::IdsQuery` 在反序列化就擋空值 / 非正整數 / 超過 `MAX_BATCH_IDS`(100)。⚠️ **ids 刻意放 query**：audit 只記 method / path / query，放 body 就查不出刪了哪幾筆。上限對應前端 `components/admin/bulk-select.tsx`。
