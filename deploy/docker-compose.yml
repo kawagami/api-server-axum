@@ -46,6 +46,24 @@ x-hardening: &hardening
   security_opt:
     - no-new-privileges:true
 
+# ── 網路分層 ────────────────────────────────────────────────────────────────
+# edge：對外那一層（nginx、frontend、backend），有對外網路。
+# data：資料層（backend、database、valkey），`internal: true` = 沒有對外網路。
+# backend 是唯一兩邊都在的服務。
+#
+# 為什麼要拆：同一個網路時，frontend 連得到 database:5432 與 valkey:6379（valkey 沒有密碼）。
+# frontend（Next.js）是全站最常出安全修補的元件，它本來就持有 JWT_SECRET；一旦被打穿又能寫
+# valkey，就能自己塞 admin session（`user:login:{id}`）或改身分快取（`user:identity:{id}` 裡
+# 存著權限清單），等於拿下後台全權。frontend 只打 backend 的 API，不需要碰資料層。
+# certbot 不列 networks，留在 compose 的 default 網路，跟其他服務都不相通（它只需要對外連 CF API）。
+#
+# ⚠ 新服務要想清楚放哪層：要連 DB / valkey 才進 data，要對外連線或被 nginx 代理才進 edge。
+# ⚠ 改任何服務的 networks 都會 recreate 它；valkey 被 recreate = 全站登出。
+networks:
+  edge: {}
+  data:
+    internal: true
+
 services:
   nginx:
     <<: [*logging-heavy, *hardening]
@@ -56,6 +74,7 @@ services:
     stop_signal: SIGTERM
     # 設定檔在掛進來的 /etc/nginx/kawa（見 nginx/nginx.conf 檔頭）；定期 reload 讓 certbot renew 後的新憑證生效
     command: /bin/sh -c "while :; do sleep 6h; nginx -c /etc/nginx/kawa/nginx.conf -s reload; done & exec nginx -c /etc/nginx/kawa/nginx.conf -g 'daemon off;'"
+    networks: [edge]
     volumes:
       # 整個目錄掛載：rsync 換檔後容器看得到新內容，改設定 reload 即可（單檔 bind mount 綁 inode，做不到）
       - ./nginx:/etc/nginx/kawa:ro
@@ -91,6 +110,7 @@ services:
     image: postgres:18.7-alpine
     container_name: database
     restart: unless-stopped
+    networks: [data]
     volumes:
       - /srv/kawa/dbdata:/var/lib/postgresql
     env_file:
@@ -117,6 +137,7 @@ services:
     restart: unless-stopped
     # 所有 key 都有 TTL；volatile-lru 額滿時淘汰最久未用的，而不是拒絕寫入
     command: valkey-server --maxmemory 128mb --maxmemory-policy volatile-lru
+    networks: [data]
     mem_limit: 160m
     ulimits:
       memlock: -1
@@ -143,6 +164,8 @@ services:
       - timeout:2
       - attempts:3
     working_dir: /app   # distroless image 無預設 workdir；UPLOAD_PATH 等相對路徑以 /app 為基準
+    # 唯一兩層都在的服務：edge 讓 nginx 代理得到、也是對外連線（OAuth、標案、torrent）的出口；data 連 DB / valkey
+    networks: [edge, data]
     env_file:
       - /srv/kawa/env/kawa.env
     volumes:
@@ -162,7 +185,10 @@ services:
     mem_limit: 320m
     container_name: frontend
     restart: unless-stopped
-    stop_grace_period: 1s
+    # stop_grace_period 用預設 10 秒（同 backend）：Next 收到 SIGTERM 會停收新連線、等處理中的請求
+    # 跑完就自己結束（next/dist/server/lib/start-server.js 的 cleanup），10 秒只是上限，不會拖慢部署。
+    # 只有 edge：frontend 只打 backend 的 API，碰不到 DB / valkey（見檔頭「網路分層」）
+    networks: [edge]
     env_file:
       - /srv/kawa/env/kawa.env
 

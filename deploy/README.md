@@ -54,6 +54,22 @@ dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動�
 `docker compose restart valkey`、整機重開、valkey image 更新都會踢人。valkey 刻意不吃 kawa.env，
 所以改 env 的部署不會重建它。哪天覺得代價太大，就掛 `/srv/kawa/valkey:/data` + `--appendonly yes`。
 
+## 網路分層
+
+compose 定義兩個網路，**backend 是唯一兩邊都在的服務**：
+
+| 網路 | 成員 | 對外網路 |
+|---|---|---|
+| `edge` | nginx、frontend、backend | 有 |
+| `data` | backend、database、valkey | 無（`internal: true`） |
+
+certbot 不列 networks，留在 compose 的 default 網路，跟其他服務都不相通。
+
+- **為什麼拆**：frontend 持有 `JWT_SECRET`，若又連得到沒密碼的 valkey，被打穿時能自己塞 admin session 或改身分快取（含權限清單），等於拿下後台全權。frontend 只打 backend API，不需要資料層。
+- **新服務放哪層**：要連 DB / valkey 才進 `data`；要對外連線或被 nginx 代理才進 `edge`。
+- ⚠ 改任何服務的 `networks` 都會 recreate 它；valkey 被 recreate = 全站登出（見上節）。
+- 驗證：`docker exec frontend getent hosts valkey` 應該沒有輸出（名稱解析不到）；backend 的對外連線看 `scripts/kawa-logs logs -q "對外請求暫時性失敗"` 沒有暴增。
+
 ## 日誌 rotation
 
 json-file 預設沒有上限。compose 用三個 anchor 依產量分級：
