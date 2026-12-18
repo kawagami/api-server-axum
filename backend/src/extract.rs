@@ -11,10 +11,9 @@
 //!
 //! 而少填一個欄位這種 400/422，正是回報量最大的那類問題。
 //!
-//! ⚠️ **狀態碼一律沿用 axum 原本回的**（`RequestError::Rejection` 帶著 `status` 走），
-//! 只換 body。逐一映射到既有 variant 會在 axum 新增 rejection 種類時悄悄改掉狀態碼。
-//! （`Path` 的 4xx 改帶 `RequestError::PathRejection` —— 狀態碼與 body 一樣，只是 log
-//! 降到 debug，理由見 `path_to_app_error`。）
+//! ⚠️ **`Json` / `Query` 的狀態碼一律沿用 axum 原本回的**（`RequestError::Rejection` 帶著
+//! `status` 走），只換 body。逐一映射到既有 variant 會在 axum 新增 rejection 種類時悄悄改掉狀態碼。
+//! `Path` 例外：4xx 一律 404，理由見 `path_to_app_error`。
 //!
 //! ⚠️ **`clippy.toml` 把 `axum::Json` / `axum::extract::Query` / `axum::extract::Path`
 //! 列為禁用型別**，CI 跑的是 `cargo clippy -- -D warnings`，所以用錯會直接紅燈。
@@ -110,12 +109,14 @@ where
     }
 }
 
-/// `Path` 專用的 rejection → `AppError`。
+/// `Path` 專用的 rejection → `AppError`：4xx 一律 **404**（`RequestError::NotFound`）。
 ///
-/// 跟 `to_app_error` 差在 4xx 走 `RequestError::PathRejection`：狀態碼與 body 完全相同，
-/// 只是 log 降到 debug。`/blogs/null` 這種型別不合的 path 參數一律來自壞連結或掃站
-/// （前端的 id 都是從 API 拿的，不會自己生出 `null`），留在 WARN 只是噪音。
-/// 5xx（`MissingPathParams`）仍是我們寫錯，照樣記 ERROR。
+/// path 參數是資源位址的一段，`/blogs/null`、`/members/abc` 解析不了 = 這個網址底下沒有資源，
+/// 跟「格式對但查無此筆」對呼叫端是同一件事。沿用 axum 的 400 的話，每個拿網址列參數打 API
+/// 的前端頁面都得把 400 也當成不存在（曾有三處這樣補），漏一處就是訪客看到 500 錯誤頁。
+/// 「4xx 全部 → 404」是對整類的定義，不是逐種映射，axum 新增 rejection 種類也不會漂移。
+/// 來源幾乎都是壞連結或掃站，跟 `NotFound` 同樣降到 debug；原因只留在 debug log。
+/// 5xx（`MissingPathParams`）是我們寫錯，照樣記 ERROR。
 fn path_to_app_error<R>(rejection: R) -> AppError
 where
     R: IntoResponse + std::fmt::Display,
@@ -125,7 +126,8 @@ where
     if status.is_server_error() {
         return AppError::SystemError(SystemError::Internal(message));
     }
-    RequestError::PathRejection { status, message }.into()
+    tracing::debug!(%status, %message, "path 參數解析失敗，回 404");
+    RequestError::NotFound.into()
 }
 
 /// `axum::extract::Path` 的替身
@@ -143,5 +145,31 @@ where
             .await
             .map_err(path_to_app_error)?;
         Ok(Self(value))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Path;
+    use axum::{body::Body, http::Request, http::StatusCode, routing::get, Router};
+    use tower::ServiceExt;
+
+    async fn status_of(uri: &str) -> StatusCode {
+        let app = Router::new().route(
+            "/items/{id}",
+            get(|Path(id): Path<i64>| async move { id.to_string() }),
+        );
+        app.oneshot(Request::get(uri).body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+            .status()
+    }
+
+    /// 前端拿網址列參數打 API 的頁面只認 404 = 不存在；回 400 會變成未處理例外（500 頁）
+    #[tokio::test]
+    async fn unparsable_path_param_is_404() {
+        assert_eq!(status_of("/items/42").await, StatusCode::OK);
+        assert_eq!(status_of("/items/abc").await, StatusCode::NOT_FOUND);
+        assert_eq!(status_of("/items/null").await, StatusCode::NOT_FOUND);
     }
 }

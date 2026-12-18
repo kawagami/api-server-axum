@@ -90,10 +90,6 @@ export function getTorrentStorage(): Promise<TorrentStorage> {
     return adminGet("/api/admin/torrents/storage");
 }
 
-export function getTorrent(id: number): Promise<Torrent> {
-    return adminGet(`/api/admin/torrents/${id}`);
-}
-
 export function searchTorrents({ q, c, f }: TorrentSearchParams): Promise<TorrentSearchResult[]> {
     return adminGet("/api/admin/torrents/search", { q, c, f });
 }

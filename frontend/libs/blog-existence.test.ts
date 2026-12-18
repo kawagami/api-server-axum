@@ -24,7 +24,7 @@ describe("createBlogExistenceChecker", () => {
         expect(head).not.toHaveBeenCalled();
     });
 
-    it("404 / 400 from backend means missing; 2xx is cached until TTL", async () => {
+    it("404 from backend means missing; 2xx is cached until TTL", async () => {
         let t = 0;
         const head = vi.fn(async (id: string) => (id.startsWith("0000") ? 404 : 200));
         const check = createBlogExistenceChecker({ head, now: () => t });

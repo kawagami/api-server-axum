@@ -1,4 +1,4 @@
-import { getUsers, getUserRoles } from "@/api/users";
+import { getUsers } from "@/api/users";
 import { getRoles } from "@/api/roles";
 import { findSetting, getSettings } from "@/api/settings";
 import { requirePermission, getCurrentAdmin } from "@/libs/admin-permissions";
@@ -34,13 +34,6 @@ export default async function Users() {
         canReadDefaults ? getSettings() : Promise.resolve(null),
     ]);
 
-    const usersWithRoles = await Promise.all(
-        users.map(async user => ({
-            ...user,
-            roles: canReadRoles ? await getUserRoles(user.id) : [],
-        }))
-    );
-
     // 新增管理員時預設勾選的角色（逗號分隔角色名稱）；讀不到就不預勾，送空陣列時後端同樣會套用這組預設
     const defaultRoleNames = String((settings && findSetting(settings, "new_user_default_roles")) ?? "")
         .split(",")
@@ -51,7 +44,7 @@ export default async function Users() {
 
     return (
         <div className="w-full flex flex-col gap-4">
-            <PageHeader title="管理員" description={`共 ${usersWithRoles.length} 位管理員`} />
+            <PageHeader title="管理員" description={`共 ${users.length} 位管理員`} />
             {canCreate && (
                 <CreateUserForm allRoles={canAssignRoles ? allRoles : []} defaultRoleIds={defaultRoleIds} />
             )}
@@ -68,10 +61,10 @@ export default async function Users() {
                         </AdminHeadRow>
                     </thead>
                     <tbody>
-                        {usersWithRoles.length === 0 ? (
+                        {users.length === 0 ? (
                             <AdminEmptyRow colSpan={colSpan}>目前沒有管理員</AdminEmptyRow>
                         ) : (
-                            usersWithRoles.map(user => (
+                            users.map(user => (
                                 <AdminRow key={user.id}>
                                     <AdminTd className="text-xs hidden sm:table-cell">{user.id}</AdminTd>
                                     <AdminTd>{user.name}</AdminTd>
@@ -81,7 +74,7 @@ export default async function Users() {
                                             <UserRolesPanel
                                                 userId={user.id}
                                                 userName={user.name}
-                                                initialRoles={user.roles}
+                                                initialRoles={user.roles ?? []}
                                                 allRoles={allRoles}
                                                 editable={canAssignRoles}
                                             />

@@ -5,14 +5,14 @@ use crate::{
     state::AppState,
     structs::{
         auth::AuthenticatedUser,
-        roles::{Perm, Role, SetUserRoles},
-        users::{NewUser, User},
+        roles::{Perm, SetUserRoles},
+        users::{NewUser, User, UserListItem},
     },
 };
 use axum::{
     extract::{Extension, State},
     http::StatusCode,
-    routing::{delete, get},
+    routing::{delete, get, put},
     Router,
 };
 
@@ -22,16 +22,20 @@ pub fn new(state: AppState) -> Router<AppState> {
         Router::new()
             .route("/", get(list_users).post(create_user))
             .route("/{id}", delete(delete_user))
-            .route("/{id}/roles", get(user_roles).put(set_user_roles)),
+            .route("/{id}/roles", put(set_user_roles)),
     )
 }
 
+/// 有 `role:read` 才附每人的角色（權限沒放寬：以前要另打 `role:read` 的端點才拿得到）
 async fn list_users(
     Extension(auth_user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
-) -> Result<Json<Vec<User>>, AppError> {
+) -> Result<Json<Vec<UserListItem>>, AppError> {
     auth_user.require_permission(Perm::UserRead)?;
-    Ok(Json(users_service::get_users(state.get_pool()).await?))
+    let include_roles = auth_user.has_permission(Perm::RoleRead);
+    Ok(Json(
+        users_service::list_users(state.get_pool(), include_roles).await?,
+    ))
 }
 
 async fn create_user(
@@ -57,17 +61,6 @@ async fn delete_user(
     auth_user.require_permission(Perm::UserDelete)?;
     users_service::delete_user(&state, &auth_user, user_id).await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-async fn user_roles(
-    Extension(auth_user): Extension<AuthenticatedUser>,
-    State(state): State<AppState>,
-    Path(user_id): Path<i64>,
-) -> Result<Json<Vec<Role>>, AppError> {
-    auth_user.require_permission(Perm::RoleRead)?;
-    Ok(Json(
-        users_service::get_user_roles(state.get_pool(), user_id).await?,
-    ))
 }
 
 async fn set_user_roles(

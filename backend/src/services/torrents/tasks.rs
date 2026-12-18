@@ -59,22 +59,39 @@ pub async fn create(
     Ok(torrent)
 }
 
-/// 分頁列出任務（super_admin 看全部，其餘只看自己的）
+/// 分頁列出任務（super_admin 看全部，其餘只看自己的），進行中的附 `live`。
+///
+/// `live` 一起回是因為 WS 只在「進度有變動」才推：卡住的任務掛載後永遠等不到推播，
+/// 不在列表帶的話前端得逐筆打詳情補（N+1，且 admin GET 每支都進稽核）。
+/// 讀的是記憶體裡的 handle，整頁只鎖一次。
 pub async fn list(
     state: &AppState,
     actor: &AuthenticatedUser,
     status: Option<String>,
     limit: i64,
     offset: i64,
-) -> Result<Paginated<Torrent>, AppError> {
-    torrents_repo::list(
+) -> Result<Paginated<TorrentDetail>, AppError> {
+    let page = torrents_repo::list(
         state.get_pool(),
         status,
         actor.owner_filter(),
         limit,
         offset,
     )
-    .await
+    .await?;
+    let active = state.get_torrents().active.lock().await;
+    let data = page
+        .data
+        .into_iter()
+        .map(|torrent| {
+            let live = active
+                .get(&torrent.id)
+                .and_then(|slot| slot.handle.as_ref())
+                .map(|handle| live_progress(&handle.stats()));
+            TorrentDetail { torrent, live }
+        })
+        .collect();
+    Ok(Paginated::new(data, page.total))
 }
 
 /// 每支「指定單一任務」的端點共用的擁有者檢查。

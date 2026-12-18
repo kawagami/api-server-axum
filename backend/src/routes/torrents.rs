@@ -63,7 +63,7 @@ async fn list_torrents(
     State(state): State<AppState>,
     Query(filter): Query<StatusFilter>,
     Query(page): Query<PageQuery>,
-) -> Result<Json<Paginated<Torrent>>, AppError> {
+) -> Result<Json<Paginated<TorrentDetail>>, AppError> {
     auth_user.require_permission(Perm::TorrentRead)?;
     let (limit, offset) = page.to_limit_offset(50);
     Ok(Json(

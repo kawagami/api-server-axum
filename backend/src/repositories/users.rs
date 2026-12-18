@@ -5,12 +5,39 @@ use crate::{
         users::{NewUser, User},
     },
 };
-use sqlx::{Pool, Postgres};
+use sqlx::{FromRow, Pool, Postgres};
+use std::collections::HashMap;
 
 pub async fn get_users(pool: &Pool<Postgres>) -> Result<Vec<User>, AppError> {
-    Ok(sqlx::query_as("SELECT id, name, email FROM users")
-        .fetch_all(pool)
-        .await?)
+    Ok(
+        sqlx::query_as("SELECT id, name, email FROM users ORDER BY id")
+            .fetch_all(pool)
+            .await?,
+    )
+}
+
+#[derive(FromRow)]
+struct UserRoleRow {
+    user_id: i64,
+    #[sqlx(flatten)]
+    role: Role,
+}
+
+/// 所有管理員的角色，一支查詢撈齊（user_id → 依 role id 排序的角色）。沒有角色的人不在 map 裡。
+pub async fn get_roles_by_user(pool: &Pool<Postgres>) -> Result<HashMap<i64, Vec<Role>>, AppError> {
+    let rows: Vec<UserRoleRow> = sqlx::query_as(
+        "SELECT ur.user_id, r.id, r.name, r.description
+         FROM user_roles ur
+         JOIN roles r ON r.id = ur.role_id
+         ORDER BY ur.user_id, r.id",
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut map: HashMap<i64, Vec<Role>> = HashMap::new();
+    for row in rows {
+        map.entry(row.user_id).or_default().push(row.role);
+    }
+    Ok(map)
 }
 
 /// 認證 middleware 用：以 id 一次查出 (name, 是否 super_admin)。
@@ -141,19 +168,6 @@ pub async fn delete_user(pool: &Pool<Postgres>, user_id: i64) -> Result<(), AppE
 
     tx.commit().await?;
     Ok(())
-}
-
-pub async fn get_user_roles(pool: &Pool<Postgres>, user_id: i64) -> Result<Vec<Role>, AppError> {
-    Ok(sqlx::query_as(
-        "SELECT r.id, r.name, r.description
-         FROM roles r
-         JOIN user_roles ur ON ur.role_id = r.id
-         WHERE ur.user_id = $1
-         ORDER BY r.id",
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?)
 }
 
 pub async fn update_password(

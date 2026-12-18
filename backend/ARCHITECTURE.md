@@ -145,7 +145,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 | Endpoint | 權限 | 說明 |
 |----------|------|------|
 | `POST /` | `torrent:create` | 收 magnet，201；重複 409、格式錯 422、容量滿 507 |
-| `GET /?status=&page=&per_page=` | `torrent:read` | 分頁列表 |
+| `GET /?status=&page=&per_page=` | `torrent:read` | 分頁列表；進行中的每筆附 `live`（同詳情） |
 | `GET /storage` | `torrent:read` | 磁碟剩餘（statvfs）+ 配額用量 |
 | `GET /search?q=&c=&f=` | `torrent:read` | 代查 sukebei RSS，每筆附可直接 `POST /` 的 magnet |
 | `GET /{id}` | `torrent:read` | 詳情；進行中附 `live`（與 WS `torrent_progress` 共用 `TorrentLive`，單一來源 `manager.rs::live_progress`） |
@@ -170,6 +170,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 
 - 分頁一律 `?page=1&per_page=50`（`structs/pagination.rs::PageQuery`，上限 200），回 `{ data, total }`（`Paginated<T>`）。**吃分頁參數的端點一律帶 total**：前端 `usePagedList` 是全站唯一的「載入更多」實作，缺 total 只能猜下一頁存不存在。count 與 list 用 `tokio::try_join!` 併發，**WHERE 抽成同一個 `XXX_FILTER` 常數**（兩份會漂移成 total 對不上 data）。`#[serde(flatten)] PageQuery` 行不通，別再試（見該檔註解）。
 - POST 建立回 201（有 entity 就帶 body）；更新/刪除無內容回 204。
+- **列表要給畫面顯示的關聯資料就在列表一起帶，不讓前端逐筆補查**（N+1；admin 的 GET 每支都進稽核，逐筆查等於開一次頁寫 N 筆稽核）。例：`GET /admin/users` 有 `role:read` 時每筆帶 `roles`（另一支查詢撈齊再分組）、`GET /admin/torrents` 進行中的每筆帶 `live`。關聯資料另有權限時依呼叫者權限決定帶不帶（整欄省略），不放寬。
 - 路由與 handler 名用資源名詞，不用 `get_*` / `fetch_*`。handler 名照該檔既有家族：單一資源檔用裸動詞（`list` / `detail` / `create` / `update` / `delete`），需區分才加名詞（`list_words`），批次用複數（`delete_messages`）。不要引入第三種風格。`/tools/convert_text` 是刻意的例外（計算工具不是資源）。
 - **刪除走 `DELETE /資源/{id}`，不放 body**；查無回 404。
 - **批次刪除走 `DELETE /資源?ids=1,2,3`**，回 200 `{ deleted: [...] }`；不存在的 id 略過不回 404（冪等）。有多選的資源**只開這支、不另開 `/{id}`**（兩支並存時同一個確認框會依選幾筆給不同結果）。`structs/batch.rs::IdsQuery` 在反序列化就擋空值 / 非正整數 / 超過 `MAX_BATCH_IDS`(100)。⚠️ **ids 刻意放 query**：audit 只記 method / path / query，放 body 就查不出刪了哪幾筆。上限對應前端 `components/admin/bulk-select.tsx`。
@@ -187,7 +188,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 2. **`middleware/error_shape.rs`**：layer / Router 直接吐的 408 / 413 / 405。判斷條件是「4xx/5xx 且 content-type 不是 JSON」，**不列舉狀態碼**（多一個 layer 就又漏一種）。原 header 保留（405 的 `Allow` 是協定要求）。
 3. **`errors.rs::handle_panic`**：handler panic，見「應用日誌」。
 
-**狀態碼沿用原本那個**（`RequestError::Rejection { status, message }`），只換 body；逐一映射到既有 variant 會在上游新增拒絕原因時悄悄改掉狀態碼。path 參數的 rejection 另走 `PathRejection`（body 相同，只為了 log 降到 debug：來源是壞連結與掃站）。
+**狀態碼沿用原本那個**（`RequestError::Rejection { status, message }`），只換 body；逐一映射到既有 variant 會在上游新增拒絕原因時悄悄改掉狀態碼。**path 參數例外：4xx 一律 404**（`extract.rs::path_to_app_error` → `NotFound`）。path 是資源位址的一段，`/blogs/null` 解析不了 = 這個網址底下沒有資源；回 400 的話每個拿網址列參數打 API 的前端頁面都得把 400 也當成不存在，漏一處就是 500 頁。「整類 → 404」是定義不是逐種映射，不會隨 axum 漂移。
 
 ### 請求逾時 60 秒、health
 
@@ -455,7 +456,7 @@ docker rm -f verify-pg verify-valkey   # 用完
 
 - **WS 收送失敗 → debug**：幾乎全是 `Connection reset without closing handshake`（關分頁、睡眠、NAT），清理照常走完。
 - **`AuthError`**（`errors.rs::is_routine_auth`）：`MissingToken` / `TokenExpired` / `InvalidToken` / `InvalidHeader` / `Unauthorized` / `WebauthnChallengeExpired` → debug（token 只有 1 小時，客戶端常態）；`Forbidden` / `ForbiddenAction` / `InvalidCredentials` / `WebauthnFailed` / `UserNotFound` → WARN（帶著身分卻被擋，每筆都值得看，可用 `request_id` 對稽核）。
-- **`RequestError`**（`is_routine_request`）：422 / 409 / 507 / 400 / `Rejection` → WARN（使用者回報最多的「存不進去」正是這些）；`NotFound`（掃站、功能關閉）、`PathRejection`（壞連結）、`TooManyRequests` → debug。⚠️ 429 刻意不逐筆記：被擋的請求是連續一整串，逐筆記等於讓攻擊者決定寫入量；`middleware/rate_limit.rs` 只在剛超過（`count == max + 1`）時記一筆 WARN。
+- **`RequestError`**（`is_routine_request`）：422 / 409 / 507 / 400 / `Rejection` → WARN（使用者回報最多的「存不進去」正是這些）；`NotFound`（掃站、功能關閉、壞掉的 path 參數）、`TooManyRequests` → debug。⚠️ 429 刻意不逐筆記：被擋的請求是連續一整串，逐筆記等於讓攻擊者決定寫入量；`middleware/rate_limit.rs` 只在剛超過（`count == max + 1`）時記一筆 WARN。
 - `UpstreamError` / `SystemError` → ERROR。
 - **自己記 `AppError` 一律用 `{e:?}`**：它的 Display 只有「資料庫錯誤」「Redis 錯誤」這種分類，sqlx / redis 的真正原因只有 Debug 印得出來。`anyhow::Error` 用 `{e:#}`（整條原因鏈一行）。
 - **`logs` 表自己的落地失敗走 `eprintln!`**（`report_dropped` / `flush`）：用 tracing 會遞迴回 `on_event`，而壞掉的正是那條路。

@@ -353,6 +353,8 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 - 分頁參數全站統一 `page`（從 1 起算）/ `per_page`（上限 200），回 `{ data, total }`（後端 `Paginated<T>`，**不回 `page` / `per_page`**）。唯一多欄的是錯題本 `GET /member/vocab/mistakes`（多 `reviewable`）
 - 建立類（`POST /admin/roles`、`POST /admin/users`）回 201 + entity；純寫入回 204
+- **網址列參數打 API，「不存在」只判 404**：後端對解析不了的 path 參數（非 UUID、非數字 id）同樣回 404，不要再把 400 當成不存在
+- **列表該有的關聯資料由後端一起帶，不要逐筆再打**（`GET /admin/users` 的 `roles`、`GET /admin/torrents` 的 `live`）：逐筆查是 N+1，admin GET 還每支都寫一筆稽核。缺欄位就改後端
 - `GET /blogs/` — 文章列表，`page`（預設 1）/ `per_page`（預設 10）/ `tag` / `author` / `q` / `sort`。**列表項沒有 `markdown`，改帶後端算好的 `excerpt`**（規則在後端 `services/blogs.rs::make_excerpt`；全文走 `GET /blogs/:id`）。另帶 `cover`（內文第一張站內圖 + 寬高 + 模糊預覽，沒有就 null）、`image_count`；`q` 同時比對內文（任一語系）與標籤。卡片只顯示到日、更新日不同天（台北）才另外標；作者只在同一頁出現兩位以上作者時顯示
 - `GET /blogs/tags`（`BlogTag[]` = `{ slug, labels: { <locale>: 名稱 } }`，含沒有文章在用的）、`GET /blogs/tags/counts`（`{ total, tags: TagCount[] }`，`tag` 是代號，依篇數多到少，可選 `author`）
 - **文章的 `tags` 是代號不是名稱**，顯示前一律過 `libs/blog-tags.ts` 的 `nameTags(slugs, allTags, locale)`（沒翻譯退回中文、查不到顯示代號）。後台固定用中文名稱，編輯器送出的也是名稱（後端用名稱找標籤，沒有的會建立）。`?tag=` 用代號；給名稱的舊網址（`?tag=經濟`）由 `BlogList` 轉到代號的網址

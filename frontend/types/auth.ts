@@ -38,6 +38,11 @@ export interface User {
   email: string | null;
 }
 
+/** `GET /admin/users` 的一筆：呼叫者有 `role:read` 才帶 `roles`（沒有就整欄省略） */
+export interface UserListItem extends User {
+  roles?: Role[];
+}
+
 // Member
 export interface Member {
   id: number;

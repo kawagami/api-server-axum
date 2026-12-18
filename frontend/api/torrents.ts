@@ -17,11 +17,6 @@ export async function getTorrentStorage(): Promise<TorrentStorage> {
     return adminApi.get("/admin/torrents/storage");
 }
 
-// 詳情：進行中任務帶 live 即時進度（列表 API 不帶），頁面掛載時用來補回進度
-export async function getTorrent(id: number): Promise<Torrent> {
-    return adminApi.get(path`/admin/torrents/${id}`);
-}
-
 // 代查 sukebei RSS（後端驗參數）
 export async function searchTorrents({ q, c, f }: TorrentSearchParams): Promise<TorrentSearchResult[]> {
     // 後端 q 必填；query 組裝會略過空字串，空查詢直接當沒結果（client 本來就不會送空查詢）

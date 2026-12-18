@@ -23,7 +23,7 @@ pub struct Torrent {
     pub completed_at: Option<DateTime<Utc>>,
 }
 
-/// 進行中任務的即時進度（不存 DB）。詳情 API 的 `live` 與 WS `torrent_progress` 共用這個形狀
+/// 進行中任務的即時進度（不存 DB）。列表 / 詳情 API 的 `live` 與 WS `torrent_progress` 共用這個形狀
 /// —— 前端 `types/torrent.ts` 的 `TorrentLive` / `TorrentProgressEvent extends TorrentLive`。
 #[derive(Serialize)]
 pub struct TorrentLive {
@@ -36,7 +36,8 @@ pub struct TorrentLive {
     pub peers: u32,
 }
 
-/// `GET /admin/torrents/{id}`：DB row 攤平 + 進行中任務的 `live`（非進行中則不帶此欄）
+/// `GET /admin/torrents`（每筆）與 `GET /admin/torrents/{id}`：DB row 攤平 + 進行中任務的 `live`
+/// （非進行中則不帶此欄）
 #[derive(Serialize)]
 pub struct TorrentDetail {
     #[serde(flatten)]

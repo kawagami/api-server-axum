@@ -5,7 +5,7 @@
  * 只能補 `<meta name="robots" content="noindex">`、改不了狀態碼（Next 文件 streaming.md「Status codes」）。
  *
  * 成本控制：
- * - id 不是 UUID → 直接判定不存在，不打後端（後端對非 UUID 回 400）
+ * - id 不是 UUID → 直接判定不存在，不打後端
  * - 確認存在的 id 記在記憶體 TTL 內不再問（文章頁本身走 Data Cache，不想因為這裡每次瀏覽都多打一次 DB）；
  *   代價是文章刪除後最多 TTL 這麼久仍是 200 + noindex，和改前一樣
  * - 後端錯誤、逾時、限流一律放行（交回頁面自己的 notFound()），這層只是讓狀態碼更正確，不能擋住正常文章
@@ -13,7 +13,7 @@
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** 文章 id 一律是 UUID；後端對非 UUID 回 400（不是 404），呼叫前先擋掉 */
+/** 文章 id 一律是 UUID；不是的話一定不存在，呼叫前先擋掉省一次後端請求 */
 export function isBlogId(id: string): boolean {
     return UUID_RE.test(id);
 }
@@ -54,7 +54,7 @@ export function createBlogExistenceChecker({ head, now = Date.now }: BlogExisten
         } catch {
             return true;
         }
-        if (status === 404 || status === 400) {
+        if (status === 404) {
             known.delete(key);
             return false;
         }

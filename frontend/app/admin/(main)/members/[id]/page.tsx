@@ -14,10 +14,9 @@ export const metadata: Metadata = {
 
 export default async function MemberDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const id = Number((await params).id);
-    // 查無此人後端回 404；網址 id 不是數字時 path 解析失敗回 400 —— 兩者都是壞連結，給 404 頁
+    // 查無此人、網址 id 不是數字，後端都回 404（path 解析失敗也是 404）
     const member = await getMember(id).catch((e: unknown) => {
-        const status = apiErrorStatus(e);
-        if (status === 400 || status === 404) notFound();
+        if (apiErrorStatus(e) === 404) notFound();
         throw e;
     });
 

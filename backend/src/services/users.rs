@@ -5,14 +5,37 @@ use crate::{
     state::Settings,
     structs::{
         auth::AuthenticatedUser,
-        roles::Role,
-        users::{NewUser, User},
+        users::{NewUser, User, UserListItem},
     },
 };
 use sqlx::{Pool, Postgres};
 
-pub async fn get_users(pool: &Pool<Postgres>) -> Result<Vec<User>, AppError> {
-    users_repo::get_users(pool).await
+/// 管理員列表；`include_roles` 時每筆附角色（兩支查詢併發，不逐人查）
+pub async fn list_users(
+    pool: &Pool<Postgres>,
+    include_roles: bool,
+) -> Result<Vec<UserListItem>, AppError> {
+    if !include_roles {
+        let users = users_repo::get_users(pool).await?;
+        return Ok(users
+            .into_iter()
+            .map(|user| UserListItem { user, roles: None })
+            .collect());
+    }
+    let (users, mut roles) = tokio::try_join!(
+        users_repo::get_users(pool),
+        users_repo::get_roles_by_user(pool)
+    )?;
+    Ok(users
+        .into_iter()
+        .map(|user| {
+            let roles = roles.remove(&user.id).unwrap_or_default();
+            UserListItem {
+                user,
+                roles: Some(roles),
+            }
+        })
+        .collect())
 }
 
 pub async fn create_user(
@@ -80,10 +103,6 @@ pub async fn delete_user(
         );
     }
     Ok(())
-}
-
-pub async fn get_user_roles(pool: &Pool<Postgres>, user_id: i64) -> Result<Vec<Role>, AppError> {
-    users_repo::get_user_roles(pool, user_id).await
 }
 
 pub async fn set_user_roles(

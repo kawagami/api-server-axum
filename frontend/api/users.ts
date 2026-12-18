@@ -1,12 +1,9 @@
 import "server-only";
 
-import { adminApi, path } from "@/libs/backend";
-import type { User, Role } from "@/types";
+import { adminApi } from "@/libs/backend";
+import type { UserListItem } from "@/types";
 
-export async function getUsers(): Promise<User[]> {
+/** 有 `role:read` 時每筆附 `roles`（後端一次撈齊，不要逐人再查） */
+export async function getUsers(): Promise<UserListItem[]> {
     return adminApi.get("/admin/users");
-}
-
-export async function getUserRoles(userId: number): Promise<Role[]> {
-    return adminApi.get(path`/admin/users/${userId}/roles`);
 }
