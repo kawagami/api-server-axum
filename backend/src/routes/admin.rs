@@ -3,8 +3,8 @@ use axum::Router;
 
 use super::{
     admin_blog_comments, admin_blogs, admin_games, admin_gov_tenders, admin_messages, admin_stats,
-    admin_vocab, app_settings, audit_logs, auth, images, permissions, roles, torrents, users,
-    with_feature,
+    admin_vocab, app_settings, audit_logs, auth, images, logs, members, metrics, permissions,
+    roles, torrents, users, with_feature, ws,
 };
 
 pub fn new(state: AppState) -> Router<AppState> {
@@ -14,6 +14,10 @@ pub fn new(state: AppState) -> Router<AppState> {
         .nest("/roles", roles::new(state.clone()))
         .nest("/permissions", permissions::new(state.clone()))
         .nest("/audit_logs", audit_logs::new(state.clone()))
+        .nest("/logs", logs::new(state.clone()))
+        .nest("/metrics", metrics::new(state.clone()))
+        .nest("/members", members::new(state.clone()))
+        .nest("/ws", ws::admin(state.clone()))
         .nest(
             "/blogs",
             with_feature(

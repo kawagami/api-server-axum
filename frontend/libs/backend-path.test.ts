@@ -7,7 +7,7 @@ describe("path", () => {
         expect(path`/admin/users/${3}/roles`).toBe("/admin/users/3/roles");
         expect(path`/blogs/${"x?admin=1"}`).toBe("/blogs/x%3Fadmin%3D1");
         expect(path`/blogs/${"a/b"}`).toBe("/blogs/a%2Fb");
-        expect(path`/logs/request/${"a#b c"}`).toBe("/logs/request/a%23b%20c");
+        expect(path`/admin/logs/request/${"a#b c"}`).toBe("/admin/logs/request/a%23b%20c");
     });
 
     it("拒絕 . / .. / 空字串（fetch 會把 . 和 .. 正規化成別的端點）", () => {

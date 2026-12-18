@@ -10,7 +10,7 @@ export async function POST() {
     const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
     if (!token) return NextResponse.json({ error: 'Missing session' }, { status: 401 });
 
-    const response = await backendFetch('POST', '/ws/ticket', { token });
+    const response = await backendFetch('POST', '/admin/ws/ticket', { token });
 
     // 沒有 ws:read 的管理員：照舊匿名連線即可，回 200 + null 而不是轉發 403 ——
     // 每次整頁載入都會換票，轉發 403 等於每頁在 console 留一筆紅字

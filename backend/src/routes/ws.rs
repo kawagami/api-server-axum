@@ -23,29 +23,37 @@ use std::net::SocketAddr;
 use tracing::Instrument;
 
 // socket 生命週期（收訊迴圈、ping/pong、遊戲分派、斷線清理）在 `services::ws`；
-// 這裡只管握手（身分、per-IP 上限、到訪採集、span）與三支 admin HTTP 端點。
+// 這裡只管握手（身分、per-IP 上限、到訪採集、span）與三支 admin HTTP 端點（掛在 `/admin/ws`）。
 
 #[derive(serde::Deserialize)]
 struct WsQuery {
     ticket: Option<String>,
 }
 
-pub fn new(state: AppState) -> Router<AppState> {
-    // 刻意直接掛 authorize_and_load 而非 super::with_auth（＝不進 audit）：/ticket 是
-    // 每次 WS 重連都會打的高頻端點，寫進 admin_audit_logs 只會把稽核表灌滿噪音。
-    // 其餘 admin 模組一律用 with_auth。
-    let admin_routes = Router::new()
-        .route("/connections", get(list_connections))
-        .route("/messages", post(send_message))
+/// WebSocket 本體 `/ws`（匿名可連；admin 身分靠 ticket）
+pub fn new() -> Router<AppState> {
+    Router::new().route("/", any(ws_handler))
+}
+
+/// 後台端點，掛在 `/admin/ws`。
+///
+/// `/ticket` 刻意直接掛 authorize_and_load 而非 super::with_auth（＝不進 audit）：它是
+/// 每次 WS 重連都會打的高頻端點，寫進 admin_audit_logs 只會把稽核表灌滿噪音。
+/// 連線清單（含訪客 IP / UA）與點對點訊息照一般 admin 規則進稽核。
+pub fn admin(state: AppState) -> Router<AppState> {
+    let ticket = Router::new()
         .route("/ticket", post(create_ws_ticket))
         .layer(middleware::from_fn_with_state(
-            state,
+            state.clone(),
             auth::authorize_and_load,
         ));
-
-    Router::new()
-        .route("/", any(ws_handler))
-        .merge(admin_routes)
+    super::with_auth(
+        state,
+        Router::new()
+            .route("/connections", get(list_connections))
+            .route("/messages", post(send_message)),
+    )
+    .merge(ticket)
 }
 
 async fn ws_handler(
@@ -61,7 +69,7 @@ async fn ws_handler(
     } else {
         String::from("Unknown browser")
     };
-    // admin 身分改用一次性 ticket（POST /ws/ticket 換發，30 秒 TTL），
+    // admin 身分改用一次性 ticket（POST /admin/ws/ticket 換發，30 秒 TTL），
     // JWT 不再走 URL query，避免 token 進 access log
     let user_name = match query.ticket {
         Some(ticket) => ws_service::consume_ticket(&state, &ticket).await,
@@ -74,7 +82,7 @@ async fn ws_handler(
         &req_headers,
         Some(addr.ip()),
     );
-    // debug：每個訪客一行、且帶 IP / UA / 管理員名 個資。連線清單走 GET /ws/connections，
+    // debug：每個訪客一行、且帶 IP / UA / 管理員名 個資。連線清單走 GET /admin/ws/connections，
     // 新連線走 user_joined（只推 admin），這行只是本機開發時的方便，不該進生產 stdout。
     tracing::debug!("{real_ip} connected ({}) user={:?}", user_agent, user_name);
 
@@ -130,7 +138,6 @@ async fn ws_handler(
     .into_response()
 }
 
-// 原有的獲取所有連接的端點
 async fn list_connections(
     Extension(auth_user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,

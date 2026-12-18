@@ -365,8 +365,8 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - **Admin passkey**：`POST /admin/auth/passkeys/register/begin|finish`（finish body `{ label, credential }`，201；409=已註冊過、422=label 超長）、`POST /admin/auth/passkeys/login/begin`（公開，回 `{ auth_id, options }`）、`POST /admin/auth/passkeys/login/finish` body `{ auth_id, credential }`（回 `{ access_token }`；挑戰過期 / 已用過 410，其餘失敗 401；挑戰 5 分鐘過期）、`GET /admin/auth/passkeys`、`DELETE /admin/auth/passkeys/:id`（204；非本人 404）
 - `DELETE /admin/users/:id`（刪自己 403）、`PUT /admin/users/:id/roles`（改自己 403）
 - `POST /roster` — 排班。`rule` 是後端 enum（未知值 422；slots 兩者同給或同省），回 `{ status, data, plan, warnings }`。**`warnings` 是機器碼**，文案在 `Roster` namespace（`roster-result.tsx` 的 `WARNING_KEYS`）。`libs/roster.ts` 的 `MAX_NAMES` / `MAX_NAME_LEN` / `MAX_DAYS` 要與 `backend/src/structs/roster.rs` 同步
-- `POST /ws/ticket` — 換發 WS 一次性連線票，前端經同源 `/api/auth/ws-ticket` 代打
-- `GET /logs` — query `level`（逗號分隔多值）/ `q` / `target` / `request_id` / `from` / `to`；`Log` 的 `fields.self` 才是真正的錯誤細節，`message` 只是固定字串。`GET /logs/request/:request_id` 回單一請求的完整軌跡（不分頁）
+- `POST /admin/ws/ticket` — 換發 WS 一次性連線票，前端經同源 `/api/auth/ws-ticket` 代打
+- `GET /admin/logs` — query `level`（逗號分隔多值）/ `q` / `target` / `request_id` / `from` / `to`；`Log` 的 `fields.self` 才是真正的錯誤細節，`message` 只是固定字串。`GET /admin/logs/request/:request_id` 回單一請求的完整軌跡（不分頁）
 - `GET /admin/audit_logs` — query `actor` / `method` / `path` / `from` / `to` / `actor_type`（`admin` / `member`；member 只記非 GET，且較早的列只有 admin）
 - `GET /settings/public` — 公開設定白名單。**值已是該有的型別**（`theme_rotation` 物件、`home_features` / `enabled_features` 陣列或 `"all"`、`image_client_compress` 布林、數字類是數字）。DB 值壞掉時後端原樣退回字串，所以 `PublicSettings` 欄位型別刻意寫 `unknown`，各 resolver 遇到型別不對一律走預設（**不要再 `JSON.parse` 字串**：後端 parse 不了的，前端也 parse 不了）
 - `GET /admin/settings` 的 `value` 與 `PATCH` 的 body 用**同一組型別**（`SettingValue`：整數、布林、物件／陣列，其餘字串），**寫入前不要 `JSON.stringify`**。`PATCH /admin/settings/:key` body `{ value }`，非法值 422；`PATCH /admin/settings` 批次 `{ values: {...} }` 一次原子寫入。從分類清單取單一 key 用 `api/settings.ts` 的 `findSetting`；通用設定表單的欄位型別（`field-config.ts` 的 `number` / `boolean`）決定送出時轉成什麼

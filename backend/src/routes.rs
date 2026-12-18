@@ -197,12 +197,11 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
             "/tools",
             with_feature(state.clone(), Feature::Tools, tools::new(state.clone())),
         )
-        .nest("/ws", ws::new(state.clone()))
+        .nest("/ws", ws::new())
         .nest(
             "/roster",
             with_feature(state.clone(), Feature::Roster, roster::new(state.clone())),
         )
-        .nest("/members", members::new(state.clone()))
         .nest(
             "/messages",
             with_feature(
@@ -223,9 +222,8 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
             "/member/vocab",
             with_feature(state.clone(), Feature::Vocab, vocab::new(state.clone())),
         )
+        .nest("/member/me", members::member(state.clone()))
         .nest("/oauth", oauth::new())
-        .nest("/logs", logs::new(state.clone()))
-        .nest("/metrics", metrics::new(state.clone()))
         .nest("/settings", app_settings::public())
         // 生產不會被打到（nginx 的 media vhost 直出磁碟，api vhost 的 /uploads/ 已 301 過去），
         // 但本地開發沒有 nginx，這是唯一能瀏覽自己剛上傳的圖的路徑 —— 本地把
@@ -292,7 +290,7 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
         // 每請求一條 span：method / path / query / ip / request_id（由下方 middleware 塞入 extensions）
         //
         // `on_response` 補一行 INFO：沒有它，`logs` 表只有出錯時才有紀錄，
-        // `GET /logs/request/{id}` 對一個成功請求回空陣列 —— 答不出「這個 request 回什麼
+        // `GET /admin/logs/request/{id}` 對一個成功請求回空陣列 —— 答不出「這個 request 回什麼
         // status、跑多久」，追「變慢」或「回 200 但資料錯」完全沒有時間軸。
         .layer(
             TraceLayer::new_for_http()

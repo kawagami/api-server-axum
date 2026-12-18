@@ -11,25 +11,25 @@ export interface GetLogsParams {
     per_page?: number;
 }
 
-/** `GET /logs` 回 `{ data, total }` */
+/** `GET /admin/logs` 回 `{ data, total }` */
 export async function getLogs({
     level,
     q,
     page = 1,
     per_page = 100,
 }: GetLogsParams = {}): Promise<PaginatedResponse<Log>> {
-    return adminApi.get("/logs", { query: { level, q, page, per_page } });
+    return adminApi.get("/admin/logs", { query: { level, q, page, per_page } });
 }
 
 /**
- * `GET /logs/request/{request_id}` —— 單一請求的完整軌跡。
+ * `GET /admin/logs/request/{request_id}` —— 單一請求的完整軌跡。
  *
  * 回的是**裸陣列**且**時間正序**（與列表的新到舊刻意相反，上限 500 筆，後端刻意不分頁）。
  * 一個 5xx 通常是 3 筆同 request_id：來源處的 error ＋ errors.rs 的統一那筆 ＋
  * tower_http 的 `response failed`。
  */
 export async function getLogTrace(requestId: string): Promise<Log[]> {
-    return adminApi.get(path`/logs/request/${requestId}`);
+    return adminApi.get(path`/admin/logs/request/${requestId}`);
 }
 
 export interface GetAuditLogsParams {

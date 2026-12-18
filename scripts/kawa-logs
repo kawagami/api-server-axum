@@ -258,19 +258,19 @@ def main():
     conf = load_config()
 
     if args.cmd == "rid":
-        rows = api_get(conf, f"/logs/request/{urllib.parse.quote(args.request_id)}")
+        rows = api_get(conf, f"/admin/logs/request/{urllib.parse.quote(args.request_id)}")
         emit(rows or [], None, args.format)
 
     elif args.cmd == "errors":
         from datetime import datetime, timedelta, timezone
         since = (datetime.now(timezone.utc) - timedelta(hours=args.hours)).isoformat()
-        rows, total = unwrap(api_get(conf, "/logs", {
+        rows, total = unwrap(api_get(conf, "/admin/logs", {
             "level": "ERROR", "from": since, "per_page": args.limit,
         }))
         emit(rows, total, args.format)
 
     elif args.cmd == "logs":
-        rows, total = unwrap(api_get(conf, "/logs", {
+        rows, total = unwrap(api_get(conf, "/admin/logs", {
             "q": args.query, "level": args.level, "target": args.target,
             "from": iso_bound(args.from_), "to": iso_bound(args.to, end_of_day=True),
             "per_page": args.limit, "page": args.page,
@@ -278,7 +278,7 @@ def main():
         emit(rows, total, args.format)
 
     elif args.cmd == "metrics":
-        rows = api_get(conf, "/metrics", {"hours": args.hours})
+        rows = api_get(conf, "/admin/metrics", {"hours": args.hours})
         emit(rows or [], None, "jsonl")
 
     elif args.cmd == "audit":

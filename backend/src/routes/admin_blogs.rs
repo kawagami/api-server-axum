@@ -36,7 +36,10 @@ pub fn new(state: AppState) -> Router<AppState> {
             .route("/tags/{slug}/merge", post(merge_tag))
             // 不放 /tags/counts：會遮住代號剛好叫 counts 的標籤的 PUT / DELETE /tags/{slug}
             .route("/tag-counts", get(tag_counts))
-            .route("/{id}", get(get_blog).put(put_blog).delete(delete_blog))
+            .route(
+                "/{id}",
+                get(blog_detail).put(upsert_blog).delete(delete_blog),
+            )
             .route("/{id}/visibility", put(set_visibility)),
     )
 }
@@ -57,7 +60,7 @@ async fn list_blogs(
 }
 
 /// 編輯器用的單篇（原文）。公開的 GET /blogs/{id} 查不到隱藏的文章，編輯一律走這支
-async fn get_blog(
+async fn blog_detail(
     Extension(auth_user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -78,7 +81,7 @@ fn announce(state: &AppState, blog: Option<BlogAnnouncement>) {
     }
 }
 
-async fn put_blog(
+async fn upsert_blog(
     Extension(auth_user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,

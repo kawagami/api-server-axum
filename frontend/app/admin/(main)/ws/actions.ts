@@ -24,7 +24,7 @@ export async function saySomethingToSomeone(
     }
 
     try {
-        await adminApi.send("POST", "/ws/messages", { json: { addr, message } });
+        await adminApi.send("POST", "/admin/ws/messages", { json: { addr, message } });
         return { ok: true, message: "已送出" };
     } catch (err) {
         // 401 時 adminApi 丟的是 Next 的 redirect，要重丟才會導去登入頁（吞掉的話畫面會顯示 NEXT_REDIRECT）

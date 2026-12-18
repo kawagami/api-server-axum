@@ -18,24 +18,30 @@ use axum::{
     Router,
 };
 
+/// 後台的會員管理，掛在 `/admin/members`。
+///
+/// 走 super::with_auth 而不是直接掛 authorize_and_load：這兩支會吐會員個資（需
+/// member:read），必須進 admin_audit_logs。直接掛 auth middleware 會跳過 audit 層。
 pub fn new(state: AppState) -> Router<AppState> {
-    // 走 super::with_auth 而不是直接掛 authorize_and_load：這兩支會吐會員個資（需
-    // member:read），必須進 admin_audit_logs。直接掛 auth middleware 會跳過 audit 層。
-    let admin_routes = super::with_auth(
-        state.clone(),
+    super::with_auth(
+        state,
         Router::new()
             .route("/", get(list_members))
             .route("/{id}", get(member_detail)),
-    );
+    )
+}
 
-    let member_routes = Router::new()
-        .route("/me", get(me))
+/// 會員讀自己的資料，掛在 `/member/me`（與 `/member/food_log`、`/member/vocab` 同一個命名空間）。
+///
+/// 直接掛 `authorize_member`、不走 `with_member_auth`：member 稽核只記非 GET，掛了也不產生紀錄。
+/// ⚠️ 這個 router 要加非 GET 端點時必須先改成 `super::with_member_auth`。
+pub fn member(state: AppState) -> Router<AppState> {
+    Router::new()
+        .route("/", get(me))
         .layer(middleware::from_fn_with_state(
             state,
             auth::authorize_member,
-        ));
-
-    admin_routes.merge(member_routes)
+        ))
 }
 
 async fn list_members(

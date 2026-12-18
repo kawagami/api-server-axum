@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// `logs` 表的一列，同時是 `GET /logs` 與 `GET /logs/request/{id}` 的回應型別。
+/// `logs` 表的一列，同時是 `GET /admin/logs` 與 `GET /admin/logs/request/{id}` 的回應型別。
 #[derive(Serialize, sqlx::FromRow)]
 pub struct Log {
     pub id: i64,
@@ -18,7 +18,7 @@ pub struct Log {
     pub created_at: DateTime<Utc>,
 }
 
-/// `GET /logs` 的篩選參數。
+/// `GET /admin/logs` 的篩選參數。
 ///
 /// 放在 structs/ 而非 route 內是為了讓 repository 的 list 與 count 能共用同一份
 /// 篩選條件（`repositories/logs.rs` 的 `LOG_FILTER`），不必把 6 個參數平鋪兩次。

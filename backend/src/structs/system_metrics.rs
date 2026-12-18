@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 
-/// 一筆系統指標快照，同時是 `GET /metrics` 的回應型別。
+/// 一筆系統指標快照，同時是 `GET /admin/metrics` 的回應型別。
 /// 採集邏輯在 `services::system_metrics`，分桶聚合在 `repositories::system_metrics`。
 #[derive(Serialize, sqlx::FromRow, Clone)]
 pub struct SystemMetric {

@@ -19,7 +19,7 @@ pub enum WsEvent {
     TorrentFailed,
     /// metadata 這輪沒找到 peers，還有額度 → 留在 pending 排隊重試
     TorrentRetrying,
-    /// 後台「發訊息給指定連線」的單點推送（非廣播，走 routes/ws.rs 的 send_message，即 POST /ws/messages）
+    /// 後台「發訊息給指定連線」的單點推送（非廣播，走 routes/ws.rs 的 send_message，即 POST /admin/ws/messages）
     AdminMessage,
 }
 
@@ -38,19 +38,19 @@ impl WsEvent {
     }
 }
 
-/// `POST /ws/messages` 的回應。失敗一律走非 2xx，所以成功時恆為 `true`
+/// `POST /admin/ws/messages` 的回應。失敗一律走非 2xx，所以成功時恆為 `true`
 #[derive(serde::Serialize)]
 pub struct SendMessageResponse {
     pub sent: bool,
 }
 
-/// `POST /ws/ticket` 的回應：30 秒一次性 WS 連線票
+/// `POST /admin/ws/ticket` 的回應：30 秒一次性 WS 連線票
 #[derive(serde::Serialize)]
 pub struct WsTicketResponse {
     pub ticket: String,
 }
 
-/// `POST /ws/messages` 的 body（admin 點對點直送）。
+/// `POST /admin/ws/messages` 的 body（admin 點對點直送）。
 #[derive(serde::Deserialize)]
 pub struct SendMessageRequest {
     pub addr: String,

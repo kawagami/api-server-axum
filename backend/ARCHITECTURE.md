@@ -44,6 +44,7 @@ migrations/            # sqlx migration，啟動時自動執行
 1. `src/routes/<name>.rs` 定義 `pub fn new(state: AppState) -> Router<AppState>`，在 `routes.rs` 加 `mod` 與 `.nest(...)`
 2. 不要在模組內 `.with_state`，state 由 `routes.rs` 統一注入
 3. admin 端點用 `super::with_auth(state, router)`；member 端點用 `super::with_member_auth(state, router)`
+4. **前綴即身分**：admin 端點一律掛在 `admin.rs` 底下（`/admin/*`）、會員端點在 `/member/*`，其餘是公開端點。同一個模組兼有兩種身分時拆成兩個 `pub fn`（例：`members::new` / `members::member`、`ws::new` / `ws::admin`），不要在同一個前綴混掛不同認證
 
 ```rust
 pub fn new(state: AppState) -> Router<AppState> {
@@ -52,7 +53,7 @@ pub fn new(state: AppState) -> Router<AppState> {
 }
 ```
 
-- **member 端點不要直接掛 `auth::authorize_member`**：會跳過 audit 層。唯一例外是 `routes/members.rs` 的 `GET /members/me`（member 稽核只記非 GET，掛不掛都不產生紀錄）；要在那個 router 加非 GET 端點時必須先改成 `with_member_auth`。訪客也能用的端點走 `authorize_member_optional`（`routes/vocab.rs`、`routes/blogs.rs` 的留言）。
+- **member 端點不要直接掛 `auth::authorize_member`**：會跳過 audit 層。唯一例外是 `routes/members.rs::member` 的 `GET /member/me`（member 稽核只記非 GET，掛不掛都不產生紀錄）；要在那個 router 加非 GET 端點時必須先改成 `with_member_auth`。訪客也能用的端點走 `authorize_member_optional`（`routes/vocab.rs`、`routes/blogs.rs` 的留言）。
 - 可開關的功能再包一層 `with_feature`，見「instance 功能開關」。
 
 ### 新增排程 job
@@ -247,9 +248,9 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 
 ### admin 身分：一次性 ticket
 
-**JWT 不走 WS URL query**（會進 access log）。流程：`POST /ws/ticket`（需 **`ws:read`**）→ Redis `ws:ticket:{uuid}` = 管理員顯示名（`users.name`），TTL 30 秒 → `/ws?ticket=` 握手時 `GETDEL` 一次性消費。無 ticket 或票失效 = 匿名連線。這個值在程式與 wire 上叫 `user_name`。
+**JWT 不走 WS URL query**（會進 access log）。流程：`POST /admin/ws/ticket`（需 **`ws:read`**）→ Redis `ws:ticket:{uuid}` = 管理員顯示名（`users.name`），TTL 30 秒 → `/ws?ticket=` 握手時 `GETDEL` 一次性消費。無 ticket 或票失效 = 匿名連線。這個值在程式與 wire 上叫 `user_name`。
 
-⚠️ **`/ws/ticket` 的權限必須與 `GET /ws/connections` 一致（都是 `ws:read`）**：ticket 連線收得到 `user_joined` / `user_left`（含 `real_ip` / `user_agent`），門檻較低的話，查不到連線清單的人能改走 WS 拿到每個訪客的個資。admin 端點：`GET /ws/connections`、`POST /ws/messages`、`POST /ws/ticket`。
+⚠️ **`/admin/ws/ticket` 的權限必須與 `GET /admin/ws/connections` 一致（都是 `ws:read`）**：ticket 連線收得到 `user_joined` / `user_left`（含 `real_ip` / `user_agent`），門檻較低的話，查不到連線清單的人能改走 WS 拿到每個訪客的個資。admin 端點（`routes/ws.rs::admin`，掛在 `/admin/ws`）：`GET /connections`、`POST /messages` 照一般 admin 規則進稽核；`POST /ticket` 每次 WS 重連都打，刻意不進稽核（直接掛 `authorize_and_load`）。
 
 ### 檔案直傳 signaling（`transfer_*`）
 
@@ -471,7 +472,7 @@ docker rm -f verify-pg verify-valkey   # 用完
 - **所有 panic → 一筆 ERROR**：`main.rs::install_panic_hook` 包住預設 hook（裸 `tokio::spawn` 的 panic 也接得到）。handler panic 另由 `CatchPanicLayer` + `errors.rs::handle_panic` 回 500（掛在 TraceLayer 內層，span 與 request_id 還在），所以會有兩筆。hook 內有 thread-local 遞迴防護（`DbLogLayer` 自己 panic 時不再走 tracing）。
 - **批次寫入器死掉會被喊出來**（`batch_writer::supervise`，用 `eprintln!`，因為 tracing 那條路已經斷了）。正常關機不會印。
 - 排程 job 的 panic 由 `scheduler.rs` 把 `job.run` 包進自己的 `tokio::spawn` 再 await 接住，記 ERROR；防重疊 guard 在 unwind 時正常 drop，不會卡死後續觸發。
-- **查詢**：`GET /logs`（`log:read`）吃 `level`（逗號多值）/ `q` / `target` / `request_id` / `from` / `to` + 分頁；`GET /logs/request/{id}` 回該請求完整軌跡（時間正序、上限 500、不分頁）。`q` / `target` 沒索引，量大先用 `from` / `to` 收範圍。篩選條件是 `repositories/logs.rs::LOG_FILTER` 一份，**`get_logs` 與 `count_logs` 的 bind 順序必須一致**。
+- **查詢**：`GET /admin/logs`（`log:read`）吃 `level`（逗號多值）/ `q` / `target` / `request_id` / `from` / `to` + 分頁；`GET /admin/logs/request/{id}` 回該請求完整軌跡（時間正序、上限 500、不分頁）。`q` / `target` 沒索引，量大先用 `from` / `to` 收範圍。篩選條件是 `repositories/logs.rs::LOG_FILTER` 一份，**`get_logs` 與 `count_logs` 的 bind 順序必須一致**。
 
 ### 從本機查 production log：`scripts/kawa-logs`
 
@@ -523,7 +524,7 @@ python3 stdlib，走 HTTPS 打 `api.kawa.homes`，子命令 `rid` / `errors` / `
 
 ## 系統指標（system metrics）
 
-`CollectSystemMetrics` 每分鐘一筆（流程 `services::system_metrics::record`，保留 90 天）；`GET /metrics?hours=`（`metric:read`，clamp 1–168）。
+`CollectSystemMetrics` 每分鐘一筆（流程 `services::system_metrics::record`，保留 90 天）；`GET /admin/metrics?hours=`（`metric:read`，clamp 1–168）。
 
 - **回傳前依範圍分桶**（`bucket_seconds`，目標 ~720 點，SQL `date_bin`）；12 小時內 = 原始資料。**桶內取 `max` 不取 `avg`**：這頁是拿來找尖峰的。`created_at` 是桶起點，回應不帶桶寬，前端由相鄰點間隔推回（`metrics-view.tsx` 的 `bucketMs`）—— 改桶寬邏輯要留意這個隱性契約。
 - ⚠️ `get_recent` 的 `GROUP BY` / `ORDER BY` 用**輸出欄位序號**（別名 `created_at` 與來源欄位同名，PG 會選輸入欄位 = 沒分桶）。**SELECT 加欄位要同步改那兩個數字**。
