@@ -1038,7 +1038,7 @@
     "colonist": "殖民者",
     "targets": "目標庫存",
     "targetsHint": "做到這個數量就停，殖民者會改做下一項工作。留空 = 不限，做到倉庫上限為止。",
-    "targetUnlimited": "不限（做到上限）",
+    "targetUnlimited": "不限",
     "building": {
       "bed": {
         "name": "床",

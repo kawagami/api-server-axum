@@ -1038,7 +1038,7 @@
     "colonist": "入植者",
     "targets": "目標在庫",
     "targetsHint": "この数に達すると止まり、入植者は次の仕事に移ります。空欄 = 制限なし（倉庫の上限まで）。",
-    "targetUnlimited": "制限なし（上限まで）",
+    "targetUnlimited": "制限なし",
     "building": {
       "bed": {
         "name": "ベッド",

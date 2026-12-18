@@ -1038,7 +1038,7 @@
     "colonist": "Colonist",
     "targets": "Stock targets",
     "targetsHint": "Work stops at this amount and colonists move on to the next job. Leave blank for no limit (up to the storage cap).",
-    "targetUnlimited": "No limit (up to cap)",
+    "targetUnlimited": "No limit",
     "building": {
       "bed": {
         "name": "Bed",
