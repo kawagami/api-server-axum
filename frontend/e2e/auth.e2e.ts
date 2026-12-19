@@ -214,4 +214,32 @@ test.describe("會員", () => {
         expect([...ttls.keys()].some((jti) => jti !== oldJti), "後端要發新的 jti").toBe(true);
         expect(ttls.get(oldJti) ?? 0, "舊的只剩 60 秒寬限").toBeLessThanOrEqual(60);
     });
+
+    // 2026-12-19 線上事故（Brave）：上一頁 / 下一頁時 Chromium 會直接用 HTTP 快取、過期也不驗證。
+    // proxy 的 307 沒帶 Cache-Control 就會被存起來：未登入時留下的「food-log → login」在登入後
+    // 被拿來用，登入頁（已登入）導回 food-log 又吃到同一筆快取 → ERR_TOO_MANY_REDIRECTS
+    test("上一頁回到會員頁：不會吃到未登入時快取的轉址而無限互跳", async ({ browser }) => {
+        // fixtures 的 page 有 page.route（攔 /_next/image），Playwright 一攔請求 Chromium 就關掉
+        // HTTP 快取，重現不了 —— 自己開一個沒攔截的 context
+        const context = await browser.newContext({ baseURL: process.env.E2E_BASE_URL });
+        const page = await context.newPage();
+        try {
+            // 未登入時開過一次：快取裡留下 food-log 的 307
+            await page.goto("/zh-TW/food-log");
+            await expect(page).toHaveURL(/\/zh-TW\/login\?redirect=/);
+
+            await loginMember(context);
+            // 用站內連結進 food-log（client 端換頁，不會整頁重抓覆蓋那筆快取）
+            await page.goto("/zh-TW/food-log/stats");
+            await page.getByRole("main").getByRole("link", { name: "飲食紀錄" }).click();
+            await expect(page).toHaveURL(/\/zh-TW\/food-log$/);
+
+            await page.goto("data:text/html,<p>other site</p>");
+            await page.goBack();
+            await expect(page).toHaveURL(/\/zh-TW\/food-log$/);
+            await expect(page.getByRole("button", { name: /牛肉麵|豆漿/ }).first()).toBeVisible();
+        } finally {
+            await context.close();
+        }
+    });
 });

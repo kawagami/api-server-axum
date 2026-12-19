@@ -124,6 +124,18 @@ async function refreshMemberTokens(req: NextRequest): Promise<MemberTokens | nul
     }
 }
 
+/**
+ * proxy 的轉址一律用這支，不要直接 `NextResponse.redirect`。
+ * 307 沒帶 Cache-Control 會被瀏覽器存進 HTTP 快取，而 Chromium 的上一頁 / 下一頁直接用快取、過期也不驗證：
+ * 未登入時留下的「會員頁 → 登入頁」在登入後被拿出來用，登入頁（已登入）導回會員頁又吃到同一筆
+ * → ERR_TOO_MANY_REDIRECTS（2026-12-19 線上事故，`e2e/auth.e2e.ts` 守著）。轉址結果取決於 cookie，本來就不能快取
+ */
+function redirect(url: URL): NextResponse {
+    const res = NextResponse.redirect(url);
+    res.headers.set('Cache-Control', 'private, no-store');
+    return res;
+}
+
 /** 文章不存在就回真正的 404（理由與快取策略見 libs/blog-existence.ts） */
 const blogMayExist = createBlogExistenceChecker({
     head: async (id) => {
@@ -223,14 +235,14 @@ export default async function proxy(req: NextRequest) {
                 const target = safeRedirectPath(req.nextUrl.searchParams.get('redirect'), '/admin');
                 // ?redirect=/admin/login 會導回自己 → 無限轉址
                 const dest = target.startsWith('/admin/login') ? '/admin' : target;
-                return NextResponse.redirect(new URL(dest, req.url));
+                return redirect(new URL(dest, req.url));
             }
         } else {
             const value = req.cookies.get('session')?.value;
             const loginUrl = new URL('/admin/login', req.url);
             loginUrl.searchParams.set('redirect', path + req.nextUrl.search);
 
-            if (!value) return NextResponse.redirect(loginUrl);
+            if (!value) return redirect(loginUrl);
 
             try {
                 const { payload } = await jwtVerify(value, jwtSecret());
@@ -238,9 +250,9 @@ export default async function proxy(req: NextRequest) {
                 // 只驗簽章的話把 member 的 access_token 塞進 session cookie 就能進
                 // /admin/* 的頁面外殼。後端 authorize_and_load 會擋成 401（無資料外洩），
                 // 但前端不該比後端寬鬆。
-                if (payload.role !== 'admin') return NextResponse.redirect(loginUrl);
+                if (payload.role !== 'admin') return redirect(loginUrl);
             } catch {
-                return NextResponse.redirect(loginUrl);
+                return redirect(loginUrl);
             }
         }
         return NextResponse.next();
@@ -269,7 +281,7 @@ export default async function proxy(req: NextRequest) {
         // ?redirect= 指回登入頁本身會無限轉址
         const targetPath = target.split(/[?#]/)[0];
         const dest = targetPath === '/login' || routing.locales.some(l => targetPath === `/${l}/login`) ? fallback : target;
-        const res = NextResponse.redirect(new URL(dest, req.url));
+        const res = redirect(new URL(dest, req.url));
         if (tokens) setMemberSessionCookies(res.cookies, tokens);
         return res;
     }
@@ -294,7 +306,7 @@ export default async function proxy(req: NextRequest) {
             const locale = routing.locales.find(l => path.startsWith(`/${l}/`) || path === `/${l}`) ?? routing.defaultLocale;
             const loginUrl = new URL(`/${locale}/login`, req.url);
             loginUrl.searchParams.set('redirect', path + req.nextUrl.search);
-            return NextResponse.redirect(loginUrl);
+            return redirect(loginUrl);
         }
     }
 

@@ -79,6 +79,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 - 401 回應由 `adminApi` / `memberApi` 統一處理並 redirect 到對應 login
 - **已登入管理員打開 `/admin/login` 由 proxy 導走**（`?redirect=` 或 `/admin`）。⚠️ 判斷「已登入」**不能只驗 JWT 簽章**：後端撤銷的 session（別處登出、改密碼、帳號被刪）JWT 仍有效，導去 `/admin` 後 401 又導回登入頁，兩頁無限互跳 —— 所以 `hasLiveAdminSession` 簽章過了還打一次 `/admin/auth/me`（1.5s 逾時，失敗一律顯示登入頁）；`?redirect=/admin/login` 也要改成 `/admin`，否則導回自己
 - **已登入會員打開 `/{locale}/login` 也由 proxy 導走**（`?redirect=` 或 `/{locale}/dashboard`）。這裡**只驗 JWT 就夠**：`isMemberToken` 的條件與後端 `authorize_member` 一致（簽章 + 未過期 + role=member + 數字 sub，後端不查 DB），判定有效的後端不會回 401。放在會員 token 續期之後。登出（`actions/auth.ts`）導去 `/{locale}/login` 要帶語系前綴（導去裸 `/login` 網址列會停在 `/login`）
+- **proxy 的轉址一律走 `proxy.ts` 的 `redirect()`（帶 `Cache-Control: private, no-store`），不要直接 `NextResponse.redirect`**：Chromium 上一頁 / 下一頁直接用 HTTP 快取、過期也不驗證，沒帶 Cache-Control 的 307 被存起來後，未登入時留下的「會員頁 → 登入頁」會在登入後被拿出來用，登入頁再導回會員頁又吃到同一筆 → `ERR_TOO_MANY_REDIRECTS`（2026-12-19 Brave 線上事故）。⚠️ Playwright 只要 `page.route` 攔請求就會關掉 HTTP 快取，fixtures 的 `page` 重現不了，該測試自己開沒攔截的 context。next-intl 自己發的補語系前綴 307（`/food-log` → `/zh-TW/food-log`）同樣沒帶 Cache-Control，但歷史紀錄存的是轉址後的網址、上一頁不會去要無前綴網址，所以刻意不補；**改 `localePrefix` 讓無前綴網址會留在歷史紀錄時要補**
 - member 登入保留目標頁：proxy 導向時帶 `?redirect=<原路徑>`，login 頁轉給 `/api/auth/{provider}` 寫入短效 httpOnly cookie `post_login_redirect`，OAuth callback 讀取後回跳。open-redirect 防護：admin 登入頁、`/api/auth/{provider}`、OAuth callback 與 proxy 共用 `libs/safe-redirect.ts` 的 `safeRedirectPath`。**不要自己寫 `startsWith('/') && !startsWith('//')`**：`/\evil.com`（瀏覽器把 `\` 當 `/`）與 `/<tab>/evil.com`（URL 解析先剝掉 tab／換行）都會跳到外站。**新增 OAuth provider 按鈕時，onClick 須比照 google 傳 `redirectTo`**
 
 ### i18n（next-intl v4）
@@ -340,7 +341,7 @@ libs/                 # 工具函式庫
   - **寫入成功後要到前台確認立刻反映**（`admin-blogs.e2e.ts`）：先開前台把 Data Cache 暖起來再改。漏了 `updateTag` 時 DB 是對的、前台要等 revalidate（文章頁 300 秒、列表 60 秒）才變，什麼錯都不報。2026-12-15 反向驗證過：拿掉 `updateTag` 三個測試都在這一步失敗
   - **點擊回饋在 `click-feedback.e2e.ts`**：用 fixtures 的 `holdRequests()` 把請求扣住，斷言等待期間看得出按了哪一顆。這類問題本機與快網路看不到、功能測試也全綠；新增會等伺服器的按鈕時照這個寫法補
   - **圖片上傳在 `admin-images.e2e.ts`**：改 `libs/client-image.ts` / `upload-limits.ts` / `upload-image.ts` 或後端 `services/images.rs` 後必跑。守的是 2026-11-29 事故的兩段（壓縮失敗要回報而不是默默送原檔、一張斷線不能停掉整批），以及「後端存的就是瀏覽器編碼的那一份」（沒有第二次有損壓縮）、壞圖／超限不重試、存檔後 `unused` ↔ `active`。檔案落在 `e2e/.artifacts/uploads`，可直接比對；上傳後的網址仍是 `media.kawa.homes`，測試要攔掉，別真的打正式站
-  - **認證流程在 `auth.e2e.ts`**：未登入導頁帶 `?redirect=`（含 query）、`//evil`／外站／登入頁本身的 redirect 都落回 `/admin`、密碼錯誤、後台 token 50 分鐘續期（`page.clock.install()` 後 `runFor("50:00")`，裝 clock 要在登入前）、會員只剩 refresh_token 時 proxy 續期。**升 Next / next-intl 後必跑這支**（取代「認證」一節原本的手動驗證步驟）
+  - **認證流程在 `auth.e2e.ts`**：未登入導頁帶 `?redirect=`（含 query）、`//evil`／外站／登入頁本身的 redirect 都落回 `/admin`、密碼錯誤、後台 token 50 分鐘續期（`page.clock.install()` 後 `runFor("50:00")`，裝 clock 要在登入前）、會員只剩 refresh_token 時 proxy 續期、上一頁不吃快取裡的舊轉址（無限互跳）。**升 Next / next-intl 後必跑這支**（取代「認證」一節原本的手動驗證步驟）
   - `workers: 1`：各 spec 共用一個 DB 且會拔權限、撤 session。斷言寫「相對變化」（筆數 −1），別依賴其他 spec 的副作用
   - Docker Desktop（WSL）下容器埠別挑 49152 以上：Windows 側常被 Hyper-V 保留，`docker run -p` 會被拒
 - `reactStrictMode: true`
