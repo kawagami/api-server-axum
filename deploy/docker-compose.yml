@@ -91,7 +91,7 @@ services:
 
   certbot:
     <<: [*logging-quiet, *hardening]
-    image: certbot/dns-cloudflare:v5.11.0
+    image: certbot/dns-cloudflare:v5.12.0
     # 不可調回 64m：renew 真的做事時（到期前 30 天進窗口）會撞上限並回收活鎖，log 全空（INCIDENTS.md）。
     # 窗口外 renew 幾秒就結束，所以「跑很久都沒事」不代表額度夠。
     mem_limit: 256m
