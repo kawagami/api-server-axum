@@ -8,7 +8,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 
 - JWT 驗證（admin 登入 / 登出 / token refresh / Redis session）
 - OAuth 登入（Google / GitHub / LINE）+ member token refresh
-- WebSocket 即時推送（逐連線 sender，廣播直接迭代連線 map）
+- WebSocket 即時推送（每條連線一個送出佇列 + 單一 writer task，廣播直接迭代連線 map）
 - 部落格 CRUD + 文章留言、標籤、英 / 日文翻譯（沒翻譯的語系回原文）、隱藏文章（公開端點視同不存在）
 - Admin passkey 登入（WebAuthn，密碼登入的可選升級）
 - Runtime 設定管理（admin 頁面熱更新，不需重啟）
@@ -17,7 +17,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 - Torrent 下載（磁力連結 → 內嵌 librqbit session 下載 → 短效簽名連結取檔，併發上限 / 容量配額 / 完成 email 通知）
 - 使用者 / 角色 / 權限管理
 - 排班（roster，環狀 pattern：每日各班人力是輸入而非副作用，工時／班別均衡，晚班不接隔日早班，連續上班天數上限；人力不足時仍排得出來但回警告碼）
-- 單字闖關（member 生存模式，英文 / 日文，週期排行榜）
+- 單字闖關（member 生存模式，英文 / 日文，每日挑戰，週期排行榜）
 - 政府採購網標案追蹤（依關鍵字每日抓取，新公告 email 通知）
 - 站內留言板
 - 觀測（應用日誌落地 `logs` 表、每分鐘系統指標 `system_metrics`、操作稽核 `admin_audit_logs`）
@@ -102,8 +102,9 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 - `tower` — `ServiceExt::oneshot`（torrent 簽名下載把請求交給 `ServeFile`）
 - `bcrypt` — 密碼 hash
 - `lettre` — SMTP email 通知
-- `regex` — 文章 markdown 解析（圖片 URL、TOC 標題）
+- `regex` — 文章 markdown 解析（圖片 URL、標題、列表摘要）
 - `librqbit 9` — 內嵌 BitTorrent session（rustls）
+- `quick-xml` — 後台 torrent 搜尋解析 sukebei RSS（與 librqbit-upnp 共用同版本，零新增 crate）
 - `image 0.25` + `webp 0.3` — 圖片上傳 decode 驗證 + lossy WebP 轉檔（libwebp）
 - `webauthn-rs 0.6`（+ `webauthn-rs-proto`，兩者須同版一起升）— admin passkey 登入；0.6 起純 Rust 密碼學，全依賴樹零 OpenSSL
 - `wana_kana 5` — 日文讀音正規化（羅馬字 / 平假名 / 片假名互轉）
