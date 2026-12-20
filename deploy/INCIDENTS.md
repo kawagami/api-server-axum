@@ -338,7 +338,8 @@ nginx 因 depends_on 跟著重建，database 還走了一輪 Waiting → Healthy
 
 在 `conf.d` 新增 `limit_req zone=auth`、同時在 `nginx.conf` 新增對應的 `limit_req_zone`，部署後報
 `zero size shared memory zone "auth"`，看起來像語法錯。實際是 rsync 寫暫存檔再 rename、換掉了 inode，
-執行中的容器仍掛著舊的 `nginx.conf`，只有目錄掛載的 `conf.d` 是新的。⇒ deploy.yml 改用一次性容器驗證、`--force-recreate` nginx。
+執行中的容器仍掛著舊的 `nginx.conf`，只有目錄掛載的 `conf.d` 是新的。⇒ 當時 deploy.yml 改用一次性容器驗證、`--force-recreate` nginx。
+2026-12-13 起整個 `deploy/nginx/` 改成目錄掛載（`nginx -c /etc/nginx/kawa/nginx.conf`），rsync 後 reload 即可，不再 force-recreate（README「nginx 設定是整個目錄掛載」）。
 
 ### `/_next/image` 被 search zone 打成破圖（2026-08-30）
 

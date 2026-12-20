@@ -204,6 +204,8 @@ curl -sI https://api.kawa.homes/blogs -H 'Cookie: a=b' | grep -i x-cache-status 
 
 **結論：瓶頸不在 origin，而是 CF 免費方案把台灣使用者路由到遠端節點（SJC / SIN，會漂移）。感覺變慢時先跑這支看 colo，不要先查程式。**
 腳本會比對本站與 `cloudflare.com` 的 `cf-ray` 節點，後者代表這條線路本來碰得到的最近節點。
+⚠ 落點**每條新連線都可能不同**（2026-12-01 HiNet 連 6 次：ATL / PDX ×3 / SJC / BOS），腳本每個網域只取一次 `cf-ray`，
+單跑一次的 colo 不具代表性，要多跑幾次再下結論。
 能改善的只有路由本身（Argo / 升級方案）；改 DNS-only 會曝露 origin 並失去 DDoS / WAF / 快取，不採用。
 
 基準（2026-11-06，kawa-deb Tokyo，HiNet 固網）：

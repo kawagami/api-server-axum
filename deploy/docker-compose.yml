@@ -2,7 +2,7 @@
 #
 # 邊界（細節見 README.md「邊界原則」）：
 # - 本目錄在 VPS 上是 ~/kawa-deploy，由 CI rsync --delete 覆蓋；在 VPS 上直接改會被下次部署蓋掉
-# - 秘密值與持久資料在 /srv/kawa/，部署永遠不碰：env/（kawa.env、cloudflare.ini）、uploads/、torrents/、dbdata/
+# - 秘密值與持久資料在 /srv/kawa/，部署永遠不碰：env/（kawa.env、cloudflare.ini、backup.env）、uploads/、torrents/、dbdata/
 #
 # ⚠ kawa.env 的內容算在容器設定裡：改任何一行，下次 `up -d` 會重建 database / backend / frontend，
 #   nginx 因 depends_on 跟著重建。只有 valkey 與 certbot 不受影響（不吃 kawa.env、也不依賴別人）。
