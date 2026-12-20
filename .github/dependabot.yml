@@ -138,6 +138,14 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # quick-xml 跟 librqbit-upnp 用同一版（backend/README.md「共用同版本，零新增 crate」）。
+      # 2026-12-20 擋下 #90（0.41→0.42）：0.42 把 API 從 &[u8] 全改成 &str，而 librqbit-upnp 9.1.0
+      # 仍要求 ^0.41，升了就兩版並存；0.42 的修正（serde / namespace）我們用不到。
+      # 解除條件：librqbit-upnp 改用 0.42+ 時一起升，search.rs 要把 decode() 拿掉、名稱改比 &str。
+      # 0.x 的 minor 就是 breaking，所以擋 minor 與 major，patch 照收。
+      - dependency-name: "quick-xml"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       cargo-minor-patch:
         update-types: ["minor", "patch"]
