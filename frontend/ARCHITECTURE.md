@@ -571,10 +571,10 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 ### 擺放
 - `vocab-ja` 跨目錄 import `../vocab/{vocab-client,load}`：徹底解掉得做成 `vocab/[lang]/page.tsx`，但兩頁路徑已對外（含 sitemap / site-nav）
-- 最大的單檔是 `admin/(main)/vocab/vocab-admin-client.tsx` 與 `components/header.tsx`（各約 350 行），都還在單一關注點內，未動
+- 最大的元件檔是 `vocab/vocab-client.tsx`（約 720 行，拆過一次後隨改版又長回來）、`tools/fgo/fgo-planner.tsx`（約 470）、`components/header.tsx`（約 400）、`admin/(main)/vocab/vocab-admin-client.tsx`（約 370）；純邏輯／資料檔（FGO `_engine/battle.ts`、數獨 `engine/puzzles.ts`）不算。目前都未動，要拆時再判斷關注點
 
 ### UI 一致性
-- admin 有 8 個 `loading.tsx` 沒用 `components/loading/*`。**刻意不再收**：後台只有管理員在用，各自對齊自家版型；其中 `games` / `ws` / `members/[id]` 手抄了 `table-skeleton` 的形狀
+- admin 有 7 個 `loading.tsx` 沒用 `components/loading/*`。**刻意不再收**：後台只有管理員在用，各自對齊自家版型；其中 `games` / `ws` / `members/[id]` 手抄了 `table-skeleton` 的形狀
 - `fixed inset-0` 除 `modal.tsx` 本身外還剩 7 個檔案（抽屜、選單、命令面板、遊戲結局遮罩、文章圖片燈箱，`Modal` 刻意不收）
 
 ### 未採用 Cache Components / Partial Prefetching（刻意延後）
