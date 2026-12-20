@@ -153,9 +153,13 @@ updates:
     ignore:
       # node 的主版只跟 LTS（偶數版）。dependabot 認得的是「有沒有新 tag」，
       # 不認得 25 是 Current、生產不該用，所以奇偶要靠這條擋。
-      # Node 26 已於 2026-10-28 進 LTS，但**刻意暫緩**（2026-11-26 評估）：Next 16.4.x 在 Node 26
-      # 上 inline Flight data 會一個 chunk 一個 <script>（vercel/next.js#101343，HTML gzip 約 4 倍），
-      # 修正 #100142 只在 16.5 canary。等 Next 16.5 正式版再升；Node 24 支援到 2028-04-30。
+      # Node 26 已於 2026-10-28 進 LTS。2026-11-26 曾暫緩：Next 16.4.x 在 Node 26 上 inline Flight data
+      # 會一個 chunk 一個 <script>（vercel/next.js#101343，HTML gzip 約 4 倍）。修正 #100142 已隨
+      # Next 16.5.0（2026-12-02）發版、本專案已在 16.5.x，這個阻礙已解除。
+      # **2026-12-20 評估後決定暫不升**：本機 Node 26.15.1 實跑 tsc / lint / vitest / build / standalone
+      # 冒煙 / e2e 全過、RSS 與 Flight 輸出和 24 持平，但沒有實質好處（24 仍收安全修補、沒用到 26 的 API），
+      # 而 Next 官方 CI 還只測到 24。觸發條件（任一）：Next CI 或文件列入 26、某依賴要求 ≥ 26、2027 年底。
+      # **期限**：Node 24 於 2028-04-30 EOL，Node 28 到 2028-10 才進 LTS，不能跳過 26 直接等 28。
       # 升時注意 Node 26 不再內建 corepack：Dockerfile 與 CI 的 `corepack enable` 前要先
       # `npm i -g corepack@<釘版>`（Next 自家文件同寫法），並同步 @types/node 與上方 ignore 註解。
       - dependency-name: node

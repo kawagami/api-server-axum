@@ -133,12 +133,14 @@ def main() -> int:
         chunk = rows[i:i + 50]
         lines.append("INSERT INTO words (word, part_of_speech, meaning_zh, example_sentence, difficulty) VALUES")
         lines.append(",\n".join(f"('{w}', '{p}', '{m}', '{e}', {d})" for w, p, m, e, d in chunk))
-        lines.append("ON CONFLICT (word) DO NOTHING;")
+        # UNIQUE(word) 已於 20260710000000_vocab_multilang 換成 (language, word, reading) NULLS NOT DISTINCT;
+        # 英文 language 預設 en、reading 為 NULL，照這個 constraint 去重
+        lines.append("ON CONFLICT ON CONSTRAINT words_lang_word_reading_key DO NOTHING;")
         lines.append("")
     up_path.write_text("\n".join(lines))
 
     words_list = ", ".join(f"'{w}'" for w, *_ in rows)
-    down_path.write_text(f"DELETE FROM words WHERE word IN ({words_list});\n")
+    down_path.write_text(f"DELETE FROM words WHERE language = 'en' AND word IN ({words_list});\n")
 
     print(f"\nwrote {up_path.name} / {down_path.name}")
     return 0

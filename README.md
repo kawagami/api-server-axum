@@ -45,7 +45,7 @@
 - **單人遊戲**(純前端,存檔在瀏覽器):荒原拓荒、數獨(四種難度 + 每日一題)
 - **觀測**:應用日誌、系統指標時間序列、操作稽核、不重複到訪統計(後台 `/admin/logs`、`/admin/metrics`、`/admin/audit_logs`、`/admin/stats`)
 - **工具**:排班(環狀 pattern 演算法,公開無認證)、FGO 周回規劃器(台服資料,瀏覽器直連 Atlas Academy,純前端)、計時四合一、文字繁簡轉換、密碼產生、聯絡表單(訪客留言給站長,僅後台可見)
-- **後台工具**:Torrent 下載、政府採購網標案追蹤、檔案直傳(手機 ↔ PC,WebRTC 直連不經伺服器,協定見 `protocol/transfer-wire.md`)
+- **後台工具**:Torrent 下載(含搜尋一鍵加入、線上播放)、政府採購網標案追蹤、檔案直傳(手機 ↔ PC,WebRTC 直連不經伺服器,協定見 `protocol/transfer-wire.md`)
 - **圖片**:上傳即轉 WebP,由 `media.kawa.homes` 靜態提供;後台可管理
 - **Email 通知**:torrent 下載完成、標案新公告
 - **更新紀錄**:`/{locale}/changelog` 直接讀 GitHub commits(不經後端)
@@ -64,7 +64,7 @@ deploy/ ──CI rsync──▶ VPS ~/kawa-deploy(compose + nginx + certbot)
 
 1. **Docker 映像**:前後端各自 build image 推到 Docker Hub;image 名稱是契約,改名要同步 `deploy/docker-compose.yml`。
 2. **HTTP / WebSocket**:前端用 `API_URL` / `WS_URL` 環境變數連後端,URL 不寫死。
-3. **編排**:`deploy/` 的 compose + nginx vhost(`kawa.homes` → frontend、`api.kawa.homes` → backend(舊名 `axum.kawa.homes` 保留為 alias,其 `/uploads/` 一律 301 到 media)、`media.kawa.homes` → 上傳圖片靜態檔,nginx 直出 `/srv/kawa/uploads`)。秘密值只存在 VPS `/srv/kawa/env/kawa.env`(全站唯一 env 檔,三容器共用,`JWT_SECRET` 只出現一次)。
+3. **編排**:`deploy/` 的 compose + nginx vhost(`kawa.homes` → frontend、`api.kawa.homes` → backend(舊名 `axum.kawa.homes` 保留為 alias,其 `/uploads/` 一律 301 到 media)、`media.kawa.homes` → 上傳圖片靜態檔,nginx 直出 `/srv/kawa/uploads`)。秘密值只存在 VPS `/srv/kawa/env/kawa.env`(容器唯一的 env 檔,database / backend / frontend 共用,`JWT_SECRET` 只出現一次;同目錄另有 certbot 用的 `cloudflare.ini` 與主機層備份用的 `backup.env`)。
 
 ## 本地開發
 

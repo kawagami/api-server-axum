@@ -32,7 +32,7 @@
     或先 `post --hidden`,讓人在後台看過(那裡只看得到原文,看不到翻譯),再 `show` 或在後台按公開。
     建立時間是第一次 `post` 的時間,公開時不會重算。
   * 用這支隱藏,前台要等快取過期才消失(列表 1 分鐘、文章頁 5 分鐘);急著下架請在後台按,會立刻生效。
-  * 標題 = markdown 第一個 heading(後端 `extract_toc_texts`,code fence 內的不算),
+  * 標題 = markdown 第一個 heading(後端 `services/blogs.rs::extract_title`,code fence 內的不算),
     所以檔案開頭要有 `# 標題`;沒有 heading 會直接拒絕。
   * `post` 會把 `![alt](相對或絕對本機路徑)` 先上傳再換成公開 URL(http/https 開頭的不動)。
     本機路徑以 markdown 檔所在目錄為基準。上傳後未被任何文章引用的圖會被後端標成 unused。
@@ -70,7 +70,7 @@ CONTENT_LOCALES = ("zh-TW", "en", "ja")
 # (見 kawa-logs 同段註解):看到 403 先看 body 是不是 1010,再懷疑權限。
 USER_AGENT = "kawa-post/1.0"
 
-# 與後端 extract_toc_texts 同邏輯:先剝掉 code fence,再找第一個 ATX heading
+# 與後端 services/blogs.rs::extract_title 同邏輯:先剝掉 code fence,再找第一個 ATX heading
 FENCE_RE = re.compile(r"```.*?```", re.S)
 HEADING_RE = re.compile(r"^#{1,6}[ \t]+(.+)$", re.M)
 HEADING_TRAILER_RE = re.compile(r"\s+#*\s*$")
