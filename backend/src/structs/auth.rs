@@ -10,7 +10,22 @@ pub struct Claims {
     pub iat: usize,
     pub sub: String,
     pub role: String,
+    /// admin 登入 session id（`user:login:{id}` hash 的欄位名），member token 沒有。
+    ///
+    /// 存在理由：前端持有 `JWT_SECRET`（HS256 對稱，能驗就能簽）。session 只認 user id 時，
+    /// 前端被打穿的人可以在管理員在線期間自簽 `sub=<id>, role=admin` 直接通過；綁上 sid 之後
+    /// 自簽的 token 對不上 Redis 裡的欄位，而前端碰不到 valkey（compose `data` 網路）。
+    ///
+    /// ⚠️ 刻意叫 `sid` 不叫 `jti`：`RefreshClaims` 的必填欄位是 `jti`，admin token 若也帶
+    /// `jti` 就能被當成 refresh token 解開（互相冒用只靠必填欄位擋，見 `services::oauth` 測試）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sid: Option<String>,
 }
+
+/// admin 這次請求所屬的登入 session id，由 `middleware::auth::authorize_and_load` 塞入；
+/// 只有 `POST /admin/auth/refresh` 用得到（續期同一個 session）。
+#[derive(Clone, Debug)]
+pub struct AdminSessionId(pub String);
 
 #[derive(Serialize, Deserialize)]
 pub struct RefreshClaims {

@@ -287,10 +287,15 @@ Server-authoritative，匿名可玩。回合制 2 人：象棋 chess / 五子棋
 | table | `users` | `members` + `member_oauth` |
 | RBAC | 有 | 無 |
 | 續期 | `POST /admin/auth/refresh`（未過期 Bearer → 新 1h token） | `POST /oauth/refresh`（jti rotation） |
-| 裝置 | 每 user 一把 `user:login:{id}`，登出 / 改密碼 = 全部裝置 | 每張 refresh token 一把 `member:refresh:{member_id}:{jti}`，各裝置獨立；續期後舊的留 60 秒寬限給同時續期的分頁 |
+| 裝置 | 每 user 一把 hash `user:login:{id}`，欄位 = 每次登入的 session id（token 的 `sid`），各裝置獨立；改密碼 / 刪帳號 = 全部撤銷 | 每張 refresh token 一把 `member:refresh:{member_id}:{jti}`，各裝置獨立；續期後舊的留 60 秒寬限給同時續期的分頁 |
 | 回應 | `{ access_token }` | `{ access_token, refresh_token }` |
 
 兩套完全獨立，不共用 JWT、middleware、table。admin 的登入識別是 `users.name`（不是 email）。
+
+**admin token 必須帶 `sid` 且對得上 Redis 的欄位才算登入**：前端容器持有 `JWT_SECRET`（只用來驗，但 HS256 能驗就能簽），session 只認 user id 的話，前端被打穿的人能在管理員在線期間自簽 admin token。sid 只存在 valkey，前端在 compose 的 `edge` 網路碰不到。
+- 沒有 `sid` 的 admin token 一律 401（不退回只看 user id）。
+- claim 刻意叫 `sid` 不叫 `jti`：refresh token 的必填欄位是 `jti`，admin token 帶 `jti` 就能被當成 refresh token 解開。access / refresh / admin 三種 token 互相冒用只靠必填欄位擋，`services/oauth.rs` 的測試守著，**不要給 `Claims.role` 或 `RefreshClaims.jti` 加 `#[serde(default)]`**。
+- 會員 token 仍是無狀態（只驗簽章），前端被打穿可以冒充會員；要根治得換非對稱簽章（前端只拿公鑰），且要先把 `kawa.env` 拆成前後端各自一份。
 
 ### Admin passkey（WebAuthn）
 
@@ -341,7 +346,7 @@ guest / member / admin / super_admin 不可刪、不可改權限組（`repositor
 middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清單，三者失效條件相同，存在同一把 key：`user:identity:{id}` = `structs::auth::CachedIdentity`，TTL 1 小時。
 
 - **Redis→DB fallback 只有一份**（`services/auth.rs` 私有 `identity_or_load`）：命中 = 零 DB；miss 時兩支查詢 `try_join!` 併發，回寫失敗只 WARN。回 `None` = 帳號已刪 → 未授權。
-- 入口：`authenticate_admin`（middleware；session 存在性與身分快取用 `get_login_and_identity` 一個 pipeline 取齊）與 `load_identity`（torrent 簽名連結重查）；登入預熱直接呼叫 `identity_or_load(..., None)`。JWT 本身由 `middleware/auth.rs::decode_admin_id` 驗。
+- 入口：`authenticate_admin`（middleware；session（`HEXISTS user:login:{id} {sid}`）與身分快取用 `get_login_and_identity` 一個 pipeline 取齊）與 `load_identity`（torrent 簽名連結重查）；登入預熱直接呼叫 `identity_or_load(..., None)`。JWT 本身由 `middleware/auth.rs::decode_admin_id` 驗。
 - 登入時（`complete_admin_login`）把快取當作 miss 重載並覆寫（登入是重新確認身分的時點，不沿用舊快取）。`set_user_roles` / `set_role_permissions` / `delete_role` / 刪除使用者時自動失效。
 - ⚠️ **`name` 能被快取的前提是 `users.name` 不可變**。哪天加改名端點，那支必須呼叫 `redis::invalidate_user_identity`。
 - 快取值解不開（換過形狀的舊值）視同 miss，不讓一顆壞 key 打掛整個 `/admin/*`（附測試）。

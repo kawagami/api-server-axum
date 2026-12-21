@@ -242,6 +242,7 @@ fn encode_member_jwt(member_id: i64, jwt_secret: &str) -> Result<String, AppErro
         exp: (now + Duration::hours(1)).timestamp() as usize,
         sub: member_id.to_string(),
         role: "member".to_string(),
+        sid: None,
     };
 
     EncodingKey::from_secret(jwt_secret.as_ref())
@@ -499,5 +500,15 @@ mod tests {
             decode_refresh_jwt(&refresh, SECRET).expect("refresh").jti,
             "some-jti"
         );
+    }
+
+    /// admin token 帶的是 `sid` 不是 `jti`，所以同樣不能拿去 `/oauth/refresh` 換會員 token
+    #[test]
+    fn admin_token_is_not_a_refresh_token() {
+        let admin = crate::services::auth::encode_jwt(1, "session-1", SECRET).expect("簽發失敗");
+        assert!(matches!(
+            decode_refresh_jwt(&admin, SECRET),
+            Err(AppError::AuthError(AuthError::InvalidToken))
+        ));
     }
 }

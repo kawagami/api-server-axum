@@ -53,7 +53,7 @@ dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動�
 資料真的沒了（刪掉 `/srv/kawa/valkey`、dump 損毀、kill -9 遺失的那段）時的影響：
 
 - **全部會員被登出**：member refresh token（TTL 30 天）在 valkey。
-- **後台立刻被登出**：admin session（`user:login:{id}`，TTL 1h）是 `middleware::auth` 每個請求都查的唯一判斷，
+- **後台立刻被登出**：admin session（hash `user:login:{id}`、欄位 = session id，TTL 1h）是 `middleware::auth` 每個請求都查的唯一判斷，
   `/admin/auth/refresh` 本身也在認證牆後，key 沒了下一個請求就 401。
 - 中斷但不登出：單字闖關 run（30m）、passkey challenge（5m）、oauth state（5m）、ws ticket（30s），重來即可。
 - 單字每日挑戰的「今天開過局」鎖（`vocab:daily:*`）消失：當天已玩過的會員可以再開一局。

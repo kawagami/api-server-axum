@@ -50,24 +50,48 @@ const WS_TICKET_TTL_SECS: u64 = 30;
 
 // ---- 登入 session ----
 //
-// key 的存在性就是「這個 user 已登入且未被撤銷」的唯一判斷（`middleware::auth` 每個請求
-// 都查）。format 字串一度散在 4 個檔案 —— 寫錯一處的後果是「全部請求被判未授權」或
-// 「已登出的 token 仍有效」，兩種都不會有編譯期徵兆，所以三個操作一律只走這裡。
+// 每個 user 一把 hash `user:login:{id}`，**欄位 = session id**（token 的 `sid`），欄位各自帶
+// TTL（Valkey 9 的 hash field expiration）。「token 的 sid 欄位還在」是「這個 session 已登入且
+// 未被撤銷」的唯一判斷（`middleware::auth` 每個請求都查）。
 //
-// 注意這是 **per-user** 而非 per-token：多裝置共用同一把，撤銷即全部裝置撤銷
-// （改密碼刻意如此，見 `services::auth::change_password`）。
+// - 為什麼綁 sid：只認 user id 的話，拿得到 `JWT_SECRET` 的人（前端容器）能在管理員在線時
+//   自簽 token 通過。sid 只存在這裡，前端碰不到 valkey。理由詳見 `structs::auth::Claims::sid`。
+// - 為什麼是 hash 不是每個 session 一把 key：撤銷全部（改密碼 / 刪帳號）仍是一個 DEL，
+//   不必 SCAN 也不必另外維護索引。最後一個欄位過期時 valkey 自動刪掉整個 key。
+// - 各裝置各自一個欄位，互不影響；目前沒有「只登出這台」的端點（前端登出只清 cookie）。
+//
+// format 字串一度散在 4 個檔案 —— 寫錯一處的後果是「全部請求被判未授權」或
+// 「已登出的 token 仍有效」，兩種都不會有編譯期徵兆，所以三個操作一律只走這裡。
 
 fn login_key(user_id: i64) -> String {
     format!("user:login:{}", user_id)
 }
 
-/// 建立 / 續期登入 session。
+/// 建立 / 續期一個登入 session。
+///
+/// 三步包在 MULTI 裡：欄位寫入、欄位 TTL、整把 key 的 TTL。key 的 TTL 每次重設成上限，
+/// 所以永遠不短於任何欄位 —— 少了它，key 本身沒有 TTL，靠欄位全部過期才會消失。
 pub async fn set_user_login(
     pool: &RedisPool<RedisConnectionManager>,
     user_id: i64,
+    session_id: &str,
 ) -> Result<(), crate::errors::AppError> {
+    let key = login_key(user_id);
     let mut conn = get_redis_conn(pool).await?;
-    conn.set_ex::<_, _, ()>(login_key(user_id), user_id.to_string(), LOGIN_TTL_SECS)
+    redis::pipe()
+        .atomic()
+        .hset(&key, session_id, 1)
+        .ignore()
+        .cmd("HEXPIRE")
+        .arg(&key)
+        .arg(LOGIN_TTL_SECS)
+        .arg("FIELDS")
+        .arg(1)
+        .arg(session_id)
+        .ignore()
+        .expire(&key, LOGIN_TTL_SECS as i64)
+        .ignore()
+        .query_async::<()>(&mut *conn)
         .await?;
     Ok(())
 }
@@ -80,10 +104,11 @@ pub async fn set_user_login(
 pub async fn get_login_and_identity(
     pool: &RedisPool<RedisConnectionManager>,
     user_id: i64,
+    session_id: &str,
 ) -> Result<(bool, Option<CachedIdentity>), crate::errors::AppError> {
     let mut conn = get_redis_conn(pool).await?;
     let (logged_in, identity): (bool, Option<String>) = redis::pipe()
-        .exists(login_key(user_id))
+        .hexists(login_key(user_id), session_id)
         .get(identity_key(user_id))
         .query_async(&mut *conn)
         .await?;
@@ -257,7 +282,7 @@ async fn del_keys(
     Ok(())
 }
 
-/// 撤銷登入 session（登出 / 改密碼）。
+/// 撤銷這個 user 的**全部**登入 session（改密碼 / 刪帳號）。
 pub async fn del_user_login(
     pool: &RedisPool<RedisConnectionManager>,
     user_id: i64,
@@ -605,12 +630,29 @@ mod tests {
     async fn user_login_set_check_del() {
         let Some(p) = pool().await else { return };
         let uid = 9_000_000 + (rand::random::<u32>() % 100_000) as i64;
-        let logged_in = |p| async move { get_login_and_identity(p, uid).await.unwrap().0 };
-        assert!(!logged_in(&p).await, "未登入應為 false");
-        set_user_login(&p, uid).await.unwrap();
-        assert!(logged_in(&p).await, "登入後應為 true");
+        let logged_in =
+            |p, sid| async move { get_login_and_identity(p, uid, sid).await.unwrap().0 };
+        assert!(!logged_in(&p, "a").await, "未登入應為 false");
+        set_user_login(&p, uid, "a").await.unwrap();
+        assert!(logged_in(&p, "a").await, "登入後應為 true");
         del_user_login(&p, uid).await.unwrap();
-        assert!(!logged_in(&p).await, "撤銷後應為 false");
+        assert!(!logged_in(&p, "a").await, "撤銷後應為 false");
+    }
+
+    /// 這條就是綁 sid 的目的：同一個 user 已登入，但 sid 不是 Redis 裡那個（自簽 token）→ 不算登入。
+    /// 另外確認多裝置各自一個 session、撤銷是全部一起。
+    #[tokio::test]
+    async fn user_login_is_per_session() {
+        let Some(p) = pool().await else { return };
+        let uid = 9_000_000 + (rand::random::<u32>() % 100_000) as i64;
+        let logged_in =
+            |p, sid| async move { get_login_and_identity(p, uid, sid).await.unwrap().0 };
+        set_user_login(&p, uid, "phone").await.unwrap();
+        assert!(!logged_in(&p, "forged").await, "別的 sid 不可通過");
+        set_user_login(&p, uid, "laptop").await.unwrap();
+        assert!(logged_in(&p, "phone").await && logged_in(&p, "laptop").await);
+        del_user_login(&p, uid).await.unwrap();
+        assert!(!logged_in(&p, "phone").await && !logged_in(&p, "laptop").await);
     }
 
     /// pipeline 的兩個值必須各自對應自己的 key：session 與身分快取是獨立的
@@ -625,41 +667,52 @@ mod tests {
             permissions: vec!["blog:update".to_string()],
         };
 
-        let (logged_in, cached) = get_login_and_identity(&p, uid).await.unwrap();
+        let (logged_in, cached) = get_login_and_identity(&p, uid, "s").await.unwrap();
         assert!(!logged_in && cached.is_none(), "兩者都沒有");
 
-        set_user_login(&p, uid).await.unwrap();
-        let (logged_in, cached) = get_login_and_identity(&p, uid).await.unwrap();
+        set_user_login(&p, uid, "s").await.unwrap();
+        let (logged_in, cached) = get_login_and_identity(&p, uid, "s").await.unwrap();
         assert!(logged_in && cached.is_none(), "有 session、快取 miss");
 
         set_user_identity(&p, uid, &identity).await.unwrap();
-        let (logged_in, cached) = get_login_and_identity(&p, uid).await.unwrap();
+        let (logged_in, cached) = get_login_and_identity(&p, uid, "s").await.unwrap();
         assert!(logged_in);
         assert_eq!(cached.expect("應命中").permissions, identity.permissions);
 
         del_user_login(&p, uid).await.unwrap();
-        let (logged_in, cached) = get_login_and_identity(&p, uid).await.unwrap();
+        let (logged_in, cached) = get_login_and_identity(&p, uid, "s").await.unwrap();
         assert!(!logged_in, "撤銷 session 後應為 false");
         assert!(cached.is_some(), "身分快取不受 session 撤銷影響");
         del_user_identity(&p, uid).await.unwrap();
     }
 
-    /// 登入 session 一定要有 TTL —— 少了它，Redis 裡的 session 永不過期。
+    /// 登入 session 一定要有 TTL —— 欄位與整把 key 都要有。少了欄位 TTL，撤不掉的 session
+    /// 永遠有效；少了 key TTL，key 只能靠欄位全部過期才消失。
     #[tokio::test]
     async fn user_login_has_ttl() {
         let Some(p) = pool().await else { return };
         let uid = 9_000_000 + (rand::random::<u32>() % 100_000) as i64;
-        set_user_login(&p, uid).await.unwrap();
+        set_user_login(&p, uid, "s").await.unwrap();
         let mut conn = get_redis_conn(&p).await.unwrap();
-        let ttl: i64 = redis::cmd("TTL")
+        let key_ttl: i64 = redis::cmd("TTL")
             .arg(login_key(uid))
             .query_async(&mut *conn)
             .await
             .unwrap();
-        assert!(
-            (1..=LOGIN_TTL_SECS as i64).contains(&ttl),
-            "TTL 應在 1..={LOGIN_TTL_SECS}，實際 {ttl}"
-        );
+        let field_ttl: Vec<i64> = redis::cmd("HTTL")
+            .arg(login_key(uid))
+            .arg("FIELDS")
+            .arg(1)
+            .arg("s")
+            .query_async(&mut *conn)
+            .await
+            .unwrap();
+        for ttl in [key_ttl, field_ttl[0]] {
+            assert!(
+                (1..=LOGIN_TTL_SECS as i64).contains(&ttl),
+                "TTL 應在 1..={LOGIN_TTL_SECS}，實際 {ttl}"
+            );
+        }
         del_user_login(&p, uid).await.unwrap();
     }
 }

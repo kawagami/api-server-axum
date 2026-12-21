@@ -34,10 +34,10 @@ pub async fn load_identity(
     identity_or_load(pool, redis_pool, user_id, cached).await
 }
 
-/// `/admin/*` 每個請求的認證：登入 session 還在 → 身分（快取命中 = 一趟 Redis、零 DB）。
+/// `/admin/*` 每個請求的認證：token 的 session（`sid`）還在 → 身分（快取命中 = 一趟 Redis、零 DB）。
 ///
-/// - session 不在（登出 / 改密碼撤銷 / 過期）→ `Unauthorized`。簽章有效不代表 session 還在，
-///   撤銷後未過期的 token 必須立刻失效。
+/// - session 不在（改密碼撤銷 / 過期 / sid 不是我們發的）→ `Unauthorized`。簽章有效不代表
+///   session 還在：撤銷後未過期的 token、以及拿 `JWT_SECRET` 自簽的 token 都必須擋下。
 /// - 回 `None` = 帳號已不存在（同 [`load_identity`]）。
 ///
 /// 與 [`load_identity`] 的差別只在 session 檢查與快取讀取併成一個 Redis round-trip
@@ -45,10 +45,12 @@ pub async fn load_identity(
 pub async fn authenticate_admin(
     state: &AppState,
     user_id: i64,
+    session_id: &str,
 ) -> Result<Option<CachedIdentity>, AppError> {
     let pool = state.get_pool();
     let redis_pool = state.get_redis_pool();
-    let (logged_in, cached) = redis::get_login_and_identity(redis_pool, user_id).await?;
+    let (logged_in, cached) =
+        redis::get_login_and_identity(redis_pool, user_id, session_id).await?;
     if !logged_in {
         return Err(AppError::AuthError(AuthError::Unauthorized));
     }
@@ -104,11 +106,12 @@ pub async fn sign_in(state: &AppState, name: &str, password: &str) -> Result<Str
 }
 
 /// 身分驗證通過後的共同收尾（密碼與 passkey 登入共用）：
-/// Redis 寫 login key + 預熱身分快取 + 簽發 JWT。
+/// 開一個新 session（隨機 sid）+ 預熱身分快取 + 簽發帶 sid 的 JWT。
 pub async fn complete_admin_login(state: &AppState, id: i64) -> Result<String, AppError> {
     let redis_pool = state.get_redis_pool();
     let jwt_secret = state.get_config().jwt_secret.as_str();
-    redis::set_user_login(redis_pool, id).await?;
+    let session_id = uuid::Uuid::new_v4().to_string();
+    redis::set_user_login(redis_pool, id, &session_id).await?;
 
     // 當作快取 miss：登入是「重新確認這個人是誰」的時點，不該沿用上一輪的快取值。
     // 載入順帶用新值蓋掉快取，登入後的第一個請求就不必回頭查 DB。
@@ -116,14 +119,19 @@ pub async fn complete_admin_login(state: &AppState, id: i64) -> Result<String, A
         .await?
         .ok_or(AppError::AuthError(AuthError::Unauthorized))?;
 
-    encode_jwt(id, jwt_secret)
+    encode_jwt(id, &session_id, jwt_secret)
 }
 
-pub async fn refresh_admin_token(state: &AppState, id: i64) -> Result<String, AppError> {
+/// 續期**同一個** session（沿用 sid）：呼叫端已通過 `authorize_and_load`，sid 是驗過的。
+pub async fn refresh_admin_token(
+    state: &AppState,
+    id: i64,
+    session_id: &str,
+) -> Result<String, AppError> {
     let redis_pool = state.get_redis_pool();
     let jwt_secret = state.get_config().jwt_secret.as_str();
-    redis::set_user_login(redis_pool, id).await?;
-    encode_jwt(id, jwt_secret)
+    redis::set_user_login(redis_pool, id, session_id).await?;
+    encode_jwt(id, session_id, jwt_secret)
 }
 
 /// 改密碼。成功後撤銷該帳號的登入 session（清 Redis `user:login:{id}`）——
@@ -158,7 +166,7 @@ pub async fn change_password(
     Ok(())
 }
 
-fn encode_jwt(id: i64, jwt_secret: &str) -> Result<String, AppError> {
+pub(crate) fn encode_jwt(id: i64, session_id: &str, jwt_secret: &str) -> Result<String, AppError> {
     let now = Utc::now();
     let exp = (now + Duration::hours(1)).timestamp() as usize;
     let iat = now.timestamp() as usize;
@@ -169,6 +177,7 @@ fn encode_jwt(id: i64, jwt_secret: &str) -> Result<String, AppError> {
         exp,
         sub: id.to_string(),
         role: "admin".to_string(),
+        sid: Some(session_id.to_string()),
     };
 
     EncodingKey::from_secret(jwt_secret.as_ref())
@@ -218,18 +227,19 @@ mod tests {
     /// 順帶當 jsonwebtoken crypto provider 的 smoke test——換 backend 時簽不出來這裡先炸。
     #[test]
     fn admin_token_carries_id_role_and_one_hour_expiry() {
-        let token = encode_jwt(42, SECRET).expect("簽發失敗");
+        let token = encode_jwt(42, "sess", SECRET).expect("簽發失敗");
         let data = decode_jwt(token, SECRET).expect("驗證失敗");
 
         assert_eq!(data.claims.sub, "42");
         assert_eq!(data.claims.role, "admin");
+        assert_eq!(data.claims.sid.as_deref(), Some("sess"));
         assert_eq!(data.claims.exp - data.claims.iat, 3600);
     }
 
     /// 換 secret 的 token 必須驗不過（本地前後端 JWT_SECRET 不同步時就是這個症狀）
     #[test]
     fn token_from_another_secret_is_rejected() {
-        let token = encode_jwt(42, SECRET).expect("簽發失敗");
+        let token = encode_jwt(42, "sess", SECRET).expect("簽發失敗");
         assert!(matches!(
             decode_jwt(token, "another-secret"),
             Err(AppError::AuthError(AuthError::InvalidToken))

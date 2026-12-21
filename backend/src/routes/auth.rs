@@ -4,7 +4,10 @@ use crate::{
     services::{auth as auth_service, webauthn as webauthn_service},
     state::AppState,
     structs::{
-        auth::{AdminTokenResponse, AuthenticatedUser, ChangePasswordData, MeResponse, SignInData},
+        auth::{
+            AdminSessionId, AdminTokenResponse, AuthenticatedUser, ChangePasswordData, MeResponse,
+            SignInData,
+        },
         webauthn::{
             PasskeyListItem, PasskeyLoginBeginResponse, PasskeyLoginFinishData,
             PasskeyRegisterFinishData,
@@ -101,8 +104,9 @@ async fn me(Extension(auth_user): Extension<AuthenticatedUser>) -> Json<MeRespon
 async fn refresh(
     State(state): State<AppState>,
     Extension(auth_user): Extension<AuthenticatedUser>,
+    Extension(AdminSessionId(session_id)): Extension<AdminSessionId>,
 ) -> Result<Json<AdminTokenResponse>, AppError> {
-    let token = auth_service::refresh_admin_token(&state, auth_user.id).await?;
+    let token = auth_service::refresh_admin_token(&state, auth_user.id, &session_id).await?;
     Ok(Json(AdminTokenResponse {
         access_token: token,
     }))

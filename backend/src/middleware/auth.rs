@@ -3,7 +3,7 @@ use crate::{
     services::auth as auth_service,
     state::AppState,
     structs::{
-        auth::{AuthenticatedUser, Claims},
+        auth::{AdminSessionId, AuthenticatedUser, Claims},
         members::AuthenticatedMember,
     },
 };
@@ -22,14 +22,15 @@ pub async fn authorize_and_load(
     next: Next,
 ) -> Result<Response<Body>, AppError> {
     let token = extract_token(&req)?;
-    let id = decode_admin_id(&state, token)?;
+    let (id, session_id) = decode_admin_id(&state, token)?;
 
     // session 檢查 + 顯示名 / super_admin / 權限一趟 Redis 取齊（快取命中 = 零 DB）；
-    // session 已撤銷 → Unauthorized；None = 帳號已刪但 token/session 未過期 → 視為未授權
-    let identity = auth_service::authenticate_admin(&state, id)
+    // session 已撤銷 / sid 不是我們發的 → Unauthorized；None = 帳號已刪但 token/session 未過期 → 視為未授權
+    let identity = auth_service::authenticate_admin(&state, id, &session_id)
         .await?
         .ok_or(AppError::AuthError(AuthError::Unauthorized))?;
 
+    req.extensions_mut().insert(AdminSessionId(session_id));
     req.extensions_mut().insert(AuthenticatedUser {
         id,
         name: identity.name,
@@ -106,21 +107,27 @@ pub(crate) fn extract_token(req: &Request) -> Result<String, AppError> {
     }
 }
 
-/// 驗證 admin JWT 的簽章與 role，回傳 user id。純 CPU、不碰 Redis ——
-/// session 是否已撤銷由 `services::auth::authenticate_admin` 跟身分快取一起查（同一個 round-trip）。
-pub(crate) fn decode_admin_id(state: &AppState, token: String) -> Result<i64, AppError> {
-    let token_data = decode_jwt(token, &state.get_config().jwt_secret)?;
+/// 驗證 admin JWT 的簽章與 role，回傳 (user id, session id)。純 CPU、不碰 Redis ——
+/// session 是否還在由 `services::auth::authenticate_admin` 跟身分快取一起查（同一個 round-trip）。
+pub(crate) fn decode_admin_id(state: &AppState, token: String) -> Result<(i64, String), AppError> {
+    admin_claims(decode_jwt(token, &state.get_config().jwt_secret)?.claims)
+}
 
+/// 從已驗簽的 claims 取 admin 身分。拆出來是為了不靠 AppState 就能測。
+fn admin_claims(claims: Claims) -> Result<(i64, String), AppError> {
     // 同 authorize_member：角色不符回 401，403 只代表權限不足
-    if token_data.claims.role != "admin" {
+    if claims.role != "admin" {
         return Err(AppError::AuthError(AuthError::Unauthorized));
     }
-
-    token_data
-        .claims
+    // 沒有 sid = 改版前簽的 token，或不是我們簽的 → 一律重新登入
+    let session_id = claims
+        .sid
+        .ok_or(AppError::AuthError(AuthError::Unauthorized))?;
+    let id = claims
         .sub
         .parse()
-        .map_err(|_| AppError::AuthError(AuthError::InvalidToken))
+        .map_err(|_| AppError::AuthError(AuthError::InvalidToken))?;
+    Ok((id, session_id))
 }
 
 pub(crate) fn decode_jwt(jwt: String, secret: &str) -> Result<TokenData<Claims>, AppError> {
@@ -162,6 +169,7 @@ mod tests {
             exp: (now + delta).timestamp() as usize,
             sub: "42".to_string(),
             role: "admin".to_string(),
+            sid: Some("sess".to_string()),
         };
         encode(
             &Header::default(),
@@ -265,6 +273,33 @@ mod tests {
         assert!(matches!(
             decode_jwt(tampered, SECRET),
             Err(AppError::AuthError(AuthError::InvalidToken))
+        ));
+    }
+
+    fn claims(role: &str, sid: Option<&str>) -> Claims {
+        Claims {
+            iat: 0,
+            exp: 0,
+            sub: "42".to_string(),
+            role: role.to_string(),
+            sid: sid.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn admin_claims_need_admin_role_and_session_id() {
+        assert_eq!(
+            admin_claims(claims("admin", Some("sess"))).unwrap(),
+            (42, "sess".to_string())
+        );
+        // 改版前的 admin token 沒有 sid → 必須重新登入，不能退回只看 user id
+        assert!(matches!(
+            admin_claims(claims("admin", None)),
+            Err(AppError::AuthError(AuthError::Unauthorized))
+        ));
+        assert!(matches!(
+            admin_claims(claims("member", Some("sess"))),
+            Err(AppError::AuthError(AuthError::Unauthorized))
         ));
     }
 }
