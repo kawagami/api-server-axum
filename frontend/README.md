@@ -79,7 +79,7 @@ hooks/        # React custom hooks
 libs/         # 工具函式庫
 public/       # 靜態資源
 scripts/      # check-conventions.sh（慣例檢查）、smoke-test.sh（CI 冒煙測試）
-e2e/          # Playwright E2E（只在本機跑，pnpm e2e）
+e2e/          # Playwright E2E（只在本機跑，pnpm e2e）；e2e/shots/ 是部落格截圖（pnpm shots）
 proxy.ts      # 路由保護（Next 16 起 middleware 改名），見「技術棧」的認證一項
 ```
 
@@ -93,6 +93,7 @@ pnpm dev          # http://localhost:3000
 pnpm lint         # ESLint（flat config）
 pnpm test         # vitest（純邏輯模組的單元測試）
 pnpm e2e          # Playwright E2E（只在本機跑；自起 PG/Valkey/後端（版本同 production），需 Docker + cargo，第一次先跑 e2e/install-browser.sh）
+pnpm shots <名稱> # 部落格截圖（e2e/shots/<名稱>.shots.ts → ../docs/blog-drafts/<名稱>/）；SHOTS_BASE_URL=https://kawa.homes 拍正式站
 ```
 
 > 套件管理用 pnpm（版本由 `package.json` 的 `packageManager` 釘住，`corepack enable` 即自動取用）。

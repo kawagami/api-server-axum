@@ -18,7 +18,8 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "e2e": "e2e/run.sh"
+    "e2e": "e2e/run.sh",
+    "shots": "e2e/shots.sh"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^14.2.0",
