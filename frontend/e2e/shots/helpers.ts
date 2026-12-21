@@ -5,7 +5,7 @@
  * - 拍之前把滑鼠移開、取消焦點：不然會拍到 hover 底色與輸入框的焦點框
  * - 網址框裡是 localhost：給讀者看的圖換成正式站網域
  * - 背景粒子動畫會隨機入鏡：開 reduced motion 讓它隱藏
- * - 本機的主題色來自 seed，跟正式站不一定一樣：要跟讀者看到的一樣，功能上線後用 SHOTS_BASE_URL 拍正式站
+ * - 主題色不必追正式站：正式站依星期輪換主題（site_theme = auto），本機固定綠色就好
  */
 import fs from "node:fs";
 import path from "node:path";

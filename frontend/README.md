@@ -93,7 +93,7 @@ pnpm dev          # http://localhost:3000
 pnpm lint         # ESLint（flat config）
 pnpm test         # vitest（純邏輯模組的單元測試）
 pnpm e2e          # Playwright E2E（只在本機跑；自起 PG/Valkey/後端（版本同 production），需 Docker + cargo，第一次先跑 e2e/install-browser.sh）
-pnpm shots <名稱> # 部落格截圖（e2e/shots/<名稱>.shots.ts → ../docs/blog-drafts/<名稱>/）；SHOTS_BASE_URL=https://kawa.homes 拍正式站
+pnpm shots <名稱> # 部落格截圖（e2e/shots/<名稱>.shots.ts → ../docs/blog-drafts/<名稱>/）（預設拍本機；SHOTS_BASE_URL=https://kawa.homes 是備用）
 ```
 
 > 套件管理用 pnpm（版本由 `package.json` 的 `packageManager` 釘住，`corepack enable` 即自動取用）。
