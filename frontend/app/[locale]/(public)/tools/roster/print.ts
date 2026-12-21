@@ -71,3 +71,29 @@ export function buildPrintHtml(data: PrintData): string {
         data.legend,
     )}</p></body></html>`;
 }
+
+/**
+ * 丟進隱藏 iframe 列印：不開新視窗（會被擋），也不會印到網站本身的 header 與按鈕。
+ * 回傳 false = 這個環境拿不到 iframe 的 document，呼叫端要提示改用別的方式。
+ */
+export function printHtml(html: string): boolean {
+    const frame = document.createElement("iframe");
+    frame.style.position = "fixed";
+    frame.style.width = "0";
+    frame.style.height = "0";
+    frame.style.border = "0";
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument;
+    if (!doc || !frame.contentWindow) {
+        frame.remove();
+        return false;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    frame.contentWindow.focus();
+    frame.contentWindow.print();
+    // print() 在多數瀏覽器會等對話框關掉才返回；保險起見延後移除
+    setTimeout(() => frame.remove(), 60_000);
+    return true;
+}

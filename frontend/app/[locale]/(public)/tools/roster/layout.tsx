@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { localeAlternates } from '@/libs/seo';
 import ScopedMessages from "@/components/i18n/scoped-messages";
 
-// page.tsx 是 client component，不能自己 export metadata，所以放這裡
+// metadata 放 layout：與補 `Roster` namespace 的 ScopedMessages 同處（view/ 另有自己的 noindex metadata）
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
     const { locale } = await params;
     const [tHeader, tHub] = await Promise.all([

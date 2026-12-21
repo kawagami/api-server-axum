@@ -18,7 +18,8 @@ export default function LocaleSwitcher() {
 
     const handleChange = (next: string) => {
         if (next === locale) return;
-        navigateWithProgress(() => router.replace(pathname, { locale: next }));
+        // 帶著 hash 走：排班的分享連結（/tools/roster/view#…）整份資料都在 hash，丟掉就變空白頁
+        navigateWithProgress(() => router.replace(pathname + window.location.hash, { locale: next }));
     };
 
     return (

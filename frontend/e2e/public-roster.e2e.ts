@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures";
 
-// 排班純前端，不碰後端；守的是：填預假後自動排班會保留、排完沒有違反、復原、重新整理還在、列印不出錯
+// 排班純前端，不碰後端；守的是：填預假後自動排班會保留、排完沒有違反、復原、重新整理還在、列印不出錯、
+// 分享連結打開的唯讀表與編輯中的表一致（換語系也還在）
 const KEY = "tools:roster";
 const NAMES = Array.from({ length: 20 }, (_, i) => `放射師${i + 1}`);
 
@@ -52,4 +53,50 @@ test("排班：人太少時列出哪天哪班缺人", async ({ page }) => {
     await page.getByRole("button", { name: "自動排班" }).click();
     await expect(page.getByText(/這份班表有 \d+ 個地方要注意/)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/白班少 \d+ 人（需要 [23] 人/).first()).toBeVisible();
+});
+
+test("排班：分享連結打開是同一份班表，換語系還在，壞連結有說明", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/zh-TW/tools/roster");
+    await page.getByLabel(/^人員（0 位）/).fill("甲，乙，丙，丁，戊，己，庚，辛");
+    await page.getByRole("button", { name: "加入", exact: true }).click();
+    await page.getByRole("button", { name: /^休\s+休假/ }).click();
+    await page.getByRole("button", { name: /^甲 \d+\/1：/ }).click();
+    await page.getByRole("button", { name: "自動排班" }).click();
+    await expect(page.getByText(/這份班表有|每班人數都夠/).first()).toBeVisible({ timeout: 15_000 });
+
+    // 編輯中的表：甲整列的值（名稱）→ 代碼
+    const CODE: Record<string, string> = { 白班: "D", 小夜: "E", 大夜: "N", 休假: "休" };
+    const cellNames = await page.getByRole("button", { name: /^甲 \d+\/\d+：/ }).evaluateAll(els => els.map(el => el.getAttribute("aria-label")!));
+    const expected = cellNames.map(name => CODE[name.split("：")[1]]);
+
+    await page.getByRole("button", { name: "分享連結", exact: true }).click();
+    await expect(page.getByText("已複製連結")).toBeVisible();
+    const url = await page.getByLabel(/^分享連結（/).inputValue();
+    expect(url).toMatch(/\/zh-TW\/tools\/roster\/view#1\./);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+
+    // 改了表，面板就收起來（舊連結不再擺在眼前）
+    await page.getByRole("button", { name: /^乙 \d+\/1：/ }).click();
+    await expect(page.getByLabel(/^分享連結（/)).toHaveCount(0);
+
+    const viewer = await context.newPage();
+    await viewer.goto(url);
+    await expect(viewer.getByRole("heading", { level: 1, name: /班表$/ })).toBeVisible();
+    const row = viewer.getByRole("row", { name: /^甲/ });
+    const cells = await row.locator("td").allTextContents();
+    expect(cells.slice(0, expected.length)).toEqual(expected);
+    await expect(viewer.getByRole("row")).toHaveCount(1 + 8 + 3); // 表頭 + 8 人 + 三班人數
+
+    // 換語系：hash 要跟著走，表頭換成英文、代碼維持排班的人看到的
+    await viewer.getByRole("button", { name: "EN" }).click();
+    await expect(viewer).toHaveURL(/\/en\/tools\/roster\/view#1\./);
+    await expect(viewer.getByRole("heading", { level: 1, name: /roster$/ })).toBeVisible();
+    expect((await viewer.getByRole("row", { name: /^甲/ }).locator("td").allTextContents()).slice(0, expected.length)).toEqual(expected);
+
+    await viewer.getByRole("button", { name: "Print" }).click();
+
+    await viewer.goto(url.slice(0, -30));
+    await viewer.reload();
+    await expect(viewer.getByText("這個連結不完整或已經損壞")).toBeVisible();
 });

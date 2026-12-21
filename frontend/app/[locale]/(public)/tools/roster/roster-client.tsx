@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronLeft, ChevronRight, Download, Loader2, Printer, Sparkles, Undo2, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Link2, Loader2, Printer, Sparkles, Undo2, Upload } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import ConfirmDialog from "@/components/confirm-dialog";
 import { taipeiDate } from "@/libs/public-datetime";
@@ -12,7 +12,6 @@ import {
     applySolution,
     autoOffTarget,
     buildProblem,
-    cellsOf,
     clearUnlocked,
     emptyCount,
     emptySave,
@@ -29,12 +28,13 @@ import {
     type RosterSave,
     type Sheet,
 } from "./model";
-import { buildPrintHtml } from "./print";
+import { buildPrintHtml, printHtml } from "./print";
 import RosterGrid from "./roster-grid";
 import RosterIssues from "./roster-issues";
 import RulesEditor from "./rules-editor";
+import { encodeShared, toPrintData, toShared } from "./share";
 import StaffEditor from "./staff-editor";
-import { ARMED_BTN, CARD, CARD_TITLE, HINT, PRIMARY_BTN, SECONDARY_BTN } from "./styles";
+import { ARMED_BTN, CARD, CARD_TITLE, HINT, LABEL, PRIMARY_BTN, SECONDARY_BTN, SMALL_SECONDARY_BTN } from "./styles";
 import { useArmed } from "./use-armed";
 
 /** 預設三班的名稱走 i18n（存檔裡 name 是空字串），自訂班別用使用者填的名稱 */
@@ -67,6 +67,8 @@ export default function RosterClient() {
     /** 設定區開合：只在載入時決定（沒有人員就展開），之後交給使用者；跟著人數變的話加完第一個人就自己收起來 */
     const [setupOpen, setSetupOpen] = useState(false);
     const [pendingImport, setPendingImport] = useState<RosterSave | null>(null);
+    /** 產生連結當下的存檔：之後改了任何東西（`save` 換成新物件）面板就自動消失，不會留著過期的連結 */
+    const [shared, setShared] = useState<{ url: string; from: RosterSave } | null>(null);
     const [armed, press] = useArmed();
     const fileRef = useRef<HTMLInputElement>(null);
 
@@ -191,54 +193,48 @@ export default function RosterClient() {
     const toggleHoliday = (day: number) =>
         changeSheet(s => ({ ...s, holidays: { ...s.holidays, [String(day)]: !problem.holiday[day] } }));
 
-    const print = () => {
-        const totalHeaders = [...save.shifts.map(s => s.code), t("offCode")];
-        const weekday = new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" });
-        const code = (v: string | null) => (v === null ? "" : v === OFF_ID ? t("offCode") : (save.shifts.find(s => s.id === v)?.code ?? ""));
-        const html = buildPrintHtml({
-            lang: locale,
-            title: [save.title.trim(), t("printTitle", { month: monthLabel })].filter(Boolean).join(" "),
-            staffHeader: t("staffColumn"),
-            columns: Array.from({ length: days }, (_, d) => ({
-                day: String(d + 1),
-                weekday: weekday.format(monthDate(month, d)),
-                holiday: problem.holiday[d],
-            })),
-            rows: save.staff.map(p => {
-                const cells = cellsOf(sheet, p.id, days);
-                return {
-                    name: p.name,
-                    cells: cells.map(code),
-                    totals: [...save.shifts.map(s => String(cells.filter(v => v === s.id).length)), String(cells.filter(v => v === OFF_ID).length)],
-                };
-            }),
-            totalHeaders,
-            footer: save.shifts.map((s, si) => ({
-                label: t("footerCount", { code: s.code }),
-                cells: Array.from({ length: days }, (_, d) => String(grid.filter(row => row[d] === si + 1).length)),
-            })),
-            legend: [...save.shifts.map(s => `${s.code} = ${shiftLabel(s.id)}`), `${t("offCode")} = ${t("offName")}`].join("　"),
+    const sharedNow = () =>
+        toShared(save, sheet, {
+            staff: save.staff.map(p => p.name),
+            shift: shiftLabel,
+            offCode: t("offCode"),
+            offName: t("offName"),
         });
-        // 隱藏 iframe 列印：不開新視窗（會被擋），也不會印到網站本身的 header 與按鈕
-        const frame = document.createElement("iframe");
-        frame.style.position = "fixed";
-        frame.style.width = "0";
-        frame.style.height = "0";
-        frame.style.border = "0";
-        document.body.appendChild(frame);
-        const doc = frame.contentDocument;
-        if (!doc || !frame.contentWindow) {
-            frame.remove();
-            showToast("error", t("printFailed"));
+
+    const print = () => {
+        const html = buildPrintHtml(
+            toPrintData(sharedNow(), {
+                lang: locale,
+                heading: [save.title.trim(), t("printTitle", { month: monthLabel })].filter(Boolean).join(" "),
+                staffHeader: t("staffColumn"),
+                footerLabel: code => t("footerCount", { code }),
+            }),
+        );
+        if (!printHtml(html)) showToast("error", t("printFailed"));
+    };
+
+    const share = async () => {
+        let hash: string;
+        try {
+            hash = await encodeShared(sharedNow());
+        } catch {
+            // 沒有 CompressionStream 的舊瀏覽器（Safari 16.4 以前）
+            showToast("error", t("shareFailed"));
             return;
         }
-        doc.open();
-        doc.write(html);
-        doc.close();
-        frame.contentWindow.focus();
-        frame.contentWindow.print();
-        // print() 在多數瀏覽器會等對話框關掉才返回；保險起見延後移除
-        setTimeout(() => frame.remove(), 60_000);
+        const url = `${location.origin}${location.pathname.replace(/\/+$/, "")}/view#${hash}`;
+        setShared({ url, from: save });
+        await copyLink(url);
+    };
+
+    const copyLink = async (url: string) => {
+        try {
+            await navigator.clipboard.writeText(url);
+            showToast("success", t("shareCopied"));
+        } catch {
+            // 沒權限或非安全來源：面板上的網址仍可自己選取複製
+            showToast("error", t("shareCopyFailed"));
+        }
     };
 
     const exportBackup = () => {
@@ -329,6 +325,9 @@ export default function RosterClient() {
                         <button type="button" onClick={print} disabled={!save.staff.length} className={SECONDARY_BTN}>
                             <Printer size={18} /> {t("print")}
                         </button>
+                        <button type="button" onClick={() => void share()} disabled={!save.staff.length} className={SECONDARY_BTN}>
+                            <Link2 size={18} /> {t("share")}
+                        </button>
                         <button
                             type="button"
                             onClick={() => changeSheet(s => clearUnlocked(s, save.staff.map(p => p.id), days))}
@@ -345,6 +344,30 @@ export default function RosterClient() {
                         </button>
                     </div>
                     <p className={HINT}>{t("solveHint")}</p>
+
+                    {shared?.from === save && (
+                        <div className="flex flex-col gap-2 rounded-lg border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20 p-3">
+                            <label htmlFor="roster-share-url" className={LABEL}>
+                                {t("shareLinkLabel")}
+                            </label>
+                            <div className="flex flex-wrap gap-2">
+                                <input
+                                    id="roster-share-url"
+                                    readOnly
+                                    value={shared.url}
+                                    onFocus={e => e.currentTarget.select()}
+                                    className="min-w-0 flex-1 rounded-md border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 px-3 py-2 text-sm font-mono"
+                                />
+                                <button type="button" onClick={() => void copyLink(shared.url)} className={SMALL_SECONDARY_BTN}>
+                                    <Copy size={16} /> {t("shareCopy")}
+                                </button>
+                                <a href={shared.url} target="_blank" rel="noopener" className={SMALL_SECONDARY_BTN}>
+                                    <ExternalLink size={16} /> {t("shareOpen")}
+                                </a>
+                            </div>
+                            <p className={HINT}>{t("shareHint")}</p>
+                        </div>
+                    )}
 
                     {save.staff.length === 0 ? (
                         <p className="text-base">{t("needStaff")}</p>
