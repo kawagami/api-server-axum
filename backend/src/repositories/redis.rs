@@ -63,6 +63,9 @@ const WS_TICKET_TTL_SECS: u64 = 30;
 // format 字串一度散在 4 個檔案 —— 寫錯一處的後果是「全部請求被判未授權」或
 // 「已登出的 token 仍有效」，兩種都不會有編譯期徵兆，所以三個操作一律只走這裡。
 
+/// ⚠️ **改 Redis 值的型別一定要換 key 名**。這把在 2c516bef 從字串（SET EX）改成 hash 卻沿用舊名，
+/// 上線那一刻還沒過期的字串 key 讓 HSET 回 WRONGTYPE → 那些帳號登入 500，直到舊 key 的 1 小時 TTL 到期。
+/// 換名的話舊 key 只是沒人讀、等 TTL 自然消失。拋棄式 valkey 的測試 / e2e 抓不到這種問題。
 fn login_key(user_id: i64) -> String {
     format!("user:login:{}", user_id)
 }
