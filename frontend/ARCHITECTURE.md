@@ -494,7 +494,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - **存檔**：localStorage `tools:roster`，每個月份各一張表（換月不洗掉），格子以人員 id 對應（增刪、排序人員不錯位）。讀不出來時另存 `tools:roster:broken` 再開新表。**格式改了要把 `SAVE_VERSION` 加一、在 `parseSave` 補轉換並加測試**。資料只在單一瀏覽器，所以有備份檔匯出／匯入（同一支 `parseSave` 驗證，匯入前 `ConfirmDialog` 確認取代）
 - **測試**：演算法與存檔在 `engine.test.ts` / `model.test.ts` / `print.test.ts`；整條操作（加人、預填、自動排、復原、重新整理仍在、列印、人手不足提示、分享連結與編輯中的表一致且換語系仍在）在 `e2e/public-roster.e2e.ts`；分享編解碼在 `share.test.ts`。改 `engine.ts` 權重後兩邊都要跑
 - **列印**：`print.ts` 另組一份只有班表的 HTML（A4 橫向、假日欄灰底），丟進隱藏 iframe 列印，不靠 `@media print` 藏網站其他部分（漏藏一個就多一頁，頁面上的橫捲容器也會被切）
-- **分享連結**（`share.ts` → `view/`）：當月整份班表壓進網址 `#` 後面（`1.` + base64url(deflate-raw(JSON))，9 人約 470 字元、20 人 < 1500），`/tools/roster/view` 在 client 解開顯示唯讀表。選 `#` 而不是存伺服器：fragment 不進 request／log／Referer，「資料不上傳」不破，也不用後端表與過期清理；代價是連結是快照，改班要重新複製（面板跟著 `save` 物件，一改就收起來）。**格式要改就換前綴（`2.`）並保留舊版解碼**：連結已經傳出去了。解碼嚴格驗證（長度、格子值、月份天數）並限制解壓後大小（解壓炸彈）。名稱在分享端解析成字，看的人的語系只影響表頭與星期；列印與檢視都走 `toPrintData`，兩邊必然一致。`LocaleSwitcher` 換語系會帶著 hash（否則切語系就變空白）。檢視頁 noindex
+- **分享連結**（`share.ts` → `view/`）：當月整份班表壓進網址 `#` 後面（`1.` + base64url(deflate-raw(JSON))，9 人約 470 字元、20 人 < 1500），`/tools/roster/view` 在 client 解開顯示唯讀表。選 `#` 而不是存伺服器：fragment 不進 request／log／Referer，「資料不上傳」不破，也不用後端表與過期清理；代價是連結是快照，改班要重新複製（面板跟著 `save` 物件，一改就收起來）。**格式要改就換前綴（`2.`）並保留舊版解碼**：連結已經傳出去了。解碼嚴格驗證（長度、格子值、月份天數）並限制解壓後大小（解壓炸彈）。名稱在分享端解析成字，看的人的語系只影響表頭與星期；列印與檢視都走 `toPrintData`，兩邊必然一致。`LocaleSwitcher` 換語系會帶著 hash（否則切語系就變空白）。檢視頁 noindex；格寬放在格子內層的 div 而不是 td（td 的 width 只是建議值，窄螢幕上表格會把欄位壓到比字還窄，手機上「Off」擠進隔壁格）
 - **沒做的**（等使用者回饋）：技能搭配（每班要有資深）、值班／備勤（與白班同一天重疊，一格放不下）、儀器／站別分配、跨月延續（上月最後幾天的接班與連上）、跨月公平、手機操作最佳化（31 欄在手機只求看得到）
 
 ## 數獨（`games/sudoku`）

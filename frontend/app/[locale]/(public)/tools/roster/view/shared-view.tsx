@@ -18,6 +18,12 @@ type State = { status: "loading" } | { status: "invalid" } | { status: "ok"; dat
 const border = "border border-neutral-200 dark:border-neutral-700";
 const sticky = "sticky left-0 z-10 bg-white dark:bg-neutral-800 whitespace-nowrap";
 const holidayBg = "bg-neutral-100 dark:bg-neutral-900/60";
+/**
+ * 格子寬度放在內層 div，不放 td：td 的 width 只是建議值，表格在窄容器裡會把欄位壓到比字還窄
+ * （手機上「Off」擠進隔壁格）。內層固定寬，表格才會撐開、交給 ScrollFade 橫捲。編輯頁的格子是固定寬的按鈕，同理。
+ */
+const CELL = "flex w-8 items-center justify-center";
+const TOTAL = "flex min-w-9 items-center justify-center px-1";
 
 /**
  * 分享連結的唯讀班表（`/tools/roster/view#1.…`）。資料只在 hash 裡，所以整頁在 client 讀；
@@ -119,15 +125,17 @@ export default function SharedView() {
                                     <th
                                         key={d}
                                         scope="col"
-                                        className={cn(border, "w-8 py-1 leading-tight", col.holiday && cn(holidayBg, "text-red-700 dark:text-red-400"))}
+                                        className={cn(border, "p-0", col.holiday && cn(holidayBg, "text-red-700 dark:text-red-400"))}
                                     >
-                                        <span className="block text-sm font-semibold">{col.day}</span>
-                                        <span className="block text-xs">{col.weekday}</span>
+                                        <div className={cn(CELL, "flex-col py-1 leading-tight")}>
+                                            <span className="text-sm font-semibold">{col.day}</span>
+                                            <span className="text-xs">{col.weekday}</span>
+                                        </div>
                                     </th>
                                 ))}
                                 {view.totalHeaders.map((h, i) => (
-                                    <th key={i} scope="col" className={cn(border, "w-9 px-1 text-sm")}>
-                                        {h}
+                                    <th key={i} scope="col" className={cn(border, "p-0 text-sm")}>
+                                        <div className={TOTAL}>{h}</div>
                                     </th>
                                 ))}
                             </tr>
@@ -143,17 +151,17 @@ export default function SharedView() {
                                             key={d}
                                             className={cn(
                                                 border,
-                                                "h-9 w-8 text-center",
+                                                "p-0",
                                                 cell === offCode && "text-neutral-600 dark:text-neutral-400",
                                                 view.columns[d].holiday && holidayBg,
                                             )}
                                         >
-                                            {cell}
+                                            <div className={cn(CELL, "h-9")}>{cell}</div>
                                         </td>
                                     ))}
                                     {row.totals.map((total, i) => (
-                                        <td key={i} className={cn(border, "text-center text-sm font-mono")}>
-                                            {total}
+                                        <td key={i} className={cn(border, "p-0 text-sm font-mono")}>
+                                            <div className={TOTAL}>{total}</div>
                                         </td>
                                     ))}
                                 </tr>
@@ -166,11 +174,8 @@ export default function SharedView() {
                                         {row.label}
                                     </th>
                                     {row.cells.map((cell, d) => (
-                                        <td
-                                            key={d}
-                                            className={cn(border, "text-center text-xs font-mono", view.columns[d].holiday && holidayBg)}
-                                        >
-                                            {cell}
+                                        <td key={d} className={cn(border, "p-0 text-xs font-mono", view.columns[d].holiday && holidayBg)}>
+                                            <div className={CELL}>{cell}</div>
                                         </td>
                                     ))}
                                     <td colSpan={view.totalHeaders.length} className={border} />

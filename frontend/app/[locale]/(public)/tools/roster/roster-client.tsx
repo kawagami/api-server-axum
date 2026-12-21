@@ -34,7 +34,7 @@ import RosterIssues from "./roster-issues";
 import RulesEditor from "./rules-editor";
 import { encodeShared, toPrintData, toShared } from "./share";
 import StaffEditor from "./staff-editor";
-import { ARMED_BTN, CARD, CARD_TITLE, HINT, LABEL, PRIMARY_BTN, SECONDARY_BTN, SMALL_SECONDARY_BTN } from "./styles";
+import { ARMED_BTN, CARD, CARD_TITLE, HINT, LABEL, PRIMARY_BTN, SECONDARY_BTN } from "./styles";
 import { useArmed } from "./use-armed";
 
 /** 預設三班的名稱走 i18n（存檔裡 name 是空字串），自訂班別用使用者填的名稱 */
@@ -351,21 +351,23 @@ export default function RosterClient() {
                                 {t("shareLinkLabel")}
                             </label>
                             <div className="flex flex-wrap gap-2">
+                                {/* 手機上網址框自己一行：跟按鈕擠同一行會被壓到只剩「http://」 */}
                                 <input
                                     id="roster-share-url"
                                     readOnly
                                     value={shared.url}
                                     onFocus={e => e.currentTarget.select()}
-                                    className="min-w-0 flex-1 rounded-md border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 px-3 py-2 text-sm font-mono"
+                                    className="w-full sm:w-auto sm:min-w-0 sm:flex-1 rounded-md border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 px-3 py-2 text-sm font-mono"
                                 />
-                                <button type="button" onClick={() => void copyLink(shared.url)} className={SMALL_SECONDARY_BTN}>
-                                    <Copy size={16} /> {t("shareCopy")}
+                                <button type="button" onClick={() => void copyLink(shared.url)} className={SECONDARY_BTN}>
+                                    <Copy size={18} /> {t("shareCopy")}
                                 </button>
-                                <a href={shared.url} target="_blank" rel="noopener" className={SMALL_SECONDARY_BTN}>
-                                    <ExternalLink size={16} /> {t("shareOpen")}
+                                <a href={shared.url} target="_blank" rel="noopener" className={SECONDARY_BTN}>
+                                    <ExternalLink size={18} /> {t("shareOpen")}
                                 </a>
                             </div>
-                            <p className={HINT}>{t("shareHint")}</p>
+                            {/* 淺綠底上 HINT 的 neutral-500 只有 4.47:1，這裡加深一階 */}
+                            <p className="text-sm text-neutral-600 dark:text-neutral-400">{t("shareHint")}</p>
                         </div>
                     )}
 
