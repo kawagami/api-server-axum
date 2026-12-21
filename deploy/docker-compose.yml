@@ -2,7 +2,7 @@
 #
 # 邊界（細節見 README.md「邊界原則」）：
 # - 本目錄在 VPS 上是 ~/kawa-deploy，由 CI rsync --delete 覆蓋；在 VPS 上直接改會被下次部署蓋掉
-# - 秘密值與持久資料在 /srv/kawa/，部署永遠不碰：env/（kawa.env、cloudflare.ini、backup.env）、uploads/、torrents/、dbdata/
+# - 秘密值與持久資料在 /srv/kawa/，部署永遠不碰：env/（kawa.env、cloudflare.ini、backup.env）、uploads/、torrents/、dbdata/、valkey/
 #
 # ⚠ kawa.env 的內容算在容器設定裡：改任何一行，下次 `up -d` 會重建 database / backend / frontend，
 #   nginx 因 depends_on 跟著重建。只有 valkey 與 certbot 不受影響（不吃 kawa.env、也不依賴別人）。
@@ -10,7 +10,7 @@
 #
 # 第三方 image 一律釘確切版本，由 dependabot（docker-compose）開 PR 跟版；merge 後 deploy-env
 # 只重建被升級的服務。浮動 tag 的問題是兩頭壞：`up -d` 只拉本機沒有的 tag，所以平常永遠不更新，
-# 哪天被 pull 了又會不受控地換版。升 valkey = 全站登出、postgres 大版本要照 README 手動升。
+# 哪天被 pull 了又會不受控地換版。postgres 大版本要照 README 手動升。
 name: kawa
 
 # ── 日誌 rotation ──────────────────────────────────────────────────────────
@@ -58,7 +58,7 @@ x-hardening: &hardening
 # certbot 不列 networks，留在 compose 的 default 網路，跟其他服務都不相通（它只需要對外連 CF API）。
 #
 # ⚠ 新服務要想清楚放哪層：要連 DB / valkey 才進 data，要對外連線或被 nginx 代理才進 edge。
-# ⚠ 改任何服務的 networks 都會 recreate 它；valkey 被 recreate = 全站登出。
+# ⚠ 改任何服務的 networks 都會 recreate 它。
 networks:
   edge: {}
   data:
@@ -129,8 +129,12 @@ services:
 
   valkey:
     <<: [*logging-quiet, *hardening]
-    # 刻意不持久化：重啟即清空 ⇒ 全部會員與 admin 被登出（影響清單見 README.md「邊界原則」）。
-    # ⚠ 刻意沒有 env_file：這是「改 kawa.env 不會重建 valkey、不會踢人」的前提。
+    # 持久化靠 image 預設的 RDB 快照（save 3600 1 300 100 60 10000，SIGTERM 時再寫一次）
+    # 落在 /srv/kawa/valkey：重啟、整機重開、升 image、recreate 都不會登出任何人。
+    # 不開 AOF：session 丟掉最後幾分鐘的變動無所謂。不進 B2 備份（全是會過期的暫時資料）。
+    # 目錄不必先建：entrypoint 以 root 啟動時會 chown 給 valkey 再降權。
+    # 資料真的沒了（刪目錄、kill -9 丟最後快照後的變動）會怎樣，見 README.md「邊界原則」。
+    # ⚠ 刻意沒有 env_file：這是「改 kawa.env 不會重建 valkey」的前提（資料雖會保留，重建期間認證類請求仍會失敗幾秒）。
     #   要加密碼之類的設定，用 command 參數或獨立 env 檔，不要掛 kawa.env。
     image: valkey/valkey:9.2.2-alpine
     container_name: valkey
@@ -138,6 +142,8 @@ services:
     # 所有 key 都有 TTL；volatile-lru 額滿時淘汰最久未用的，而不是拒絕寫入
     command: valkey-server --maxmemory 128mb --maxmemory-policy volatile-lru
     networks: [data]
+    volumes:
+      - /srv/kawa/valkey:/data
     mem_limit: 160m
     ulimits:
       memlock: -1

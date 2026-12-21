@@ -12,12 +12,12 @@
 | nginx | nginx | 反向代理（`kawa.homes` → frontend、`api.kawa.homes` → backend，舊名 `axum.kawa.homes` 為 alias；api vhost 的 `/uploads/` 一律 301 到 media）＋ `media.kawa.homes` 直出上傳圖片（唯讀掛 `/srv/kawa/uploads`） |
 | certbot | certbot/dns-cloudflare | Let's Encrypt wildcard 憑證自動 renew（DNS-01） |
 | database | postgres 18 | 資料庫 |
-| valkey | valkey/valkey | Cache（Redis 相容）。**無持久化**，見下節 |
+| valkey | valkey/valkey | Cache（Redis 相容）。RDB 快照落在 `/srv/kawa/valkey`，見下節 |
 | backend | kawagami77/api-server:latest | Rust/Axum 後端 |
 | frontend | kawagami77/my-next-blog:latest | Next.js 前端 |
 
 第三方 image 釘確切版本（以 compose 為準），dependabot（`docker-compose`）每週一個 image 一個 PR。merge 後 deploy-env
-只重建那個服務，所以**挑時間合**：valkey = 全站登出、postgres 小版本 = 重啟約 10 秒、nginx / certbot 無感。
+只重建那個服務，所以**挑時間合**：valkey = 重啟幾秒（不登出）、postgres 小版本 = 重啟約 10 秒、nginx / certbot 無感。
 postgres 大版本不會開 PR，照「PG 大版本升級」手動做。
 dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動同步寫死的版本**：`.github/workflows/backend.yml` 的 valkey service、
 `backend/src/repositories/redis.rs` 與 `backend/ARCHITECTURE.md` 的本機指令、本檔「還原演練」（`git grep -nE 'postgres:18\.|valkey:9\.'` 找）。
@@ -34,13 +34,23 @@ dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動�
 │                     + backup.env（異地備份用，容器不吃）。範例見 env.example/
 ├── uploads/       ← 後端上傳檔案
 ├── torrents/      ← torrent 下載檔案
-└── dbdata/        ← postgres 資料（PG 18 佈局：實際 cluster 在 dbdata/18/docker/）
+├── dbdata/        ← postgres 資料（PG 18 佈局：實際 cluster 在 dbdata/18/docker/）
+└── valkey/        ← valkey 的 dump.rdb（session、限流等暫時資料；不進 B2 備份）
 ```
 
 **改 kawa.env 任何一行 = 下次 `up -d` 重建 database / backend / frontend / nginx**（compose 把 env_file 內容算進設定比對）。
 要當成一次完整部署安排，不是「只改個設定」。
 
-**valkey 刻意沒有持久化**，容器重啟就清空。代價：
+**valkey 用 RDB 快照持久化到 `/srv/kawa/valkey`**：image 預設存檔點 `save 3600 1 300 100 60 10000`，
+收到 SIGTERM 時再寫一次。所以 `docker compose restart valkey`、整機重開（含 unattended-upgrades 自動重開）、
+升 valkey image、改 networks / logging 造成的 recreate **都不會登出任何人**，只有重建那幾秒認證類請求會失敗。
+
+> 2026-12-21 之前沒掛 volume，dump.rdb 在容器可寫層：restart / 重開機會保留，recreate 就沒了。
+> 當時文件寫「無持久化」是錯的（`CONFIG GET save` 一查就知道）。
+
+不開 AOF：被 kill -9 / OOM-kill 時只丟最後一次快照之後的變動，對 session 無所謂。
+
+資料真的沒了（刪掉 `/srv/kawa/valkey`、dump 損毀、kill -9 遺失的那段）時的影響：
 
 - **全部會員被登出**：member refresh token（TTL 30 天）在 valkey。
 - **後台立刻被登出**：admin session（`user:login:{id}`，TTL 1h）是 `middleware::auth` 每個請求都查的唯一判斷，
@@ -51,8 +61,9 @@ dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動�
   只會寫入重啟後累積的數字，那天永久偏低；後台「近 N 天不重複」會整段歸零重新累積。已落地 DB 的歷史不受影響。
 - 無感：身分 / 權限快取（1h），會自動回頭查 DB；限流計數（`rate_limit:*`）歸零。
 
-`docker compose restart valkey`、整機重開、valkey image 更新都會踢人。valkey 刻意不吃 kawa.env，
-所以改 env 的部署不會重建它。哪天覺得代價太大，就掛 `/srv/kawa/valkey:/data` + `--appendonly yes`。
+要刻意清空（例如懷疑 session 外流、要全站強制登出）：`docker compose stop valkey`、刪掉 `/srv/kawa/valkey/dump.rdb`、
+`docker compose up -d valkey`。只 restart 不刪檔的話，關閉時會把現有資料寫回去，等於沒清。
+valkey 刻意不吃 kawa.env，所以改 env 的部署不會重建它。
 
 ## 網路分層
 
@@ -67,7 +78,7 @@ certbot 不列 networks，留在 compose 的 default 網路，跟其他服務都
 
 - **為什麼拆**：frontend 持有 `JWT_SECRET`，若又連得到沒密碼的 valkey，被打穿時能自己塞 admin session 或改身分快取（含權限清單），等於拿下後台全權。frontend 只打 backend API，不需要資料層。
 - **新服務放哪層**：要連 DB / valkey 才進 `data`；要對外連線或被 nginx 代理才進 `edge`。
-- ⚠ 改任何服務的 `networks` 都會 recreate 它；valkey 被 recreate = 全站登出（見上節）。
+- ⚠ 改任何服務的 `networks` 都會 recreate 它（valkey 資料在 `/srv/kawa/valkey`，recreate 不登出）。
 - 驗證：`docker exec frontend getent hosts valkey` 應該沒有輸出（名稱解析不到）；backend 的對外連線看 `scripts/kawa-logs logs -q "對外請求暫時性失敗"` 沒有暴增。
 
 ## 日誌 rotation
@@ -83,7 +94,7 @@ json-file 預設沒有上限。compose 用三個 anchor 依產量分級：
 這裡限制的是 `docker logs` 能回看多久。backend 是 distroless、`exec` 進不去，**INFO 只存在 `docker logs`**，
 所以額度不開太小。`/admin` 觀測頁的日誌是 `DbLogLayer` 寫 PG `logs` 表（WARN+、保留 14 天），與此無關。
 
-⚠ `logging:` 只在建立容器時生效：改額度會讓那些服務 recreate（含 valkey 的話就是踢人）。查佔用：
+⚠ `logging:` 只在建立容器時生效：改額度會讓那些服務 recreate。查佔用：
 `sudo du -sh /var/lib/docker/containers/*/*-json.log | sort -h | tail`
 
 ## CI 部署（日常）
@@ -280,7 +291,7 @@ sudo systemctl restart docker   # daemon 的 IPv6 能力只在啟動時探測；
 ## 異地備份（B2）
 
 `scripts/backup.sh` 每天台北 03:30 由 systemd timer 觸發：`pg_dump -Fc` 加 `uploads/` tar，上傳到 Backblaze B2 的
-`daily/<台北日期>/db.dump`、`uploads.tar`。`torrents/` 與 `env/` 不備份（前者可重抓；後者是秘密值，存在密碼管理器）。
+`daily/<台北日期>/db.dump`、`uploads.tar`。`torrents/`、`valkey/`、`env/` 不備份（torrents 可重抓；valkey 全是會過期的暫時資料，沒了只是登出；env 是秘密值，存在密碼管理器）。
 
 **`kawa.env` 與 B2 key 的副本要放在密碼管理器**：主機整台沒了，這兩樣不在任何備份裡。
 
@@ -494,7 +505,7 @@ sudo unattended-upgrade --dry-run --debug 2>&1 | grep -i 'allowed origins'   # �
 ```
 
 - `Automatic-Reboot-Time` 用主機時區（`timedatectl`）；UTC 的 `20:00` 是台灣 04:00。只有需要重開的更新（多半是核心）才會重開，每月 0–2 次。
-- **重開會清空 valkey，全站會員和 admin 都被登出**。這是換核心修補的代價。
+- 重開不會登出：docker 正常停容器時 valkey 會寫 RDB，開機後讀回（見「邊界原則」）。
 
 確認某個 CVE 補上沒，用 `debsecan` 列出「Debian 已修、這台還沒裝」的套件（沒輸出 = 都補上了）：
 

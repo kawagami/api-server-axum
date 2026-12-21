@@ -175,7 +175,7 @@ updates:
 
   # ── deploy/docker-compose.yml 的第三方 image（nginx / certbot / postgres / valkey）
   # 不群組：每個 image 一個 PR，merge 後 deploy-env 只重建那一個服務，才能挑時間合：
-  #   valkey → 全站會員與 admin 登出（無持久化）；postgres 小版本 → 重啟約 10 秒；nginx / certbot 無感。
+  #   valkey → 重啟幾秒（RDB 在 /srv/kawa/valkey，不登出）；postgres 小版本 → 重啟約 10 秒；nginx / certbot 無感。
   # postgres 大版本擋掉：資料目錄不相容，要照 deploy/README.md「PG 大版本升級」手動做。
   - package-ecosystem: docker-compose
     directory: /deploy
