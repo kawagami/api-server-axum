@@ -456,3 +456,48 @@ async fn fetch_line_user(
         avatar_url: profile.picture_url,
     })
 }
+
+/// access token 與 refresh token 用同一把 `JWT_SECRET` 簽，互相冒用**只靠 struct 欄位必填**擋著：
+/// `Claims` 必須有 `role`、`RefreshClaims` 必須有 `jti`，缺欄位 decode 就失敗。
+/// 哪天有人給 `role` 加 `#[serde(default)]`，30 天的 refresh token 就能當 access token 用 ——
+/// 編譯照過、行為零徵兆，只有這組測試會紅。
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::middleware::auth::decode_jwt;
+
+    const SECRET: &str = "test-secret";
+
+    #[test]
+    fn refresh_token_is_not_an_access_token() {
+        let refresh = encode_refresh_jwt(42, "some-jti", SECRET).expect("簽發失敗");
+        assert!(matches!(
+            decode_jwt(refresh, SECRET),
+            Err(AppError::AuthError(AuthError::InvalidToken))
+        ));
+    }
+
+    #[test]
+    fn access_token_is_not_a_refresh_token() {
+        let access = encode_member_jwt(42, SECRET).expect("簽發失敗");
+        assert!(matches!(
+            decode_refresh_jwt(&access, SECRET),
+            Err(AppError::AuthError(AuthError::InvalidToken))
+        ));
+    }
+
+    /// 對照組：同一把 secret 簽的兩種 token 各自都解得開，上面兩條失敗才是因為型別不符
+    #[test]
+    fn each_token_decodes_as_its_own_kind() {
+        let access = encode_member_jwt(42, SECRET).expect("簽發失敗");
+        assert_eq!(
+            decode_jwt(access, SECRET).expect("access").claims.role,
+            "member"
+        );
+        let refresh = encode_refresh_jwt(42, "some-jti", SECRET).expect("簽發失敗");
+        assert_eq!(
+            decode_refresh_jwt(&refresh, SECRET).expect("refresh").jti,
+            "some-jti"
+        );
+    }
+}
