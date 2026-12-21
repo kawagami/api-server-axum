@@ -1,0 +1,363 @@
+/**
+ * 排班的資料模型：存檔格式、月份計算、與引擎（`engine.ts`，純數字）之間的轉換。
+ * 純函式、零 DOM，可單測。
+ *
+ * 存檔是 localStorage 一包（`SAVE_KEY`），**每個月份各存一張表**（`sheets["2027-01"]`）：
+ * 換月份只是切到另一張，不會把上個月排好的表洗掉。人員以 id 對應格子，增刪人員不會錯位。
+ * **格式改了要把 `SAVE_VERSION` 加一、在 `parseSave` 補轉換並加測試**（同數獨、荒原拓荒）。
+ */
+
+import { OFF, type Issue, type Problem } from "./engine";
+
+export const SAVE_KEY = "tools:roster";
+export const SAVE_VERSION = 1;
+
+/** 格子值「休」。其餘格子值是班別 id */
+export const OFF_ID = "OFF";
+
+export const MAX_STAFF = 60;
+export const MAX_SHIFTS = 6;
+export const MAX_CODE_LEN = 3;
+export const MAX_SHIFT_NAME_LEN = 10;
+export const MAX_STAFF_NAME_LEN = 20;
+export const MAX_NEED = 30;
+export const MAX_TITLE_LEN = 30;
+
+export interface ShiftDef {
+    id: string;
+    /** 格子裡顯示的代碼（D / E / N） */
+    code: string;
+    /** 空字串 = 用 i18n 的預設名稱（只有預設的 D / E / N 有） */
+    name: string;
+    /** 平日最少人數 */
+    weekday: number;
+    /** 假日最少人數 */
+    holiday: number;
+}
+
+export interface StaffDef {
+    id: string;
+    name: string;
+    /** 個人應休天數，null = 用全體預設 */
+    offTarget: number | null;
+    /** 不能上的班別 id（存「不能」而不是「能」：新增班別時大家預設都能上） */
+    denied: string[];
+}
+
+export interface Sheet {
+    /** staffId → 每天的格子（班別 id / `OFF_ID` / null = 還沒排） */
+    cells: Record<string, (string | null)[]>;
+    /** staffId → 每天是否鎖定（使用者自己填的格子；自動排班不會動） */
+    locks: Record<string, boolean[]>;
+    /** 日序（0-based，字串）→ 是否為假日。沒有的日子照星期六日判斷 */
+    holidays: Record<string, boolean>;
+}
+
+export interface RosterSave {
+    version: typeof SAVE_VERSION;
+    shifts: ShiftDef[];
+    staff: StaffDef[];
+    /** 禁止的接班，`"E>D"` = 前一天小夜、隔天不可白班 */
+    forbidden: string[];
+    maxConsecutive: number;
+    /** 全體應休天數，null = 自動（本月假日天數） */
+    offDefault: number | null;
+    /** 列印的表頭（單位名稱），空字串 = 只印月份 */
+    title: string;
+    /** `YYYY-MM` */
+    month: string;
+    sheets: Record<string, Sheet>;
+}
+
+/** 預設人數只是起點（單位大小差很多），使用者一定會改 */
+export const DEFAULT_SHIFTS: ShiftDef[] = [
+    { id: "D", code: "D", name: "", weekday: 3, holiday: 2 },
+    { id: "E", code: "E", name: "", weekday: 2, holiday: 1 },
+    { id: "N", code: "N", name: "", weekday: 1, holiday: 1 },
+];
+
+/** 輪班間隔 11 小時：小夜不接白班、大夜不接白班與小夜 */
+export const DEFAULT_FORBIDDEN = ["E>D", "N>D", "N>E"];
+
+/** 勞基法：每 7 天至少 1 天例假 → 最多連上 6 天 */
+export const DEFAULT_MAX_CONSECUTIVE = 6;
+
+export function emptySave(month: string): RosterSave {
+    return {
+        version: SAVE_VERSION,
+        shifts: DEFAULT_SHIFTS.map(s => ({ ...s })),
+        staff: [],
+        forbidden: [...DEFAULT_FORBIDDEN],
+        maxConsecutive: DEFAULT_MAX_CONSECUTIVE,
+        offDefault: null,
+        title: "",
+        month,
+        sheets: {},
+    };
+}
+
+export function emptySheet(): Sheet {
+    return { cells: {}, locks: {}, holidays: {} };
+}
+
+/**
+ * 一次貼上多筆姓名：逗號（半／全形）、分號、頓號、換行、Tab 都當分隔。
+ * 空白**不當**分隔（"王 小明" 是一個人）。順序保留、去掉重複與空字串。
+ */
+export function parseNames(input: string): string[] {
+    const seen = new Set<string>();
+    return input
+        .split(/[\n\r\t,，;；、]+/)
+        .map(part => part.trim())
+        .filter(name => {
+            if (!name || seen.has(name)) return false;
+            seen.add(name);
+            return true;
+        });
+}
+
+// ---------- 月份 ----------
+
+const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+export function isMonth(value: unknown): value is string {
+    return typeof value === "string" && MONTH_RE.test(value);
+}
+
+/** 台北日期 `YYYY-MM-DD` → 下個月 `YYYY-MM`（排班通常是排下個月） */
+export function nextMonth(today: string): string {
+    const [y, m] = today.split("-").map(Number);
+    return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+}
+
+export function monthDays(month: string): number {
+    const [y, m] = month.split("-").map(Number);
+    return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+/** 牆上日期，一律 UTC 建構，格式化時要指定 `timeZone: "UTC"` */
+export function monthDate(month: string, day: number): Date {
+    const [y, m] = month.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, day + 1));
+}
+
+export function isHoliday(sheet: Sheet | undefined, month: string, day: number): boolean {
+    const override = sheet?.holidays[String(day)];
+    if (override !== undefined) return override;
+    const weekday = monthDate(month, day).getUTCDay();
+    return weekday === 0 || weekday === 6;
+}
+
+export function holidayFlags(sheet: Sheet | undefined, month: string): boolean[] {
+    return Array.from({ length: monthDays(month) }, (_, d) => isHoliday(sheet, month, d));
+}
+
+/** 自動的應休天數 = 本月假日天數（週末加上手動標的假日），即「比照行事曆紅字」 */
+export function autoOffTarget(sheet: Sheet | undefined, month: string): number {
+    return holidayFlags(sheet, month).filter(Boolean).length;
+}
+
+export function offTargetOf(save: RosterSave, staff: StaffDef, sheet: Sheet | undefined): number {
+    return staff.offTarget ?? save.offDefault ?? autoOffTarget(sheet, save.month);
+}
+
+// ---------- 格子 ----------
+
+/** 補齊／截斷到本月天數（人員是後來才加的、或存檔是別的月份長度） */
+export function rowOf<T>(row: T[] | undefined, days: number, fill: T): T[] {
+    return Array.from({ length: days }, (_, d) => row?.[d] ?? fill);
+}
+
+export function cellsOf(sheet: Sheet | undefined, staffId: string, days: number): (string | null)[] {
+    return rowOf(sheet?.cells[staffId], days, null);
+}
+
+export function locksOf(sheet: Sheet | undefined, staffId: string, days: number): boolean[] {
+    return rowOf(sheet?.locks[staffId], days, false);
+}
+
+/** 填一格：value = null 表示「清掉、交給自動排班」；其餘一律鎖定 */
+export function paintCell(sheet: Sheet, staffId: string, day: number, days: number, value: string | null): Sheet {
+    const cells = cellsOf(sheet, staffId, days);
+    const locks = locksOf(sheet, staffId, days);
+    cells[day] = value;
+    locks[day] = value !== null;
+    return { ...sheet, cells: { ...sheet.cells, [staffId]: cells }, locks: { ...sheet.locks, [staffId]: locks } };
+}
+
+/** 清掉自動排的格子，只留使用者自己填的 */
+export function clearUnlocked(sheet: Sheet, staffIds: string[], days: number): Sheet {
+    const cells: Sheet["cells"] = { ...sheet.cells };
+    for (const id of staffIds) {
+        const locks = locksOf(sheet, id, days);
+        cells[id] = cellsOf(sheet, id, days).map((v, d) => (locks[d] ? v : null));
+    }
+    return { ...sheet, cells };
+}
+
+// ---------- 與引擎的轉換 ----------
+
+function shiftIndex(save: RosterSave): Map<string, number> {
+    const map = new Map<string, number>([[OFF_ID, OFF]]);
+    save.shifts.forEach((s, i) => map.set(s.id, i + 1));
+    return map;
+}
+
+/** 存檔 → 引擎的題目（`fixed` = 鎖定的格子） */
+export function buildProblem(save: RosterSave, sheet: Sheet | undefined): Problem {
+    const days = monthDays(save.month);
+    const index = shiftIndex(save);
+    const holiday = holidayFlags(sheet, save.month);
+    const forbidden = new Set(save.forbidden);
+    return {
+        days,
+        shiftCount: save.shifts.length,
+        need: holiday.map(h => save.shifts.map(s => (h ? s.holiday : s.weekday))),
+        allowed: save.staff.map(p => save.shifts.map(s => !p.denied.includes(s.id))),
+        offTarget: save.staff.map(p => offTargetOf(save, p, sheet)),
+        forbidden: save.shifts.map(from => save.shifts.map(to => forbidden.has(`${from.id}>${to.id}`))),
+        maxConsecutive: save.maxConsecutive,
+        holiday,
+        fixed: save.staff.map(p => {
+            const cells = cellsOf(sheet, p.id, days);
+            const locks = locksOf(sheet, p.id, days);
+            return cells.map((v, d) => (locks[d] && v !== null ? (index.get(v) ?? null) : null));
+        }),
+    };
+}
+
+/** 目前的表 → 引擎的格子（給 `checkRoster`）。不認得的班別（被刪掉的）當成空格 */
+export function gridOf(save: RosterSave, sheet: Sheet | undefined): (number | null)[][] {
+    const days = monthDays(save.month);
+    const index = shiftIndex(save);
+    return save.staff.map(p => cellsOf(sheet, p.id, days).map(v => (v === null ? null : (index.get(v) ?? null))));
+}
+
+/** 引擎的結果寫回表上（只動沒鎖的格子） */
+export function applySolution(save: RosterSave, sheet: Sheet, grid: number[][]): Sheet {
+    const days = monthDays(save.month);
+    const ids = [OFF_ID, ...save.shifts.map(s => s.id)];
+    const cells: Sheet["cells"] = { ...sheet.cells };
+    save.staff.forEach((p, i) => {
+        const locks = locksOf(sheet, p.id, days);
+        const current = cellsOf(sheet, p.id, days);
+        cells[p.id] = current.map((v, d) => (locks[d] ? v : ids[grid[i][d]]));
+    });
+    return { ...sheet, cells };
+}
+
+/** 有空格（還沒排）的格子數 */
+export function emptyCount(grid: (number | null)[][]): number {
+    return grid.reduce((sum, row) => sum + row.filter(v => v === null).length, 0);
+}
+
+/** 違反規則的格子（畫面上標色）：`"人-天"` */
+export function issueCells(issues: Issue[]): Set<string> {
+    const set = new Set<string>();
+    for (const issue of issues) {
+        if (issue.kind === "transition") {
+            set.add(`${issue.person}-${issue.day - 1}`);
+            set.add(`${issue.person}-${issue.day}`);
+        } else if (issue.kind === "streak") {
+            for (let d = issue.day; d < issue.day + issue.length; d++) set.add(`${issue.person}-${d}`);
+        }
+    }
+    return set;
+}
+
+// ---------- 讀檔 ----------
+
+function int(value: unknown, min: number, max: number): number | null {
+    return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : null;
+}
+
+function text(value: unknown, max: number): string | null {
+    return typeof value === "string" && [...value].length <= max ? value : null;
+}
+
+function parseShift(raw: unknown): ShiftDef | null {
+    if (!raw || typeof raw !== "object") return null;
+    const r = raw as Record<string, unknown>;
+    const id = text(r.id, 40);
+    const code = text(r.code, MAX_CODE_LEN);
+    const name = text(r.name, MAX_SHIFT_NAME_LEN);
+    const weekday = int(r.weekday, 0, MAX_NEED);
+    const holiday = int(r.holiday, 0, MAX_NEED);
+    if (!id || id === OFF_ID || !code || name === null || weekday === null || holiday === null) return null;
+    return { id, code, name, weekday, holiday };
+}
+
+function parseStaff(raw: unknown, days: number): StaffDef | null {
+    if (!raw || typeof raw !== "object") return null;
+    const r = raw as Record<string, unknown>;
+    const id = text(r.id, 40);
+    const name = text(r.name, MAX_STAFF_NAME_LEN);
+    const offTarget = r.offTarget === null ? null : int(r.offTarget, 0, days);
+    if (!id || !name || (r.offTarget !== null && offTarget === null) || !Array.isArray(r.denied)) return null;
+    return { id, name, offTarget, denied: r.denied.filter((d): d is string => typeof d === "string") };
+}
+
+function parseSheet(raw: unknown): Sheet | null {
+    if (!raw || typeof raw !== "object") return null;
+    const r = raw as Record<string, unknown>;
+    const record = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
+    const cellsRaw = record(r.cells);
+    const locksRaw = record(r.locks);
+    const holidaysRaw = record(r.holidays);
+    if (!cellsRaw || !locksRaw || !holidaysRaw) return null;
+    const cells: Sheet["cells"] = {};
+    for (const [id, row] of Object.entries(cellsRaw)) {
+        if (!Array.isArray(row)) return null;
+        cells[id] = row.slice(0, 31).map(v => (typeof v === "string" ? v : null));
+    }
+    const locks: Sheet["locks"] = {};
+    for (const [id, row] of Object.entries(locksRaw)) {
+        if (!Array.isArray(row)) return null;
+        locks[id] = row.slice(0, 31).map(v => v === true);
+    }
+    const holidays: Sheet["holidays"] = {};
+    for (const [day, flag] of Object.entries(holidaysRaw)) {
+        if (typeof flag === "boolean" && int(Number(day), 0, 30) !== null) holidays[day] = flag;
+    }
+    return { cells, locks, holidays };
+}
+
+/**
+ * 讀存檔（localStorage 或使用者匯入的備份檔）。結構不對回 null —— 呼叫端要顯示「無法讀取」，
+ * 不能默默換成空白存檔再存回去（會把使用者辛苦排的表蓋掉）。
+ */
+export function parseSave(raw: unknown): RosterSave | null {
+    if (!raw || typeof raw !== "object") return null;
+    const r = raw as Record<string, unknown>;
+    if (r.version !== SAVE_VERSION || !isMonth(r.month)) return null;
+    if (!Array.isArray(r.shifts) || !Array.isArray(r.staff) || !Array.isArray(r.forbidden)) return null;
+
+    const shifts = r.shifts.map(parseShift);
+    if (!shifts.length || shifts.length > MAX_SHIFTS || shifts.some(s => !s)) return null;
+    const staff = r.staff.map(s => parseStaff(s, 31));
+    if (staff.length > MAX_STAFF || staff.some(s => !s)) return null;
+    const maxConsecutive = int(r.maxConsecutive, 1, 31);
+    const offDefault = r.offDefault === null ? null : int(r.offDefault, 0, 31);
+    const title = text(r.title, MAX_TITLE_LEN);
+    if (maxConsecutive === null || (r.offDefault !== null && offDefault === null) || title === null) return null;
+
+    if (!r.sheets || typeof r.sheets !== "object" || Array.isArray(r.sheets)) return null;
+    const sheets: Record<string, Sheet> = {};
+    for (const [month, value] of Object.entries(r.sheets)) {
+        const sheet = parseSheet(value);
+        if (!isMonth(month) || !sheet) return null;
+        sheets[month] = sheet;
+    }
+
+    return {
+        version: SAVE_VERSION,
+        shifts: shifts as ShiftDef[],
+        staff: staff as StaffDef[],
+        forbidden: r.forbidden.filter((f): f is string => typeof f === "string"),
+        maxConsecutive,
+        offDefault,
+        title,
+        month: r.month,
+        sheets,
+    };
+}

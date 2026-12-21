@@ -1,0 +1,420 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { ChevronLeft, ChevronRight, Download, Loader2, Printer, Sparkles, Undo2, Upload } from "lucide-react";
+import Toast, { useToast } from "@/components/toast";
+import ConfirmDialog from "@/components/confirm-dialog";
+import { taipeiDate } from "@/libs/public-datetime";
+import { cn } from "@/libs/cn";
+import { checkRoster, createSolver } from "./engine";
+import {
+    applySolution,
+    autoOffTarget,
+    buildProblem,
+    cellsOf,
+    clearUnlocked,
+    emptyCount,
+    emptySave,
+    emptySheet,
+    gridOf,
+    issueCells,
+    monthDate,
+    monthDays,
+    nextMonth,
+    OFF_ID,
+    paintCell,
+    parseSave,
+    SAVE_KEY,
+    type RosterSave,
+    type Sheet,
+} from "./model";
+import { buildPrintHtml } from "./print";
+import RosterGrid from "./roster-grid";
+import RosterIssues from "./roster-issues";
+import RulesEditor from "./rules-editor";
+import StaffEditor from "./staff-editor";
+import { ARMED_BTN, CARD, CARD_TITLE, HINT, PRIMARY_BTN, SECONDARY_BTN } from "./styles";
+import { useArmed } from "./use-armed";
+
+/** 預設三班的名稱走 i18n（存檔裡 name 是空字串），自訂班別用使用者填的名稱 */
+const DEFAULT_NAME_KEYS: Record<string, "shiftD" | "shiftE" | "shiftN"> = { D: "shiftD", E: "shiftE", N: "shiftN" };
+const UNDO_LIMIT = 30;
+/** 每段跑幾次迭代再讓出主執行緒（一段約 10ms，進度條才動得起來） */
+const SOLVE_CHUNK = 15_000;
+
+function shiftMonth(month: string, delta: number): string {
+    const [y, m] = month.split("-").map(Number);
+    const index = y * 12 + (m - 1) + delta;
+    return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+
+/**
+ * 排班（純前端，後端不參與）。流程：設定人員與班別 → 在表上填預假與固定班 → 自動排班補滿 → 調整、列印。
+ * 姓名不送到伺服器：醫院人員名單比較敏感，演算法也不需要伺服器。
+ * 起源：這頁是為一位醫院放射師做的（三班輪班、預假、列印貼公告）。
+ */
+export default function RosterClient() {
+    const t = useTranslations("Roster");
+    const locale = useLocale();
+    const { toast, showToast } = useToast(3500);
+
+    const [save, setSave] = useState<RosterSave | null>(null);
+    const [broken, setBroken] = useState(false);
+    const [undo, setUndo] = useState<{ month: string; sheet: Sheet | undefined }[]>([]);
+    const [brush, setBrush] = useState<string | null>(OFF_ID);
+    const [progress, setProgress] = useState<number | null>(null);
+    /** 設定區開合：只在載入時決定（沒有人員就展開），之後交給使用者；跟著人數變的話加完第一個人就自己收起來 */
+    const [setupOpen, setSetupOpen] = useState(false);
+    const [pendingImport, setPendingImport] = useState<RosterSave | null>(null);
+    const [armed, press] = useArmed();
+    const fileRef = useRef<HTMLInputElement>(null);
+
+    // localStorage 只有 client 讀得到；讀完才知道月份（預設下個月要用台北日期，也不能在 render 期算）
+    useEffect(() => {
+        let loaded: RosterSave | null = null;
+        let raw: string | null = null;
+        try {
+            raw = localStorage.getItem(SAVE_KEY);
+            loaded = raw ? parseSave(JSON.parse(raw)) : null;
+        } catch {
+            loaded = null;
+        }
+        if (raw && !loaded) {
+            // 讀不出來的存檔另存一份再開新表，不能直接蓋掉（可能是辛苦排好的表）
+            try {
+                localStorage.setItem(`${SAVE_KEY}:broken`, raw);
+            } catch {
+                // 存不進去也只能放棄
+            }
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setBroken(true);
+        }
+        const initial = loaded ?? emptySave(nextMonth(taipeiDate()));
+        setSave(initial);
+        setSetupOpen(initial.staff.length === 0);
+    }, []);
+
+    useEffect(() => {
+        if (!save) return;
+        try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+        } catch {
+            // 私密瀏覽或空間滿：存不進去不影響這次使用
+        }
+    }, [save]);
+
+    const month = save?.month ?? "2000-01";
+    const sheet = save?.sheets[month];
+    const days = monthDays(month);
+
+    const problem = useMemo(() => (save ? buildProblem(save, sheet) : null), [save, sheet]);
+    const grid = useMemo(() => (save ? gridOf(save, sheet) : []), [save, sheet]);
+    const issues = useMemo(() => (problem ? checkRoster(problem, grid) : []), [problem, grid]);
+    const flagged = useMemo(() => issueCells(issues), [issues]);
+
+    const update = useCallback((fn: (s: RosterSave) => RosterSave) => setSave(prev => (prev ? fn(prev) : prev)), []);
+
+    /** 改這個月的表（會進復原紀錄） */
+    const changeSheet = (fn: (s: Sheet) => Sheet) => {
+        if (!save) return;
+        setUndo(list => [...list.slice(-(UNDO_LIMIT - 1)), { month, sheet }]);
+        update(s => ({ ...s, sheets: { ...s.sheets, [s.month]: fn(s.sheets[s.month] ?? emptySheet()) } }));
+    };
+
+    const undoLast = () => {
+        const last = undo[undo.length - 1];
+        if (!last) return;
+        setUndo(list => list.slice(0, -1));
+        update(s => {
+            const sheets = { ...s.sheets };
+            if (last.sheet) sheets[last.month] = last.sheet;
+            else delete sheets[last.month];
+            return { ...s, month: last.month, sheets };
+        });
+    };
+
+    const shiftLabel = useCallback(
+        (id: string) => {
+            const shift = save?.shifts.find(s => s.id === id);
+            if (!shift) return id;
+            if (shift.name) return shift.name;
+            const key = DEFAULT_NAME_KEYS[id];
+            return key ? t(key) : shift.code;
+        },
+        [save?.shifts, t],
+    );
+
+    const dateFormat = useMemo(
+        () => new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric", timeZone: "UTC" }),
+        [locale],
+    );
+    const dateLabel = (day: number) => dateFormat.format(monthDate(month, day));
+    const monthLabel = new Intl.DateTimeFormat(locale, { year: "numeric", month: "long", timeZone: "UTC" }).format(monthDate(month, 0));
+
+    if (!save || !problem) {
+        return (
+            <div className="flex justify-center py-12" aria-busy="true">
+                <Loader2 className="animate-spin text-primary-700 dark:text-primary-400" size={32} />
+            </div>
+        );
+    }
+
+    const solving = progress !== null;
+    const empty = emptyCount(grid);
+    const autoOff = autoOffTarget(sheet, month);
+
+    const solve = async () => {
+        if (!save.staff.length) {
+            showToast("error", t("needStaff"));
+            return;
+        }
+        // 用按下當時的設定排：排的期間畫面鎖住，不會有人改到一半
+        const snapshot = save;
+        const base = sheet ?? emptySheet();
+        const solver = createSolver(buildProblem(snapshot, base), (Date.now() ^ Math.floor(Math.random() * 2 ** 31)) >>> 0);
+        setProgress(0);
+        while (!solver.run(SOLVE_CHUNK)) {
+            setProgress(solver.progress());
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        const next = applySolution(snapshot, base, solver.best());
+        setUndo(list => [...list.slice(-(UNDO_LIMIT - 1)), { month: snapshot.month, sheet }]);
+        update(s => ({ ...s, sheets: { ...s.sheets, [snapshot.month]: next } }));
+        setProgress(null);
+        const left = checkRoster(buildProblem(snapshot, next), gridOf(snapshot, next));
+        showToast(left.length ? "error" : "success", left.length ? t("solvedWithIssues") : t("solvedOk"));
+    };
+
+    const paint = (staffId: string, day: number) => changeSheet(s => paintCell(s, staffId, day, days, brush));
+
+    const toggleHoliday = (day: number) =>
+        changeSheet(s => ({ ...s, holidays: { ...s.holidays, [String(day)]: !problem.holiday[day] } }));
+
+    const print = () => {
+        const totalHeaders = [...save.shifts.map(s => s.code), t("offCode")];
+        const weekday = new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" });
+        const code = (v: string | null) => (v === null ? "" : v === OFF_ID ? t("offCode") : (save.shifts.find(s => s.id === v)?.code ?? ""));
+        const html = buildPrintHtml({
+            lang: locale,
+            title: [save.title.trim(), t("printTitle", { month: monthLabel })].filter(Boolean).join(" "),
+            staffHeader: t("staffColumn"),
+            columns: Array.from({ length: days }, (_, d) => ({
+                day: String(d + 1),
+                weekday: weekday.format(monthDate(month, d)),
+                holiday: problem.holiday[d],
+            })),
+            rows: save.staff.map(p => {
+                const cells = cellsOf(sheet, p.id, days);
+                return {
+                    name: p.name,
+                    cells: cells.map(code),
+                    totals: [...save.shifts.map(s => String(cells.filter(v => v === s.id).length)), String(cells.filter(v => v === OFF_ID).length)],
+                };
+            }),
+            totalHeaders,
+            footer: save.shifts.map((s, si) => ({
+                label: t("footerCount", { code: s.code }),
+                cells: Array.from({ length: days }, (_, d) => String(grid.filter(row => row[d] === si + 1).length)),
+            })),
+            legend: [...save.shifts.map(s => `${s.code} = ${shiftLabel(s.id)}`), `${t("offCode")} = ${t("offName")}`].join("　"),
+        });
+        // 隱藏 iframe 列印：不開新視窗（會被擋），也不會印到網站本身的 header 與按鈕
+        const frame = document.createElement("iframe");
+        frame.style.position = "fixed";
+        frame.style.width = "0";
+        frame.style.height = "0";
+        frame.style.border = "0";
+        document.body.appendChild(frame);
+        const doc = frame.contentDocument;
+        if (!doc || !frame.contentWindow) {
+            frame.remove();
+            showToast("error", t("printFailed"));
+            return;
+        }
+        doc.open();
+        doc.write(html);
+        doc.close();
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+        // print() 在多數瀏覽器會等對話框關掉才返回；保險起見延後移除
+        setTimeout(() => frame.remove(), 60_000);
+    };
+
+    const exportBackup = () => {
+        const url = URL.createObjectURL(new Blob([JSON.stringify(save, null, 1)], { type: "application/json" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `roster-${taipeiDate()}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+    };
+
+    const readBackup = async (file: File | undefined) => {
+        if (!file) return;
+        try {
+            const parsed = parseSave(JSON.parse(await file.text()));
+            if (!parsed) throw new Error("invalid");
+            setPendingImport(parsed);
+        } catch {
+            showToast("error", t("importFailed"));
+        } finally {
+            if (fileRef.current) fileRef.current.value = "";
+        }
+    };
+
+    return (
+        <>
+            {broken && (
+                <p role="alert" className="rounded-lg border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-900/20 p-3 text-base text-orange-700 dark:text-orange-300">
+                    {t("saveBroken")}
+                </p>
+            )}
+
+            <fieldset disabled={solving} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
+                <details open={setupOpen} onToggle={e => setSetupOpen(e.currentTarget.open)} className={CARD}>
+                    <summary className={cn(CARD_TITLE, "cursor-pointer")}>
+                        {t("setupHeading")}
+                        <span className="ml-2 text-sm font-normal text-neutral-500 dark:text-neutral-400">
+                            {t("setupSummary", { staff: save.staff.length, shifts: save.shifts.length })}
+                        </span>
+                    </summary>
+                    <div className="mt-4 flex flex-col gap-8">
+                        <StaffEditor
+                            save={save}
+                            update={update}
+                            shiftLabel={shiftLabel}
+                            offTargetFor={save.offDefault ?? autoOff}
+                            onError={message => showToast("error", message)}
+                            onAdded={count => showToast("success", t("addedStaff", { count }))}
+                        />
+                        <RulesEditor save={save} update={update} shiftLabel={shiftLabel} autoOff={autoOff} />
+                    </div>
+                </details>
+
+                <section className={cn(CARD, "flex flex-col gap-4")}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 className={CARD_TITLE}>{t("gridHeading")}</h2>
+                        <div className="flex items-center gap-1" role="group" aria-label={t("monthLabel")}>
+                            <button
+                                type="button"
+                                aria-label={t("prevMonth")}
+                                onClick={() => update(s => ({ ...s, month: shiftMonth(s.month, -1) }))}
+                                className="rounded-lg p-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
+                            >
+                                <ChevronLeft size={24} />
+                            </button>
+                            <span className="min-w-32 text-center text-lg font-semibold" aria-live="polite">
+                                {monthLabel}
+                            </span>
+                            <button
+                                type="button"
+                                aria-label={t("nextMonth")}
+                                onClick={() => update(s => ({ ...s, month: shiftMonth(s.month, 1) }))}
+                                className="rounded-lg p-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
+                            >
+                                <ChevronRight size={24} />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => void solve()} className={PRIMARY_BTN}>
+                            {solving ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
+                            {solving ? t("solving", { percent: Math.round((progress ?? 0) * 100) }) : t("solve")}
+                        </button>
+                        <button type="button" onClick={undoLast} disabled={!undo.length} className={SECONDARY_BTN}>
+                            <Undo2 size={18} /> {t("undo")}
+                        </button>
+                        <button type="button" onClick={print} disabled={!save.staff.length} className={SECONDARY_BTN}>
+                            <Printer size={18} /> {t("print")}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => changeSheet(s => clearUnlocked(s, save.staff.map(p => p.id), days))}
+                            className={SECONDARY_BTN}
+                        >
+                            {t("clearAuto")}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => press("clearAll", () => changeSheet(s => ({ ...emptySheet(), holidays: s.holidays })))}
+                            className={armed === "clearAll" ? ARMED_BTN : SECONDARY_BTN}
+                        >
+                            {armed === "clearAll" ? t("clearAllConfirm") : t("clearAll")}
+                        </button>
+                    </div>
+                    <p className={HINT}>{t("solveHint")}</p>
+
+                    {save.staff.length === 0 ? (
+                        <p className="text-base">{t("needStaff")}</p>
+                    ) : (
+                        <>
+                            <RosterGrid
+                                save={save}
+                                sheet={sheet}
+                                problem={problem}
+                                brush={brush}
+                                onBrush={setBrush}
+                                onPaint={paint}
+                                onToggleHoliday={toggleHoliday}
+                                shiftLabel={shiftLabel}
+                                issueCells={flagged}
+                                disabled={solving}
+                            />
+                            <RosterIssues
+                                issues={issues}
+                                emptyCount={empty}
+                                names={save.staff.map(p => p.name)}
+                                dateLabel={dateLabel}
+                                shiftLabel={index => shiftLabel(save.shifts[index]?.id ?? "")}
+                            />
+                        </>
+                    )}
+                </section>
+
+                <section className={cn(CARD, "flex flex-col gap-3")}>
+                    <h2 className={CARD_TITLE}>{t("backupHeading")}</h2>
+                    <p className={HINT}>{t("backupHint")}</p>
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={exportBackup} className={SECONDARY_BTN}>
+                            <Download size={18} /> {t("exportBackup")}
+                        </button>
+                        <button type="button" onClick={() => fileRef.current?.click()} className={SECONDARY_BTN}>
+                            <Upload size={18} /> {t("importBackup")}
+                        </button>
+                        <input
+                            ref={fileRef}
+                            type="file"
+                            accept="application/json,.json"
+                            className="hidden"
+                            onChange={e => void readBackup(e.target.files?.[0])}
+                        />
+                    </div>
+                </section>
+            </fieldset>
+
+            {pendingImport && (
+                <ConfirmDialog
+                    title={t("importConfirmTitle")}
+                    surface="public"
+                    tone="primary"
+                    confirmLabel={t("importConfirm")}
+                    cancelLabel={t("cancel")}
+                    onClose={() => setPendingImport(null)}
+                    onConfirm={() => {
+                        setSave(pendingImport);
+                        setUndo([]);
+                        setPendingImport(null);
+                        setBroken(false);
+                        showToast("success", t("imported"));
+                    }}
+                >
+                    {t("importConfirmBody", { staff: pendingImport.staff.length, months: Object.keys(pendingImport.sheets).length })}
+                </ConfirmDialog>
+            )}
+
+            <Toast toast={toast} />
+        </>
+    );
+}

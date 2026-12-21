@@ -1,0 +1,73 @@
+/**
+ * 列印用的獨立 HTML（純函式，可單測）。
+ *
+ * **為什麼不用 `@media print` 藏掉頁面其他部分**：網站的 header、背景粒子、設定卡片都得逐一藏，
+ * 漏一個就多印一頁；而且班表在頁面上是可橫捲的窄容器，印出來會被切掉。
+ * 改成另外組一份只有班表的 HTML，丟進隱藏 iframe 列印：A4 橫向、字放大、黑白也看得清楚。
+ */
+
+export interface PrintData {
+    lang: string;
+    title: string;
+    staffHeader: string;
+    columns: { day: string; weekday: string; holiday: boolean }[];
+    rows: { name: string; cells: string[]; totals: string[] }[];
+    totalHeaders: string[];
+    footer: { label: string; cells: string[] }[];
+    legend: string;
+}
+
+export function escapeHtml(value: string): string {
+    return value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+const STYLE = `
+@page { size: A4 landscape; margin: 8mm; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif; color: #000; }
+h1 { font-size: 16pt; margin: 0 0 3mm; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5pt; }
+th, td { border: 1px solid #555; text-align: center; padding: 1mm 0; overflow: hidden; white-space: nowrap; }
+th.name, td.name { width: 22mm; text-align: left; padding-left: 1.5mm; }
+.holiday { background: #e5e5e5; }
+.weekday { display: block; font-size: 7.5pt; font-weight: normal; }
+.total { background: #f3f3f3; font-weight: bold; }
+tfoot td, tfoot th { font-size: 9pt; }
+tr { page-break-inside: avoid; }
+p.legend { font-size: 9.5pt; margin: 2mm 0 0; }
+`;
+
+export function buildPrintHtml(data: PrintData): string {
+    const e = escapeHtml;
+    const head = data.columns
+        .map(c => `<th class="${c.holiday ? "holiday" : ""}">${e(c.day)}<span class="weekday">${e(c.weekday)}</span></th>`)
+        .join("");
+    const totalHead = data.totalHeaders.map(h => `<th class="total">${e(h)}</th>`).join("");
+    const body = data.rows
+        .map(
+            row =>
+                `<tr><td class="name">${e(row.name)}</td>${row.cells
+                    .map((cell, d) => `<td class="${data.columns[d]?.holiday ? "holiday" : ""}">${e(cell)}</td>`)
+                    .join("")}${row.totals.map(t => `<td class="total">${e(t)}</td>`).join("")}</tr>`,
+        )
+        .join("");
+    const foot = data.footer
+        .map(
+            row =>
+                `<tr><th class="name">${e(row.label)}</th>${row.cells.map(c => `<td>${e(c)}</td>`).join("")}${data.totalHeaders
+                    .map(() => "<td></td>")
+                    .join("")}</tr>`,
+        )
+        .join("");
+
+    return `<!DOCTYPE html><html lang="${e(data.lang)}"><head><meta charset="utf-8"><title>${e(data.title)}</title><style>${STYLE}</style></head><body><h1>${e(
+        data.title,
+    )}</h1><table><thead><tr><th class="name">${e(data.staffHeader)}</th>${head}${totalHead}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table><p class="legend">${e(
+        data.legend,
+    )}</p></body></html>`;
+}

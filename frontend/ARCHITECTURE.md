@@ -169,7 +169,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 - **header 斷點是 lg（1024）不是 md**：md 就展開桌面導覽時，日文、英文版在 768～1024 整排超出畫面。lg～xl 連結 `px-2.5`、xl 起 `px-4`。改導覽項目或文案後要用三語系量 1024 寬的 `scrollWidth`
   - **桌面三個下拉（工具／遊戲／會員）走 `header.tsx` 的 `useHoverMenu`**：只認 `pointerType === 'mouse'` 的移入移出，滑鼠移入剛打開時的第一下 click 保持開啟。`onMouseEnter` 開 + `onClick` toggle 的寫法在平板上會先模擬 mouseenter 再 click，選單永遠打不開
   - header 的「工具」「遊戲」文字是連到 index 頁的 Link，chevron 才是展開下拉
-- **寬度與 padding（單一來源）**：一律用 `components/page-shell.tsx` 的 `<PageShell width>`：`form`（`max-w-2xl`）、`content`（`max-w-4xl`，預設）、`wide`（`max-w-5xl`，卡片網格 hub）。**頁面不要自己寫 `max-w-*` / `px-4` / `py-8`**。頁內間距用 `PageShell className="flex flex-col gap-6"`，子元件不要自帶 `mb-6`。`loading.tsx` 的容器規格要跟 `page.tsx` 一致，否則載入完會跳版
+- **寬度與 padding（單一來源）**：一律用 `components/page-shell.tsx` 的 `<PageShell width>`：`form`（`max-w-2xl`）、`content`（`max-w-4xl`，預設）、`wide`（`max-w-5xl`，卡片網格 hub）、`table`（`max-w-7xl`，一欄一天的整月表格，目前只有排班：31 欄在 wide 裡 1366 寬還得橫捲）。**頁面不要自己寫 `max-w-*` / `px-4` / `py-8`**。頁內間距用 `PageShell className="flex flex-col gap-6"`，子元件不要自帶 `mb-6`。`loading.tsx` 的容器規格要跟 `page.tsx` 一致，否則載入完會跳版
 - **前台資料頁一律要有自己的 `loading.tsx`**，用 `<PublicPageSkeleton width nav variant rows />`（variant：`list` / `cards` / `form`），參數對齊該頁的 `PageShell`
 - **頁面標題**：一頁一個 `components/page-title.tsx` 的 `<PageTitle title description actions variant />`。只有兩種字級：`default`（靠左 `text-2xl`）與 `hero`（置中，首頁與 tools / games / about hub）
 - 換頁淡入由 `components/page-transition.tsx` 統一提供（掛在 `(public)/layout.tsx`），**不要只給單一區塊做轉場**
@@ -319,7 +319,7 @@ libs/                 # 工具函式庫
 
 - **檔名一律 kebab-case**。例外：hook 檔用 camelCase（`hooks/usePagedList.ts`），以及 **`games/**` 維持 PascalCase**（自成子系統、內部一致，改名會擴散到 `_shared` 全部 import）。元件識別字仍是 PascalCase
 - **只被單一 route 用的元件 colocate 在該 route 目錄**，用相對路徑 import。被多頁共用的才放 `components/`
-- **metadata 擺放看 page 是不是 client component**：server page 直接 export；client page → 同目錄 `layout.tsx`（`tools/convert-text`、`new-password`、`roster` 的 pass-through layout 是必要的，別想合併）
+- **metadata 擺放看 page 是不是 client component**：server page 直接 export；client page → 同目錄 `layout.tsx`（`tools/convert-text`、`new-password` 的 pass-through layout 是必要的，別想合併）。`roster` 的 page 是 server，但 metadata 仍留在 layout，與補 i18n namespace 放一起
 - **例外：admin-only 元件仍留在 `components/`**（`images/`、`blogs/` 的編輯器）。`components/blogs/` 混著前台用的元件，要拆得先逐支判歸屬
 - **Server Actions 擺放**：單一 route 用就 colocate 成 `actions.ts`，跨 route 共用才放頂層 `actions/`（目前只有 `auth.ts`）；純資料存取一律進 `api/{resource}.ts`
 - **`components/[feature]/` 子目錄至少要有兩支檔案**才成立
@@ -366,7 +366,6 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - `POST /admin/auth` / `POST /admin/auth/refresh` 都回 `{ access_token }`。三支登入類 Route Handler（`app/api/auth/{login,refresh,passkey/login/finish}`）的 cookie 寫法與錯誤對應收在 `libs/admin-session.ts`：**429 原樣透傳**（否則使用者看不出是「試太多次」），passkey 的 410 也透傳
 - **Admin passkey**：`POST /admin/auth/passkeys/register/begin|finish`（finish body `{ label, credential }`，201；409=已註冊過、422=label 超長）、`POST /admin/auth/passkeys/login/begin`（公開，回 `{ auth_id, options }`）、`POST /admin/auth/passkeys/login/finish` body `{ auth_id, credential }`（回 `{ access_token }`；挑戰過期 / 已用過 410，其餘失敗 401；挑戰 5 分鐘過期）、`GET /admin/auth/passkeys`、`DELETE /admin/auth/passkeys/:id`（204；非本人 404）
 - `DELETE /admin/users/:id`（刪自己 403）、`PUT /admin/users/:id/roles`（改自己 403）
-- `POST /roster` — 排班。`rule` 是後端 enum（未知值 422；slots 兩者同給或同省），回 `{ status, data, plan, warnings }`。**`warnings` 是機器碼**，文案在 `Roster` namespace（`roster-result.tsx` 的 `WARNING_KEYS`）。`libs/roster.ts` 的 `MAX_NAMES` / `MAX_NAME_LEN` / `MAX_DAYS` 要與 `backend/src/structs/roster.rs` 同步
 - `POST /admin/ws/ticket` — 換發 WS 一次性連線票，前端經同源 `/api/auth/ws-ticket` 代打
 - `GET /admin/logs` — query `level`（逗號分隔多值）/ `q` / `target` / `request_id` / `from` / `to`；`Log` 的 `fields.self` 才是真正的錯誤細節，`message` 只是固定字串。`GET /admin/logs/request/:request_id` 回單一請求的完整軌跡（不分頁）
 - `GET /admin/audit_logs` — query `actor` / `method` / `path` / `from` / `to` / `actor_type`（`admin` / `member`；member 只記非 GET，且較早的列只有 admin）
@@ -483,6 +482,19 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - ⚠️ **本機測離線推算時，不要在遊戲頁上直接改 localStorage 再重新整理**：重新整理前的 `pagehide` 會補算並寫回存檔，蓋掉你的修改。要先離開遊戲頁再改 `lastTs`，然後回到遊戲頁
 
 ---
+
+## 排班（`tools/roster`）
+
+醫院三班輪班排班，**是為一位醫院放射師做的**（年紀較長，按鈕與字級放大一階，見 `styles.ts`）。**後端完全不參與**（姓名不上傳、也不需要伺服器算），沿用 `roster` 功能開關。2026-12 以前是後端 `POST /roster` 的兩班制環狀 pattern，換成這版時前後端舊碼一併刪除。檔案：`engine.ts`（純數字求解）→ `model.ts`（存檔、月份、轉換）→ 元件（`roster-client.tsx` 管狀態）。
+
+- **求解是模擬退火，不是構造法**：醫院輪班的起點是個人限制（預假、固定班、只上白班的人），舊版的環狀 pattern 容不下。貪婪初解後做三種交換（同日兩人互換、同人兩日互換、改單格），成本分硬性（每班最少人數、不可接的班、連續上班上限，各 1000）與軟性（應休天數 300、多出的人力依班別順序與平方項分攤、各班與假日休假平均、段內換班、零碎排法）。只保證盡量不違反硬性規則，**不保證最佳解**；20 人 31 天約 0.15 秒、60 人約 0.4 秒，UI 分段跑（每段 15000 次迭代後讓出主執行緒）顯示進度
+- **排不出來要講清楚**：`checkRoster` 回機器可讀的問題（哪天哪班缺幾人、誰哪天接了不可接的班、連上幾天、休幾天），文案在 `Roster` namespace。有空格的那天不報人力、有空格的人不報應休（還沒排完的表報這些沒意義）
+- **格子編輯用「選筆再點格子」**，不是點格子循環切換：四種值循環要點好幾下，對不常用電腦的使用者容易亂。自己填的格子一律鎖定（粗體底線），自動排班只動其他格子
+- **應休天數自動值 = 本月假日天數**（週末＋點日期標的國定假日，比照行事曆紅字），可設全體值或個人值。不可接的班預設 小夜→白、大夜→白、大夜→小夜（輪班間隔 11 小時），以矩陣勾選可改
+- **存檔**：localStorage `tools:roster`，每個月份各一張表（換月不洗掉），格子以人員 id 對應（增刪、排序人員不錯位）。讀不出來時另存 `tools:roster:broken` 再開新表。**格式改了要把 `SAVE_VERSION` 加一、在 `parseSave` 補轉換並加測試**。資料只在單一瀏覽器，所以有備份檔匯出／匯入（同一支 `parseSave` 驗證，匯入前 `ConfirmDialog` 確認取代）
+- **測試**：演算法與存檔在 `engine.test.ts` / `model.test.ts` / `print.test.ts`；整條操作（加人、預填、自動排、復原、重新整理仍在、列印、人手不足提示）在 `e2e/public-roster.e2e.ts`。改 `engine.ts` 權重後兩邊都要跑
+- **列印**：`print.ts` 另組一份只有班表的 HTML（A4 橫向、假日欄灰底），丟進隱藏 iframe 列印，不靠 `@media print` 藏網站其他部分（漏藏一個就多一頁，頁面上的橫捲容器也會被切）
+- **沒做的**（等使用者回饋）：技能搭配（每班要有資深）、值班／備勤（與白班同一天重疊，一格放不下）、儀器／站別分配、跨月延續（上月最後幾天的接班與連上）、跨月公平、手機操作最佳化（31 欄在手機只求看得到）
 
 ## 數獨（`games/sudoku`）
 

@@ -16,7 +16,6 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 - 圖片上傳 / 管理（本機儲存）
 - Torrent 下載（磁力連結 → 內嵌 librqbit session 下載 → 短效簽名連結取檔，併發上限 / 容量配額 / 完成 email 通知）
 - 使用者 / 角色 / 權限管理
-- 排班（roster，環狀 pattern：每日各班人力是輸入而非副作用，工時／班別均衡，晚班不接隔日早班，連續上班天數上限；人力不足時仍排得出來但回警告碼）
 - 單字闖關（member 生存模式，英文 / 日文，每日挑戰，週期排行榜）
 - 政府採購網標案追蹤（依關鍵字每日抓取，新公告 email 通知）
 - 站內留言板
@@ -56,7 +55,6 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `/blogs` | 部落格查詢（列表 / 標籤代號與各語系名稱（`GET /tags`）/ 標籤計數（`GET /tags/counts` 回 `{ total, tags }`，依篇數排，可選 `?author=` 只算該作者）/ 單篇 / 單篇留言，公開；列表與單篇吃 `?locale=` 回該語系翻譯，沒有就回原文；留言提交 `POST /{id}/comments` 不需登入（per-IP rate limit，帶 member token 則綁定會員）；列表、單篇、兩支 tags 帶 `Cache-Control: s-maxage=60`，`?q=` 關鍵字上限 100 字） |
 | `/messages` | 站內留言 |
 | `/ws` | WebSocket 連線（admin 身分帶 `?ticket=`，票由 `POST /admin/ws/ticket` 換發）、對戰遊戲配對/對戰（象棋/五子棋/暗棋/西洋棋/圍棋/阿瓦隆/農場經營）、後台檔案直傳 WebRTC signaling（`transfer_*`，協定見 `protocol/transfer-wire.md`） |
-| `/roster` | 排班計算（公開無認證，套 tools 的 rate limit；回班表 + 實際採用的每日人力 `plan` + 機器可讀 `warnings`）|
 | `/uploads/*` | 本機靜態檔案（**生產打不到**：`media.kawa.homes` 由 nginx 直出磁碟，api vhost 的 `/uploads/` 已 301 過去；這條留給本機開發） |
 | `/tools` | 繁簡轉換（`POST /convert_text`） |
 | `/health` | 存活探針，回 `200 {"status":"ok"}`（無認證、不查 DB / Redis，給外部 uptime 監控用） |

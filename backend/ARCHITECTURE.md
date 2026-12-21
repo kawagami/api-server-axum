@@ -129,7 +129,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 
 每套部署可開關的功能（instance-per-merchant 的基礎）。
 
-- **key 權威 = `structs/features.rs` 的 `Feature` enum**（blog / tools / roster / games / vocab / torrents / gov_tenders / message / food_log / file_transfer）。核心永不受控：admin 基礎、members/oauth、ws 連線、logs/metrics、uploads。
+- **key 權威 = `structs/features.rs` 的 `Feature` enum**（blog / tools / roster / games / vocab / torrents / gov_tenders / message / food_log / file_transfer；`roster` 是純前端功能、後端沒有路由，key 只給前端 nav 與 proxy 過濾）。核心永不受控：admin 基礎、members/oauth、ws 連線、logs/metrics、uploads。
 - 值：`all` = 全開（新功能自動開）；key 陣列 = 白名單（新功能預設關）。PATCH 嚴格驗證（未知 key、重複都 422）。
 - **平台保留 key**（`services/app_settings.rs::RESERVED_KEYS`：`enabled_features`、`webauthn_rp_id`、`webauthn_rp_origin`、`new_user_default_roles`）：沒有 `platform:read` 的人 GET 看不到、PATCH 要 `platform:update`。商家管理員拿 `setting:*` 管日常設定，碰不到這幾個 —— `new_user_default_roles` 列在這裡是因為能改它等於能指派角色。
 - 檢查是 sync set lookup：`state.get_settings().feature_enabled(Feature::X)`，熱更新即時生效。三個攔截點：
@@ -176,7 +176,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 - 路由與 handler 名用資源名詞，不用 `get_*` / `fetch_*`。handler 名照該檔既有家族：單一資源檔用裸動詞（`list` / `detail` / `create` / `update` / `delete`），需區分才加名詞（`list_words`），批次用複數（`delete_messages`）。不要引入第三種風格。`/tools/convert_text` 是刻意的例外（計算工具不是資源）。
 - **刪除走 `DELETE /資源/{id}`，不放 body**；查無回 404。
 - **批次刪除走 `DELETE /資源?ids=1,2,3`**，回 200 `{ deleted: [...] }`；不存在的 id 略過不回 404（冪等）。有多選的資源**只開這支、不另開 `/{id}`**（兩支並存時同一個確認框會依選幾筆給不同結果）。`structs/batch.rs::IdsQuery` 在反序列化就擋空值 / 非正整數 / 超過 `MAX_BATCH_IDS`(100)。⚠️ **ids 刻意放 query**：audit 只記 method / path / query，放 body 就查不出刪了哪幾筆。上限對應前端 `components/admin/bulk-select.tsx`。
-- **限流**（`middleware/rate_limit.rs`，per IP / 60 秒）：tools 與 roster 共用 20、admin 登入 5（防爆破）、webauthn 10、留言板 messages 5、部落格留言 10。超過走 `RequestError::TooManyRequests`（429，統一形狀）。
+- **限流**（`middleware/rate_limit.rs`，per IP / 60 秒）：tools 20、admin 登入 5（防爆破）、webauthn 10、留言板 messages 5、部落格留言 10。超過走 `RequestError::TooManyRequests`（429，統一形狀）。
 - **「今天」一律用 `utils::date` 的 `taipei_now` / `taipei_today`**，`clippy.toml` 禁用 `Local::now()`：`Local` 取決於行程的 `TZ`，生產 image 的 `ENV TZ=Asia/Taipei` 一旦拿掉，台北 00:00–08:00 的「今天」會悄悄變成昨天。
 - **403 要帶原因用 `AuthError::ForbiddenAction(String)`**（改自己的角色、刪自己、指派 super_admin）。不要為了帶訊息改回 400 —— 請求沒壞，是這個身分不能做這件事。
 
@@ -585,7 +585,7 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
   剩下的真實風險是「改 migration 弄壞沒動到的查詢」，由下面那條規則擋。
 - **改了 migration（尤其欄位改名 / 改型別 / 改 NULL 約束）要跑 `pnpm e2e`**（`frontend/`）：它起真後端跑完全部 migration、灌 seed、用 Playwright 實際點頁面，e2e 涵蓋到的功能背後的 SQL 都在真 schema 上執行過，就是回歸檢查。改欄位名前也先 `grep -rn '欄位名' src/repositories` 一遍。**e2e 沒涵蓋的**（單字闖關、torrent、遊戲、標案、日誌 / 指標 / 稽核、後台會員 / 管理員、排程 job）要自己打一次對應端點。
 
-- **公開無 JWT 的 `tools` / `roster` 是刻意的**，共用 Redis 限流（20 req/60s per IP）。排班演算法 `services/roster.rs`（純函式、13 測）：長度等於人數的環狀 pattern，第 i 位第 d 天讀 `pattern[(i + d) % 人數]`，每日各班人數恆等於 pattern 裡的張數，覆蓋洞構造上不可能發生；人力不足時覆蓋優先、另回 `RosterWarning`。**警告碼不帶中文文案**（前端 i18n），字面是前端契約。
+- **公開無 JWT 的 `tools` 是刻意的**，Redis 限流（20 req/60s per IP）。排班（`/roster`）2026-12 已改成前端計算、端點刪除（見 `frontend/ARCHITECTURE.md`「排班」）
 - `AppStateInner` 封裝零違反；sync 鎖跨 `.await` 零違反（clippy 守著）；Redis TTL 不會漏（`cache_set` 的 `ttl_secs` 是必填參數）；handler 內零 inline SQL；job 註冊四處全對；migration up/down 全成對。
 - `blog_comments::count_by_blog` 只有單一等值條件，**刻意不抽 FILTER 常數**（抽了更難讀）。
 - avalon / farm 私有的 `msg` / `err1` 是一行委派 `room::msg::<K>` 的 turbofish 縮寫，不是重複邏輯；2 人框架 `illegal_move` 的兩處 inline 型別不是 `error`，不併。

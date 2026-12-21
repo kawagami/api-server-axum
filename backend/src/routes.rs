@@ -19,7 +19,6 @@ mod metrics;
 mod oauth;
 mod permissions;
 mod roles;
-mod roster;
 mod tools;
 mod torrents;
 mod users;
@@ -198,10 +197,6 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
             with_feature(state.clone(), Feature::Tools, tools::new(state.clone())),
         )
         .nest("/ws", ws::new())
-        .nest(
-            "/roster",
-            with_feature(state.clone(), Feature::Roster, roster::new(state.clone())),
-        )
         .nest(
             "/messages",
             with_feature(

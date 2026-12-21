@@ -1,16 +1,6 @@
 import { expect, test } from "./fixtures";
 
-// 前台打後端的互動：排班走 Server Action → 公開 API；N 人房走 WebSocket 協定（protocol/games-wire.md）
-test("排班：產生指定天數的班表", async ({ page }) => {
-    await page.goto("/zh-TW/tools/roster");
-    await page.fill("#roster-name", "甲,乙,丙,丁");
-    await page.getByRole("button", { name: "新增人員" }).click();
-    await page.fill("#roster-days", "7");
-    await page.getByRole("button", { name: "開始自動排班" }).click();
-    await expect(page.getByText("第 7 天").first()).toBeVisible();
-    await expect(page.getByText("排班失敗，請稍後再試")).toBeHidden();
-});
-
+// 前台打後端的互動：N 人房走 WebSocket 協定（protocol/games-wire.md）。排班已改純前端，見 public-roster.e2e.ts
 for (const { game, lobby, needPlayers } of [
     { game: "avalon", lobby: "阿瓦隆大廳", needPlayers: "需 7–10 人" },
     { game: "farm", lobby: "農場大廳", needPlayers: "需 2–4 人" },

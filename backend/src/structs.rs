@@ -16,7 +16,6 @@ pub mod members;
 pub mod messages;
 pub mod pagination;
 pub mod roles;
-pub mod roster;
 pub mod stats;
 pub mod system_metrics;
 pub mod tools;
