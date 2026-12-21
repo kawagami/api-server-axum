@@ -241,6 +241,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 | 防線 | 值 | 行為 |
 |------|----|------|
 | per-IP 連線數 | `MAX_CONNECTIONS_PER_IP` = 12 | **握手前**擋，回 429，不佔桌、不記到訪。admin（ticket 身分）不受限 |
+| 單則訊息 / frame 大小 | `MAX_MESSAGE_BYTES` = 256KB | 握手時設給 `WebSocketUpgrade`，超過由 tungstenite 直接斷線。**不可拿掉**：預設 64MB，令牌桶只數則數，12 條 × 64MB 就超過 mem_limit 320m。合法訊息最大是 `transfer_offer`（relay 上限 64KB），加大協定訊息前先確認沒碰到這條 |
 | 每連線收訊 | `MessageBudget` 容量 30、每秒補 6 | 超量的 Text/Binary 在 JSON parse 前丟掉（控制幀不計），第一則丟棄回 `{type:"error",data:{reason:"rate_limited"}}` + WARN；累計 `MAX_DROPPED_MESSAGES`(200，在 `socket.rs`) 才收線 |
 
 - **超量不立刻收線是刻意的**：前端會自動重連，一超量就關等於送對方一個重連迴圈；丟棄已讓灌訊息沒有收益。

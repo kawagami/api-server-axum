@@ -17,6 +17,17 @@ use std::time::Instant;
 /// 而且那條路徑已經要求 `ws:read` 權限。
 pub const MAX_CONNECTIONS_PER_IP: usize = 12;
 
+/// 單則 WS 訊息（含分片重組後）與單一 frame 的上限，握手時交給 `WebSocketUpgrade`。
+///
+/// axum / tungstenite 預設是訊息 64MB、frame 16MB，而且一則訊息要**整則收完**才會交給
+/// 收訊迴圈 —— 令牌桶只數則數、看不到大小，擋不住。不設的話一個 IP 開滿 12 條、各送一則
+/// 64MB，就超過 backend 的 mem_limit 320m；nginx 的 client_max_body_size 管不到 WS 訊息。
+///
+/// 取 256KB：合法訊息最大的是檔案直傳的 `transfer_offer`（SDP + 檔案清單），而
+/// `transfer.rs` 的 `MAX_RELAY_BYTES`（64KB）本來就會丟掉更大的 `data`，留 4 倍餘裕。
+/// 超過時 tungstenite 直接斷線（前端 ws-context 會自動重連）。
+pub const MAX_MESSAGE_BYTES: usize = 256 * 1024;
+
 /// 目前該 IP 已有幾條連線。`connections` 只有幾十筆，線性掃比另外維護一份索引省事。
 pub fn ip_connection_count(state: &AppState, ip: &str) -> usize {
     let conns = state.get_connections().lock().unwrap();
