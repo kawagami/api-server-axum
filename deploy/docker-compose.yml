@@ -163,7 +163,7 @@ services:
     # 對外連線 DNS 抖動的防護之一（README.md「對外連線 DNS 抖動」，推導在 INCIDENTS.md）：
     # - single-request-reopen：A / AAAA 分開送，不共用同一個 UDP socket（並行送是會掉包的地方）
     # - timeout:2 attempts:3：單一問句最壞 6 秒；A / AAAA 各自計，最壞總停頓約 12 秒
-    # 只對 glibc 有效（distroless/cc-debian12 成立）。
+    # 只對 glibc 有效（distroless/cc-debian13 成立）。
     # ⚠ 刻意沒有 `dns:`，不要加 8.8.8.8 之類的上游（INCIDENTS.md「候選修法：查完認定沒用」）。
     dns_opt:
       - single-request-reopen

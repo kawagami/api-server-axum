@@ -284,7 +284,7 @@ sudo systemctl restart docker   # daemon 的 IPv6 能力只在啟動時探測；
 - **不要加 `dns: [8.8.8.8, …]`**：它要修的「死的 v6 上游」是清單尾端的 fallback，正常路徑碰不到。
 - **不要用 reqwest `local_address(0.0.0.0)` 只走 IPv4**：AAAA-only 的答案濾完是空清單，照樣失敗。
 - **不要隨手放寬 `send_retrying` 預算**：GitHub 登入序列打 3 支對外 API，最壞約 41 秒，要留在 60 秒 request timeout 內。
-- **不要用 alpine 測 DNS 行為**：musl 會自己濾 AAAA。要測用 `debian:12-slim` 並 `--network container:backend`（腳本見 `INCIDENTS.md`）。
+- **不要用 alpine 測 DNS 行為**：musl 會自己濾 AAAA。要測用 `debian:13-slim` 並 `--network container:backend`（腳本見 `INCIDENTS.md`）。
 
 **下一步（未做）**：reqwest 的 `hickory-dns` feature。換之前確認 `database` / `valkey` 仍由 127.0.0.11 解析。
 

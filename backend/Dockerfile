@@ -1,5 +1,5 @@
 # 版本與 backend/rust-toolchain.toml、.github/workflows/backend.yml 的 toolchain 三處同步
-FROM rust:1.100-bookworm AS builder
+FROM rust:1.100-trixie AS builder
 
 WORKDIR /app
 
@@ -26,8 +26,10 @@ RUN touch src/main.rs && cargo build --release --locked
 RUN strip -s /app/target/release/api-server-axum
 
 # distroless/cc：glibc + libgcc 動態連結基底，內建 tzdata 與 ca-certificates
-# builder 與基底同為 Debian 12（bookworm），glibc 版本對齊
-FROM gcr.io/distroless/cc-debian12
+# builder 與基底同為 Debian 13（trixie），glibc 版本對齊（builder 的 glibc 不可比基底新）。
+# ⚠ distroless 只維護最新一版 Debian：debian12 於 2026-09 停建後就不再收修補，dependabot 只升 tag、
+#   不會換 Debian 版本。Debian 14 發佈後一年內 cc-debian13 停更，要連同 builder 一起換。
+FROM gcr.io/distroless/cc-debian13
 
 # UPLOAD_PATH / TORRENT_PATH 未設時的 fallback 是 `./uploads` / `./torrents`
 # （routes.rs / services/torrents.rs / storage/mod.rs）。沒有 WORKDIR 的話 cwd = `/`，

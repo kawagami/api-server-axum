@@ -416,9 +416,11 @@ docker rm -f verify-pg verify-valkey   # 用完
 
 ## 建置與依賴約束
 
-依賴清單見 `README.md`「技術棧」。Docker build 是 `rust:bookworm` → `gcr.io/distroless/cc-debian12`（glibc 動態連結，builder 與基底同為 Debian 12；無 shell，`docker exec` 進不去，debug 靠 log）。
+依賴清單見 `README.md`「技術棧」。Docker build 是 `rust:trixie` → `gcr.io/distroless/cc-debian13`（glibc 動態連結，builder 與基底同為 Debian 13；無 shell，`docker exec` 進不去，debug 靠 log）。
 
-- **Rust 版本釘在 `backend/rust-toolchain.toml`**，`Dockerfile` 的 `FROM rust:X.Y-bookworm` 與 `.github/workflows/backend.yml` 的 `toolchain:` 三處同步。升版是主動的事：改三處、跑一次 clippy 修掉新 lint 再 push（浮動 stable 曾在沒改程式的情況下讓 CI 紅燈擋部署）。
+- **distroless 只維護最新一版 Debian**（README 清單外的 tag「no longer updated」，debian12 於 2026-09 停建）。dependabot 只升 tag、不會換 Debian 版本，所以 **Debian 14 發佈後一年內**要手動把 builder（`rust:X.Y-<代號>`）與基底一起換，兩者 Debian 版本必須相同（builder 的 glibc 不可比基底新）。
+
+- **Rust 版本釘在 `backend/rust-toolchain.toml`**，`Dockerfile` 的 `FROM rust:X.Y-trixie` 與 `.github/workflows/backend.yml` 的 `toolchain:` 三處同步。升版是主動的事：改三處、跑一次 clippy 修掉新 lint 再 push（浮動 stable 曾在沒改程式的情況下讓 CI 紅燈擋部署）。
 - **格式交給 rustfmt 預設值**（CI 跑 `cargo fmt --check`）；刻意對齊的對照表用 `#[rustfmt::skip]`。⚠️ **行尾 `//` 註解的下一行不要接獨立註解行**：rustfmt 會把它當成行尾註解的延續，縮排推到上一行註解的起點（右邊一大片空白）。說明寫在該行上方，或先空一行
 - 走 rustls 類 feature，無必要不引入 OpenSSL；**全依賴樹目前零 OpenSSL**（`cargo tree -i openssl` 查無）。
 - **`librqbit` 的 `rust-tls` 要留著**：它綁了 `reqwest/rustls-tls` 與 SHA-1 後端（實為 aws-lc-sys），另一邊 `default-tls` 會換成近乎停更的 `crypto-hash` + native-tls，更差。aws-lc-sys 的 RUSTSEC 公告走憑證驗證路徑，這裡只算 SHA-1、不觸發，但版本仍應跟上。aws-lc-sys 0.43 起不需要 cmake（build 找不到 cmake 時再把 apt-get 加回 Dockerfile）。
