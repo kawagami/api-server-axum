@@ -78,7 +78,8 @@ sudo systemctl restart docker   # daemon 的 IPv6 能力是行程啟動時探測
   只當衛生，不是解法。
 - **不要用 alpine 測 DNS 行為。** alpine 是 musl，沒有 IPv6 位址時會自己濾掉 AAAA；
   backend 的 distroless/cc 是 **glibc**，不帶 `AI_ADDRCONFIG` 就照回 AAAA。
-  要測就用 `debian:bookworm-slim`，並且 `--network container:backend` 共用同一個 netns 與 DNS。
+  要測就用與 backend 同版的 glibc（現在是 `debian:13-slim`；2026-12 backend 基底才從 debian12 換成 debian13），
+  並且 `--network container:backend` 共用同一個 netns 與 DNS。
 
 ### 應用層的防護（不取代上面）
 
@@ -275,9 +276,10 @@ resolver 是依序轉發、成功就停，所以那兩台 v6 只有在 8.8.8.8 �
 
 ```bash
 docker network ls          # 先確認網路名
-docker run --rm --network kawa_default debian:12-slim sh -c '
+# kawa_edge = backend 對外連線走的網路（2026-12 網路分層後 kawa_default 只剩 certbot，量不到 backend 那條路）
+docker run --rm --network kawa_edge debian:13-slim sh -c '
   i=0; while [ $i -lt 40 ]; do
-    for h in www.twse.com.tw pcc-api.openfun.app oauth2.googleapis.com; do
+    for h in pcc-api.openfun.app oauth2.googleapis.com api.github.com; do
       getent hosts $h >/dev/null || echo "FAIL $h"
     done &
     i=$((i+1))
@@ -287,7 +289,7 @@ docker run --rm --network kawa_default debian:12-slim sh -c '
 ⚠️ **不要用 `docker exec valkey` 代替**：alpine 是 musl，resolver 行為與 backend 的 glibc 不同，
 量到的結果不能代表 backend。
 
-**要 A/B 就同一輪跑兩次**：上面那個 `docker run` **不帶 `dns_opt`**（那是設在 backend service
+**要 A/B 就同一輪跑兩次**（只能用 `--network kawa_edge`；`--network container:backend` 會連 backend 的 `dns_opt` 一起繼承，也不接受 `--dns-opt`）：上面那個 `docker run` **不帶 `dns_opt`**（那是設在 backend service
 上的，per-container），所以它量到的是**沒有** `single-request-reopen` 的對照組。加上
 `--dns-opt single-request-reopen --dns-opt timeout:2 --dns-opt attempts:3` 再跑一次，
 兩邊 FAIL 筆數的差就是 `dns_opt` 的實際效果 —— 不必等一兩週看 `logs` 表筆數。
