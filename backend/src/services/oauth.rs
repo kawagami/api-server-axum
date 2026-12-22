@@ -5,7 +5,7 @@ use crate::{
     state::Settings,
     structs::auth::{Claims, RefreshClaims},
     structs::config::AppConfig,
-    utils::reqwest::{read_json, send_checked, upstream_error},
+    utils::reqwest::{read_json, send_checked, send_checked_or, upstream_error},
 };
 use bb8::Pool as RedisPool;
 use bb8_redis::RedisConnectionManager;
@@ -401,16 +401,43 @@ async fn exchange_code_for_token(
         .post(cfg.token_url)
         .header("Accept", "application/json")
         .form(&params);
-    let body: serde_json::Value = read_json(send_checked(request).await?).await?;
+    let response = send_checked_or(request, |status, body| {
+        if status != reqwest::StatusCode::BAD_REQUEST {
+            return None;
+        }
+        invalid_code_error(&serde_json::from_str(body).ok()?)
+    })
+    .await?;
+    let body: serde_json::Value = read_json(response).await?;
 
     // GitHub 換 token 失敗時回 **200** + `{"error": "bad_verification_code", …}`，
-    // 狀態碼擋不到，只能從缺 access_token 判斷；body 進 log 才看得出是哪種錯
+    // 狀態碼擋不到：code 無效的照上面同樣處理，其餘從缺 access_token 判斷（body 進 log 才看得出是哪種錯）
+    if let Some(err) = invalid_code_error(&body) {
+        return Err(err);
+    }
     let access_token = body["access_token"]
         .as_str()
         .ok_or_else(|| upstream_error("OAuth token 回應缺 access_token", &body.to_string()))?
         .to_string();
 
     Ok(ProviderTokenResponse { access_token })
+}
+
+/// provider 回「code 無效」的錯誤碼：標準 OAuth（Google、LINE）是 400 + `invalid_grant`
+/// （RFC 6749 §5.2），GitHub 是 200 + `bad_verification_code`
+const INVALID_CODE_ERRORS: [&str; 2] = ["invalid_grant", "bad_verification_code"];
+
+/// code 本身無效（假的、過期、已換過）是請求端帶來的錯，不是上游故障：回 401 + 記 WARN，
+/// 不以 502 + ERROR 洗掉錯誤清單。其他錯誤碼（`invalid_client`、`redirect_uri_mismatch`
+/// 這類我方設定錯）照舊 `UpstreamError`
+fn invalid_code_error(body: &serde_json::Value) -> Option<AppError> {
+    let code = body["error"].as_str()?;
+    if !INVALID_CODE_ERRORS.contains(&code) {
+        return None;
+    }
+    let description = body["error_description"].as_str().unwrap_or("");
+    tracing::warn!("OAuth code 無效: {code}（{description}）");
+    Some(AppError::AuthError(AuthError::InvalidToken))
 }
 
 async fn fetch_user_info(
@@ -588,6 +615,25 @@ mod tests {
         let names: Vec<_> = t.done.iter().map(|(n, _)| *n).collect();
         assert_eq!(names, ["state", "token", "userinfo", "db", "tokens"]);
         assert!(t.settled, "settle 後 Drop 不該再記「中途被取消」");
+    }
+
+    #[test]
+    fn invalid_code_is_auth_error_but_config_errors_stay_upstream() {
+        let google = serde_json::json!({ "error": "invalid_grant", "error_description": "Malformed auth code." });
+        let github = serde_json::json!({ "error": "bad_verification_code" });
+        for body in [google, github] {
+            assert!(matches!(
+                invalid_code_error(&body),
+                Some(AppError::AuthError(AuthError::InvalidToken))
+            ));
+        }
+        for body in [
+            serde_json::json!({ "error": "invalid_client" }),
+            serde_json::json!({ "error": "redirect_uri_mismatch" }),
+            serde_json::json!({ "access_token": "x" }),
+        ] {
+            assert!(invalid_code_error(&body).is_none(), "{body}");
+        }
     }
 
     #[test]

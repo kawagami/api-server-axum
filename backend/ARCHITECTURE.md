@@ -521,9 +521,10 @@ python3 stdlib，走 HTTPS 打 `api.kawa.homes`，子命令 `rid` / `errors` / `
 
 ## 對外呼叫
 
-**唯一入口 `utils::reqwest::send_checked(builder)`**：呼叫端用 `RequestBuilder` 組請求，`send_checked` 負責重試與非 2xx 轉錯誤；要 JSON 再過 `read_json`；自己解析回應的（採購網、sukebei RSS）失敗時用 `upstream_error(摘要, body)`。`clippy.toml` 禁用 `RequestBuilder::send`，唯一例外是同檔私有的 `send_retrying`。
+**唯一入口 `utils::reqwest::send_checked(builder)`**：呼叫端用 `RequestBuilder` 組請求，`send_checked` 負責重試與非 2xx 轉錯誤（要依狀態碼 / body 改判錯誤種類的用 `send_checked_or(builder, classify)`）；要 JSON 再過 `read_json`；自己解析回應的（採購網、sukebei RSS）失敗時用 `upstream_error(摘要, body)`。`clippy.toml` 禁用 `RequestBuilder::send`，唯一例外是同檔私有的 `send_retrying`。
 
 - **上游失敗一律 `AppError::UpstreamError`（502）**：連不上、非 2xx、回應解析失敗。Display 只有 `host/path 回 503` 這種摘要（不含 query 與 body，會出站）；回應開頭 200 字在 source 裡，只隨 `{:?}` 進 log —— **印 `AppError` 一律用 `{:?}`**。
+- **例外：OAuth code 無效是 401 + WARN，不是 502 + ERROR**（`services/oauth.rs` 的 `invalid_code_error`）：Google / LINE 的 400 `invalid_grant`、GitHub 的 200 `bad_verification_code` 是請求端帶來的假 / 過期 / 已換過的 code，記「OAuth code 無效」。`invalid_client`、`redirect_uri_mismatch` 這類我方設定錯照舊 502 + ERROR。
 - **`InvalidContent`（400）只代表請求內容不對、或上游明確給了不可用的資料**。別把傳輸層失敗塞進去。
 - **只重試 `is_connect()`**（DNS、TCP connect、connect 逾時），4 次、退避 250 / 500 / 1000ms。整體 30 秒逾時**不重試**：請求可能已送達（OAuth code 只能換一次）。connect 階段由 client 的 `connect_timeout(3s)` 收斂（reqwest 的 connect 逾時在 connector 內產生，算 `is_connect()`）。
 - 為什麼要重試：這台機器偶發單發的 connect / DNS 失敗（Docker 內嵌 DNS 回 AAAA-only、或解析整個失敗），**重新 resolve 就通**；不重試的話一次抖動就讓會員登入 502、或讓排程掉到 job 層退避半小時到一小時。成因與證據見 `deploy/INCIDENTS.md`，部署側的修法（`dns_opt`）見 `deploy/README.md`。

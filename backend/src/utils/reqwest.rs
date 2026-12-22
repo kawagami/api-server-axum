@@ -11,7 +11,7 @@
 //! `clippy.toml` 禁用 `RequestBuilder::send`，[`send_retrying`] 是唯一例外。
 
 use crate::errors::AppError;
-use reqwest::{RequestBuilder, Response, Url};
+use reqwest::{RequestBuilder, Response, StatusCode, Url};
 use serde::de::DeserializeOwned;
 use std::time::Duration;
 
@@ -23,6 +23,18 @@ const BODY_SNIPPET_CHARS: usize = 200;
 /// 非 2xx → `UpstreamError`：Display 是 `host/path 回 503 Service Unavailable`（會出站），
 /// 回應開頭只在 source 裡（只進 log）。
 pub async fn send_checked(builder: RequestBuilder) -> Result<Response, AppError> {
+    send_checked_or(builder, |_, _| None).await
+}
+
+/// 同 [`send_checked`]，但非 2xx 時先讓 `classify` 看狀態碼與 body：回 `Some` 就用那個錯誤，
+/// `None` 照舊 `UpstreamError`。
+///
+/// 給「上游明確說是請求端帶來的東西錯」的情況（例：OAuth code 無效）—— 那不是上游故障，
+/// 不該以 502 + ERROR 出現在錯誤清單裡。
+pub async fn send_checked_or(
+    builder: RequestBuilder,
+    classify: impl FnOnce(StatusCode, &str) -> Option<AppError>,
+) -> Result<Response, AppError> {
     let response = send_retrying(builder).await?;
     let status = response.status();
     if status.is_success() {
@@ -30,6 +42,9 @@ pub async fn send_checked(builder: RequestBuilder) -> Result<Response, AppError>
     }
     let target = endpoint(response.url());
     let body = response.text().await.unwrap_or_default();
+    if let Some(err) = classify(status, &body) {
+        return Err(err);
+    }
     Err(upstream_error(format!("{target} 回 {status}"), &body))
 }
 
@@ -195,6 +210,28 @@ mod tests {
         );
         // log（{:?}）看得到 body
         assert!(format!("{err:?}").contains("body: <html> down </html>"));
+    }
+
+    #[tokio::test]
+    async fn classify_overrides_upstream_error_only_when_it_returns_some() {
+        let reply = http_reply("400 Bad Request", r#"{"error":"invalid_grant"}"#);
+        let (url, _) = fake_upstream(Some(reply)).await;
+        let err = send_checked_or(reqwest::Client::new().get(&url), |status, body| {
+            (status == StatusCode::BAD_REQUEST && body.contains("invalid_grant"))
+                .then_some(AppError::AuthError(crate::errors::AuthError::InvalidToken))
+        })
+        .await
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            AppError::AuthError(crate::errors::AuthError::InvalidToken)
+        ));
+
+        let (url, _) = fake_upstream(Some(reply)).await;
+        let err = send_checked_or(reqwest::Client::new().get(&url), |_, _| None)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, AppError::UpstreamError(_)));
     }
 
     #[tokio::test]
