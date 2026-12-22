@@ -529,6 +529,7 @@ python3 stdlib，走 HTTPS 打 `api.kawa.homes`，子命令 `rid` / `errors` / `
 - 為什麼要重試：這台機器偶發單發的 connect / DNS 失敗（Docker 內嵌 DNS 回 AAAA-only、或解析整個失敗），**重新 resolve 就通**；不重試的話一次抖動就讓會員登入 502、或讓排程掉到 job 層退避半小時到一小時。成因與證據見 `deploy/INCIDENTS.md`，部署側的修法（`dns_opt`）見 `deploy/README.md`。
 - ⚠️ **放寬重試次數或 `connect_timeout` 前先算登入路徑**：每支最壞 4 × 3s + 1.75s，GitHub 登入序列 3 支合計約 41 秒，要留在 60 秒 request timeout 內。
 - 重試前記一筆 WARN（字串「對外請求暫時性失敗」是 `deploy/README.md` 的監控條件，別改），用 `error_chain` 印整條 source chain（errno 在底下）。
+- **OAuth exchange 各步耗時由 `services/oauth.rs` 的 `ExchangeTimer` 記**（state / token / userinfo / db / tokens）：總耗時 ≥ 3 秒記「OAuth exchange 偏慢」，呼叫端中途斷線（handler 被 drop）記「OAuth exchange 中途被取消」，兩者都附各步毫秒數與卡住的那一步。**記錄放在 `Drop`**：handler 被 drop 時函式結尾不會執行，`TraceLayer::on_response` 也不會記，寫在結尾等於什麼都沒有。正常的 0.2～0.3 秒不記。
 - **寄信**（`services/email.rs`）同樣的形狀：往 source chain 找 `io::Error` 的連線類 kind 才重試；**信一旦進了 SMTP 對話就不重試**（重送會寄兩次）。transport 依憑證快取並開 lettre `pool`（兩者缺一都等於每封信重新握手）。
 - ⚠️ **寄信失敗一律不標記已通知**：`mark_notified` 只能放在寄送 `Ok` 之後，否則那筆通知永久遺失。目前用到的是標案通知。
 

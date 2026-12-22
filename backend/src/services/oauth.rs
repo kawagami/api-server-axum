@@ -12,6 +12,7 @@ use bb8_redis::RedisConnectionManager;
 use chrono::{Duration, Utc};
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use serde::Deserialize;
+use std::time::{Duration as StdDuration, Instant};
 use uuid::Uuid;
 
 /// GitHub API 規定要帶 User-Agent，沒帶一律 403
@@ -166,11 +167,103 @@ pub async fn generate_oauth_url(
     Ok(url)
 }
 
+/// exchange 總耗時超過這個值就記一筆 WARN（平常 0.2～0.3 秒）
+const EXCHANGE_SLOW: StdDuration = StdDuration::from_secs(3);
+
+/// exchange 各步耗時。2026-12-22 前端等 10 秒斷線、這支 handler 被 drop，什麼都沒留下，
+/// 事後查不出卡在哪一步 —— 所以記錄**放在 Drop**：函式結尾的 log 在被丟掉時根本跑不到。
+/// - 正常結束：[`settle`](Self::settle) 之後總耗時超過 [`EXCHANGE_SLOW`] 才記 WARN（附各步耗時）
+/// - 中途被丟掉（呼叫端斷線）：Drop 記 WARN，含卡住的那一步與它已經跑了多久
+struct ExchangeTimer {
+    provider: &'static str,
+    started: Instant,
+    step: &'static str,
+    step_started: Instant,
+    done: Vec<(&'static str, StdDuration)>,
+    settled: bool,
+}
+
+impl ExchangeTimer {
+    fn new(provider: &'static str) -> Self {
+        let now = Instant::now();
+        Self {
+            provider,
+            started: now,
+            step: "state",
+            step_started: now,
+            done: Vec::new(),
+            settled: false,
+        }
+    }
+
+    /// 目前這步結束、進入 `next`
+    fn next(&mut self, next: &'static str) {
+        let now = Instant::now();
+        self.done.push((self.step, now - self.step_started));
+        self.step = next;
+        self.step_started = now;
+    }
+
+    /// 函式跑完（成功或回錯誤）。錯誤本身由 `AppError` 記，這裡只補「慢在哪」
+    fn settle(&mut self, ok: bool) {
+        self.settled = true;
+        self.done.push((self.step, self.step_started.elapsed()));
+        let total = self.started.elapsed();
+        if total >= EXCHANGE_SLOW {
+            tracing::warn!(
+                provider = self.provider,
+                total_ms = total.as_millis() as u64,
+                ok,
+                steps = %format_steps(&self.done),
+                "OAuth exchange 偏慢"
+            );
+        }
+    }
+}
+
+impl Drop for ExchangeTimer {
+    fn drop(&mut self) {
+        if self.settled {
+            return;
+        }
+        tracing::warn!(
+            provider = self.provider,
+            total_ms = self.started.elapsed().as_millis() as u64,
+            stuck_at = self.step,
+            stuck_ms = self.step_started.elapsed().as_millis() as u64,
+            steps = %format_steps(&self.done),
+            "OAuth exchange 中途被取消（呼叫端斷線）"
+        );
+    }
+}
+
+/// `state=2ms token=180ms userinfo=95ms`
+fn format_steps(steps: &[(&'static str, StdDuration)]) -> String {
+    steps
+        .iter()
+        .map(|(name, d)| format!("{name}={}ms", d.as_millis()))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 pub async fn exchange_code(
     state: &AppState,
     provider: &OAuthProvider,
     code: &str,
     state_param: &str,
+) -> Result<(String, String), AppError> {
+    let mut timer = ExchangeTimer::new(provider.name());
+    let result = exchange_code_steps(state, provider, code, state_param, &mut timer).await;
+    timer.settle(result.is_ok());
+    result
+}
+
+async fn exchange_code_steps(
+    state: &AppState,
+    provider: &OAuthProvider,
+    code: &str,
+    state_param: &str,
+    timer: &mut ExchangeTimer,
 ) -> Result<(String, String), AppError> {
     let pool = state.get_pool();
     let redis_pool = state.get_redis_pool();
@@ -183,9 +276,12 @@ pub async fn exchange_code(
     }
 
     let cfg = provider.config_from(config, settings)?;
+    timer.next("token");
     let token_res = exchange_code_for_token(client, &cfg, code).await?;
+    timer.next("userinfo");
     let user_info = fetch_user_info(client, provider, &token_res.access_token).await?;
 
+    timer.next("db");
     let member_id = members::find_or_create_by_oauth(
         pool,
         provider.name(),
@@ -196,6 +292,7 @@ pub async fn exchange_code(
     )
     .await?;
 
+    timer.next("tokens");
     issue_tokens(redis_pool, config, member_id).await
 }
 
@@ -468,6 +565,30 @@ mod tests {
     use crate::middleware::auth::decode_jwt;
 
     const SECRET: &str = "test-secret";
+
+    #[test]
+    fn format_steps_lists_each_step_in_ms() {
+        let steps = [
+            ("state", StdDuration::from_millis(2)),
+            ("token", StdDuration::from_millis(180)),
+            ("userinfo", StdDuration::from_micros(95_400)),
+        ];
+        assert_eq!(format_steps(&steps), "state=2ms token=180ms userinfo=95ms");
+        assert_eq!(format_steps(&[]), "");
+    }
+
+    /// 每一步都要被記到：漏了 `next()` 的話，下一步的耗時會算進上一步，WARN 指錯地方
+    #[test]
+    fn timer_records_every_step_once_settled() {
+        let mut t = ExchangeTimer::new("google");
+        for step in ["token", "userinfo", "db", "tokens"] {
+            t.next(step);
+        }
+        t.settle(true);
+        let names: Vec<_> = t.done.iter().map(|(n, _)| *n).collect();
+        assert_eq!(names, ["state", "token", "userinfo", "db", "tokens"]);
+        assert!(t.settled, "settle 後 Drop 不該再記「中途被取消」");
+    }
 
     #[test]
     fn refresh_token_is_not_an_access_token() {
