@@ -169,7 +169,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 - **header 斷點是 lg（1024）不是 md**：md 就展開桌面導覽時，日文、英文版在 768～1024 整排超出畫面。lg～xl 連結 `px-2.5`、xl 起 `px-4`。改導覽項目或文案後要用三語系量 1024 寬的 `scrollWidth`
   - **桌面三個下拉（工具／遊戲／會員）走 `header.tsx` 的 `useHoverMenu`**：只認 `pointerType === 'mouse'` 的移入移出，滑鼠移入剛打開時的第一下 click 保持開啟。`onMouseEnter` 開 + `onClick` toggle 的寫法在平板上會先模擬 mouseenter 再 click，選單永遠打不開
   - header 的「工具」「遊戲」文字是連到 index 頁的 Link，chevron 才是展開下拉
-- **寬度與 padding（單一來源）**：一律用 `components/page-shell.tsx` 的 `<PageShell width>`：`form`（`max-w-2xl`）、`content`（`max-w-4xl`，預設）、`wide`（`max-w-5xl`，卡片網格 hub）、`table`（`max-w-7xl`，一欄一天的整月表格，目前只有排班：31 欄在 wide 裡 1366 寬還得橫捲）。**頁面不要自己寫 `max-w-*` / `px-4` / `py-8`**。頁內間距用 `PageShell className="flex flex-col gap-6"`，子元件不要自帶 `mb-6`。`loading.tsx` 的容器規格要跟 `page.tsx` 一致，否則載入完會跳版
+- **寬度與 padding（單一來源）**：一律用 `components/page-shell.tsx` 的 `<PageShell width>`：`form`（`max-w-2xl`）、`content`（`max-w-4xl`，預設）、`wide`（`max-w-5xl`，卡片網格 hub）、`table`（`max-w-[96rem]`，一欄一天的整月表格，目前只有排班：31 欄在 wide 裡 1366 寬還得橫捲；7xl 在加了「假」統計欄後也超出約 40px）。**頁面不要自己寫 `max-w-*` / `px-4` / `py-8`**。頁內間距用 `PageShell className="flex flex-col gap-6"`，子元件不要自帶 `mb-6`。`loading.tsx` 的容器規格要跟 `page.tsx` 一致，否則載入完會跳版
 - **前台資料頁一律要有自己的 `loading.tsx`**，用 `<PublicPageSkeleton width nav variant rows />`（variant：`list` / `cards` / `form`），參數對齊該頁的 `PageShell`
 - **頁面標題**：一頁一個 `components/page-title.tsx` 的 `<PageTitle title description actions variant />`。只有兩種字級：`default`（靠左 `text-2xl`）與 `hero`（置中，首頁與 tools / games / about hub）
 - 換頁淡入由 `components/page-transition.tsx` 統一提供（掛在 `(public)/layout.tsx`），**不要只給單一區塊做轉場**
@@ -491,11 +491,13 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - **求解是模擬退火，不是構造法**：醫院輪班的起點是個人限制（預假、固定班、只上白班的人），舊版的環狀 pattern 容不下。貪婪初解後做三種交換（同日兩人互換、同人兩日互換、改單格），成本分硬性（每班最少人數、不可接的班、連續上班上限，各 1000）與軟性（應休天數 300、多出的人力依班別順序與平方項分攤、各班與假日休假平均、段內換班、零碎排法）。只保證盡量不違反硬性規則，**不保證最佳解**；20 人 31 天約 0.15 秒、60 人約 0.4 秒，UI 分段跑（每段 15000 次迭代後讓出主執行緒）顯示進度
 - **排不出來要講清楚**：`checkRoster` 回機器可讀的問題（哪天哪班缺幾人、誰哪天接了不可接的班、連上幾天、休幾天），文案在 `Roster` namespace。有空格的那天不報人力、有空格的人不報應休（還沒排完的表報這些沒意義）
 - **格子編輯用「選筆再點格子」**，不是點格子循環切換：四種值循環要點好幾下，對不常用電腦的使用者容易亂。自己填的格子一律鎖定（粗體底線），自動排班只動其他格子
+- **假別**（特休、病假，可自訂最多 4 種，`RosterSave.leaves`）：引擎裡一律是 `LEAVE = -1`，**只會出現在 `fixed`**（`buildProblem` 不看鎖旗標，請假格永遠當鎖定）。不算上班人力、不算應休天數（例休）——請假不會讓人少排休，等於那個月多休；會中斷連續上班、跨過請假不檢查不可接的班。每人一列多一欄「假」（有假別才顯示）。預設假別的代碼與名稱在建立存檔／升級舊存檔時照當下語系寫進去（`defaultLeaves(t)`），之後就是使用者資料，換語系不跟著變。刪班別或假別時 `dropCellValue` 把所有月份填了它的格子清空解鎖（否則留下鎖定的「?」，自動排班也補不進去）
+- **鎖住前幾天**（`lockThrough`）：把 1 日～選定日已經有值的格子都標成鎖定，月中有人請假要重排後半月時，前面已經上過的班不會被自動排班改掉。空格不鎖。預設選昨天（排的是本月時）
 - **應休天數自動值 = 本月假日天數**（週末＋點日期標的國定假日，比照行事曆紅字），可設全體值或個人值。不可接的班預設 小夜→白、大夜→白、大夜→小夜（輪班間隔 11 小時），以矩陣勾選可改
-- **存檔**：localStorage `tools:roster`，每個月份各一張表（換月不洗掉），格子以人員 id 對應（增刪、排序人員不錯位）。讀不出來時另存 `tools:roster:broken` 再開新表。**格式改了要把 `SAVE_VERSION` 加一、在 `parseSave` 補轉換並加測試**。資料只在單一瀏覽器，所以有備份檔匯出／匯入（同一支 `parseSave` 驗證，匯入前 `ConfirmDialog` 確認取代）
-- **測試**：演算法與存檔在 `engine.test.ts` / `model.test.ts` / `print.test.ts`；整條操作（加人、預填、自動排、復原、重新整理仍在、列印、人手不足提示、分享連結與編輯中的表一致且換語系仍在）在 `e2e/public-roster.e2e.ts`；分享編解碼在 `share.test.ts`。改 `engine.ts` 權重後兩邊都要跑
+- **存檔**：localStorage `tools:roster`，每個月份各一張表（換月不洗掉），格子以人員 id 對應（增刪、排序人員不錯位）。讀不出來時另存 `tools:roster:broken` 再開新表。**格式改了要把 `SAVE_VERSION` 加一、在 `parseSave` 補轉換並加測試**（1 → 2 是 2026-12 加假別，舊存檔補預設假別；班別、假別、休的 id 撞在一起不收）。資料只在單一瀏覽器，所以有備份檔匯出／匯入（同一支 `parseSave` 驗證，匯入前 `ConfirmDialog` 確認取代）
+- **測試**：演算法與存檔在 `engine.test.ts` / `model.test.ts` / `print.test.ts`；整條操作（加人、預填、自動排、復原、重新整理仍在、列印、人手不足提示、假別保留且不扣休、鎖住前幾天後重排只動後面、分享連結與編輯中的表一致且換語系仍在）在 `e2e/public-roster.e2e.ts`；分享編解碼在 `share.test.ts`。改 `engine.ts` 權重後兩邊都要跑
 - **列印**：`print.ts` 另組一份只有班表的 HTML（A4 橫向、假日欄灰底），丟進隱藏 iframe 列印，不靠 `@media print` 藏網站其他部分（漏藏一個就多一頁，頁面上的橫捲容器也會被切）
-- **分享連結**（`share.ts` → `view/`）：當月整份班表壓進網址 `#` 後面（`1.` + base64url(deflate-raw(JSON))，9 人約 470 字元、20 人 < 1500），`/tools/roster/view` 在 client 解開顯示唯讀表。選 `#` 而不是存伺服器：fragment 不進 request／log／Referer，「資料不上傳」不破，也不用後端表與過期清理；代價是連結是快照，改班要重新複製（面板跟著 `save` 物件，一改就收起來）。**格式要改就換前綴（`2.`）並保留舊版解碼**：連結已經傳出去了。解碼嚴格驗證（長度、格子值、月份天數）並限制解壓後大小（解壓炸彈）。名稱在分享端解析成字，看的人的語系只影響表頭與星期；列印與檢視都走 `toPrintData`，兩邊必然一致。`LocaleSwitcher` 換語系會帶著 hash（否則切語系就變空白）。檢視頁 noindex；格寬放在格子內層的 div 而不是 td（td 的 width 只是建議值，窄螢幕上表格會把欄位壓到比字還窄，手機上「Off」擠進隔壁格）
+- **分享連結**（`share.ts` → `view/`）：當月整份班表壓進網址 `#` 後面（`2.` + base64url(deflate-raw(JSON))，9 人約 470 字元、20 人 < 1500；`2.` 加了假別 `l`，`1.` 照樣解碼、當成沒有假別），`/tools/roster/view` 在 client 解開顯示唯讀表。選 `#` 而不是存伺服器：fragment 不進 request／log／Referer，「資料不上傳」不破，也不用後端表與過期清理；代價是連結是快照，改班要重新複製（面板跟著 `save` 物件，一改就收起來）。**格式要改就換前綴（下一版 `3.`）並保留舊版解碼**：連結已經傳出去了。解碼嚴格驗證（長度、格子值、月份天數）並限制解壓後大小（解壓炸彈）。名稱在分享端解析成字，看的人的語系只影響表頭與星期；列印與檢視都走 `toPrintData`，兩邊必然一致。`LocaleSwitcher` 換語系會帶著 hash（否則切語系就變空白）。檢視頁 noindex；格寬放在格子內層的 div 而不是 td（td 的 width 只是建議值，窄螢幕上表格會把欄位壓到比字還窄，手機上「Off」擠進隔壁格）
 - **沒做的**（等使用者回饋）：技能搭配（每班要有資深）、值班／備勤（與白班同一天重疊，一格放不下）、儀器／站別分配、跨月延續（上月最後幾天的接班與連上）、跨月公平、手機操作最佳化（31 欄在手機只求看得到）
 
 ## 數獨（`games/sudoku`）

@@ -1,25 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { checkRoster, OFF, solve } from "./engine";
+import en from "../../../../../messages/en.json";
+import ja from "../../../../../messages/ja.json";
+import zhTW from "../../../../../messages/zh-TW.json";
+import { checkRoster, LEAVE, OFF, solve } from "./engine";
 import {
     applySolution,
     autoOffTarget,
     buildProblem,
     clearUnlocked,
+    dropCellValue,
     emptySave,
     emptySheet,
     gridOf,
     isHoliday,
+    lockThrough,
     monthDays,
     nextMonth,
     OFF_ID,
     paintCell,
     parseNames,
+    MAX_CODE_LEN,
+    MAX_SHIFT_NAME_LEN,
     parseSave,
+    type LeaveDef,
     type RosterSave,
 } from "./model";
 
+const LEAVES: LeaveDef[] = [
+    { id: "annual", code: "特", name: "特休" },
+    { id: "sick", code: "病", name: "病假" },
+];
+
 function withStaff(count: number, month = "2027-01"): RosterSave {
-    const save = emptySave(month);
+    const save = emptySave(month, LEAVES);
     save.staff = Array.from({ length: count }, (_, i) => ({ id: `p${i}`, name: `放射師${i}`, offTarget: null, denied: [] }));
     return save;
 }
@@ -103,22 +116,90 @@ describe("格子", () => {
         const sheet = paintCell(emptySheet(), "p0", 0, 31, "X");
         expect(gridOf(save, sheet)[0][0]).toBeNull();
     });
+
+    it("刪掉班別或假別時，填了它的格子清成空格並解鎖", () => {
+        let sheet = paintCell(emptySheet(), "p0", 0, 31, "sick");
+        sheet = paintCell(sheet, "p0", 1, 31, "N");
+        const out = dropCellValue({ "2027-01": sheet, "2027-02": emptySheet() }, "sick");
+        expect(out["2027-01"].cells.p0.slice(0, 2)).toEqual([null, "N"]);
+        expect(out["2027-01"].locks.p0.slice(0, 2)).toEqual([false, true]);
+        expect(out["2027-02"]).toEqual(emptySheet());
+    });
+});
+
+describe("假別", () => {
+    it("請假格一律當鎖定交給引擎，排完原樣保留、不算休也不算上班", () => {
+        const save = withStaff(20);
+        let sheet = emptySheet();
+        for (const d of [3, 4, 5]) sheet = paintCell(sheet, "p0", d, 31, "annual");
+        // 就算沒有鎖旗標（舊資料、手改備份檔），請假格也不能被排掉
+        sheet = { ...sheet, cells: { ...sheet.cells, p1: Array.from({ length: 31 }, (_, d) => (d === 9 ? "sick" : null)) } };
+        save.sheets[save.month] = sheet;
+
+        const problem = buildProblem(save, sheet);
+        expect(problem.fixed[0].slice(3, 6)).toEqual([LEAVE, LEAVE, LEAVE]);
+        expect(problem.fixed[1][9]).toBe(LEAVE);
+
+        const solved = applySolution(save, sheet, solve(problem, 1));
+        expect(solved.cells.p0.slice(3, 6)).toEqual(["annual", "annual", "annual"]);
+        expect(solved.cells.p1[9]).toBe("sick");
+        // 請假不扣應休：照樣休滿 10 天
+        expect(solved.cells.p0.filter(v => v === OFF_ID)).toHaveLength(10);
+        expect(checkRoster(problem, gridOf(save, solved))).toEqual([]);
+    });
+
+    it("各語系的預設假別都在長度上限內（超過的話存檔重新整理後會讀不回來）", () => {
+        for (const messages of [zhTW, en, ja]) {
+            const r = messages.Roster;
+            for (const code of [r.leaveAnnualCode, r.leaveSickCode, r.leaveNewCode]) expect([...code].length).toBeLessThanOrEqual(MAX_CODE_LEN);
+            for (const name of [r.leaveAnnualName, r.leaveSickName]) expect(name.length).toBeLessThanOrEqual(MAX_SHIFT_NAME_LEN);
+        }
+    });
+});
+
+describe("鎖住前幾天", () => {
+    it("鎖住到指定那天為止有值的格子，空格與之後的不動，回傳新鎖幾格", () => {
+        let sheet = paintCell(emptySheet(), "p0", 1, 31, OFF_ID);
+        sheet = { ...sheet, cells: { p0: sheet.cells.p0.map((v, d) => (d === 0 || d === 2 || d === 5 ? "D" : v)) } };
+        const { sheet: locked, count } = lockThrough(sheet, ["p0", "p1"], 2, 31);
+        expect(count).toBe(2); // 第 0、2 天；第 1 天本來就鎖了
+        expect(locked.locks.p0.slice(0, 6)).toEqual([true, true, true, false, false, false]);
+        expect(locked.locks.p1.every(l => !l)).toBe(true);
+        expect(lockThrough(locked, ["p0"], 2, 31).count).toBe(0);
+        // 鎖了之後「清除自動排的格子」留得住
+        expect(clearUnlocked(locked, ["p0"], 31).cells.p0.slice(0, 6)).toEqual(["D", OFF_ID, "D", null, null, null]);
+    });
 });
 
 describe("parseSave", () => {
     it("存檔來回不變", () => {
         const save = withStaff(3);
         save.sheets[save.month] = paintCell(emptySheet(), "p0", 2, 31, OFF_ID);
-        expect(parseSave(JSON.parse(JSON.stringify(save)))).toEqual(save);
+        expect(parseSave(JSON.parse(JSON.stringify(save)), [])).toEqual(save);
+    });
+
+    it("第 1 版存檔（還沒有假別）升級：補上預設假別，其餘不變", () => {
+        const save = withStaff(2);
+        save.sheets[save.month] = paintCell(emptySheet(), "p0", 2, 31, OFF_ID);
+        const { leaves: _, ...rest } = save;
+        const v1 = JSON.parse(JSON.stringify({ ...rest, version: 1 }));
+        expect(parseSave(v1, LEAVES)).toEqual(save);
+    });
+
+    it("假別與班別的 id 撞在一起不收（格子分不出是哪個）", () => {
+        const save = withStaff(1);
+        expect(parseSave({ ...save, leaves: [{ id: "D", code: "特", name: "" }] }, [])).toBeNull();
+        expect(parseSave({ ...save, leaves: [{ id: "OFF", code: "特", name: "" }] }, [])).toBeNull();
+        expect(parseSave({ ...save, leaves: undefined }, [])).toBeNull();
     });
 
     it("壞掉或版本不符回 null，不默默換成空白", () => {
         const save = withStaff(1);
-        expect(parseSave(null)).toBeNull();
-        expect(parseSave({ ...save, version: 2 })).toBeNull();
-        expect(parseSave({ ...save, month: "2027-13" })).toBeNull();
-        expect(parseSave({ ...save, shifts: [] })).toBeNull();
-        expect(parseSave({ ...save, staff: [{ id: "x" }] })).toBeNull();
-        expect(parseSave({ ...save, sheets: { "2027-01": { cells: [] } } })).toBeNull();
+        expect(parseSave(null, [])).toBeNull();
+        expect(parseSave({ ...save, version: 3 }, [])).toBeNull();
+        expect(parseSave({ ...save, month: "2027-13" }, [])).toBeNull();
+        expect(parseSave({ ...save, shifts: [] }, [])).toBeNull();
+        expect(parseSave({ ...save, staff: [{ id: "x" }] }, [])).toBeNull();
+        expect(parseSave({ ...save, sheets: { "2027-01": { cells: [] } } }, [])).toBeNull();
     });
 });

@@ -5,20 +5,23 @@
  * 存檔是 localStorage 一包（`SAVE_KEY`），**每個月份各存一張表**（`sheets["2027-01"]`）：
  * 換月份只是切到另一張，不會把上個月排好的表洗掉。人員以 id 對應格子，增刪人員不會錯位。
  * **格式改了要把 `SAVE_VERSION` 加一、在 `parseSave` 補轉換並加測試**（同數獨、荒原拓荒）。
+ * 版本紀錄：1 → 2（2026-12）加了假別 `leaves`，舊存檔補上預設假別。
  */
 
-import { OFF, type Issue, type Problem } from "./engine";
+import { LEAVE, OFF, type Issue, type Problem } from "./engine";
 
 export const SAVE_KEY = "tools:roster";
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
-/** 格子值「休」。其餘格子值是班別 id */
+/** 格子值「休」。其餘格子值是班別 id 或假別 id */
 export const OFF_ID = "OFF";
 
 export const MAX_STAFF = 60;
 export const MAX_SHIFTS = 6;
+export const MAX_LEAVES = 4;
 export const MAX_CODE_LEN = 3;
-export const MAX_SHIFT_NAME_LEN = 10;
+/** 班別與假別名稱共用。2026-12 由 10 放寬到 20：英文預設「Annual leave」就 12 字（只放寬，舊存檔與舊連結照樣有效） */
+export const MAX_SHIFT_NAME_LEN = 20;
 export const MAX_STAFF_NAME_LEN = 20;
 export const MAX_NEED = 30;
 export const MAX_TITLE_LEN = 30;
@@ -35,6 +38,17 @@ export interface ShiftDef {
     holiday: number;
 }
 
+/**
+ * 假別（特休、病假…）：一律是使用者自己填的鎖定格，自動排班不會排。
+ * 不算上班人數、不算應休（例休）天數，但會中斷連續上班。
+ * 代碼與名稱在建立時就照語系寫好（`defaultLeaves` 由畫面端給），之後跟使用者自訂的一樣存著。
+ */
+export interface LeaveDef {
+    id: string;
+    code: string;
+    name: string;
+}
+
 export interface StaffDef {
     id: string;
     name: string;
@@ -45,7 +59,7 @@ export interface StaffDef {
 }
 
 export interface Sheet {
-    /** staffId → 每天的格子（班別 id / `OFF_ID` / null = 還沒排） */
+    /** staffId → 每天的格子（班別 id / 假別 id / `OFF_ID` / null = 還沒排） */
     cells: Record<string, (string | null)[]>;
     /** staffId → 每天是否鎖定（使用者自己填的格子；自動排班不會動） */
     locks: Record<string, boolean[]>;
@@ -56,6 +70,7 @@ export interface Sheet {
 export interface RosterSave {
     version: typeof SAVE_VERSION;
     shifts: ShiftDef[];
+    leaves: LeaveDef[];
     staff: StaffDef[];
     /** 禁止的接班，`"E>D"` = 前一天小夜、隔天不可白班 */
     forbidden: string[];
@@ -82,10 +97,12 @@ export const DEFAULT_FORBIDDEN = ["E>D", "N>D", "N>E"];
 /** 勞基法：每 7 天至少 1 天例假 → 最多連上 6 天 */
 export const DEFAULT_MAX_CONSECUTIVE = 6;
 
-export function emptySave(month: string): RosterSave {
+/** `leaves` = 預設假別（代碼與名稱跟著語系，由畫面端給） */
+export function emptySave(month: string, leaves: LeaveDef[]): RosterSave {
     return {
         version: SAVE_VERSION,
         shifts: DEFAULT_SHIFTS.map(s => ({ ...s })),
+        leaves: leaves.map(l => ({ ...l })),
         staff: [],
         forbidden: [...DEFAULT_FORBIDDEN],
         maxConsecutive: DEFAULT_MAX_CONSECUTIVE,
@@ -185,6 +202,49 @@ export function paintCell(sheet: Sheet, staffId: string, day: number, days: numb
     return { ...sheet, cells: { ...sheet.cells, [staffId]: cells }, locks: { ...sheet.locks, [staffId]: locks } };
 }
 
+/**
+ * 把第 0～`lastDay` 天已經有值的格子都鎖住（當成自己填的），回傳新的表與新鎖住幾格。
+ * 用在月中有人請假要重排：前面已經上過的班不能被自動排班改掉。空格不鎖，留給自動排班補。
+ */
+export function lockThrough(sheet: Sheet, staffIds: string[], lastDay: number, days: number): { sheet: Sheet; count: number } {
+    const locks: Sheet["locks"] = { ...sheet.locks };
+    let count = 0;
+    for (const id of staffIds) {
+        const cells = cellsOf(sheet, id, days);
+        const row = locksOf(sheet, id, days);
+        for (let d = 0; d <= lastDay && d < days; d++) {
+            if (cells[d] !== null && !row[d]) {
+                row[d] = true;
+                count++;
+            }
+        }
+        locks[id] = row;
+    }
+    return { sheet: { ...sheet, locks }, count };
+}
+
+/**
+ * 刪掉班別或假別時，把所有月份裡填了它的格子清成空格並解鎖。
+ * 不清的話那格會留著不認得的 id 又是鎖定的：表上顯示「?」，自動排班也補不進去。
+ */
+export function dropCellValue(sheets: Record<string, Sheet>, id: string): Record<string, Sheet> {
+    const out: Record<string, Sheet> = {};
+    for (const [month, sheet] of Object.entries(sheets)) {
+        const cells: Sheet["cells"] = {};
+        const locks: Sheet["locks"] = { ...sheet.locks };
+        for (const [staffId, row] of Object.entries(sheet.cells)) {
+            if (!row.includes(id)) {
+                cells[staffId] = row;
+                continue;
+            }
+            cells[staffId] = row.map(v => (v === id ? null : v));
+            locks[staffId] = (sheet.locks[staffId] ?? []).map((locked, d) => locked && row[d] !== id);
+        }
+        out[month] = { ...sheet, cells, locks };
+    }
+    return out;
+}
+
 /** 清掉自動排的格子，只留使用者自己填的 */
 export function clearUnlocked(sheet: Sheet, staffIds: string[], days: number): Sheet {
     const cells: Sheet["cells"] = { ...sheet.cells };
@@ -197,16 +257,18 @@ export function clearUnlocked(sheet: Sheet, staffIds: string[], days: number): S
 
 // ---------- 與引擎的轉換 ----------
 
-function shiftIndex(save: RosterSave): Map<string, number> {
+/** 格子值（id）→ 引擎的數字：休 0、班別 1..S、假別一律 `LEAVE`（引擎不分假別） */
+function cellIndex(save: RosterSave): Map<string, number> {
     const map = new Map<string, number>([[OFF_ID, OFF]]);
     save.shifts.forEach((s, i) => map.set(s.id, i + 1));
+    for (const l of save.leaves) map.set(l.id, LEAVE);
     return map;
 }
 
-/** 存檔 → 引擎的題目（`fixed` = 鎖定的格子） */
+/** 存檔 → 引擎的題目（`fixed` = 鎖定的格子；請假格一律當鎖定，不管 lock 旗標） */
 export function buildProblem(save: RosterSave, sheet: Sheet | undefined): Problem {
     const days = monthDays(save.month);
-    const index = shiftIndex(save);
+    const index = cellIndex(save);
     const holiday = holidayFlags(sheet, save.month);
     const forbidden = new Set(save.forbidden);
     return {
@@ -221,19 +283,22 @@ export function buildProblem(save: RosterSave, sheet: Sheet | undefined): Proble
         fixed: save.staff.map(p => {
             const cells = cellsOf(sheet, p.id, days);
             const locks = locksOf(sheet, p.id, days);
-            return cells.map((v, d) => (locks[d] && v !== null ? (index.get(v) ?? null) : null));
+            return cells.map((v, d) => {
+                const value = v === null ? undefined : index.get(v);
+                return value !== undefined && (locks[d] || value === LEAVE) ? value : null;
+            });
         }),
     };
 }
 
-/** 目前的表 → 引擎的格子（給 `checkRoster`）。不認得的班別（被刪掉的）當成空格 */
+/** 目前的表 → 引擎的格子（給 `checkRoster`）。不認得的班別／假別（被刪掉的）當成空格 */
 export function gridOf(save: RosterSave, sheet: Sheet | undefined): (number | null)[][] {
     const days = monthDays(save.month);
-    const index = shiftIndex(save);
+    const index = cellIndex(save);
     return save.staff.map(p => cellsOf(sheet, p.id, days).map(v => (v === null ? null : (index.get(v) ?? null))));
 }
 
-/** 引擎的結果寫回表上（只動沒鎖的格子） */
+/** 引擎的結果寫回表上（只動沒鎖的格子；請假格引擎原樣傳回，也不動） */
 export function applySolution(save: RosterSave, sheet: Sheet, grid: number[][]): Sheet {
     const days = monthDays(save.month);
     const ids = [OFF_ID, ...save.shifts.map(s => s.id)];
@@ -241,7 +306,7 @@ export function applySolution(save: RosterSave, sheet: Sheet, grid: number[][]):
     save.staff.forEach((p, i) => {
         const locks = locksOf(sheet, p.id, days);
         const current = cellsOf(sheet, p.id, days);
-        cells[p.id] = current.map((v, d) => (locks[d] ? v : ids[grid[i][d]]));
+        cells[p.id] = current.map((v, d) => (locks[d] || grid[i][d] === LEAVE ? v : ids[grid[i][d]]));
     });
     return { ...sheet, cells };
 }
@@ -287,6 +352,16 @@ function parseShift(raw: unknown): ShiftDef | null {
     return { id, code, name, weekday, holiday };
 }
 
+function parseLeave(raw: unknown): LeaveDef | null {
+    if (!raw || typeof raw !== "object") return null;
+    const r = raw as Record<string, unknown>;
+    const id = text(r.id, 40);
+    const code = text(r.code, MAX_CODE_LEN);
+    const name = text(r.name, MAX_SHIFT_NAME_LEN);
+    if (!id || id === OFF_ID || !code || name === null) return null;
+    return { id, code, name };
+}
+
 function parseStaff(raw: unknown, days: number): StaffDef | null {
     if (!raw || typeof raw !== "object") return null;
     const r = raw as Record<string, unknown>;
@@ -325,15 +400,25 @@ function parseSheet(raw: unknown): Sheet | null {
 /**
  * 讀存檔（localStorage 或使用者匯入的備份檔）。結構不對回 null —— 呼叫端要顯示「無法讀取」，
  * 不能默默換成空白存檔再存回去（會把使用者辛苦排的表蓋掉）。
+ * `defaultLeaves` 給第 1 版存檔補假別用（那時還沒有假別）。
  */
-export function parseSave(raw: unknown): RosterSave | null {
+export function parseSave(raw: unknown, defaultLeaves: LeaveDef[]): RosterSave | null {
     if (!raw || typeof raw !== "object") return null;
     const r = raw as Record<string, unknown>;
-    if (r.version !== SAVE_VERSION || !isMonth(r.month)) return null;
+    if ((r.version !== 1 && r.version !== SAVE_VERSION) || !isMonth(r.month)) return null;
     if (!Array.isArray(r.shifts) || !Array.isArray(r.staff) || !Array.isArray(r.forbidden)) return null;
 
     const shifts = r.shifts.map(parseShift);
     if (!shifts.length || shifts.length > MAX_SHIFTS || shifts.some(s => !s)) return null;
+    let leaves: (LeaveDef | null)[] = defaultLeaves.map(l => ({ ...l }));
+    if (r.version !== 1) {
+        if (!Array.isArray(r.leaves)) return null;
+        leaves = r.leaves.map(parseLeave);
+    }
+    if (leaves.length > MAX_LEAVES || leaves.some(l => !l)) return null;
+    // 格子只存 id：班別、假別、休的 id 撞在一起就分不出是哪個
+    const ids = [OFF_ID, ...shifts.map(s => s!.id), ...leaves.map(l => l!.id)];
+    if (new Set(ids).size !== ids.length) return null;
     const staff = r.staff.map(s => parseStaff(s, 31));
     if (staff.length > MAX_STAFF || staff.some(s => !s)) return null;
     const maxConsecutive = int(r.maxConsecutive, 1, 31);
@@ -352,6 +437,7 @@ export function parseSave(raw: unknown): RosterSave | null {
     return {
         version: SAVE_VERSION,
         shifts: shifts as ShiftDef[],
+        leaves: leaves as LeaveDef[],
         staff: staff as StaffDef[],
         forbidden: r.forbidden.filter((f): f is string => typeof f === "string"),
         maxConsecutive,

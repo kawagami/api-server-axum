@@ -1,5 +1,5 @@
 /**
- * 「排班工具使用說明」的截圖（docs/blog-drafts/published/roster-guide*.md 引用的 01～09）。
+ * 「排班工具使用說明」的截圖（docs/blog-drafts/published/roster-guide*.md 引用的 01～11）。
  * 排班 UI 改了就重拍：`pnpm shots roster-guide`（已上線可加 SHOTS_BASE_URL=https://kawa.homes）。
  * 姓名全是虛構的；自動排班每次結果不同，文章裡不要寫死排出來的格子。
  */
@@ -17,6 +17,7 @@ const L = {
         off: /^休\s+休假/, night: /^N\s+大夜/, solve: "自動排班", print: "列印", allGood: "每班人數都夠",
         needWeekday: /^白班 平日人數/, share: "分享連結", link: /^分享連結（/, copied: "已複製連結",
         done: /每班人數都夠|這份班表有/,
+        annual: /^特\s+特休/, sick: /^病\s+病假/, lockFrom: "從 1 日鎖到", lock: "鎖住",
     },
     en: {
         names: ["Alice", "Ben", "Chloe", "David", "Emma", "Frank", "Grace", "Henry", "Ivy"],
@@ -25,6 +26,7 @@ const L = {
         off: /^Off\s+Day off/, night: /^N\s+Night/, solve: "Auto-fill", print: "Print", allGood: "Every shift is fully staffed",
         needWeekday: /^Day Weekdays/, share: "Share link", link: /^Share link \(/, copied: "Link copied",
         done: /Every shift is fully staffed|This roster has|things to check/,
+        annual: /^AL\s+Annual leave/, sick: /^SL\s+Sick leave/, lockFrom: "Lock from the 1st through", lock: "Lock",
     },
     ja: {
         names: ["佐藤", "鈴木", "高橋", "田中", "伊藤", "渡辺", "山本", "中村", "小林"],
@@ -33,12 +35,16 @@ const L = {
         off: /^休\s+休み/, night: /^N\s+深夜/, solve: "自動作成", print: "印刷", allGood: "どの勤務も人数が足りていて",
         needWeekday: /^日勤 平日の人数/, share: "共有リンク", link: /^共有リンク（/, copied: "リンクをコピーしました",
         done: /どの勤務も人数が足りて|注意点が/,
+        annual: /^有\s+有給/, sick: /^病\s+病欠/, lockFrom: "固定する範囲：1 日～", lock: "固定する",
     },
 } as const;
 
 type Loc = keyof typeof L;
 
-/** 固定排 2027 年 1 月：月份一變，截圖裡的日期、星期、假日數都會跟文章對不上 */
+/**
+ * 固定排 2027 年 1 月：月份一變，截圖裡的日期、星期、假日數都會跟文章對不上。
+ * 種的是第 1 版存檔（沒有假別），順便走一次升級：預設假別照語系補上。
+ */
 async function openRoster(page: import("@playwright/test").Page, locale: Loc) {
     await page.addInitScript(month => {
         if (!localStorage.getItem("tools:roster")) {
@@ -91,14 +97,14 @@ for (const locale of Object.keys(L) as Loc[]) {
         await shotBetween(page, {
             frame: setup,
             top: setup.locator("h3").first(),
-            bottom: setup.locator("h3").nth(1).locator("xpath=following-sibling::p[1]"),
+            bottom: setup.locator("h3").last().locator("xpath=following-sibling::p[1]"),
             path: `${out}/02-rules.png`,
         });
 
         await setup.locator("summary").click();
         const grid = page.locator("section").filter({ has: page.getByRole("button", { name: l.solve, exact: true }) });
 
-        // 元旦標成假日；預假用「休」、固定班用「N」
+        // 元旦標成假日；預假用「休」、固定班用「N」、特休與病假用假別的筆
         await page.getByRole("button", { name: l.holiday }).first().click();
         const cell = (name: string, day: number) => page.getByRole("button", { name: new RegExp(`^${name} 1/${day}${l.colon}`) });
         await page.getByRole("button", { name: l.off }).click();
@@ -107,6 +113,10 @@ for (const locale of Object.keys(L) as Loc[]) {
         await cell(l.names[6], 22).click();
         await page.getByRole("button", { name: l.night }).click();
         for (const d of [10, 11, 12]) await cell(l.names[3], d).click();
+        await page.getByRole("button", { name: l.annual }).click();
+        for (const d of [18, 19]) await cell(l.names[4], d).click();
+        await page.getByRole("button", { name: l.sick }).click();
+        await cell(l.names[5], 8).click();
         await shotOf(page, grid, `${out}/03-prefill.png`);
 
         await page.getByRole("button", { name: l.solve, exact: true }).click();
@@ -120,6 +130,16 @@ for (const locale of Object.keys(L) as Loc[]) {
         await printPage.setContent(html.replace("<body>", '<body style="padding:30px;background:#fff">'));
         await printPage.locator("body").screenshot({ path: `${out}/06-print.png` });
         await printPage.close();
+
+        // 月中有人請病假：第 8 位 1/20、1/21 病假，鎖住 1～19 日再排一次
+        for (const d of [20, 21]) await cell(l.names[7], d).click();
+        await page.getByLabel(l.lockFrom).selectOption("18");
+        await page.getByRole("button", { name: l.lock, exact: true }).click();
+        const lockHint = page.getByLabel(l.lockFrom).locator("xpath=../following-sibling::p[1]");
+        await shotBetween(page, { frame: grid, top: grid.locator("h2").first(), bottom: lockHint, path: `${out}/10-lock.png` });
+        await page.getByRole("button", { name: l.solve, exact: true }).click();
+        await expect(page.getByText(l.done).first()).toBeVisible({ timeout: 20_000 });
+        await shotOf(page, grid, `${out}/11-relock-result.png`);
 
         // 人手不夠：白班平日改成 5 人再排一次
         await setup.locator("summary").click();

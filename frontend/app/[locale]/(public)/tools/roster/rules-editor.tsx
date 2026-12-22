@@ -4,7 +4,18 @@ import { useTranslations } from "next-intl";
 import { Plus, Trash2 } from "lucide-react";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import { cn } from "@/libs/cn";
-import { MAX_CODE_LEN, MAX_NEED, MAX_SHIFT_NAME_LEN, MAX_SHIFTS, MAX_TITLE_LEN, type RosterSave, type ShiftDef } from "./model";
+import {
+    dropCellValue,
+    MAX_CODE_LEN,
+    MAX_LEAVES,
+    MAX_NEED,
+    MAX_SHIFT_NAME_LEN,
+    MAX_SHIFTS,
+    MAX_TITLE_LEN,
+    type LeaveDef,
+    type RosterSave,
+    type ShiftDef,
+} from "./model";
 import { HINT, LABEL, SECONDARY_BTN, SMALL_ARMED_BTN, SMALL_SECONDARY_BTN } from "./styles";
 import { useArmed } from "./use-armed";
 
@@ -16,7 +27,7 @@ function numberInput(raw: string, max: number): number | null {
     return digits ? Math.min(max, Number(digits)) : null;
 }
 
-/** 班別（代碼、名稱、平日／假日最少人數）與規則（應休天數、連續上班上限、不可接的班） */
+/** 班別（代碼、名稱、平日／假日最少人數）、假別與規則（應休天數、連續上班上限、不可接的班） */
 export default function RulesEditor({
     save,
     update,
@@ -47,7 +58,17 @@ export default function RulesEditor({
             shifts: s.shifts.filter(x => x.id !== id),
             forbidden: s.forbidden.filter(pair => !pair.split(">").includes(id)),
             staff: s.staff.map(p => ({ ...p, denied: p.denied.filter(d => d !== id) })),
+            sheets: dropCellValue(s.sheets, id),
         }));
+
+    const patchLeave = (id: string, value: Partial<LeaveDef>) =>
+        update(s => ({ ...s, leaves: s.leaves.map(x => (x.id === id ? { ...x, ...value } : x)) }));
+
+    const addLeave = () =>
+        update(s => ({ ...s, leaves: [...s.leaves, { id: `l${Date.now().toString(36)}`, code: t("leaveNewCode"), name: "" }] }));
+
+    const removeLeave = (id: string) =>
+        update(s => ({ ...s, leaves: s.leaves.filter(x => x.id !== id), sheets: dropCellValue(s.sheets, id) }));
 
     const toggleForbidden = (key: string) =>
         update(s => ({
@@ -130,6 +151,64 @@ export default function RulesEditor({
                     </button>
                 )}
                 <p className={HINT}>{t("shiftsHint")}</p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+                <h3 className={LABEL}>{t("leavesHeading")}</h3>
+                {save.leaves.length > 0 && (
+                    <div className="overflow-x-auto">
+                        <table className="text-sm">
+                            <thead>
+                                <tr className="text-left text-neutral-600 dark:text-neutral-300">
+                                    <th className={cell}>{t("shiftCode")}</th>
+                                    <th className={cell}>{t("shiftName")}</th>
+                                    <th className={cell} />
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {save.leaves.map(leave => (
+                                    <tr key={leave.id}>
+                                        <td className={cell}>
+                                            <input
+                                                aria-label={`${leave.name || leave.code} ${t("shiftCode")}`}
+                                                value={leave.code}
+                                                maxLength={MAX_CODE_LEN}
+                                                onChange={e => patchLeave(leave.id, { code: e.target.value.trim() })}
+                                                onBlur={e => !e.target.value.trim() && patchLeave(leave.id, { code: t("leaveNewCode") })}
+                                                className={cn("w-16 text-center font-semibold", PUBLIC_INPUT)}
+                                            />
+                                        </td>
+                                        <td className={cell}>
+                                            <input
+                                                aria-label={`${leave.name || leave.code} ${t("shiftName")}`}
+                                                value={leave.name}
+                                                maxLength={MAX_SHIFT_NAME_LEN}
+                                                onChange={e => patchLeave(leave.id, { name: e.target.value })}
+                                                className={cn("w-28", PUBLIC_INPUT)}
+                                            />
+                                        </td>
+                                        <td className={cell}>
+                                            <button
+                                                type="button"
+                                                onClick={() => press(`leave:${leave.id}`, () => removeLeave(leave.id))}
+                                                className={armed === `leave:${leave.id}` ? SMALL_ARMED_BTN : SMALL_SECONDARY_BTN}
+                                            >
+                                                <Trash2 size={16} />
+                                                {armed === `leave:${leave.id}` ? t("removeConfirm") : t("remove")}
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+                {save.leaves.length < MAX_LEAVES && (
+                    <button type="button" onClick={addLeave} className={cn(SECONDARY_BTN, "self-start")}>
+                        <Plus size={18} /> {t("addLeave")}
+                    </button>
+                )}
+                <p className={HINT}>{t("leavesHint")}</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

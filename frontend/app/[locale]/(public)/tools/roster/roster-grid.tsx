@@ -13,7 +13,7 @@ import { HINT } from "./styles";
  * 班表本體：上方是「筆」（先選班別，再點格子），下方是一列一人、一欄一天的表。
  *
  * **用「選筆再點格子」而不是「點格子循環切換」**：三班加休有四種值，循環切換要點好幾下、點過頭還得再繞一圈，
- * 對不常用電腦的人尤其容易亂。填預假時一路點「休」就好。
+ * 對不常用電腦的人尤其容易亂。填預假時一路點「休」就好；特休、病假這類假別也是筆，填了就鎖定。
  * 自己填的格子一律鎖定（粗體加底線），自動排班只動其他格子。
  */
 export default function RosterGrid({
@@ -31,7 +31,7 @@ export default function RosterGrid({
     save: RosterSave;
     sheet: Sheet | undefined;
     problem: Problem;
-    /** 班別 id / `OFF_ID` / null = 清除 */
+    /** 班別 id / 假別 id / `OFF_ID` / null = 清除 */
     brush: string | null;
     onBrush: (brush: string | null) => void;
     onPaint: (staffId: string, day: number) => void;
@@ -56,10 +56,17 @@ export default function RosterGrid({
         });
     }, [days, locale, save.month]);
 
+    const leaveOf = (value: string | null) => save.leaves.find(l => l.id === value);
     const codeOf = (value: string | null) => {
         if (value === null) return "";
         if (value === OFF_ID) return t("offCode");
-        return save.shifts.find(s => s.id === value)?.code ?? "?";
+        return save.shifts.find(s => s.id === value)?.code ?? leaveOf(value)?.code ?? "?";
+    };
+    const nameOf = (value: string | null) => {
+        if (value === null) return t("cellEmpty");
+        if (value === OFF_ID) return t("offName");
+        const leave = leaveOf(value);
+        return leave ? leave.name || leave.code : shiftLabel(value);
     };
 
     const rows = save.staff.map(person => ({
@@ -71,6 +78,7 @@ export default function RosterGrid({
     const brushes: { value: string | null; label: string }[] = [
         ...save.shifts.map(s => ({ value: s.id, label: `${s.code}　${shiftLabel(s.id)}` })),
         { value: OFF_ID, label: `${t("offCode")}　${t("offName")}` },
+        ...save.leaves.map(l => ({ value: l.id, label: l.name ? `${l.code}　${l.name}` : l.code })),
         { value: null, label: t("brushClear") },
     ];
 
@@ -139,11 +147,17 @@ export default function RosterGrid({
                             <th scope="col" className={cn(border, "w-12 px-1 text-sm")}>
                                 {t("offCode")}
                             </th>
+                            {save.leaves.length > 0 && (
+                                <th scope="col" className={cn(border, "w-9 px-1 text-sm")}>
+                                    {t("leaveColumn")}
+                                </th>
+                            )}
                         </tr>
                     </thead>
                     <tbody>
                         {rows.map(({ person, cells, locks }, p) => {
                             const offCount = cells.filter(v => v === OFF_ID).length;
+                            const leaveCount = cells.filter(v => leaveOf(v)).length;
                             const complete = !cells.includes(null);
                             return (
                                 <tr key={person.id}>
@@ -170,7 +184,7 @@ export default function RosterGrid({
                                                     aria-label={t("cellLabel", {
                                                         name: person.name,
                                                         date: columns[d].full,
-                                                        value: value === null ? t("cellEmpty") : value === OFF_ID ? t("offName") : shiftLabel(value),
+                                                        value: nameOf(value),
                                                     })}
                                                     className={cn(
                                                         "flex h-9 w-8 items-center justify-center hover:bg-primary-100 dark:hover:bg-primary-900/40 transition-colors",
@@ -199,6 +213,11 @@ export default function RosterGrid({
                                     >
                                         {offCount}/{offTarget[p]}
                                     </td>
+                                    {save.leaves.length > 0 && (
+                                        <td className={cn(border, "text-center text-sm font-mono")} title={t("leaveTotalTitle", { count: leaveCount })}>
+                                            {leaveCount}
+                                        </td>
+                                    )}
                                 </tr>
                             );
                         })}
@@ -228,7 +247,7 @@ export default function RosterGrid({
                                         </td>
                                     );
                                 })}
-                                <td colSpan={save.shifts.length + 1} className={border} />
+                                <td colSpan={save.shifts.length + 1 + (save.leaves.length > 0 ? 1 : 0)} className={border} />
                             </tr>
                         ))}
                     </tfoot>

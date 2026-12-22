@@ -6,7 +6,8 @@
  *   form    表單／設定／單欄詳情頁
  *   content 一般內容頁（預設）
  *   wide    卡片網格的 hub 頁（首頁 / tools / games / dashboard）
- *   table   一欄一天的整月表格（排班）：31 欄在 wide 裡 1366 寬的螢幕還得橫捲，月底與統計欄看不到
+ *   table   一欄一天的整月表格（排班）：31 欄在 wide 裡 1366 寬的螢幕還得橫捲，月底與統計欄看不到；
+ *           7xl（卡片內 1200px）在加了「假」欄後又超出約 40px，放寬到 96rem，實際寬度由螢幕決定
  *
  * 捲動一律交給 body（header 是 sticky），頁面不要自己開 `h-[calc(100svh-120px)] overflow-auto`
  * ——那會變成頁內捲動、header 反而不動，與其他頁的體感不一致。
@@ -16,7 +17,7 @@ const WIDTHS = {
     form: "max-w-2xl",
     content: "max-w-4xl",
     wide: "max-w-5xl",
-    table: "max-w-7xl",
+    table: "max-w-[96rem]",
 } as const;
 
 export default function PageShell({

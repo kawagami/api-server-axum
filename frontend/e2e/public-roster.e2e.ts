@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 
 // 排班純前端，不碰後端；守的是：填預假後自動排班會保留、排完沒有違反、復原、重新整理還在、列印不出錯、
-// 分享連結打開的唯讀表與編輯中的表一致（換語系也還在）
+// 分享連結打開的唯讀表與編輯中的表一致（換語系也還在）、假別不算上班也不扣休、鎖住前幾天後重排只動後面
 const KEY = "tools:roster";
 const NAMES = Array.from({ length: 20 }, (_, i) => `放射師${i + 1}`);
 
@@ -46,6 +46,44 @@ test("排班：加人員、填預假、自動排班、重新整理後還在", as
     await page.getByRole("button", { name: "列印" }).click();
 });
 
+test("排班：特休、病假原樣保留且不扣休；鎖住前 15 天後重排只動後面", async ({ page }) => {
+    await page.goto("/zh-TW/tools/roster");
+    await page.getByLabel(/^人員（0 位）/).fill(NAMES.join("，"));
+    await page.getByRole("button", { name: "加入", exact: true }).click();
+
+    await page.getByRole("button", { name: /^特\s+特休/ }).click();
+    for (const day of [5, 6, 7]) await page.getByRole("button", { name: new RegExp(`^放射師1 \\d+/${day}：`) }).click();
+    await page.getByRole("button", { name: /^病\s+病假/ }).click();
+    const sick = page.getByRole("button", { name: /^放射師2 \d+\/10：/ });
+    await sick.click();
+    await expect(sick).toHaveAccessibleName(/：病假$/);
+
+    await page.getByRole("button", { name: "自動排班" }).click();
+    await expect(page.getByText("每班人數都夠，也沒有違反任何規則。")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: /^放射師1 \d+\/[567]：特休$/ })).toHaveCount(3);
+    await expect(sick).toHaveAccessibleName(/：病假$/);
+    // 每人一列：「假」欄數請假天數，休假欄照樣休滿應休天數
+    const row1 = page.getByRole("row", { name: /^放射師1 / });
+    await expect(row1.getByTitle("請假 3 天")).toHaveText("3");
+    await expect(row1.getByTitle(/^休 (\d+) 天，應休 \1 天$/)).toBeVisible();
+
+    // 鎖住 1～15 日，再排一次：前 15 天一格都不變
+    const labels = () =>
+        page.getByRole("button", { name: /^放射師\d+ \d+\/\d+：/ }).evaluateAll(els =>
+            els.map(el => el.getAttribute("aria-label")!).filter(name => Number(name.split("/")[1].split("：")[0]) <= 15),
+        );
+    const before = await labels();
+    await page.getByLabel("從 1 日鎖到").selectOption("14");
+    await page.getByRole("button", { name: "鎖住", exact: true }).click();
+    await expect(page.getByText(/^已鎖住 \d+ 格$/)).toBeVisible();
+    await page.getByRole("button", { name: "自動排班" }).click();
+    await expect(page.getByText(/^排好了/)).toBeVisible({ timeout: 15_000 });
+    expect(await labels()).toEqual(before);
+    // 再鎖一次沒有新的可鎖
+    await page.getByRole("button", { name: "鎖住", exact: true }).click();
+    await expect(page.getByText("這段沒有可以鎖的格子（都已經鎖住或還沒排）")).toBeVisible();
+});
+
 test("排班：人太少時列出哪天哪班缺人", async ({ page }) => {
     await page.goto("/zh-TW/tools/roster");
     await page.getByLabel(/^人員（0 位）/).fill("甲，乙");
@@ -62,18 +100,20 @@ test("排班：分享連結打開是同一份班表，換語系還在，壞連�
     await page.getByRole("button", { name: "加入", exact: true }).click();
     await page.getByRole("button", { name: /^休\s+休假/ }).click();
     await page.getByRole("button", { name: /^甲 \d+\/1：/ }).click();
+    await page.getByRole("button", { name: /^特\s+特休/ }).click();
+    await page.getByRole("button", { name: /^甲 \d+\/2：/ }).click();
     await page.getByRole("button", { name: "自動排班" }).click();
     await expect(page.getByText(/這份班表有|每班人數都夠/).first()).toBeVisible({ timeout: 15_000 });
 
     // 編輯中的表：甲整列的值（名稱）→ 代碼
-    const CODE: Record<string, string> = { 白班: "D", 小夜: "E", 大夜: "N", 休假: "休" };
+    const CODE: Record<string, string> = { 白班: "D", 小夜: "E", 大夜: "N", 休假: "休", 特休: "特" };
     const cellNames = await page.getByRole("button", { name: /^甲 \d+\/\d+：/ }).evaluateAll(els => els.map(el => el.getAttribute("aria-label")!));
     const expected = cellNames.map(name => CODE[name.split("：")[1]]);
 
     await page.getByRole("button", { name: "分享連結", exact: true }).click();
     await expect(page.getByText("已複製連結")).toBeVisible();
     const url = await page.getByLabel(/^分享連結（/).inputValue();
-    expect(url).toMatch(/\/zh-TW\/tools\/roster\/view#1\./);
+    expect(url).toMatch(/\/zh-TW\/tools\/roster\/view#2\./);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
 
     // 改了表，面板就收起來（舊連結不再擺在眼前）
@@ -90,7 +130,7 @@ test("排班：分享連結打開是同一份班表，換語系還在，壞連�
 
     // 換語系：hash 要跟著走，表頭換成英文、代碼維持排班的人看到的
     await viewer.getByRole("button", { name: "EN" }).click();
-    await expect(viewer).toHaveURL(/\/en\/tools\/roster\/view#1\./);
+    await expect(viewer).toHaveURL(/\/en\/tools\/roster\/view#2\./);
     await expect(viewer.getByRole("heading", { level: 1, name: /roster$/ })).toBeVisible();
     expect((await viewer.getByRole("row", { name: /^甲/ }).locator("td").allTextContents()).slice(0, expected.length)).toEqual(expected);
 

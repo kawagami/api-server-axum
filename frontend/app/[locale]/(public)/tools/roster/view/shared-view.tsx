@@ -59,6 +59,7 @@ export default function SharedView() {
             lang: locale,
             heading: [data.title, t("printTitle", { month })].filter(Boolean).join(" "),
             staffHeader: t("staffColumn"),
+            leaveHeader: t("leaveColumn"),
             footerLabel: code => t("footerCount", { code }),
         });
     }, [state, locale, t]);

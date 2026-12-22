@@ -37,6 +37,8 @@ th.name, td.name { width: 22mm; text-align: left; padding-left: 1.5mm; }
 .holiday { background: #e5e5e5; }
 .weekday { display: block; font-size: 7.5pt; font-weight: normal; }
 .total { background: #f3f3f3; font-weight: bold; }
+/* 統計欄表頭（D、休、假…）跟日期欄一樣窄（約 7mm），日文「休暇」這種兩個字的表頭在 10.5pt 會被切掉 */
+thead th.total { font-size: 9pt; }
 tfoot td, tfoot th { font-size: 9pt; }
 tr { page-break-inside: avoid; }
 p.legend { font-size: 9.5pt; margin: 2mm 0 0; }

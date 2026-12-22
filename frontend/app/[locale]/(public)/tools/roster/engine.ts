@@ -11,11 +11,14 @@
  * - **軟性**：應休天數（權重最高）、多出來的人力先給排在前面的班、各班與假日休假平均、
  *   上班段內少換班、避免「休 上 休」「上 休 上」的零碎排法。
  *
- * 格子值：0 = 休，1..S = 第 s 個上班班別（`shiftCount` = S）。
+ * 格子值：0 = 休，1..S = 第 s 個上班班別（`shiftCount` = S），-1 = 請假（特休、病假等）。
+ * 請假只會出現在鎖定的格子：不算上班人力、不算應休天數，但會中斷連續上班。
  * 只保證「不違反硬性規則、盡量公平」，不保證最佳解 —— 格子數與限制一多就沒有便宜的最佳解。
  */
 
 export const OFF = 0;
+/** 請假：不是上班、也不是例休（不計入應休天數），只會出現在 `fixed` */
+export const LEAVE = -1;
 
 export interface Problem {
     days: number;
@@ -32,7 +35,7 @@ export interface Problem {
     maxConsecutive: number;
     /** [day]：假日（休假要平均分配） */
     holiday: boolean[];
-    /** [person][day]：鎖定的格子（0..S），null = 交給引擎排 */
+    /** [person][day]：鎖定的格子（`LEAVE`、0..S），null = 交給引擎排 */
     fixed: (number | null)[][];
 }
 
@@ -78,24 +81,24 @@ function rowCost(p: Problem, row: readonly number[], person: number): number {
     let off = 0;
     for (let d = 0; d < days; d++) {
         const v = row[d];
-        if (v === OFF) {
-            off++;
-            streak = 0;
-        } else {
+        if (v > 0) {
             streak++;
             if (streak > maxConsecutive) cost += HARD;
+        } else {
+            if (v === OFF) off++;
+            streak = 0;
         }
         if (d > 0) {
             const prev = row[d - 1];
-            if (prev !== OFF && v !== OFF) {
+            if (prev > 0 && v > 0) {
                 if (forbidden[prev - 1][v - 1]) cost += HARD;
                 else if (prev !== v) cost += SHIFT_CHANGE;
             }
             // 月初月尾不知道相鄰月份，只看月中
             if (d < days - 1) {
                 const next = row[d + 1];
-                if (v !== OFF && prev === OFF && next === OFF) cost += ISOLATED_WORK;
-                else if (v === OFF && prev !== OFF && next !== OFF) cost += ISOLATED_OFF;
+                if (v > 0 && prev <= 0 && next <= 0) cost += ISOLATED_WORK;
+                else if (v === OFF && prev > 0 && next > 0) cost += ISOLATED_OFF;
             }
         }
     }
@@ -126,22 +129,25 @@ export interface Solver {
     bestCost(): number;
 }
 
+/** 初解裡還沒分配的格子 */
+const UNSET = -2;
+
 /** 貪婪初解：先照應休天數把休假平均散開，再逐日依「最難補的班先補」分配人 */
 function initialGrid(p: Problem, random: () => number): number[][] {
     const people = p.allowed.length;
     const { days, shiftCount } = p;
-    const grid = p.fixed.map(row => row.map(v => (v === null ? -1 : v)));
+    const grid = p.fixed.map(row => row.map(v => (v === null ? UNSET : v)));
 
     for (let i = 0; i < people; i++) {
         const row = grid[i];
         if (!p.allowed[i].some(Boolean)) {
-            for (let d = 0; d < days; d++) if (row[d] < 0) row[d] = OFF;
+            for (let d = 0; d < days; d++) if (row[d] === UNSET) row[d] = OFF;
             continue;
         }
         const free = [];
         let fixedOff = 0;
         for (let d = 0; d < days; d++) {
-            if (row[d] < 0) free.push(d);
+            if (row[d] === UNSET) free.push(d);
             else if (row[d] === OFF) fixedOff++;
         }
         const want = Math.max(0, Math.min(free.length, p.offTarget[i] - fixedOff));
@@ -149,7 +155,7 @@ function initialGrid(p: Problem, random: () => number): number[][] {
         const offset = random();
         for (let k = 0; k < want; k++) {
             const d = free[Math.floor(((k + offset) * free.length) / want) % free.length];
-            if (row[d] < 0) row[d] = OFF;
+            if (row[d] === UNSET) row[d] = OFF;
         }
     }
 
@@ -160,7 +166,7 @@ function initialGrid(p: Problem, random: () => number): number[][] {
         for (let i = 0; i < people; i++) {
             const v = grid[i][d];
             if (v > 0) counts[v - 1]++;
-            else if (v < 0) pool.push(i);
+            else if (v === UNSET) pool.push(i);
         }
         // 可上的人最少的班先補
         const order = Array.from({ length: shiftCount }, (_, s) => s).sort(
@@ -217,7 +223,7 @@ export function createSolver(p: Problem, seed: number, iterations?: number): Sol
             if (v > 0) {
                 dayCounts[d][v - 1]++;
                 personCounts[i][v - 1]++;
-            } else if (p.holiday[d]) holidayOff[i]++;
+            } else if (v === OFF && p.holiday[d]) holidayOff[i]++;
         }
     }
     // 只會上一種班的人（固定大夜、只上白班）不列入該班的公平比較，否則會把別人的平均拉偏
@@ -268,7 +274,7 @@ export function createSolver(p: Problem, seed: number, iterations?: number): Sol
                 fairSum[s]--;
             }
             personCounts[i][s]--;
-        } else if (p.holiday[d]) {
+        } else if (old === OFF && p.holiday[d]) {
             holSq -= 2 * holidayOff[i] - 1;
             holSum--;
             holidayOff[i]--;
@@ -281,7 +287,7 @@ export function createSolver(p: Problem, seed: number, iterations?: number): Sol
                 fairSum[s]++;
             }
             personCounts[i][s]++;
-        } else if (p.holiday[d]) {
+        } else if (v === OFF && p.holiday[d]) {
             holSq += 2 * holidayOff[i] + 1;
             holSum++;
             holidayOff[i]++;
@@ -389,7 +395,7 @@ export function checkRoster(p: Problem, grid: readonly (readonly (number | null)
         }
     }
 
-    const working = (v: number | null) => v !== null && v !== OFF;
+    const working = (v: number | null) => v !== null && v > 0;
     grid.forEach((row, person) => {
         // 連續上班：一段只報一次，day = 這段的起點
         for (let start = 0; start < days; ) {
@@ -405,7 +411,7 @@ export function checkRoster(p: Problem, grid: readonly (readonly (number | null)
         for (let d = 0; d < days; d++) {
             const v = row[d];
             const prev = d > 0 ? row[d - 1] : null;
-            if (prev !== null && prev !== OFF && v !== null && v !== OFF && p.forbidden[prev - 1][v - 1]) {
+            if (prev !== null && prev > 0 && v !== null && v > 0 && p.forbidden[prev - 1][v - 1]) {
                 issues.push({ kind: "transition", person, day: d, from: prev - 1, to: v - 1 });
             }
         }

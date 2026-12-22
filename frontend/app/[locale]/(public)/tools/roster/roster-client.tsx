@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Link2, Loader2, Printer, Sparkles, Undo2, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Link2, Loader2, Lock, Printer, Sparkles, Undo2, Upload } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import ConfirmDialog from "@/components/confirm-dialog";
 import { taipeiDate } from "@/libs/public-datetime";
 import { cn } from "@/libs/cn";
+import { PUBLIC_INPUT } from "@/libs/input-styles";
 import { checkRoster, createSolver } from "./engine";
 import {
     applySolution,
@@ -18,6 +19,7 @@ import {
     emptySheet,
     gridOf,
     issueCells,
+    lockThrough,
     monthDate,
     monthDays,
     nextMonth,
@@ -25,6 +27,7 @@ import {
     paintCell,
     parseSave,
     SAVE_KEY,
+    type LeaveDef,
     type RosterSave,
     type Sheet,
 } from "./model";
@@ -42,6 +45,16 @@ const DEFAULT_NAME_KEYS: Record<string, "shiftD" | "shiftE" | "shiftN"> = { D: "
 const UNDO_LIMIT = 30;
 /** 每段跑幾次迭代再讓出主執行緒（一段約 10ms，進度條才動得起來） */
 const SOLVE_CHUNK = 15_000;
+
+type Translate = ReturnType<typeof useTranslations<"Roster">>;
+
+/** 預設假別：代碼與名稱在建立存檔（或升級舊存檔）時照當下語系寫進去，之後就是使用者的資料 */
+function defaultLeaves(t: Translate): LeaveDef[] {
+    return [
+        { id: "annual", code: t("leaveAnnualCode"), name: t("leaveAnnualName") },
+        { id: "sick", code: t("leaveSickCode"), name: t("leaveSickName") },
+    ];
+}
 
 function shiftMonth(month: string, delta: number): string {
     const [y, m] = month.split("-").map(Number);
@@ -69,6 +82,8 @@ export default function RosterClient() {
     const [pendingImport, setPendingImport] = useState<RosterSave | null>(null);
     /** 產生連結當下的存檔：之後改了任何東西（`save` 換成新物件）面板就自動消失，不會留著過期的連結 */
     const [shared, setShared] = useState<{ url: string; from: RosterSave } | null>(null);
+    /** 「從 1 日鎖到」選的日序；null = 預設（排的是本月就是昨天，否則 1 日） */
+    const [lockDay, setLockDay] = useState<number | null>(null);
     const [armed, press] = useArmed();
     const fileRef = useRef<HTMLInputElement>(null);
 
@@ -78,7 +93,7 @@ export default function RosterClient() {
         let raw: string | null = null;
         try {
             raw = localStorage.getItem(SAVE_KEY);
-            loaded = raw ? parseSave(JSON.parse(raw)) : null;
+            loaded = raw ? parseSave(JSON.parse(raw), defaultLeaves(t)) : null;
         } catch {
             loaded = null;
         }
@@ -92,10 +107,10 @@ export default function RosterClient() {
             // eslint-disable-next-line react-hooks/set-state-in-effect
             setBroken(true);
         }
-        const initial = loaded ?? emptySave(nextMonth(taipeiDate()));
+        const initial = loaded ?? emptySave(nextMonth(taipeiDate()), defaultLeaves(t));
         setSave(initial);
         setSetupOpen(initial.staff.length === 0);
-    }, []);
+    }, [t]);
 
     useEffect(() => {
         if (!save) return;
@@ -190,6 +205,22 @@ export default function RosterClient() {
 
     const paint = (staffId: string, day: number) => changeSheet(s => paintCell(s, staffId, day, days, brush));
 
+    const today = taipeiDate();
+    const lastLockDay = Math.min(
+        days - 1,
+        lockDay ?? (today.startsWith(`${month}-`) ? Math.max(0, Number(today.slice(8)) - 2) : 0),
+    );
+
+    const lockDays = () => {
+        const { sheet: next, count } = lockThrough(sheet ?? emptySheet(), save.staff.map(p => p.id), lastLockDay, days);
+        if (!count) {
+            showToast("error", t("lockNothing"));
+            return;
+        }
+        changeSheet(() => next);
+        showToast("success", t("lockDone", { count }));
+    };
+
     const toggleHoliday = (day: number) =>
         changeSheet(s => ({ ...s, holidays: { ...s.holidays, [String(day)]: !problem.holiday[day] } }));
 
@@ -207,6 +238,7 @@ export default function RosterClient() {
                 lang: locale,
                 heading: [save.title.trim(), t("printTitle", { month: monthLabel })].filter(Boolean).join(" "),
                 staffHeader: t("staffColumn"),
+                leaveHeader: t("leaveColumn"),
                 footerLabel: code => t("footerCount", { code }),
             }),
         );
@@ -249,7 +281,7 @@ export default function RosterClient() {
     const readBackup = async (file: File | undefined) => {
         if (!file) return;
         try {
-            const parsed = parseSave(JSON.parse(await file.text()));
+            const parsed = parseSave(JSON.parse(await file.text()), defaultLeaves(t));
             if (!parsed) throw new Error("invalid");
             setPendingImport(parsed);
         } catch {
@@ -344,6 +376,32 @@ export default function RosterClient() {
                         </button>
                     </div>
                     <p className={HINT}>{t("solveHint")}</p>
+
+                    {save.staff.length > 0 && (
+                        <div className="flex flex-col gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <label htmlFor="roster-lock-day" className="text-base">
+                                    {t("lockFrom")}
+                                </label>
+                                <select
+                                    id="roster-lock-day"
+                                    value={lastLockDay}
+                                    onChange={e => setLockDay(Number(e.target.value))}
+                                    className={cn(PUBLIC_INPUT, "min-h-11")}
+                                >
+                                    {Array.from({ length: days }, (_, d) => (
+                                        <option key={d} value={d}>
+                                            {dateLabel(d)}
+                                        </option>
+                                    ))}
+                                </select>
+                                <button type="button" onClick={lockDays} className={SECONDARY_BTN}>
+                                    <Lock size={18} /> {t("lockApply")}
+                                </button>
+                            </div>
+                            <p className={HINT}>{t("lockHint")}</p>
+                        </div>
+                    )}
 
                     {shared?.from === save && (
                         <div className="flex flex-col gap-2 rounded-lg border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20 p-3">

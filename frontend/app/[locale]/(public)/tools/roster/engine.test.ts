@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkRoster, OFF, solve, type Problem } from "./engine";
+import { checkRoster, LEAVE, OFF, solve, type Problem } from "./engine";
 
 const D = 1;
 const E = 2;
@@ -59,6 +59,15 @@ describe("solve", () => {
         expect(grid[0][4]).toBe(OFF);
         expect(grid[1][10]).toBe(N);
         expect(grid[2][0]).toBe(D);
+        expect(checkRoster(p, grid)).toEqual([]);
+    });
+
+    it("請假格原樣保留，不算上班人力也不算休，應休天數照樣排滿", () => {
+        const p = ward();
+        for (let d = 8; d < 13; d++) p.fixed[0][d] = LEAVE;
+        const grid = solve(p, 8);
+        expect(grid[0].slice(8, 13)).toEqual(new Array(5).fill(LEAVE));
+        expect(count(grid[0], OFF)).toBe(9);
         expect(checkRoster(p, grid)).toEqual([]);
     });
 
@@ -139,6 +148,17 @@ describe("checkRoster", () => {
         expect(issues).toContainEqual({ kind: "transition", person: 1, day: 5, from: 1, to: 0 });
         expect(issues).toContainEqual({ kind: "offCount", person: 1, target: 2, actual: 4 });
         expect(issues.filter(i => i.kind === "offCount" && i.person === 0)).toEqual([]);
+    });
+
+    it("請假中斷連續上班、跨過請假不算接班、也不算進休假天數", () => {
+        const p = small();
+        const grid = [
+            [N, N, LEAVE, D, D, OFF, OFF],
+            [OFF, OFF, D, D, D, LEAVE, OFF],
+        ];
+        // 第 0 人：N→假→D 不是「大夜接白班」；兩段上班都沒超過 3 天
+        // 第 1 人：休 3 天（請假不算），應休 2 天 → 報應休天數
+        expect(checkRoster(p, grid).filter(i => i.kind !== "short")).toEqual([{ kind: "offCount", person: 1, target: 2, actual: 3 }]);
     });
 
     it("還沒排完的格子不報人力與應休", () => {

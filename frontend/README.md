@@ -20,7 +20,7 @@
 | `/{locale}/tools/timers` | 計時工具四合一：整點報時（Web Speech API TTS）／久坐提醒（坐／動自動循環，音效 + 語音 + 系統通知）／倒數計時／鬧鐘，四張卡同頁並存可同時跑（舊網址 `/tools/{countdown,alarm,hourly-chime}` 已 301 到此） |
 | `/{locale}/tools/convert-text` | 文字繁簡轉換（後端 `zhconv`） |
 | `/{locale}/tools/new-password` | 密碼產生工具 |
-| `/{locale}/tools/roster` | 醫院三班輪班排班（純前端）：自訂班別與平日／假日最少人數、預假與固定班鎖定、可上班別、應休天數、不可接的班、自動排班（純前端）、問題清單、A4 列印、備份檔匯出／匯入、分享連結 |
+| `/{locale}/tools/roster` | 醫院三班輪班排班（純前端）：自訂班別與平日／假日最少人數、預假與固定班鎖定、假別（特休／病假，不扣應休）、鎖住前幾天重排後半月、可上班別、應休天數、不可接的班、自動排班（純前端）、問題清單、A4 列印、備份檔匯出／匯入、分享連結 |
 | `/{locale}/tools/roster/view` | 分享連結打開的唯讀班表（資料全在網址 `#` 後面，伺服器收不到；noindex） |
 | `/{locale}/tools/fgo` | FGO 周回規劃器（台服）：組隊、逐回合排技能與寶具，算傷害、擊殺機率與 NP 回收；支援場地條件與場地變化、我方換人（Order Change）、後排遞補與觸發型效果；可從台服關卡匯入敵人，也能用日服資料預覽台服未來活動、選台服未實裝的從者／禮裝；常用隊伍存在瀏覽器、可產生分享連結（狀態壓縮進網址 hash）；資料由瀏覽器直接向 Atlas Academy 抓（IndexedDB 快取），後端不參與；設定存 localStorage。架構見 `ARCHITECTURE.md`「FGO 周回規劃器」 |
 | `/{locale}/games` | 遊戲 hub（清單來源 `libs/site-nav.ts` 的 `GAMES`） |
