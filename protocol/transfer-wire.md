@@ -36,7 +36,7 @@
 | `transfer_reject` | `{ to, id, reason? }` | 拒絕 / 取消（任一方、連上之前）。`reason: "busy"` = 對方正在處理另一個傳輸 |
 
 `to` = 對方連線的 `addr`（取自 `transfer_peers`）。三種轉發訊息後端都**原樣轉發**，只把 `to` 換成 `from`；
-`data` 序列化後超過 64KB 回 `too_large`。後端不追蹤傳輸狀態（offer → answer 的順序由前端保證）。
+`data` 序列化後超過 64KB 回 `too_large`；整則 WS 訊息超過 256KB 則在連線層就被斷線（`MAX_MESSAGE_BYTES`，見 games-wire.md「連線層限流」）。後端不追蹤傳輸狀態（offer → answer 的順序由前端保證）。
 
 ## 下行（Server → Client）
 

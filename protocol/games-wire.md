@@ -25,7 +25,7 @@
 
 - **`hints`（下行，2 人框架，2026-08-24）**：server 在 `match_found` 之後與每次 `move_made` 之後，**只推給當前輪到的那一方**（同批送出，順序有保證；對局已結束不推）。**不是權威**，判定仍只有 server 的走步驗證。形狀各遊戲自定：象棋 / 西洋棋 / 暗棋 = `{ moves: { "col,row": [[col,row]…] } }`（暗棋另有 `flips`）、圍棋 = `{ forbidden: [[col,row]…] }`（只送禁著點）、五子棋不送。
 - **`error.reason` 新增**：`too_many_tables`（2 人框架，桌數達上限 200，`create_table` / `join_queue` 都會回）、`too_many_rooms`（N 人房，房數達上限 100）、`feature_disabled`（instance 關閉 `games` 功能時，所有遊戲訊息都回這個，帶 `game`）。
-- **連線層限流**：單條連線收訊令牌桶（容量 30、每秒回補 6），超量的訊息直接丟棄，第一則丟棄時回一則 `{type:"error",data:{reason:"rate_limited"}}`（**不帶 `game`**），累計丟 200 則才收線。per-IP 匿名連線上限 12 條，超過在握手時回 HTTP 429。
+- **連線層限流**：單條連線收訊令牌桶（容量 30、每秒回補 6），超量的訊息直接丟棄，第一則丟棄時回一則 `{type:"error",data:{reason:"rate_limited"}}`（**不帶 `game`**），累計丟 200 則才收線。per-IP 匿名連線上限 12 條，超過在握手時回 HTTP 429。單則訊息（含分片重組後）上限 256KB，超過 server 直接斷線、不回錯誤（`services/ws/guard.rs::MAX_MESSAGE_BYTES`）。
 - **心跳**：server 每 30 秒送 WS Ping，75 秒沒收到 Pong 就判定連線已死並走斷線流程（瀏覽器會自動回 Pong，前端不必處理）。
 
 ---
