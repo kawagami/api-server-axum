@@ -13,6 +13,7 @@ import {
     emptySheet,
     gridOf,
     isHoliday,
+    issueCells,
     lockThrough,
     monthDays,
     nextMonth,
@@ -157,6 +158,32 @@ describe("假別", () => {
     });
 });
 
+describe("跨月", () => {
+    it("讀上個月底的格子：最後一天的班、月底連上幾天；請假、空格、沒有上個月都會斷開", () => {
+        const save = withStaff(4, "2027-02");
+        const jan = (tail: (string | null)[]) => [...new Array(31 - tail.length).fill(OFF_ID), ...tail];
+        save.sheets["2027-01"] = {
+            ...emptySheet(),
+            cells: { p0: jan(["D", "E", "N"]), p1: jan(["N", "annual"]), p2: jan(["D", null]) },
+        };
+        const problem = buildProblem(save, undefined);
+        expect(problem.prevLast).toEqual([3, LEAVE, null, null]);
+        expect(problem.prevStreak).toEqual([3, 0, 0, 0]);
+        expect(buildProblem(withStaff(1, "2027-02"), undefined).prevLast).toEqual([null]);
+    });
+
+    it("跨月連續上班只標這個月的格子", () => {
+        expect(issueCells([{ kind: "streak", person: 0, day: 0, length: 8, carried: 3 }])).toEqual(new Set(["0-0", "0-1", "0-2", "0-3", "0-4"]));
+        expect(issueCells([{ kind: "transition", person: 1, day: 0, from: 2, to: 0 }])).toEqual(new Set(["1-0"]));
+    });
+
+    it("跨年也找得到上個月", () => {
+        const save = withStaff(1, "2027-01");
+        save.sheets["2026-12"] = { ...emptySheet(), cells: { p0: [...new Array(30).fill(OFF_ID), "N"] } };
+        expect(buildProblem(save, undefined).prevLast).toEqual([3]);
+    });
+});
+
 describe("鎖住前幾天", () => {
     it("鎖住到指定那天為止有值的格子，空格與之後的不動，回傳新鎖幾格", () => {
         let sheet = paintCell(emptySheet(), "p0", 1, 31, OFF_ID);
@@ -191,6 +218,10 @@ describe("parseSave", () => {
         expect(parseSave({ ...save, leaves: [{ id: "D", code: "特", name: "" }] }, [])).toBeNull();
         expect(parseSave({ ...save, leaves: [{ id: "OFF", code: "特", name: "" }] }, [])).toBeNull();
         expect(parseSave({ ...save, leaves: undefined }, [])).toBeNull();
+        // 假別最多 8 種
+        const leaves = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `l${i}`, code: `${i}`, name: "" }));
+        expect(parseSave({ ...save, leaves: leaves(8) }, [])?.leaves).toHaveLength(8);
+        expect(parseSave({ ...save, leaves: leaves(9) }, [])).toBeNull();
     });
 
     it("壞掉或版本不符回 null，不默默換成空白", () => {

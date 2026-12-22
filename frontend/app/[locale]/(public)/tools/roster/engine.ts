@@ -13,6 +13,7 @@
  *
  * 格子值：0 = 休，1..S = 第 s 個上班班別（`shiftCount` = S），-1 = 請假（特休、病假等）。
  * 請假只會出現在鎖定的格子：不算上班人力、不算應休天數，但會中斷連續上班。
+ * 月份各自排，但 1 日要接著上個月底：`prevLast`／`prevStreak` 讓不可接的班與連續上班跨月也算得到。
  * 只保證「不違反硬性規則、盡量公平」，不保證最佳解 —— 格子數與限制一多就沒有便宜的最佳解。
  */
 
@@ -37,12 +38,17 @@ export interface Problem {
     holiday: boolean[];
     /** [person][day]：鎖定的格子（`LEAVE`、0..S），null = 交給引擎排 */
     fixed: (number | null)[][];
+    /** [person]：上個月最後一天的格子（null = 沒有上個月的表或那格空著），1 日的接班要看它 */
+    prevLast: (number | null)[];
+    /** [person]：上個月底已經連續上班幾天，接到 1 日起算 */
+    prevStreak: number[];
 }
 
 export type Issue =
     | { kind: "short"; day: number; shift: number; need: number; have: number }
     | { kind: "transition"; person: number; day: number; from: number; to: number }
-    | { kind: "streak"; person: number; day: number; length: number }
+    /** `carried` = 其中有幾天是上個月底的（只有從 1 日開始的那段才有） */
+    | { kind: "streak"; person: number; day: number; length: number; carried?: number }
     | { kind: "offCount"; person: number; target: number; actual: number };
 
 const HARD = 1000;
@@ -77,7 +83,7 @@ function extraCost(shift: number, extra: number): number {
 function rowCost(p: Problem, row: readonly number[], person: number): number {
     const { days, forbidden, maxConsecutive } = p;
     let cost = 0;
-    let streak = 0;
+    let streak = p.prevStreak[person];
     let off = 0;
     for (let d = 0; d < days; d++) {
         const v = row[d];
@@ -88,18 +94,17 @@ function rowCost(p: Problem, row: readonly number[], person: number): number {
             if (v === OFF) off++;
             streak = 0;
         }
-        if (d > 0) {
-            const prev = row[d - 1];
-            if (prev > 0 && v > 0) {
-                if (forbidden[prev - 1][v - 1]) cost += HARD;
-                else if (prev !== v) cost += SHIFT_CHANGE;
-            }
-            // 月初月尾不知道相鄰月份，只看月中
-            if (d < days - 1) {
-                const next = row[d + 1];
-                if (v > 0 && prev <= 0 && next <= 0) cost += ISOLATED_WORK;
-                else if (v === OFF && prev > 0 && next > 0) cost += ISOLATED_OFF;
-            }
+        const prev = d > 0 ? row[d - 1] : p.prevLast[person];
+        if (prev !== null && prev > 0 && v > 0) {
+            if (forbidden[prev - 1][v - 1]) cost += HARD;
+            else if (prev !== v) cost += SHIFT_CHANGE;
+        }
+        // 零碎排法只看月中：月尾不知道下個月
+        if (d > 0 && d < days - 1) {
+            const before = row[d - 1];
+            const next = row[d + 1];
+            if (v > 0 && before <= 0 && next <= 0) cost += ISOLATED_WORK;
+            else if (v === OFF && before > 0 && next > 0) cost += ISOLATED_OFF;
         }
     }
     return cost + OFF_DEVIATION * Math.abs(off - p.offTarget[person]);
@@ -405,12 +410,16 @@ export function checkRoster(p: Problem, grid: readonly (readonly (number | null)
             }
             let end = start;
             while (end < days && working(row[end])) end++;
-            if (end - start > p.maxConsecutive) issues.push({ kind: "streak", person, day: start, length: end - start });
+            const carried = start === 0 ? p.prevStreak[person] : 0;
+            const length = end - start + carried;
+            if (length > p.maxConsecutive) {
+                issues.push({ kind: "streak", person, day: start, length, ...(carried ? { carried } : {}) });
+            }
             start = end;
         }
         for (let d = 0; d < days; d++) {
             const v = row[d];
-            const prev = d > 0 ? row[d - 1] : null;
+            const prev = d > 0 ? row[d - 1] : p.prevLast[person];
             if (prev !== null && prev > 0 && v !== null && v > 0 && p.forbidden[prev - 1][v - 1]) {
                 issues.push({ kind: "transition", person, day: d, from: prev - 1, to: v - 1 });
             }

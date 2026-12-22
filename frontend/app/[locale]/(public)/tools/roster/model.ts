@@ -18,7 +18,8 @@ export const OFF_ID = "OFF";
 
 export const MAX_STAFF = 60;
 export const MAX_SHIFTS = 6;
-export const MAX_LEAVES = 4;
+/** 特休、病假、事假、公假、喪假、婚假、產假、補休 */
+export const MAX_LEAVES = 8;
 export const MAX_CODE_LEN = 3;
 /** 班別與假別名稱共用。2026-12 由 10 放寬到 20：英文預設「Annual leave」就 12 字（只放寬，舊存檔與舊連結照樣有效） */
 export const MAX_SHIFT_NAME_LEN = 20;
@@ -147,6 +148,13 @@ export function nextMonth(today: string): string {
     return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 }
 
+/** `YYYY-MM` 往前／往後幾個月 */
+export function shiftMonth(month: string, delta: number): string {
+    const [y, m] = month.split("-").map(Number);
+    const index = y * 12 + (m - 1) + delta;
+    return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+
 export function monthDays(month: string): number {
     const [y, m] = month.split("-").map(Number);
     return new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -265,10 +273,34 @@ function cellIndex(save: RosterSave): Map<string, number> {
     return map;
 }
 
+/**
+ * 上個月底接到這個月的狀態：最後一天的格子、月底連續上班幾天。
+ * 沒有上個月的表、或那個人上個月還沒加入，就當成不知道（不檢查）。只往前看：改上個月時不會回頭檢查這個月
+ */
+function carryOver(save: RosterSave, index: Map<string, number>): { last: (number | null)[]; streak: number[] } {
+    const month = shiftMonth(save.month, -1);
+    const sheet = save.sheets[month];
+    const days = monthDays(month);
+    const rows = save.staff.map(p => cellsOf(sheet, p.id, days).map(v => (v === null ? null : (index.get(v) ?? null))));
+    return {
+        last: rows.map(row => row[days - 1]),
+        streak: rows.map(row => {
+            let n = 0;
+            for (let d = days - 1; d >= 0; d--) {
+                const v = row[d];
+                if (v === null || v <= 0) break;
+                n++;
+            }
+            return n;
+        }),
+    };
+}
+
 /** 存檔 → 引擎的題目（`fixed` = 鎖定的格子；請假格一律當鎖定，不管 lock 旗標） */
 export function buildProblem(save: RosterSave, sheet: Sheet | undefined): Problem {
     const days = monthDays(save.month);
     const index = cellIndex(save);
+    const carry = carryOver(save, index);
     const holiday = holidayFlags(sheet, save.month);
     const forbidden = new Set(save.forbidden);
     return {
@@ -288,6 +320,8 @@ export function buildProblem(save: RosterSave, sheet: Sheet | undefined): Proble
                 return value !== undefined && (locks[d] || value === LEAVE) ? value : null;
             });
         }),
+        prevLast: carry.last,
+        prevStreak: carry.streak,
     };
 }
 
@@ -321,10 +355,11 @@ export function issueCells(issues: Issue[]): Set<string> {
     const set = new Set<string>();
     for (const issue of issues) {
         if (issue.kind === "transition") {
-            set.add(`${issue.person}-${issue.day - 1}`);
+            if (issue.day > 0) set.add(`${issue.person}-${issue.day - 1}`);
             set.add(`${issue.person}-${issue.day}`);
         } else if (issue.kind === "streak") {
-            for (let d = issue.day; d < issue.day + issue.length; d++) set.add(`${issue.person}-${d}`);
+            const end = issue.day + issue.length - (issue.carried ?? 0);
+            for (let d = issue.day; d < end; d++) set.add(`${issue.person}-${d}`);
         }
     }
     return set;

@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 
 // 排班純前端，不碰後端；守的是：填預假後自動排班會保留、排完沒有違反、復原、重新整理還在、列印不出錯、
-// 分享連結打開的唯讀表與編輯中的表一致（換語系也還在）、假別不算上班也不扣休、鎖住前幾天後重排只動後面
+// 分享連結打開的唯讀表與編輯中的表一致（換語系也還在）、假別不算上班也不扣休、鎖住前幾天後重排只動後面、1 日接著上個月底檢查
 const KEY = "tools:roster";
 const NAMES = Array.from({ length: 20 }, (_, i) => `放射師${i + 1}`);
 
@@ -82,6 +82,31 @@ test("排班：特休、病假原樣保留且不扣休；鎖住前 15 天後重�
     // 再鎖一次沒有新的可鎖
     await page.getByRole("button", { name: "鎖住", exact: true }).click();
     await expect(page.getByText("這段沒有可以鎖的格子（都已經鎖住或還沒排）")).toBeVisible();
+});
+
+test("排班：1 日接著上個月底檢查不可接的班，自動排班也會避開", async ({ page }) => {
+    await page.goto("/zh-TW/tools/roster");
+    await page.getByLabel(/^人員（0 位）/).fill(NAMES.join("，"));
+    await page.getByRole("button", { name: "加入", exact: true }).click();
+
+    // 上個月最後一天放射師1 上大夜
+    await page.getByRole("button", { name: "上個月" }).click();
+    await page.getByRole("button", { name: /^N\s+大夜/ }).click();
+    await page.getByRole("button", { name: /^放射師1 \d+\/\d+：/ }).last().click();
+    await page.getByRole("button", { name: "下個月" }).click();
+
+    // 這個月 1 日填白班 → 問題清單要報
+    await page.getByRole("button", { name: /^D\s+白班/ }).click();
+    const first = page.getByRole("button", { name: /^放射師1 \d+\/1：/ });
+    await first.click();
+    await expect(page.getByText(/^放射師1：\d+\/1 前一天大夜、當天白班/)).toBeVisible();
+
+    // 清掉交給自動排班：1 日不會是白班或小夜
+    await page.getByRole("button", { name: "清除", exact: true }).click();
+    await first.click();
+    await page.getByRole("button", { name: "自動排班" }).click();
+    await expect(page.getByText("每班人數都夠，也沒有違反任何規則。")).toBeVisible({ timeout: 15_000 });
+    await expect(first).toHaveAccessibleName(/：(休假|大夜)$/);
 });
 
 test("排班：人太少時列出哪天哪班缺人", async ({ page }) => {

@@ -36,6 +36,8 @@ function ward({
         maxConsecutive: 6,
         holiday,
         fixed: Array.from({ length: people }, () => new Array(days).fill(null)),
+        prevLast: new Array(people).fill(null),
+        prevStreak: new Array(people).fill(0),
     };
 }
 
@@ -68,6 +70,18 @@ describe("solve", () => {
         const grid = solve(p, 8);
         expect(grid[0].slice(8, 13)).toEqual(new Array(5).fill(LEAVE));
         expect(count(grid[0], OFF)).toBe(9);
+        expect(checkRoster(p, grid)).toEqual([]);
+    });
+
+    it("接著上個月底：大夜接下來的 1 日不排白班、小夜；月底連上 6 天的人 1 日一定休", () => {
+        const p = ward();
+        p.prevLast[0] = N;
+        p.prevLast[1] = N;
+        p.prevStreak[2] = 6;
+        const grid = solve(p, 9);
+        expect([OFF, N]).toContain(grid[0][0]);
+        expect([OFF, N]).toContain(grid[1][0]);
+        expect(grid[2][0]).toBe(OFF);
         expect(checkRoster(p, grid)).toEqual([]);
     });
 
@@ -159,6 +173,22 @@ describe("checkRoster", () => {
         // 第 0 人：N→假→D 不是「大夜接白班」；兩段上班都沒超過 3 天
         // 第 1 人：休 3 天（請假不算），應休 2 天 → 報應休天數
         expect(checkRoster(p, grid).filter(i => i.kind !== "short")).toEqual([{ kind: "offCount", person: 1, target: 2, actual: 3 }]);
+    });
+
+    it("跨月：1 日接了上個月底不可接的班、連續上班加上月底的天數", () => {
+        const p = small();
+        p.prevLast = [N, OFF];
+        p.prevStreak = [0, 2];
+        const grid = [
+            [D, OFF, OFF, D, D, OFF, D],
+            [D, D, OFF, D, OFF, OFF, D],
+        ];
+        const issues = checkRoster(p, grid).filter(i => i.kind !== "short" && i.kind !== "offCount");
+        // 第 0 人：上月底大夜、1 日白班；第 1 人：月底 2 天 + 1～2 日 2 天 = 4 天 > 3
+        expect(issues).toEqual([
+            { kind: "transition", person: 0, day: 0, from: 2, to: 0 },
+            { kind: "streak", person: 1, day: 0, length: 4, carried: 2 },
+        ]);
     });
 
     it("還沒排完的格子不報人力與應休", () => {

@@ -48,6 +48,14 @@ export default function RosterIssues({
                     to: shiftLabel(issue.to),
                 });
             case "streak":
+                if (issue.carried) {
+                    return t("issueStreakCarried", {
+                        name: names[issue.person],
+                        date: dateLabel(issue.day + issue.length - issue.carried - 1),
+                        length: issue.length,
+                        carried: issue.carried,
+                    });
+                }
                 return t("issueStreak", { name: names[issue.person], date: dateLabel(issue.day), length: issue.length });
             case "offCount":
                 return t("issueOffCount", { name: names[issue.person], actual: issue.actual, target: issue.target });
