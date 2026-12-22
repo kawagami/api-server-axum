@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { NextRequest } from 'next/server'
-import { backendFetch, path } from '@/libs/backend'
+import { AUTH_TIMEOUT_MS, backendFetch, path } from '@/libs/backend'
 import { setMemberSessionCookies, type MemberTokens } from '@/libs/member-session'
 import { safeRedirectPath } from '@/libs/safe-redirect'
 
@@ -36,10 +36,22 @@ export async function GET(
         redirect('/login?error=oauth_denied')
     }
 
-    const res = await backendFetch('POST', path`/oauth/${provider}/exchange`, {
-        json: { code, state },
-        forwardIp: true,
-    })
+    // 後端這一步要再打 provider 的 token 與 userinfo（Google 2 支、GitHub 3 支），用公開端的
+    // 10 秒預設會在 provider 稍慢時先斷線：後端的 handler 被 drop、什麼都沒記，使用者只看到空白 500
+    // （2026-12-22 線上事故）。逾時 / 連不上一律導回登入頁顯示失敗，不讓例外冒成 500。
+    // redirect() 是丟例外實作的，不能放進 try 裡
+    const started = Date.now()
+    let res: Response
+    try {
+        res = await backendFetch('POST', path`/oauth/${provider}/exchange`, {
+            json: { code, state },
+            forwardIp: true,
+            timeoutMs: AUTH_TIMEOUT_MS,
+        })
+    } catch (err) {
+        console.error(`[oauth callback] ${provider} exchange 失敗（${Date.now() - started}ms）`, err)
+        redirect('/login?error=oauth_failed')
+    }
 
     if (!res.ok) {
         redirect('/login?error=oauth_failed')

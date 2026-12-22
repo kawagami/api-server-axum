@@ -38,7 +38,7 @@ types/index.ts        ← 後端 API 共用型別（barrel）
 - **`libs/backend.ts` 三個 client**：`publicApi`（不帶 token、10s、可用 `next: { revalidate, tags }`；**非 GET 自動轉發訪客 IP**，GET 不轉以免快取按 IP 分裂）、`adminApi`（`session` cookie、30s、no-store、轉發 IP，401 → `/admin/login?redirect=<referer 路徑>`）、`memberApi`（`access_token`，401 → `/{locale}/login`）。403 不導頁，照一般錯誤丟出
   - **只收 `/` 開頭的路徑**（`ApiPath`），base URL 在 `backendFetch` 內拼；**路徑帶變數一律 `` path`/blogs/${id}` ``**（`encodeURIComponent`，`.` / `..` / 空字串直接丟錯）。query 用 `{ query: { page, tag } }`：`null` / `undefined` / 空字串略過、`0` / `false` 照送（「false 就不送」在呼叫端寫 `x || undefined`）。JSON body 用 `{ json }`，FormData 用 `{ body }`
   - **`get / post / put / patch / delete<T>()` 回應必須是 JSON**：2xx 沒 body 或 parse 不了就丟 ApiError（不帶 status），**不會回 null 冒充 T**，所以呼叫端不要補 `?? { data: [], total: 0 }`。後端回 204 的寫入用 **`send(method, path, opts)`**（不讀 body）。後端慣例：有資料的回 JSON、純寫入回 204
-  - 認證 Route Handler（`app/api/auth/**`、OAuth callback）要自己讀狀態碼、寫 cookie，用 `backendFetch(method, path, { json, token, forwardIp })` 拿原始 Response（同樣有逾時）
+  - 認證 Route Handler（`app/api/auth/**`、OAuth callback）要自己讀狀態碼、寫 cookie，用 `backendFetch(method, path, { json, token, forwardIp })` 拿原始 Response（同樣有逾時，預設 10s）。**OAuth callback 要傳 `timeoutMs: AUTH_TIMEOUT_MS` 並 try/catch 導回 `/login?error=oauth_failed`**：exchange 後端還要打 provider 的 API，10s 斷線時後端 handler 被 drop、不留 log，使用者只看到空白 500（2026-12-22 事故）
   - conventions 腳本擋：`process.env.API_URL` 只准出現在 `libs/backend.ts`（與 `api/torrents.ts` 組給瀏覽器的下載連結）、呼叫 client 時直接傳樣板字串（要用 `path`）。`proxy.ts` 不在掃描範圍，它自己打後端（逾時與快取需求不同）
 - **資料存取層與 Server Action 分檔**：`"use server"` 會把每個 export 登記成可從外部呼叫的 action，所以只有 client 真的會呼叫的才放進 action 檔，這份清單就是對外開放的範圍
   - `api/<資源>.ts`：`import "server-only"`，讀寫都在這、失敗丟 ApiError、**不碰快取失效**。Server Component、Route Handler、action 都呼叫它

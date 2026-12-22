@@ -45,7 +45,8 @@ export interface BackendFetchOptions {
 }
 
 const PUBLIC_TIMEOUT_MS = 10_000;
-const AUTH_TIMEOUT_MS = 30_000;
+/** 帶認證的請求與 OAuth exchange（後端要再打 provider 的 API，單支最長 30 秒）共用 */
+export const AUTH_TIMEOUT_MS = 30_000;
 
 /**
  * 原始 Response 版：給要自己讀狀態碼、寫 cookie 的認證 Route Handler（app/api/auth/**、OAuth callback）。
