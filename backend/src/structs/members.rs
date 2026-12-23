@@ -2,6 +2,36 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
+/// 會員登入方式，也是 `member_oauth.provider` 與網址 `/oauth/{provider}` 的值
+#[derive(Serialize, sqlx::Type, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+pub enum OAuthProvider {
+    Google,
+    GitHub,
+    Line,
+}
+
+impl OAuthProvider {
+    pub fn from_str(s: &str) -> Option<Self> {
+        match s {
+            "google" => Some(Self::Google),
+            "github" => Some(Self::GitHub),
+            "line" => Some(Self::Line),
+            _ => None,
+        }
+    }
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Google => "google",
+            Self::GitHub => "github",
+            Self::Line => "line",
+        }
+    }
+}
+
 #[derive(Serialize, FromRow)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Member {
@@ -20,7 +50,7 @@ pub struct MemberDetail {
     pub email: Option<String>,
     pub avatar_url: Option<String>,
     pub created_at: DateTime<Utc>,
-    pub providers: Vec<String>,
+    pub providers: Vec<OAuthProvider>,
 }
 
 #[derive(Clone, Debug)]

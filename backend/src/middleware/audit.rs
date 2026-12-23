@@ -1,7 +1,7 @@
 use crate::{
     repositories::audit_logs::AuditEntry,
     state::AppState,
-    structs::{auth::AuthenticatedUser, members::AuthenticatedMember},
+    structs::{audit_logs::AuditActorType, auth::AuthenticatedUser, members::AuthenticatedMember},
 };
 use axum::{
     body::Body,
@@ -19,11 +19,11 @@ pub async fn audit_log(State(state): State<AppState>, req: Request, next: Next) 
     let actor = req
         .extensions()
         .get::<AuthenticatedUser>()
-        .map(|u| ("admin", u.name.clone()))
+        .map(|u| (AuditActorType::Admin, u.name.clone()))
         .or_else(|| {
             req.extensions()
                 .get::<AuthenticatedMember>()
-                .map(|m| ("member", format!("member#{}", m.member_id)))
+                .map(|m| (AuditActorType::Member, format!("member#{}", m.member_id)))
         });
 
     let method = req.method().to_string();
@@ -36,7 +36,7 @@ pub async fn audit_log(State(state): State<AppState>, req: Request, next: Next) 
     let path = uri.path().to_string();
     let skip = actor
         .as_ref()
-        .is_some_and(|(actor_type, _)| should_skip(actor_type, req.method(), &path));
+        .is_some_and(|(actor_type, _)| should_skip(*actor_type, req.method(), &path));
     let query = uri.query().map(ToString::to_string);
     // 必須在這裡取：request_id 是 task-local，一旦離開請求的 task（例如 spawn）就讀不到。
     let request_id = crate::middleware::request_id::current_request_id();
@@ -78,9 +78,9 @@ pub async fn audit_log(State(state): State<AppState>, req: Request, next: Next) 
 /// - admin 不分讀寫 —— 那邊「誰查了會員個資」本身就是要稽核的事 —— **唯一例外是 `GET /admin/auth/me`**：
 ///   後台每換一頁 proxy 與 layout 都會打它確認 session，不是使用者的操作；
 ///   記了會佔掉近半數稽核筆數，真正的操作被洗到翻不到。
-fn should_skip(actor_type: &str, method: &Method, path: &str) -> bool {
+fn should_skip(actor_type: AuditActorType, method: &Method, path: &str) -> bool {
     let is_read = method == Method::GET || method == Method::HEAD;
-    is_read && (actor_type == "member" || path == "/admin/auth/me")
+    is_read && (actor_type == AuditActorType::Member || path == "/admin/auth/me")
 }
 
 #[cfg(test)]
@@ -90,12 +90,12 @@ mod tests {
     #[test]
     fn member_reads_are_skipped_writes_are_kept() {
         assert!(should_skip(
-            "member",
+            AuditActorType::Member,
             &Method::GET,
             "/member/food_log/summary"
         ));
         assert!(!should_skip(
-            "member",
+            AuditActorType::Member,
             &Method::POST,
             "/member/food_log/entries"
         ));
@@ -103,11 +103,31 @@ mod tests {
 
     #[test]
     fn admin_reads_are_kept_except_session_check() {
-        assert!(!should_skip("admin", &Method::GET, "/admin/members"));
-        assert!(should_skip("admin", &Method::GET, "/admin/auth/me"));
-        assert!(should_skip("admin", &Method::HEAD, "/admin/auth/me"));
+        assert!(!should_skip(
+            AuditActorType::Admin,
+            &Method::GET,
+            "/admin/members"
+        ));
+        assert!(should_skip(
+            AuditActorType::Admin,
+            &Method::GET,
+            "/admin/auth/me"
+        ));
+        assert!(should_skip(
+            AuditActorType::Admin,
+            &Method::HEAD,
+            "/admin/auth/me"
+        ));
         // 只放過讀取：同路徑將來若有寫入方法仍要記
-        assert!(!should_skip("admin", &Method::PUT, "/admin/auth/me"));
-        assert!(!should_skip("admin", &Method::GET, "/admin/auth/me/extra"));
+        assert!(!should_skip(
+            AuditActorType::Admin,
+            &Method::PUT,
+            "/admin/auth/me"
+        ));
+        assert!(!should_skip(
+            AuditActorType::Admin,
+            &Method::GET,
+            "/admin/auth/me/extra"
+        ));
     }
 }

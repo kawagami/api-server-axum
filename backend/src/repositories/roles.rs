@@ -42,7 +42,7 @@ pub async fn get_roles(pool: &Pool<Postgres>) -> Result<Vec<RoleWithPermissions>
         .into_iter()
         .map(|role| RoleWithPermissions {
             permissions: by_role.remove(&role.id).unwrap_or_default(),
-            built_in: is_built_in_role(&role.name),
+            built_in: role.built_in,
             id: role.id,
             name: role.name,
             description: role.description,

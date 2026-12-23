@@ -1,12 +1,10 @@
 use crate::errors::AppError;
-use crate::structs::audit_logs::{AuditLog, AuditLogQuery};
+use crate::structs::audit_logs::{AuditActorType, AuditLog, AuditLogQuery};
 use sqlx::{Pool, Postgres};
 
 /// 待寫入的一筆稽核紀錄（由 audit middleware 產生，經 channel 交給批次寫入器）。
 pub struct AuditEntry {
-    /// `admin` 或 `member`。兩者的 id 空間不同（`users.id` vs `members.id`），
-    /// 不分開的話「admin 張三」與某個會員可能長得一樣。
-    pub actor_type: &'static str,
+    pub actor_type: AuditActorType,
     /// admin 是顯示名（`users.name`）；member 是 `member#{id}` ——
     /// member 的名字要多打一次 DB 才拿得到，而稽核不值得在請求路徑上加一次查詢。
     pub actor: String,
@@ -20,7 +18,7 @@ pub struct AuditEntry {
 /// 批次寫入。與 `logging.rs::flush` 同形狀（UNNEST 一次 INSERT）：
 /// 每請求一個 INSERT 會在流量尖峰時跟正常查詢搶那 20 條連線，而稽核不需要即時可見。
 pub async fn insert_batch(pool: &Pool<Postgres>, entries: &[AuditEntry]) -> Result<(), AppError> {
-    let actor_types: Vec<&str> = entries.iter().map(|e| e.actor_type).collect();
+    let actor_types: Vec<AuditActorType> = entries.iter().map(|e| e.actor_type).collect();
     let actors: Vec<&str> = entries.iter().map(|e| e.actor.as_str()).collect();
     let methods: Vec<&str> = entries.iter().map(|e| e.method.as_str()).collect();
     let paths: Vec<&str> = entries.iter().map(|e| e.path.as_str()).collect();

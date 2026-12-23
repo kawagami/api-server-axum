@@ -7,9 +7,8 @@ export type { TorrentFile } from './generated/TorrentFile';
 export type { TorrentLive } from './generated/TorrentLive';
 export type { TorrentProgressEvent } from './generated/TorrentProgressEvent';
 export type { TorrentSearchResult } from './generated/TorrentSearchResult';
+export type { TorrentStatus } from './generated/TorrentStatus';
 export type { TorrentStorage } from './generated/TorrentStorage';
-
-export type TorrentStatus = TorrentDetail['status'];
 
 export type TorrentPaginatedResponse = PaginatedResponse<TorrentDetail>;
 

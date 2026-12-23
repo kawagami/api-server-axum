@@ -3,7 +3,9 @@ use crate::{
     errors::AppError,
     services::oauth as oauth_service,
     state::AppState,
-    structs::members::{ExchangeCodeRequest, OAuthUrlResponse, RefreshRequest, TokenResponse},
+    structs::members::{
+        ExchangeCodeRequest, OAuthProvider, OAuthUrlResponse, RefreshRequest, TokenResponse,
+    },
 };
 use axum::{
     extract::State,
@@ -23,7 +25,7 @@ async fn oauth_url(
     State(state): State<AppState>,
     Path(provider_str): Path<String>,
 ) -> Result<Json<OAuthUrlResponse>, AppError> {
-    let provider = oauth_service::OAuthProvider::from_str(&provider_str)
+    let provider = OAuthProvider::from_str(&provider_str)
         .ok_or_else(|| AppError::RequestError(crate::errors::RequestError::NotFound))?;
 
     let url = oauth_service::generate_oauth_url(&state, &provider).await?;
@@ -35,7 +37,7 @@ async fn exchange_code(
     Path(provider_str): Path<String>,
     Json(payload): Json<ExchangeCodeRequest>,
 ) -> Result<Json<TokenResponse>, AppError> {
-    let provider = oauth_service::OAuthProvider::from_str(&provider_str)
+    let provider = OAuthProvider::from_str(&provider_str)
         .ok_or_else(|| AppError::RequestError(crate::errors::RequestError::NotFound))?;
 
     let (access_token, refresh_token) =

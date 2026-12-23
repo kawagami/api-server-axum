@@ -1,3 +1,4 @@
+import type { OAuthProvider } from "@/types";
 import { getCurrentMember } from "@/api/members";
 import { getVocabMe } from "@/api/vocab";
 import { Link } from "@/i18n/navigation";
@@ -14,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
     return { title: t("title") };
 }
 
-const PROVIDER_LABELS: Record<string, string> = {
+const PROVIDER_LABELS: Record<OAuthProvider, string> = {
     google: "Google",
     github: "GitHub",
     line: "LINE",
@@ -103,7 +104,7 @@ export default async function ProfilePage() {
                                     key={p}
                                     className="px-3 py-1 text-xs rounded-full bg-neutral-100 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300 font-medium"
                                 >
-                                    {PROVIDER_LABELS[p] ?? p}
+                                    {PROVIDER_LABELS[p]}
                                 </span>
                             ))}
                         </div>

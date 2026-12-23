@@ -5,6 +5,7 @@ use crate::{
     state::Settings,
     structs::auth::{Claims, RefreshClaims},
     structs::config::AppConfig,
+    structs::members::OAuthProvider,
     utils::reqwest::{read_json, send_checked, send_checked_or, upstream_error},
 };
 use bb8::Pool as RedisPool;
@@ -26,22 +27,7 @@ struct OAuthConfig {
     token_url: &'static str,
 }
 
-pub enum OAuthProvider {
-    Google,
-    GitHub,
-    Line,
-}
-
 impl OAuthProvider {
-    pub fn from_str(s: &str) -> Option<Self> {
-        match s {
-            "google" => Some(Self::Google),
-            "github" => Some(Self::GitHub),
-            "line" => Some(Self::Line),
-            _ => None,
-        }
-    }
-
     fn config_from(
         &self,
         config: &AppConfig,
@@ -116,14 +102,6 @@ impl OAuthProvider {
                     if has_secret { "已設定" } else { "缺少" },
                 );
             }
-        }
-    }
-
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Google => "google",
-            Self::GitHub => "github",
-            Self::Line => "line",
         }
     }
 }

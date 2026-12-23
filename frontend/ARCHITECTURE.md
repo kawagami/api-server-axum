@@ -537,7 +537,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 - 全站用 `libs/ws-context.tsx` 的 `WsProvider`（layout 注入），建立單一 WS 連線
 - **admin 身分連線走一次性 ticket**：root layout 只傳 `hasSession` 布林（token 不進 RSC payload），client 連線前打同源 `POST /api/auth/ws-ticket`（server 端用 session cookie 換 30 秒一次性票），再以 `?ticket=` 連 WS；**每次重連都換新票**，換票失敗退回匿名連線。JWT 不出現在 WS URL / access log
 - `user_joined` / `user_left`、`torrent_*` **只推給 admin 連線**；推給所有人的只有 `blog_created`（理由見 backend ARCHITECTURE「WebSocket 推送」）
-- 訊息格式 `{ type, data, game? }`（`WsMessage`；`game` 只有對戰遊戲用）。`types/ws.ts` 的 `WsEventType` 與後端 `structs/ws.rs` 的 `WsEvent` enum **一一對應**（新增事件兩邊同步加）；`WsNotifyEventType` 是會彈 toast / 進通知列表的子集（排除每秒推一次的 `torrent_*`）
+- 訊息格式 `{ type, data, game? }`（`WsMessage`；`game` 只有對戰遊戲用）。`WsEventType` 由後端 `structs/ws.rs` 的 `WsEvent` enum 自動產生；`WsNotifyEventType` 是會彈 toast / 進通知列表的子集（排除每秒推一次的 `torrent_*`）
 - 訂閱用 `useWsContext()` 的 `subscribe(type, fn)` / `unsubscribe(type, fn)`（listener 第二參數拿到整則 `WsMessage`）；上行用 `send(type, data?, game?)`（連線未開時暫存，onopen flush）
 - 通知頁 `app/[locale]/(public)/dashboard/notifications/`（`components/ws/notification-feed.tsx`）。要再開 debug 頁記得同時加進 `proxy.ts` 的 `memberPaths`
 - 全站 toast 是 `components/ws/ws-toast.tsx`（掛在 `(public)/layout.tsx`，文案走 `Ws` namespace）

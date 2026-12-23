@@ -1,5 +1,5 @@
-use serde::{ser::SerializeStruct, Deserialize, Serialize, Serializer};
-use sqlx::FromRow;
+use serde::{Deserialize, Serialize};
+use sqlx::{postgres::PgRow, FromRow, Row};
 
 /// 內建角色：不可刪除、也不可改權限組（`repositories::roles::ensure_not_built_in` 擋）。
 /// 允許改的話，任何有 `role:update` 的人都能把自己所屬的角色補滿權限來自我提權。
@@ -72,34 +72,35 @@ perms! {
     CommentDelete  => "comment:delete",
 }
 
-/// 序列化時多帶 `built_in`（由 `name` 推得，不存 DB），所以 Serialize 手寫。
-#[derive(Deserialize, FromRow, Clone)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export, as = "RoleWire"))]
+/// `built_in` 由 `name` 推得，不存 DB，所以 `FromRow` 手寫（查詢只要選 id / name / description）。
+#[derive(Serialize, Clone)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Role {
     pub id: i32,
     pub name: String,
     pub description: Option<String>,
+    /// 內建角色（`is_built_in_role`）：不可刪、權限組唯讀
+    pub built_in: bool,
 }
 
-#[cfg(test)]
-#[derive(ts_rs::TS)]
-#[ts(rename = "Role")]
-#[allow(dead_code)]
-struct RoleWire {
-    id: i32,
-    name: String,
-    description: Option<String>,
-    built_in: bool,
+impl Role {
+    fn new(id: i32, name: String, description: Option<String>) -> Self {
+        Self {
+            built_in: is_built_in_role(&name),
+            id,
+            name,
+            description,
+        }
+    }
 }
 
-impl Serialize for Role {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut s = serializer.serialize_struct("Role", 4)?;
-        s.serialize_field("id", &self.id)?;
-        s.serialize_field("name", &self.name)?;
-        s.serialize_field("description", &self.description)?;
-        s.serialize_field("built_in", &is_built_in_role(&self.name))?;
-        s.end()
+impl<'r> FromRow<'r, PgRow> for Role {
+    fn from_row(row: &'r PgRow) -> sqlx::Result<Self> {
+        Ok(Self::new(
+            row.try_get("id")?,
+            row.try_get("name")?,
+            row.try_get("description")?,
+        ))
     }
 }
 
@@ -146,11 +147,7 @@ mod tests {
     /// 前端靠這欄藏刪除鈕、把權限晶片設成唯讀；少了它內建角色會顯示成可改
     #[test]
     fn role_serializes_built_in_flag() {
-        let role = |name: &str| Role {
-            id: 1,
-            name: name.into(),
-            description: None,
-        };
+        let role = |name: &str| Role::new(1, name.into(), None);
         let json = |r: Role| serde_json::to_value(r).expect("序列化");
         assert_eq!(json(role("super_admin"))["built_in"], true);
         assert_eq!(json(role("editor"))["built_in"], false);

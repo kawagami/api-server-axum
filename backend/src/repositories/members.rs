@@ -1,6 +1,6 @@
 use crate::{
     errors::{AppError, SystemError},
-    structs::members::{Member, MemberDetail},
+    structs::members::{Member, MemberDetail, OAuthProvider},
 };
 use chrono::{DateTime, Utc};
 use sqlx::{Pool, Postgres};
@@ -43,10 +43,11 @@ pub async fn get_member_by_id(
     .bind(id)
     .fetch_optional(pool);
 
-    let providers =
-        sqlx::query_scalar::<_, String>("SELECT provider FROM member_oauth WHERE member_id = $1")
-            .bind(id)
-            .fetch_all(pool);
+    let providers = sqlx::query_scalar::<_, OAuthProvider>(
+        "SELECT provider FROM member_oauth WHERE member_id = $1",
+    )
+    .bind(id)
+    .fetch_all(pool);
 
     let (member, providers) = tokio::try_join!(member, providers)?;
 

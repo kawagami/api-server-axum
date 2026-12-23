@@ -177,7 +177,7 @@ pub struct PublicBlogListItem {
     /// 外部圖或沒有圖就是 null。只給站內圖是刻意的：前端用 next/image，網域白名單只有站內媒體網域
     pub cover: Option<BlogCover>,
     /// 這篇有哪些語系的版本（原文在最前），sitemap 的 hreflang 用
-    pub locales: Vec<String>,
+    pub locales: Vec<ContentLocale>,
 }
 
 /// 列表卡片縮圖（`PublicBlogListItem.cover`）：URL + 寬高 + 模糊預覽
@@ -189,7 +189,7 @@ pub struct BlogCover {
     pub placeholder: ImagePlaceholder,
 }
 
-#[derive(Serialize, Deserialize, FromRow, Default)]
+#[derive(Serialize, FromRow)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct DbBlog {
     pub id: Uuid,
@@ -206,9 +206,9 @@ pub struct DbBlog {
     #[sqlx(default)]
     pub author_name: Option<String>,
     /// 回應內容實際的語系：要求的語系沒有翻譯時是原文的語系
-    pub locale: String,
+    pub locale: ContentLocale,
     /// 這篇有哪些語系的版本（原文在最前）
-    pub locales: Vec<String>,
+    pub locales: Vec<ContentLocale>,
 }
 
 /// 公開列表的一列（DB 形狀）。摘要與封面是存檔時算好的欄位，**不含 markdown** ——
@@ -226,7 +226,7 @@ pub struct PublicBlogRow {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub author_name: Option<String>,
-    pub locales: Vec<String>,
+    pub locales: Vec<ContentLocale>,
 }
 
 /// 公開列表用的衍生值，存檔時從 markdown 算好寫進 `blog_contents`（`services::blogs::list_summary` 是唯一算法）

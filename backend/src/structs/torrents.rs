@@ -2,9 +2,17 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
-pub const STATUS_PENDING: &str = "pending";
-pub const STATUS_DOWNLOADING: &str = "downloading";
-pub const STATUS_COMPLETED: &str = "completed";
+/// `torrents.status`。DB 沒有 CHECK 約束，讀到不認得的值整支查詢會失敗 —— 新增狀態先上程式再寫資料
+#[derive(Serialize, sqlx::Type, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+pub enum TorrentStatus {
+    Pending,
+    Downloading,
+    Completed,
+    Failed,
+}
 
 #[derive(Serialize, FromRow, Clone)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -13,14 +21,10 @@ pub struct Torrent {
     pub info_hash: String,
     pub magnet_uri: String,
     pub name: Option<String>,
-    #[cfg_attr(
-        test,
-        ts(type = "\"pending\" | \"downloading\" | \"completed\" | \"failed\"")
-    )]
-    pub status: String,
+    pub status: TorrentStatus,
     pub total_size: Option<i64>,
-    #[cfg_attr(test, ts(as = "Option<Vec<TorrentFile>>"))]
-    pub files: Option<serde_json::Value>,
+    #[sqlx(json(nullable))]
+    pub files: Option<Vec<TorrentFile>>,
     pub error: Option<String>,
     pub created_by: String,
     pub created_at: DateTime<Utc>,

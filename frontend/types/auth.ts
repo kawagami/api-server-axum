@@ -3,6 +3,7 @@ export type { MeResponse as AuthUser } from './generated/MeResponse';
 export type { Permission } from './generated/Permission';
 export type { Role } from './generated/Role';
 export type { RoleWithPermissions } from './generated/RoleWithPermissions';
+export type { OAuthProvider } from './generated/OAuthProvider';
 export type { PasskeyListItem as PasskeyItem } from './generated/PasskeyListItem';
 export type { User } from './generated/User';
 export type { UserListItem } from './generated/UserListItem';

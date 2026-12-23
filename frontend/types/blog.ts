@@ -6,6 +6,7 @@ export type { AdminBlogListItem } from './generated/AdminBlogListItem';
 export type { BlogCover } from './generated/BlogCover';
 export type { BlogDetail as Blog } from './generated/BlogDetail';
 export type { BlogNeighbor } from './generated/BlogNeighbor';
+export type { ContentLocale } from './generated/ContentLocale';
 export type { BlogTag } from './generated/BlogTag';
 export type { ImagePlaceholder } from './generated/ImagePlaceholder';
 export type { PublicBlogListItem } from './generated/PublicBlogListItem';

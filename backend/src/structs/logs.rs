@@ -2,13 +2,24 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// `logs.level`。只收 INFO 以上（`logging.rs` 的 `log_db_level` 不開放 DEBUG）。
+/// 欄位是 `varchar(10)` 不是 `text`，`type_name` 寫錯的話每次查詢都會型別不符
+#[derive(Serialize, sqlx::Type, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "UPPERCASE")]
+#[sqlx(type_name = "varchar", rename_all = "UPPERCASE")]
+pub enum LogLevel {
+    Info,
+    Warn,
+    Error,
+}
+
 /// `logs` 表的一列，同時是 `GET /admin/logs` 與 `GET /admin/logs/request/{id}` 的回應型別。
 #[derive(Serialize, sqlx::FromRow)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Log {
     pub id: i64,
-    #[cfg_attr(test, ts(type = "\"INFO\" | \"WARN\" | \"ERROR\""))]
-    pub level: String,
+    pub level: LogLevel,
     pub message: String,
     pub target: String,
     pub file: Option<String>,

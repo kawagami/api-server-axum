@@ -14,7 +14,7 @@ export const tagKey = (tag: string) => tag.trim().toLowerCase();
 
 /** 一個標籤在某語系的名稱：沒有翻譯退回中文 */
 function labelOf(tag: BlogTag, locale: string): string {
-    return tag.labels[locale] ?? tag.labels[BASE_LOCALE] ?? tag.slug;
+    return tag.labels[locale as keyof BlogTag["labels"]] ?? tag.labels[BASE_LOCALE] ?? tag.slug;
 }
 
 /** 代號 → 名稱。查不到（標籤清單抓取失敗、快取還沒更新）就顯示代號 */

@@ -1,20 +1,11 @@
-export type { DisplayTrackedConnection as WsConnection } from './generated/DisplayTrackedConnection';
+import type { WsEvent } from './generated/WsEvent';
 
-// 後端會推的所有事件名，與 backend/src/structs/ws.rs 的 `WsEvent` enum 一一對應
-// （新增事件兩邊要同步加，否則兩邊各自漂移）。
-export type WsEventType =
-  | 'blog_created'
-  | 'user_joined'
-  | 'user_left'
-  | 'torrent_progress'
-  | 'torrent_completed'
-  | 'torrent_failed'
-  | 'torrent_retrying'
-  | 'admin_message';
+export type { WsEvent as WsEventType } from './generated/WsEvent';
+export type { DisplayTrackedConnection as WsConnection } from './generated/DisplayTrackedConnection';
 
 // 會彈全站 toast / 進通知列表的子集。torrent 進度只有後台 torrents 頁在看，
 // 每秒推一次，彈成 toast 會洗版
-export type WsNotifyEventType = Exclude<WsEventType, `torrent_${string}`>;
+export type WsNotifyEventType = Exclude<WsEvent, `torrent_${string}`>;
 
 export interface WsNotification {
   id: number;

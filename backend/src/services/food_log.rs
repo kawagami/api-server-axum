@@ -217,7 +217,7 @@ mod tests {
         FoodLogEntry {
             id,
             eaten_on: date(eaten_on),
-            meal: "lunch".into(),
+            meal: crate::structs::food_log::Meal::Lunch,
             meal_label: None,
             store: None,
             item: format!("item{id}"),

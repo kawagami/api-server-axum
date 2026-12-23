@@ -1,5 +1,5 @@
 use crate::errors::{AppError, RequestError};
-use crate::structs::images::{ImageRecord, ImageSummary, UrlPlaceholder};
+use crate::structs::images::{ImageRecord, ImageStatus, ImageSummary, UrlPlaceholder};
 use crate::structs::pagination::Paginated;
 use sqlx::{PgConnection, Pool, Postgres};
 
@@ -13,7 +13,7 @@ const LIST_FILTER: &str = "($1::text IS NULL OR status = $1)
 /// `owner_id = None` → 不過濾（super_admin 看全部）；`Some(id)` → 只列該擁有者。
 pub async fn list(
     pool: &Pool<Postgres>,
-    status: Option<&str>,
+    status: Option<ImageStatus>,
     owner_id: Option<i64>,
     limit: i64,
     offset: i64,

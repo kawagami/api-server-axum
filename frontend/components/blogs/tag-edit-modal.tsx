@@ -7,7 +7,7 @@ import { ADMIN_INPUT } from "@/libs/input-styles";
 import type { BlogTag } from "@/types";
 import type { AdminTag } from "./tag-manager";
 
-const FIELDS = [
+const FIELDS: { locale: keyof BlogTag["labels"]; label: string; placeholder: string }[] = [
     { locale: "zh-TW", label: "中文名稱", placeholder: "" },
     { locale: "en", label: "英文名稱", placeholder: "沒填就顯示中文名稱" },
     { locale: "ja", label: "日文名稱", placeholder: "沒填就顯示中文名稱" },

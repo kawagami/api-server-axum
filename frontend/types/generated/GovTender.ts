@@ -3,4 +3,8 @@
 /**
  * 政府電子採購網標案：`gov_tenders` 表的一列，同時是 `GET /admin/gov_tenders` 分頁裡的一筆
  */
-export type GovTender = { id: number, filename: string, date: string, tender_type: string, title: string, category: string | null, unit_id: string, unit_name: string, job_number: string, companies: string[], keyword: string, detail_url: string, notified_at: string | null, created_at: string, };
+export type GovTender = { id: number, filename: string, date: string, tender_type: string, title: string, category: string | null, unit_id: string, unit_name: string, job_number: string, 
+/**
+ * 廠商名稱
+ */
+companies: Array<string>, keyword: string, detail_url: string, notified_at: string | null, created_at: string, };

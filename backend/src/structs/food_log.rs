@@ -5,9 +5,10 @@ use sqlx::FromRow;
 use crate::utils::text::normalize_optional;
 
 /// 餐別。DB 存 `as_str()` 的字串（migration 有 CHECK 約束），宣告順序 = 一天之內的顯示順序。
-#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Serialize, Deserialize, sqlx::Type, Clone, Copy, PartialEq, Eq, Debug)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum Meal {
     Breakfast,
     Lunch,
@@ -49,8 +50,7 @@ impl Meal {
 pub struct FoodLogEntry {
     pub id: i64,
     pub eaten_on: NaiveDate,
-    #[cfg_attr(test, ts(as = "Meal"))]
-    pub meal: String,
+    pub meal: Meal,
     pub meal_label: Option<String>,
     pub store: Option<String>,
     pub item: String,

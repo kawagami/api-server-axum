@@ -4,7 +4,7 @@ use crate::{
     state::AppState,
     structs::{
         auth::AuthenticatedUser,
-        images::{ImagePlaceholder, ImageRecord, ImageSummary},
+        images::{ImagePlaceholder, ImageRecord, ImageStatus, ImageSummary},
         pagination::Paginated,
     },
 };
@@ -202,9 +202,6 @@ pub fn process_image(
     })
 }
 
-/// 圖片只有這兩種狀態（上傳預設 `unused`，被內容引用後轉 `active`）。
-const STATUSES: [&str; 2] = ["active", "unused"];
-
 /// 分頁列表。`status` 不給 = 全部；給了不認得的值回 422，不靜默回空清單。
 pub async fn list(
     pool: &Pool<Postgres>,
@@ -213,11 +210,12 @@ pub async fn list(
     limit: i64,
     offset: i64,
 ) -> Result<Paginated<ImageRecord>, AppError> {
-    if let Some(s) = status {
-        if !STATUSES.contains(&s) {
-            return Err(crate::errors::unprocessable(format!("未知的圖片狀態: {s}")));
-        }
-    }
+    let status = status
+        .map(|s| {
+            ImageStatus::parse(s)
+                .ok_or_else(|| crate::errors::unprocessable(format!("未知的圖片狀態: {s}")))
+        })
+        .transpose()?;
     images_repo::list(pool, status, owner_id, limit, offset).await
 }
 

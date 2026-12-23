@@ -14,7 +14,6 @@ pub type TagLabels = BTreeMap<ContentLocale, String>;
 pub struct BlogTag {
     /// 網址 `?tag=` 用的代號
     pub slug: String,
-    #[cfg_attr(test, ts(type = "Partial<Record<string, string>>"))]
     pub labels: TagLabels,
 }
 

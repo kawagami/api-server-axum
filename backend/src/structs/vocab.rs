@@ -4,9 +4,10 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 /// 題庫語言
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Default, Debug)]
+#[derive(Serialize, Deserialize, sqlx::Type, Clone, Copy, PartialEq, Default, Debug)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum Language {
     #[default]
     En,
@@ -59,9 +60,10 @@ pub enum QuestionKind {
 /// - TimedSurvival:限時 + 3 命,先到先算
 /// - Review:只出答錯過的字,不計命/時間/經驗
 /// - Daily:每日挑戰,全站當天同一組 20 字,不計命、答完 20 題結算;會員每天一次
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Default)]
+#[derive(Serialize, Deserialize, sqlx::Type, Clone, Copy, PartialEq, Default)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum RunMode {
     #[default]
     Survival,
@@ -444,8 +446,7 @@ pub struct MistakesResponse {
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct AdminWord {
     pub id: i64,
-    #[cfg_attr(test, ts(as = "Language"))]
-    pub language: String,
+    pub language: Language,
     pub word: String,
     pub reading: Option<String>,
     pub accepted_readings: Option<Vec<String>>,
@@ -492,8 +493,7 @@ pub struct UpdateWordRequest {
 #[derive(Serialize, FromRow)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct BestRun {
-    #[cfg_attr(test, ts(as = "RunMode"))]
-    pub mode: String,
+    pub mode: RunMode,
     pub correct_count: i32,
     pub max_combo: i32,
     pub exp_gained: i64,

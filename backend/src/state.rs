@@ -401,13 +401,13 @@ impl AppState {
     /// 後台作業的事件（例如 torrent 檔名）一律 `broadcast_to_admins`，
     /// 否則任何訪客連上 `/ws` 就看得到管理員在下載什麼。
     pub fn broadcast(&self, event: WsEvent, data: serde_json::Value) {
-        self.broadcast_filtered(crate::structs::ws::envelope(event.as_str(), data), false);
+        self.broadcast_filtered(crate::structs::ws::envelope(event, data), false);
     }
 
     /// 只推給已通過 admin 驗證的連線（user_name 有值，即持 `ws:read` 換過 ticket 的）——
     /// 含個資（IP / UA）與後台作業（torrent）的事件走這裡
     pub fn broadcast_to_admins(&self, event: WsEvent, data: serde_json::Value) {
-        self.broadcast_filtered(crate::structs::ws::envelope(event.as_str(), data), true);
+        self.broadcast_filtered(crate::structs::ws::envelope(event, data), true);
     }
 
     /// 廣播 — 先複製送出端清單釋放 map 鎖，再逐一丟進各連線的佇列。

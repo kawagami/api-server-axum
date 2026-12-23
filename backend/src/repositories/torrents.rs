@@ -1,7 +1,7 @@
 use crate::{
     errors::{conflict_if_duplicate, AppError, RequestError},
     structs::pagination::Paginated,
-    structs::torrents::{Torrent, STATUS_DOWNLOADING, STATUS_PENDING},
+    structs::torrents::{Torrent, TorrentFile, TorrentStatus},
 };
 use sqlx::{Pool, Postgres};
 
@@ -88,8 +88,8 @@ pub async fn list_resumable(pool: &Pool<Postgres>, limit: i64) -> Result<Vec<Tor
         "SELECT {COLUMNS} FROM torrents WHERE status IN ($1, $2)
          ORDER BY (status = 'downloading') DESC, last_attempt_at ASC NULLS FIRST, id LIMIT $3"
     ))
-    .bind(STATUS_PENDING)
-    .bind(STATUS_DOWNLOADING)
+    .bind(TorrentStatus::Pending)
+    .bind(TorrentStatus::Downloading)
     .bind(limit)
     .fetch_all(pool)
     .await?)
@@ -99,8 +99,8 @@ pub async fn list_resumable(pool: &Pool<Postgres>, limit: i64) -> Result<Vec<Tor
 pub async fn count_resumable(pool: &Pool<Postgres>) -> Result<i64, AppError> {
     Ok(
         sqlx::query_scalar("SELECT count(*) FROM torrents WHERE status IN ($1, $2)")
-            .bind(STATUS_PENDING)
-            .bind(STATUS_DOWNLOADING)
+            .bind(TorrentStatus::Pending)
+            .bind(TorrentStatus::Downloading)
             .fetch_one(pool)
             .await?,
     )
@@ -136,7 +136,7 @@ pub async fn set_downloading_metadata(
     id: i32,
     name: &str,
     total_size: i64,
-    files: &serde_json::Value,
+    files: &[TorrentFile],
 ) -> Result<(), AppError> {
     // attempt_count 歸零：metadata 已到手，之後若失敗重跑要重新給滿重試額度
     // started_at 只寫第一次：重啟續傳也會走到這裡，覆蓋掉就算不出真正的下載耗時
@@ -148,7 +148,7 @@ pub async fn set_downloading_metadata(
     .bind(id)
     .bind(name)
     .bind(total_size)
-    .bind(files)
+    .bind(sqlx::types::Json(files))
     .execute(pool)
     .await?;
     Ok(())

@@ -1,14 +1,24 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+/// 操作者身分。兩者的 id 空間不同（`users.id` vs `members.id`），
+/// 不分開的話「admin 張三」與某個會員可能長得一樣。
+#[derive(Serialize, sqlx::Type, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+pub enum AuditActorType {
+    Admin,
+    Member,
+}
+
 /// `admin_audit_logs` 表的一列，同時是 `GET /admin/audit_logs` 的回應型別。
 #[derive(Serialize, sqlx::FromRow)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct AuditLog {
     pub id: i64,
     /// `admin` / `member` —— 兩種身分的 `actor` 語意不同，見 `AuditEntry`
-    #[cfg_attr(test, ts(type = "\"admin\" | \"member\""))]
-    pub actor_type: String,
+    pub actor_type: AuditActorType,
     /// admin 是顯示名（`users.name`）；member 是 `member#{id}`。
     pub actor: String,
     pub method: String,

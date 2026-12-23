@@ -8,8 +8,8 @@ import {
     CONVERT_TEXT_MAX_BYTES,
     CONVERT_TEXT_MAX_KB,
     utf8ByteLength,
-    type ConversionDirection,
 } from "@/libs/convert-text";
+import type { ConversionDirection } from "@/types";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
 import Toast, { useToast } from "@/components/toast";

@@ -141,7 +141,7 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
     let backfill_pool = state.get_pool().clone();
     tokio::spawn(async move { crate::services::blogs::backfill_summaries(&backfill_pool).await });
 
-    crate::services::oauth::OAuthProvider::warn_if_partially_configured(
+    crate::structs::members::OAuthProvider::warn_if_partially_configured(
         state.get_config(),
         &state.get_settings(),
     );

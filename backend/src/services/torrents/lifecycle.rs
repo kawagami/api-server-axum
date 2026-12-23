@@ -257,21 +257,9 @@ async fn watch_torrent(state: AppState, id: i32, handle: Arc<ManagedTorrent>) {
         }
     };
     let total_size: i64 = files.iter().map(|f| f.size as i64).sum();
-    let files_json = match serde_json::to_value(&files) {
-        Ok(v) => v,
-        Err(e) => {
-            finish_failed(&state, id, &handle, &format!("序列化檔案清單失敗: {e}")).await;
-            return;
-        }
-    };
-    if let Err(e) = torrents_repo::set_downloading_metadata(
-        state.get_pool(),
-        id,
-        &name,
-        total_size,
-        &files_json,
-    )
-    .await
+    if let Err(e) =
+        torrents_repo::set_downloading_metadata(state.get_pool(), id, &name, total_size, &files)
+            .await
     {
         tracing::error!("torrent {id} metadata db update failed: {e:?}");
     }

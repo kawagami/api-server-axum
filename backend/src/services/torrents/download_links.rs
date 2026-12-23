@@ -6,10 +6,7 @@ use crate::{
     state::AppState,
     structs::{
         auth::AuthenticatedUser,
-        torrents::{
-            DownloadLink, TorrentDownloadClaims, TorrentFile, DOWNLOAD_TOKEN_PURPOSE,
-            STATUS_COMPLETED,
-        },
+        torrents::{DownloadLink, TorrentDownloadClaims, TorrentStatus, DOWNLOAD_TOKEN_PURPOSE},
     },
 };
 use chrono::Utc;
@@ -25,14 +22,10 @@ pub async fn create_download_links(
     ensure_owner(state, actor, id).await?;
     let issuer_id = actor.id;
     let torrent = torrents_repo::get_by_id(state.get_pool(), id).await?;
-    if torrent.status != STATUS_COMPLETED {
+    if torrent.status != TorrentStatus::Completed {
         return Err(RequestError::Conflict("任務尚未完成，無法下載".to_string()).into());
     }
-    let files: Vec<TorrentFile> = torrent
-        .files
-        .map(serde_json::from_value)
-        .transpose()?
-        .unwrap_or_default();
+    let files = torrent.files.unwrap_or_default();
 
     let ttl_minutes = setting(state, "torrent_link_ttl_minutes", DEFAULT_LINK_TTL_MINUTES).max(1);
     let expires_at = Utc::now() + Duration::from_secs(ttl_minutes as u64 * 60);
@@ -101,14 +94,10 @@ pub async fn resolve_download_file(
     }
 
     let torrent = torrents_repo::get_by_id(state.get_pool(), id).await?;
-    if torrent.status != STATUS_COMPLETED {
+    if torrent.status != TorrentStatus::Completed {
         return Err(RequestError::Conflict("任務尚未完成，無法下載".to_string()).into());
     }
-    let files: Vec<TorrentFile> = torrent
-        .files
-        .map(serde_json::from_value)
-        .transpose()?
-        .unwrap_or_default();
+    let files = torrent.files.unwrap_or_default();
     let file = files
         .into_iter()
         .find(|f| f.index == file_index)

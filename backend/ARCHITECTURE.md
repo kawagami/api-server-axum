@@ -203,7 +203,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 - `AppState::broadcast(event, data)` 推給**所有**連線（含匿名訪客）—— **只用於公開資訊**（目前只有 `blog_created`，隱藏的文章不發）。
 - `AppState::broadcast_to_admins(event, data)` 只推給 ticket 換來的 admin 連線（持 `ws:read`）—— **含個資（IP / UA / 管理員名）或後台作業的事件一律走這個**：`user_joined` / `user_left`、`torrent_*`。
   - 代價：收得到的條件是「有 `ws:read`」而不是 `torrent:read`。目前只有 super_admin 用這個功能所以無感；**商家 instance 要把 torrents 開給分權角色時，得把權限集存進 `TrackedConnection`、改成依權限過濾**。
-- 事件型別是 `structs/ws.rs::WsEvent`。新增事件：加 variant + `as_str`，**同步前端 `types/ws.ts` 的 `WsEventType`**。事件名不要在 route 裡手寫字串（前端對照表會跟著漏）。
+- 事件型別是 `structs/ws.rs::WsEvent`。新增事件：加 variant 後重產前端型別（`WsEventType` 由 ts-rs 產生，見「前端型別由 ts-rs 產生」）。事件名不要在 route 裡手寫字串（前端對照表會跟著漏）。
 - 所有送出端走 `envelope(type, data)` / `game_envelope(game, type, data)`，應用層訊息一律 `{ type, data, game? }`。`process_message` 收到非 JSON / 未知訊息一律忽略（不 echo）。admin 點對點直送 = `{ type: "admin_message", data: { content, from } }`。
 
 ### 送出路徑：每條連線一個佇列 + 一個 writer task
@@ -360,6 +360,7 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 - 前端會用到的回應／body：derive 下面加 `#[cfg_attr(test, derive(ts_rs::TS), ts(export))]`。只被 `flatten` 的不加 `ts(export)`。Rust 的 `///` 會變成前端的 JSDoc，欄位說明寫在後端就好。
 - ⚠️ **`skip_serializing_if = "Option::is_none"` 的欄位一定要加 `#[cfg_attr(test, ts(optional))]`**：漏了不會報錯，但會產出 `T | null`，而實際是整欄不存在（`undefined`）。
 - body（只有 `Deserialize`）有 `Option` 欄位時用 `ts(export, optional_fields = nullable)`，前端才能省略不送。
+- **固定值的 `text` 欄位用 enum、固定形狀的 `jsonb` 用具名型別**，不要用 `String` / `Value` 再手寫 `ts(type = "…")`：`#[derive(sqlx::Type)]` + `#[sqlx(type_name = "text", rename_all = …)]`（`varchar` 欄位要寫 `"varchar"`），jsonb 用 `#[sqlx(json)]`／可空用 `#[sqlx(json(nullable))]`。⚠️ 代價是讀到不認得的值整支查詢 500，所以**新增列舉值先上程式、再寫資料**；rollback 前先確認 DB 沒有新值。`frontend/e2e/admin-typed-columns.e2e.ts` 逐欄從真 PG 讀一次。手寫 `ts(type)` 只剩 `Log.fields` 與 `SettingView.value`（內容本來就任意）。
 - 刪除或改名 struct 後，本機舊的產物不會自己消失，要手動刪（CI 會抓到）。
 - **不涵蓋**：哪支端點回哪個型別（仍由前端 `api/*.ts` 指定）、WS 信封與遊戲協定（權威在 `protocol/`）、`json!` 直接組的 payload、`GET /settings/public`（前端刻意宣告成 `unknown`）。
 

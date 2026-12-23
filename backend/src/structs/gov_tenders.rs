@@ -15,8 +15,9 @@ pub struct GovTender {
     pub unit_id: String,
     pub unit_name: String,
     pub job_number: String,
-    #[cfg_attr(test, ts(type = "string[]"))]
-    pub companies: serde_json::Value,
+    /// 廠商名稱
+    #[sqlx(json)]
+    pub companies: Vec<String>,
     pub keyword: String,
     pub detail_url: String,
     pub notified_at: Option<DateTime<Utc>>,

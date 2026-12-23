@@ -2,7 +2,8 @@
 
 import { postConvertText } from "@/api/tools";
 import { apiErrorStatus } from "@/libs/api-error";
-import { CONVERT_TEXT_MAX_BYTES, utf8ByteLength, type ConversionDirection } from "@/libs/convert-text";
+import { CONVERT_TEXT_MAX_BYTES, utf8ByteLength } from "@/libs/convert-text";
+import type { ConversionDirection } from "@/types";
 
 // messageKey 對應 messages 的 ConvertText.*；翻譯留給 client
 // （server action 這裡拿不到使用者當前語系，寫死中文就會讓 en / ja 破功）

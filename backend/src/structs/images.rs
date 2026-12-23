@@ -1,9 +1,29 @@
 use serde::Serialize;
 use sqlx::FromRow;
 
+/// 上傳預設 `unused`，被內容引用後轉 `active`；`unused` 會由排程清除。
+#[derive(Serialize, sqlx::Type, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+pub enum ImageStatus {
+    Active,
+    Unused,
+}
+
+impl ImageStatus {
+    /// `?status=` 的值；不認得回 None
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "active" => Some(Self::Active),
+            "unused" => Some(Self::Unused),
+            _ => None,
+        }
+    }
+}
+
 /// `images` 表的一列，同時是 `GET /admin/images` 分頁裡的一筆。
 /// `width` / `height` / `blur_data_url` 為模糊預覽用。`blur_data_url` 在小圖編碼失敗時為 None。
-/// `status` 上傳預設 `unused`，被內容引用後轉 `active`；`unused` 會由排程清除。
 /// `size_bytes` 是實際落地的檔案大小。寬高與 `size_bytes` 上傳一定寫入、舊列已回填，
 /// 欄位 nullable 只因後加。
 #[derive(Serialize, FromRow)]
@@ -12,8 +32,7 @@ pub struct ImageRecord {
     pub id: i32,
     pub storage_key: String,
     pub url: String,
-    #[cfg_attr(test, ts(type = "\"active\" | \"unused\""))]
-    pub status: String,
+    pub status: ImageStatus,
     pub width: Option<i32>,
     pub height: Option<i32>,
     pub blur_data_url: Option<String>,
