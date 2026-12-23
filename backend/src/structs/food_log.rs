@@ -6,6 +6,7 @@ use crate::utils::text::normalize_optional;
 
 /// 餐別。DB 存 `as_str()` 的字串（migration 有 CHECK 約束），宣告順序 = 一天之內的顯示順序。
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum Meal {
     Breakfast,
@@ -44,9 +45,11 @@ impl Meal {
 }
 
 #[derive(Serialize, FromRow, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FoodLogEntry {
     pub id: i64,
     pub eaten_on: NaiveDate,
+    #[cfg_attr(test, ts(as = "Meal"))]
     pub meal: String,
     pub meal_label: Option<String>,
     pub store: Option<String>,
@@ -75,8 +78,9 @@ fn min_eaten_on() -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d).expect("MIN_EATEN_ON 為合法日期")
 }
 
-/// 新增 / 修改共用（PUT 是整筆覆寫）。
+/// 新增 / 修改共用（PUT 是整筆覆寫）。選填欄位送空字串 = 沒填，收成 null。
 #[derive(Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, optional_fields = nullable))]
 pub struct FoodLogEntryRequest {
     pub eaten_on: NaiveDate,
     pub meal: Meal,
@@ -192,6 +196,7 @@ impl FoodLogDaysQuery {
 
 /// 時間軸的一天：當天的品項（已依餐別排序）、合計與當天備註。
 #[derive(Serialize, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FoodLogDay {
     pub date: NaiveDate,
     pub note: Option<String>,
@@ -214,6 +219,7 @@ pub struct FoodLogDayNoteRequest {
 
 /// 各餐別吃過幾次。前端切餐別時用它重排「這餐常吃」，不必再打一次 API。
 #[derive(Serialize, FromRow, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct MealCounts {
     pub breakfast: i64,
     pub lunch: i64,
@@ -225,6 +231,7 @@ pub struct MealCounts {
 
 /// 「常吃 / 最近」選項：同一個 (store, item) 一列，帶最近一次的數量與金額供一鍵帶入。
 #[derive(Serialize, FromRow, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FoodLogSuggestion {
     pub store: Option<String>,
     pub item: String,
@@ -242,6 +249,7 @@ pub const SUGGESTION_LIMIT: i64 = 300;
 
 /// 今日 / 本週（週一起）/ 本月花費，台北日界。
 #[derive(Serialize, FromRow, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FoodLogSummary {
     pub today: i64,
     pub week: i64,
@@ -299,6 +307,7 @@ impl FoodLogStatsQuery {
 
 /// 一天的花費。`recorded = false` 是那天完全沒紀錄（和「有記但都免費」的 0 元不同）。
 #[derive(Serialize, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FoodLogDailySpend {
     pub date: NaiveDate,
     pub total: i64,
@@ -307,6 +316,7 @@ pub struct FoodLogDailySpend {
 
 /// 一個月的花費。`recorded_days` 是有紀錄的天數，日均要除這個而不是日曆天數。
 #[derive(Serialize, FromRow, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FoodLogMonthlySpend {
     /// 該月 1 日
     pub month: NaiveDate,
@@ -322,6 +332,7 @@ pub struct FoodLogDayTotal {
 
 /// 本月至今 vs 上月同期
 #[derive(Serialize, FromRow, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FoodLogMonthCompare {
     pub this_month: i64,
     pub last_month_same_period: i64,
@@ -329,6 +340,7 @@ pub struct FoodLogMonthCompare {
 
 /// 排行區間的總覽
 #[derive(Serialize, FromRow, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FoodLogRangeOverview {
     pub total: i64,
     pub recorded_days: i64,
@@ -338,6 +350,7 @@ pub struct FoodLogRangeOverview {
 }
 
 #[derive(Serialize, FromRow, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FoodLogStoreStat {
     pub store: String,
     /// 去了幾次：同一天同一餐在同一家點好幾樣算一次
@@ -347,6 +360,7 @@ pub struct FoodLogStoreStat {
 }
 
 #[derive(Serialize, FromRow, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FoodLogItemStat {
     pub store: Option<String>,
     pub item: String,
@@ -357,6 +371,7 @@ pub struct FoodLogItemStat {
 }
 
 #[derive(Serialize, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FoodLogStats {
     /// 排行區間起日（含），到今天
     pub from: NaiveDate,

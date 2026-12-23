@@ -76,3 +76,7 @@ webauthn-rs = { version = "0.6", features = ["danger-allow-state-serialisation",
 # ResidentKeyRequirement 等 wire 型別不在 webauthn-rs prelude，需直接引 proto crate（版本跟 webauthn-rs 對齊，
 # dependabot 會拆成兩個 PR 各升一個 → 單獨都編不過，要手動一起升）
 webauthn-rs-proto = "0.6"
+
+[dev-dependencies]
+# API 型別 → frontend/types/generated（見 ARCHITECTURE「前端型別由 ts-rs 產生」）。只在 cfg(test) 用，不進正式 binary
+ts-rs = { version = "12", features = ["chrono-impl", "uuid-impl", "serde-json-impl"] }

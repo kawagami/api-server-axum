@@ -10,9 +10,11 @@ pub type TagLabels = BTreeMap<ContentLocale, String>;
 ///
 /// 文章回應裡的 `tags` 只有 slug，名稱一律由這支給 —— 一個標籤的翻譯只有一份來源。
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct BlogTag {
     /// 網址 `?tag=` 用的代號
     pub slug: String,
+    #[cfg_attr(test, ts(type = "Partial<Record<string, string>>"))]
     pub labels: TagLabels,
 }
 
@@ -33,6 +35,7 @@ pub struct TagCountFilter {
 
 /// 標籤（slug）與其文章數（公開列表側欄用）
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct TagCount {
     pub tag: String,
     pub count: i64,
@@ -44,6 +47,7 @@ pub struct TagCount {
 /// 一篇多個標籤會重複算、沒標籤的文章不會算到，側欄的「全部」要的是這個數。
 /// `tags` 依篇數多到少、同篇數依代號排（側欄直接照順序顯示）；沒有文章的標籤不列。
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct TagCounts {
     pub total: i64,
     pub tags: Vec<TagCount>,

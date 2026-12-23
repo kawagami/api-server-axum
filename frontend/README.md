@@ -74,7 +74,7 @@ i18n/         # next-intl 設定（routing / request / navigation）
 messages/     # 翻譯字串（zh-TW.json / ja.json / en.json）
 api/          # 一個資源一組：<資源>.ts 資料存取層（server-only，經 libs/backend.ts 打後端）＋ <資源>.actions.ts（client 要呼叫的 Server Action）
 actions/      # 跨 route 共用的 Server Actions（單一 route 用的 colocate 在該 route）
-types/        # 後端 API 共用型別
+types/        # 後端 API 共用型別（generated/ 由後端 ts-rs 產生，不要手改）
 hooks/        # React custom hooks
 libs/         # 工具函式庫
 public/       # 靜態資源

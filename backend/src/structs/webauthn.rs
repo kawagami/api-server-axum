@@ -4,7 +4,9 @@ use webauthn_rs::prelude::{
     PublicKeyCredential, RegisterPublicKeyCredential, RequestChallengeResponse,
 };
 
+/// `GET /admin/auth/passkeys` 的一筆；不含公鑰與 credential_id
 #[derive(Serialize, sqlx::FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct PasskeyListItem {
     pub id: i64,
     pub label: String,

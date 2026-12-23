@@ -352,6 +352,17 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 - ⚠️ **`name` 能被快取的前提是 `users.name` 不可變**。哪天加改名端點，那支必須呼叫 `redis::invalidate_user_identity`。
 - 快取值解不開（換過形狀的舊值）視同 miss，不讓一顆壞 key 打掛整個 `/admin/*`（附測試）。
 
+## 前端型別由 ts-rs 產生
+
+`cargo test` 時 ts-rs 把標了 `ts_rs::TS` 的 struct 寫成 `frontend/types/generated/*.ts`（進版控，前端 build 不需要 Rust），前端在 `types/{resource}.ts` 取別名後使用。只想重產就跑 `cargo test export_bindings`。後端 CI 會清空重產再比對，沒一起 commit 就紅燈。**產物不要手改**。
+
+- 標註一律包在 `cfg_attr(test, …)`，ts-rs 只是 dev-dependency，不進正式 binary。設定在 `backend/.cargo/config.toml`（輸出目錄、`i64` 輸出成 `number`）。
+- 前端會用到的回應／body：derive 下面加 `#[cfg_attr(test, derive(ts_rs::TS), ts(export))]`。只被 `flatten` 的不加 `ts(export)`。Rust 的 `///` 會變成前端的 JSDoc，欄位說明寫在後端就好。
+- ⚠️ **`skip_serializing_if = "Option::is_none"` 的欄位一定要加 `#[cfg_attr(test, ts(optional))]`**：漏了不會報錯，但會產出 `T | null`，而實際是整欄不存在（`undefined`）。
+- body（只有 `Deserialize`）有 `Option` 欄位時用 `ts(export, optional_fields = nullable)`，前端才能省略不送。
+- 刪除或改名 struct 後，本機舊的產物不會自己消失，要手動刪（CI 會抓到）。
+- **不涵蓋**：哪支端點回哪個型別（仍由前端 `api/*.ts` 指定）、WS 信封與遊戲協定（權威在 `protocol/`）、`json!` 直接組的 payload、`GET /settings/public`（前端刻意宣告成 `unknown`）。
+
 ## 儲存層與圖片上傳
 
 `Storage::from_env()` 讀 `UPLOAD_PATH`；`upload(data, ext, base_url)` 只落地已處理好的 bytes。新增儲存後端：`Storage` enum 加 variant，`upload` / `delete` 補分支。

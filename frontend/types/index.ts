@@ -1,4 +1,6 @@
-// 後端 API 共用型別 — 依資源拆檔，此檔只做 barrel re-export（既有 `@/types` import 不受影響）
+// 後端 API 共用型別的 barrel（消費端一律 import 自 '@/types'）。
+// `generated/` 由後端 struct 自動產生，**不要手改**：改 `backend/src/structs/` 後跑 `cargo test export_bindings`。
+// 這裡的各檔只做兩件事：取前端慣用的別名、放後端沒有對應 struct 的型別。
 export * from './pagination';
 export * from './food-log';
 export * from './blog';

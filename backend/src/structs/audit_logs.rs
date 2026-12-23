@@ -3,9 +3,11 @@ use serde::{Deserialize, Serialize};
 
 /// `admin_audit_logs` 表的一列，同時是 `GET /admin/audit_logs` 的回應型別。
 #[derive(Serialize, sqlx::FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct AuditLog {
     pub id: i64,
     /// `admin` / `member` —— 兩種身分的 `actor` 語意不同，見 `AuditEntry`
+    #[cfg_attr(test, ts(type = "\"admin\" | \"member\""))]
     pub actor_type: String,
     /// admin 是顯示名（`users.name`）；member 是 `member#{id}`。
     pub actor: String,

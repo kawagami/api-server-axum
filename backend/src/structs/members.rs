@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Member {
     pub id: i64,
     pub name: String,
@@ -12,6 +13,7 @@ pub struct Member {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct MemberDetail {
     pub id: i64,
     pub name: String,

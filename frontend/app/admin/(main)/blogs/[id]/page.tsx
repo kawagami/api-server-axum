@@ -4,7 +4,7 @@ import BlogComponent from "@/components/blogs/blog-component";
 import HiddenBadge from "@/components/blogs/hidden-badge";
 import PageHeader from "@/components/admin/page-header";
 import { resolveImageCompressConfig } from "@/libs/image-config";
-import type { Blog } from "@/types";
+import type { EditableBlog } from "@/components/blogs/useBlogDraft";
 import { notFound } from "next/navigation";
 import { isBlogId } from "@/libs/blog-existence";
 import { apiErrorStatus } from "@/libs/api-error";
@@ -22,8 +22,8 @@ export default async function BlogPage({ params }: { params: Promise<{ id: strin
     if (!isBlogId(id)) notFound();
     const [blogResult, allTags, publicSettings] = await Promise.all([
         // 不能用公開的 getBlog：隱藏的文章在那邊是 404，會掉進下面的「新文章」而開出空白編輯器
-        getAdminBlog(id).catch((e: unknown): Blog => {
-            if (apiErrorStatus(e) === 404) return { id, markdown: '', tags: [], title: null };
+        getAdminBlog(id).catch((e: unknown): EditableBlog => {
+            if (apiErrorStatus(e) === 404) return { markdown: '', tags: [] };
             throw e;
         }),
         getBlogTags(),

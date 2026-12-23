@@ -53,6 +53,7 @@ pub struct AdminTokenResponse {
 
 /// `GET /admin/auth/me`
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct MeResponse {
     pub id: i64,
     pub name: String,

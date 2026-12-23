@@ -11,13 +11,13 @@ import PendingButton from '@/components/pending-button';
 import { cn } from '@/libs/cn';
 import { ADMIN_INPUT } from '@/libs/input-styles';
 import { roleLabel } from '@/libs/role-labels';
-import type { Role, Permission } from '@/types';
+import type { Permission, RoleWithPermissions } from '@/types';
 
 // 內建角色（`role.built_in`，清單只在後端）不准刪、也不准改權限組：不顯示垃圾桶、權限晶片唯讀，
 // 免得點了才吃一句後端錯誤
 
 interface Props {
-    initialRoles: Role[];
+    initialRoles: RoleWithPermissions[];
     allPermissions: Permission[];
 }
 
@@ -29,7 +29,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
     const [error, setError] = useState<string | null>(null);
     const [creating, setCreating] = useState(false);
     // 待確認刪除的角色（ConfirmDialog 開著時有值）；刪除中另記，只讓那一筆轉圈
-    const [deleteTarget, setDeleteTarget] = useState<Role | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<RoleWithPermissions | null>(null);
     const [deleting, setDeleting] = useState(false);
 
     // 依 resource（XXX:YYY 的 XXX）分組，resource 與 action 皆字母排序
@@ -52,7 +52,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
         setExpandedId(prev => (prev === id ? null : id));
     }
 
-    function applyPermissions(role: Role, next: Permission[]) {
+    function applyPermissions(role: RoleWithPermissions, next: Permission[]) {
         setError(null);
         startTransition(async () => {
             const res = await callAction(() => setRolePermissions(role.id, next.map(p => p.id)));
@@ -69,8 +69,8 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
     }
 
     // 一次全選 / 全不選某個 resource 底下的所有 permission
-    function handleGroupToggle(role: Role, perms: Permission[], selectAll: boolean) {
-        const current = role.permissions ?? [];
+    function handleGroupToggle(role: RoleWithPermissions, perms: Permission[], selectAll: boolean) {
+        const current = role.permissions;
         const groupIds = new Set(perms.map(p => p.id));
         const next = selectAll
             ? [...current, ...perms.filter(p => !current.some(c => c.id === p.id))]
@@ -111,8 +111,8 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
         if (expandedId === id) setExpandedId(null);
     }
 
-    function handlePermissionToggle(role: Role, permission: Permission) {
-        const current = role.permissions ?? [];
+    function handlePermissionToggle(role: RoleWithPermissions, permission: Permission) {
+        const current = role.permissions;
         const has = current.some(p => p.id === permission.id);
         const next = has
             ? current.filter(p => p.id !== permission.id)

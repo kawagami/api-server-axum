@@ -46,6 +46,7 @@ pub struct StatusFilter {
 /// **新端點一律用這個**。形狀相同但沒走這個型別的只剩兩支：`vocab::AdminWordListResponse`
 /// （逐字同形）與 `vocab::MistakesResponse`（多一個 `reviewable`）。
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Paginated<T> {
     pub data: Vec<T>,
     pub total: i64,

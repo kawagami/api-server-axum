@@ -3,14 +3,17 @@
 import { useState, useEffect } from 'react';
 import type { Blog } from '@/types';
 
+/** 編輯器需要的欄位。新文章還不在後端，只有空的 markdown / tags */
+export type EditableBlog = Pick<Blog, 'markdown' | 'tags'> & Partial<Pick<Blog, 'images' | 'hidden'>>;
+
 // localStorage 草稿：掛載時 restore、dirty 時 debounce 自動存、離頁前警告未存檔
-export function useBlogDraft(id: string, blog: Blog) {
+export function useBlogDraft(id: string, blog: EditableBlog) {
     const draftKey = `blog-draft:${id}`;
-    const [markdown, setMarkdown] = useState(blog.markdown || '');
-    const [tags, setTags] = useState<string[]>(blog.tags || []);
+    const [markdown, setMarkdown] = useState(blog.markdown);
+    const [tags, setTags] = useState<string[]>(blog.tags);
     const [draftRestored, setDraftRestored] = useState(false);
     // 「已存檔」的基準：一開始是伺服器版本，存檔後換成剛送出的內容（存完留在編輯器，不再跳回列表）
-    const [saved, setSaved] = useState(() => ({ markdown: blog.markdown || '', tags: blog.tags || [] }));
+    const [saved, setSaved] = useState(() => ({ markdown: blog.markdown, tags: blog.tags }));
 
     const dirty = markdown !== saved.markdown
         || JSON.stringify(tags) !== JSON.stringify(saved.tags);
@@ -21,10 +24,10 @@ export function useBlogDraft(id: string, blog: Blog) {
         if (!raw) return;
         try {
             const d = JSON.parse(raw);
-            if (typeof d.markdown === 'string' && d.markdown !== (blog.markdown || '')) {
+            if (typeof d.markdown === 'string' && d.markdown !== blog.markdown) {
                 /* eslint-disable react-hooks/set-state-in-effect */
                 setMarkdown(d.markdown);
-                setTags(Array.isArray(d.tags) ? d.tags : (blog.tags || []));
+                setTags(Array.isArray(d.tags) ? d.tags : blog.tags);
                 setDraftRestored(true);
                 /* eslint-enable react-hooks/set-state-in-effect */
             }

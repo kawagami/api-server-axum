@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 /// 題庫語言
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Default, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
     #[default]
@@ -38,6 +39,7 @@ pub struct Word {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum QuestionKind {
     /// 看單字選中文意思
@@ -58,6 +60,7 @@ pub enum QuestionKind {
 /// - Review:只出答錯過的字,不計命/時間/經驗
 /// - Daily:每日挑戰,全站當天同一組 20 字,不計命、答完 20 題結算;會員每天一次
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum RunMode {
     #[default]
@@ -185,29 +188,42 @@ pub struct RunState {
 
 /// 下發前端的題目(不含正解)
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct QuestionDto {
-    pub number: i32, // 第幾題,1 起算
+    /// 第幾題,1 起算
+    pub number: i32,
     pub kind: QuestionKind,
     pub difficulty: i16,
-    // choice:顯示單字,四選一中文釋義;reading:顯示漢字,四選一讀音;
-    // reverse:顯示中文釋義(meaning_zh),四選一英文字
+    /// choice:顯示單字,四選一中文釋義;reading:顯示漢字,四選一讀音;
+    /// reverse:顯示中文釋義(meaning_zh),四選一英文字
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub word: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub part_of_speech: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub options: Option<Vec<String>>,
-    // spelling:顯示中文釋義 + 挖空例句,輸入拼字
+    /// spelling:顯示中文釋義 + 挖空例句,輸入拼字
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub meaning_zh: Option<String>,
+    /// 日文沒有挖空例句
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub sentence_masked: Option<String>,
+    /// 日文為首假名
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub hint_first_letter: Option<String>,
+    /// 日文為假名拍數
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub hint_length: Option<usize>,
     /// 錯字回頭再考(答對有加成)
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(test, ts(as = "Option<bool>", optional))]
     pub revenge: bool,
 }
 
@@ -220,6 +236,7 @@ pub struct QuestionDto {
 pub const MAX_ANSWER_TEXT_BYTES: usize = 256;
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, optional_fields = nullable))]
 pub struct AnswerRequest {
     /// 選擇題:選項 index
     pub choice_index: Option<usize>,
@@ -251,6 +268,7 @@ pub struct StartRunRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct StartRunResponse {
     pub run_id: Uuid,
     pub mode: RunMode,
@@ -258,9 +276,11 @@ pub struct StartRunResponse {
     pub lives: i32,
     /// 複習模式的本局題數(其他模式為 None)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub total: Option<i32>,
     /// 限時模式的剩餘秒數(其他模式為 None),前端據此本地倒數
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub remaining_secs: Option<i64>,
     /// 持有道具數(只有隨機出題的三種模式會給)
     pub items: i32,
@@ -268,22 +288,28 @@ pub struct StartRunResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct AnswerResponse {
     pub correct: bool,
     /// 選擇題正解選項 index(答對也回,前端標綠用)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub correct_choice_index: Option<usize>,
     /// 拼字題正解單字
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub correct_text: Option<String>,
     /// 該題單字讀音(日文局答後回饋;英文為 None)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub reading: Option<String>,
     /// 答後回饋的中文意思
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub meaning_zh: Option<String>,
     /// 答後回饋的單字表記
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub word: Option<String>,
     /// 本題總得分(已含 speed_bonus / revenge_bonus)
     pub gained_exp: i64,
@@ -300,13 +326,16 @@ pub struct AnswerResponse {
     pub run_exp: i64,
     pub finished: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub question: Option<QuestionDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub result: Option<RunResult>,
 }
 
 /// 對局結算
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct RunResult {
     pub answered_count: i32,
     pub correct_count: i32,
@@ -318,17 +347,20 @@ pub struct RunResult {
     pub new_best: bool,
     /// 複習模式:本局複習的字中,現在已「畢業」(答對次數追上答錯次數)的數量
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub graduated: Option<i32>,
 }
 
 /// 錯題本一列
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct MistakeEntry {
     pub word: String,
     pub part_of_speech: String,
     pub meaning_zh: String,
     /// 讀音(日文;英文為 None)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub reading: Option<String>,
     pub difficulty: i16,
     pub wrong_count: i32,
@@ -342,6 +374,7 @@ pub const MISTAKES_DEFAULT_PER_PAGE: i64 = 50;
 
 /// 錯題本排序
 #[derive(Deserialize, Clone, Copy, PartialEq, Default, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "lowercase")]
 pub enum MistakeSort {
     /// 未掌握優先、錯最多優先(預設)
@@ -397,6 +430,7 @@ impl MistakeListQuery {
 /// `total` 跟著搜尋/篩選條件走(分頁用),`reviewable` 一律是全部未掌握字數
 /// —— 複習按鈕的數字不能被錯題本的搜尋條件影響。
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct MistakesResponse {
     pub data: Vec<MistakeEntry>,
     pub total: i64,
@@ -407,8 +441,10 @@ pub struct MistakesResponse {
 
 /// 後台題庫列表一列(含全會員答題統計,揪出高錯誤率的爛字用)
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct AdminWord {
     pub id: i64,
+    #[cfg_attr(test, ts(as = "Language"))]
     pub language: String,
     pub word: String,
     pub reading: Option<String>,
@@ -441,6 +477,7 @@ pub struct AdminWordListResponse {
 
 /// 全欄位覆寫更新;表記與語言不可改(改表記等於換字,走 seed 流程)
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, optional_fields = nullable))]
 pub struct UpdateWordRequest {
     pub reading: Option<String>,
     pub accepted_readings: Option<Vec<String>>,
@@ -451,8 +488,11 @@ pub struct UpdateWordRequest {
     pub enabled: bool,
 }
 
+/// 某個計分模式的最佳紀錄（`VocabMe.bests`）
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct BestRun {
+    #[cfg_attr(test, ts(as = "RunMode"))]
     pub mode: String,
     pub correct_count: i32,
     pub max_combo: i32,
@@ -461,6 +501,7 @@ pub struct BestRun {
 
 /// 排行榜週期(台北時間;weekly = 本週一起、monthly = 本月 1 日起、all = 不限期間)
 #[derive(Deserialize, Clone, Copy, PartialEq, Default, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "lowercase")]
 pub enum LeaderboardPeriod {
     #[default]
@@ -471,6 +512,7 @@ pub enum LeaderboardPeriod {
 
 /// 排行榜一列(top N;name/avatar 取自 members,公開顯示)
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct LeaderboardRow {
     pub rank: i64,
     pub name: String,
@@ -481,6 +523,7 @@ pub struct LeaderboardRow {
 
 /// 自己的名次(登入且該週期有紀錄才有)
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct LeaderboardMe {
     pub rank: i64,
     pub exp: i64,
@@ -488,14 +531,17 @@ pub struct LeaderboardMe {
 
 /// GET /member/vocab/leaderboard 回傳
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct LeaderboardResponse {
     pub top: Vec<LeaderboardRow>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub me: Option<LeaderboardMe>,
 }
 
 /// GET /member/vocab/me 回傳
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct VocabMe {
     pub exp: i64,
     pub level: i32,
@@ -554,6 +600,7 @@ mod answer_request_tests {
 
 /// POST /member/vocab/runs/{id}/assist 的道具
 #[derive(Deserialize, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum AssistKind {
     /// 刪去兩個錯誤選項(點選題限定;該題經驗減半)
@@ -568,19 +615,23 @@ pub struct AssistRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct AssistResponse {
     /// 用完後持有道具數
     pub items: i32,
     /// fifty:被刪去的選項 index
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub removed: Option<Vec<usize>>,
     /// skip:換上的新題
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub question: Option<QuestionDto>,
 }
 
 /// 每日挑戰榜一列:答對多者在前,同分用時短者在前
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct DailyRow {
     pub rank: i64,
     pub name: String,
@@ -591,6 +642,7 @@ pub struct DailyRow {
 }
 
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct DailyMe {
     pub rank: i64,
     pub correct_count: i32,
@@ -600,6 +652,7 @@ pub struct DailyMe {
 
 /// GET /member/vocab/daily 回傳
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct DailyResponse {
     /// 台北日期(YYYY-MM-DD),每日挑戰以它換題
     pub date: chrono::NaiveDate,
@@ -608,6 +661,7 @@ pub struct DailyResponse {
     pub top: Vec<DailyRow>,
     /// 登入且今天已完成才有
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub me: Option<DailyMe>,
     /// 登入且今天已開過局(含沒打完的);訪客恆 false,由前端 localStorage 管
     pub played: bool,

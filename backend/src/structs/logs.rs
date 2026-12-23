@@ -4,8 +4,10 @@ use serde_json::Value;
 
 /// `logs` 表的一列，同時是 `GET /admin/logs` 與 `GET /admin/logs/request/{id}` 的回應型別。
 #[derive(Serialize, sqlx::FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Log {
     pub id: i64,
+    #[cfg_attr(test, ts(type = "\"INFO\" | \"WARN\" | \"ERROR\""))]
     pub level: String,
     pub message: String,
     pub target: String,
@@ -14,6 +16,7 @@ pub struct Log {
     /// 對應 `x-request-id` / 錯誤 body 的 `request_id`，用來把一個請求的 log 串起來
     pub request_id: Option<String>,
     /// event 與 span 的其餘 field（`self` = 錯誤細節、`method`、`path`…），見 `logging.rs`
+    #[cfg_attr(test, ts(type = "Record<string, unknown> | null"))]
     pub fields: Option<Value>,
     pub created_at: DateTime<Utc>,
 }

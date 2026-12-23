@@ -10,6 +10,7 @@ use uuid::Uuid;
 /// **不收標題** —— 由後端從 `markdown` 解析（`services::blogs::extract_title`）。
 /// 讓 client 送等於讓呼叫端決定文章標題。
 #[derive(Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, optional_fields = nullable))]
 pub struct PutBlog {
     /// 原文
     pub markdown: String,
@@ -21,6 +22,7 @@ pub struct PutBlog {
     /// 原文以外各語系的翻譯。**沒列到的語系不動**（後台編輯器只送原文，不能因此洗掉翻譯）；
     /// 值給 `null` = 刪掉該語系的翻譯。
     #[serde(default)]
+    #[cfg_attr(test, ts(as = "Option<BTreeMap<ContentLocale, Option<String>>>", optional = nullable))]
     pub translations: BTreeMap<ContentLocale, Option<String>>,
     /// 是否隱藏。省略 = 維持原狀（後台編輯器不送，存檔不會把隱藏的文章變公開）；新文章預設公開
     #[serde(default)]
@@ -44,6 +46,7 @@ pub struct BlogAnnouncement {
 #[derive(
     Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord, sqlx::Type,
 )]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[sqlx(type_name = "text")]
 pub enum ContentLocale {
     #[serde(rename = "zh-TW")]
@@ -138,6 +141,7 @@ impl AdminBlogSort {
 /// **刻意不含 `markdown`** —— 清單只顯示標題、tags 與時間，但 `DbBlog` 帶全文，
 /// 一頁 50 篇就等於把那 50 篇的完整內容塞進 SSR payload（1 核 1G 的 VPS 上很有感）。
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct AdminBlogListItem {
     pub id: Uuid,
     /// 文章標題，見 `services::blogs::extract_title`
@@ -155,12 +159,14 @@ pub struct AdminBlogListItem {
 /// （sitemap 200 篇）的全文都會進 SSR payload。
 /// 摘要規則見 `services::blogs::make_excerpt`。單篇內文走 `BlogDetail`（全文 + 圖片版位）。
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct PublicBlogListItem {
     pub id: Uuid,
     /// 文章標題，見 `services::blogs::extract_title`
     pub title: Option<String>,
     /// 標籤代號，名稱查 `GET /blogs/tags`
     pub tags: Vec<String>,
+    /// 純文字，不含標題行與整行連結，上限 120 字；只有圖片的相簿文是空字串
     pub excerpt: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -176,6 +182,7 @@ pub struct PublicBlogListItem {
 
 /// 列表卡片縮圖（`PublicBlogListItem.cover`）：URL + 寬高 + 模糊預覽
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct BlogCover {
     pub url: String,
     #[serde(flatten)]
@@ -183,6 +190,7 @@ pub struct BlogCover {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct DbBlog {
     pub id: Uuid,
     pub markdown: String,
@@ -233,6 +241,7 @@ pub struct ListSummary {
 /// `GET /blogs/{id}` 的回應：文章本體（攤平）+ 內文站內圖片的版位與模糊預覽 + 前後篇。
 /// `images` 的 key 是 markdown 裡的圖片 URL；外部圖不在其中，前端要能退回預設。
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct BlogDetail {
     #[serde(flatten)]
     pub blog: DbBlog,
@@ -245,6 +254,7 @@ pub struct BlogDetail {
 
 /// 文章底部前後篇導覽的一筆：id + 標題（見 `services::blogs::extract_title`）
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct BlogNeighbor {
     pub id: Uuid,
     pub title: Option<String>,

@@ -159,12 +159,14 @@ pub struct TrackedConnection {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct DisplayTrackedConnection {
     pub addr: String,
     /// ISO-8601 毫秒 UTC 字串（`SystemTime` 預設序列化成 `{secs,nanos}` 物件，前端不好用）。
     /// 固定寬度，字典序 == 時間序，可直接拿來排序。
     pub connected_at: String,
     pub user_name: Option<String>,
+    /// CF-Connecting-IP 優先，沒有才退回 socket 來源 IP
     pub real_ip: String,
     pub user_agent: String,
 }

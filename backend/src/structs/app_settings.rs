@@ -14,8 +14,13 @@ pub struct AppSetting {
 /// `GET/PATCH /admin/settings` 回應的一筆：`value` 已轉成該 key 的型別
 /// （布林、整數、物件／陣列、字串，見 `services::app_settings::SettingKind`）
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct SettingView {
     pub key: String,
+    #[cfg_attr(
+        test,
+        ts(type = "string | number | boolean | string[] | Record<string, string>")
+    )]
     pub value: Value,
     pub description: String,
     pub category: String,

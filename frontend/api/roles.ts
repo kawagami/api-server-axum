@@ -1,9 +1,9 @@
 import "server-only";
 
 import { adminApi } from "@/libs/backend";
-import type { Role, Permission } from "@/types";
+import type { Permission, RoleWithPermissions } from "@/types";
 
-export async function getRoles(): Promise<Role[]> {
+export async function getRoles(): Promise<RoleWithPermissions[]> {
     return adminApi.get("/admin/roles");
 }
 

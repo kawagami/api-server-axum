@@ -74,10 +74,22 @@ perms! {
 
 /// 序列化時多帶 `built_in`（由 `name` 推得，不存 DB），所以 Serialize 手寫。
 #[derive(Deserialize, FromRow, Clone)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, as = "RoleWire"))]
 pub struct Role {
     pub id: i32,
     pub name: String,
     pub description: Option<String>,
+}
+
+#[cfg(test)]
+#[derive(ts_rs::TS)]
+#[ts(rename = "Role")]
+#[allow(dead_code)]
+struct RoleWire {
+    id: i32,
+    name: String,
+    description: Option<String>,
+    built_in: bool,
 }
 
 impl Serialize for Role {
@@ -92,6 +104,7 @@ impl Serialize for Role {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Clone)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Permission {
     pub id: i32,
     pub resource: String,
@@ -100,6 +113,7 @@ pub struct Permission {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct RoleWithPermissions {
     pub id: i32,
     pub name: String,

@@ -32,8 +32,10 @@ libs/api-error.ts     ← ApiError 型別 + createApiError / apiErrorStatus / ap
 libs/admin-route.ts   ← 後台讀取 Route Handler 的共用殼 adminJson()（server-only）
 libs/admin-queries.ts ← 後台讀取的 client 端版本（打 app/api/admin/**，client-only）
 types/index.ts        ← 後端 API 共用型別（barrel）
+types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手改
 ```
 
+- **API 型別的權威是後端 struct**：`types/generated/` 由後端 `cargo test export_bindings` 產生（進版控，後端 CI 比對），`types/{resource}.ts` 只取前端慣用的別名（`ImageRecord` → `Image`），或放後端沒有對應 struct 的型別。欄位要改、說明要補都改後端，規則見 `backend/ARCHITECTURE.md`「前端型別由 ts-rs 產生」
 - **一個資源一檔**：同資源的 CRUD 全放同檔 named exports（例：`api/food-log.ts`）
 - **`libs/backend.ts` 三個 client**：`publicApi`（不帶 token、10s、可用 `next: { revalidate, tags }`；**非 GET 自動轉發訪客 IP**，GET 不轉以免快取按 IP 分裂）、`adminApi`（`session` cookie、30s、no-store、轉發 IP，401 → `/admin/login?redirect=<referer 路徑>`）、`memberApi`（`access_token`，401 → `/{locale}/login`）。403 不導頁，照一般錯誤丟出
   - **只收 `/` 開頭的路徑**（`ApiPath`），base URL 在 `backendFetch` 內拼；**路徑帶變數一律 `` path`/blogs/${id}` ``**（`encodeURIComponent`，`.` / `..` / 空字串直接丟錯）。query 用 `{ query: { page, tag } }`：`null` / `undefined` / 空字串略過、`0` / `false` 照送（「false 就不送」在呼叫端寫 `x || undefined`）。JSON body 用 `{ json }`，FormData 用 `{ body }`
@@ -307,7 +309,8 @@ i18n/
   navigation.ts       # locale-aware Link / redirect / useRouter（公開頁用）
 messages/             # zh-TW.json / ja.json / en.json
 types/
-  {resource}.ts       # 後端 API 共用型別，一資源一檔
+  generated/          # 後端 struct 自動產生，不要手改
+  {resource}.ts       # 上面的別名 + 後端沒有對應 struct 的型別，一資源一檔
   index.ts            # barrel，消費端一律 import 自 @/types（conventions 腳本擋子路徑）
 hooks/                # React custom hooks
 libs/                 # 工具函式庫

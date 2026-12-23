@@ -13,19 +13,18 @@ import { summarizeUpload, uploadProgressLabel, type UploadProgress } from '@/lib
 import { compressAndUploadEach } from '@/libs/client-image';
 import { uploadImageFile } from '@/libs/upload-image';
 import { useMarkdownTextarea } from '@/hooks/useMarkdownTextarea';
-import { useBlogDraft } from './useBlogDraft';
+import { useBlogDraft, type EditableBlog } from './useBlogDraft';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import ConfirmDialog from '@/components/confirm-dialog';
 import { navigateWithProgress } from '@/components/navigation-progress';
 import TagEditorModal from './tag-editor-modal';
 import MarkdownImage from './markdown-image';
 import { extractHeadings, rehypeBlogTidy } from '@/libs/blog-markdown';
-import type { Blog } from '@/types';
 import type { ImageCompressConfig } from '@/libs/image-config';
 
 interface Props {
     id: string;
-    blog: Blog;
+    blog: EditableBlog;
     allTags: string[];
     compressConfig: ImageCompressConfig;
 }

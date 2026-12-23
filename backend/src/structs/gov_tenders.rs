@@ -2,7 +2,9 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
+/// 政府電子採購網標案：`gov_tenders` 表的一列，同時是 `GET /admin/gov_tenders` 分頁裡的一筆
 #[derive(Serialize, FromRow)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct GovTender {
     pub id: i64,
     pub filename: String,
@@ -13,6 +15,7 @@ pub struct GovTender {
     pub unit_id: String,
     pub unit_name: String,
     pub job_number: String,
+    #[cfg_attr(test, ts(type = "string[]"))]
     pub companies: serde_json::Value,
     pub keyword: String,
     pub detail_url: String,

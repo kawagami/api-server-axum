@@ -32,6 +32,7 @@ fn new_hub<E: GameEngine>() -> GameHub<E> {
 
 /// 單一遊戲的即時對局統計（唯讀快照，給 admin 後台用）。匿名對戰，不含玩家身份。
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct GameSummary {
     /// 遊戲代號（registry key）。
     pub game: &'static str,

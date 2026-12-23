@@ -74,8 +74,23 @@ jobs:
         name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
       -
+        # 測試會重新產生前端型別；先清空，後端已刪掉的型別才會變成差異
+        name: Clear generated types
+        run: rm -rf ../frontend/types/generated
+      -
         name: Test
         run: cargo test --locked
+      -
+        # ts-rs 產物進版控：改了 struct 沒把 frontend/types/generated 一起 commit 就紅燈。
+        # 用 status 不用 diff：新增的檔案是 untracked，diff 看不到
+        name: Generated types in sync
+        run: |
+          if [ -n "$(git status --porcelain -- ../frontend/types/generated)" ]; then
+            git status --short -- ../frontend/types/generated
+            git diff -- ../frontend/types/generated
+            echo "::error::frontend/types/generated 與後端 struct 不同步，請跑 cargo test export_bindings 後一起 commit"
+            exit 1
+          fi
 
   build:
     # 不掛 needs: test —— 與 test 並行，閘門在 deploy（理由見檔頭）
