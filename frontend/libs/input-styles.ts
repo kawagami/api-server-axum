@@ -22,4 +22,4 @@ export const ADMIN_FILTER_INPUT =
  * 不在卡片上的表單（`contact/contact-form.tsx`）底色要跟著頁面漸層走，不適用這支。
  */
 export const PUBLIC_INPUT =
-    "border rounded-sm px-3 py-2 text-sm dark:bg-neutral-700 dark:border-neutral-600";
+    "border border-neutral-300 rounded-sm px-3 py-2 text-sm dark:bg-neutral-700 dark:border-neutral-600";

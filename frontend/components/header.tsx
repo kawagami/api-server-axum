@@ -102,6 +102,12 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
         auto: t('colorModeAuto'),
     };
     const pathname = usePathname();
+    // 瀏覽器上一頁／下一頁換頁時沒有點到選單裡的連結，不收的話新頁面會被選單蓋著
+    const [menuPath, setMenuPath] = useState(pathname);
+    if (menuPath !== pathname) {
+        setMenuPath(pathname);
+        setIsOpen(false);
+    }
     const navRef = useRef<HTMLElement>(null);
     const mobileNavRef = useRef<HTMLElement>(null);
     const hamburgerRef = useRef<HTMLButtonElement>(null);

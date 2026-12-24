@@ -40,7 +40,7 @@ export function ModeButton({ label, desc, best, busy, starting, last, onClick, t
             disabled={busy}
             aria-busy={starting || undefined}
             // 按的那顆維持實色 + 轉圈，其餘變淡：四顆一起變淡看不出按了哪一顆
-            className={`relative flex flex-col items-center justify-center gap-1 px-4 py-4 rounded-lg bg-primary-700 hover:bg-primary-800 text-white font-semibold transition-colors ${starting ? "" : "disabled:opacity-50"}`}
+            className={`relative flex flex-col items-center justify-center gap-1 px-1 py-4 text-sm min-[360px]:text-base sm:px-4 rounded-lg bg-primary-700 hover:bg-primary-800 text-white font-semibold transition-colors ${starting ? "" : "disabled:opacity-50"}`}
         >
             {last && (
                 <span className="absolute top-1 right-2 text-[10px] font-normal text-primary-100">

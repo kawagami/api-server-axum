@@ -136,6 +136,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 - **Tailwind 能用刻度就不用任意值**：v4 間距刻度是連續的（1 = 0.25rem，可帶 .5），`top-[50px]` 寫 `top-12.5`、`z-[70]` 寫 `z-70`。判斷以 Tailwind 的 `canonicalizeCandidates` 為準（VS Code IntelliSense 同一支）；有兩種等值寫法時它不提示，維持原樣即可
 - **className 組合**：用 `libs/cn.ts` 的 `cn()`（3 行、無依賴），刻意**不裝** clsx / tailwind-merge。⚠️ `cn` **不處理 Tailwind 衝突覆寫**（`px-2` 與 `px-4` 同時出現時贏的是 CSS 產生順序），要覆寫就把該屬性從基礎樣式拿掉
 - **輸入欄位樣式**：`libs/input-styles.ts` 是單一來源 —— `ADMIN_INPUT`（後台表單，不含 `w-full`）、`ADMIN_FILTER_INPUT`（後台篩選列）、`PUBLIC_INPUT`（前台**卡片內**）。尺寸差異用 `cn()` 疊，不開新常數。唯一例外 `contact/contact-form.tsx`（不在卡片上，底色跟頁面漸層走）
+  - **觸控裝置的輸入框一律 16px**：`globals.css` 的 `@media (pointer: coarse)` 統一處理（iOS Safari 聚焦小於 16px 的欄位會放大整個畫面），元件照寫 `text-sm` 即可。要用更大的字就直接在元素上寫 `text-lg` 以上，規則會跳過
 - 圖示庫 `lucide-react`；Logo `components/kawa-logo.tsx`（inline SVG 吃 var 跟主題變色）；favicon `app/icon.svg` 固定 forest 色
 - Transition：**禁止全域 `* { transition: all }`**，互動元素個別掛 `transition-colors` / `transition-shadow`
 - Hover scale 只用在塊級卡片/按鈕（上限 `hover:scale-105`），文字連結用變色 + underline

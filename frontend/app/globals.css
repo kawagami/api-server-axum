@@ -465,3 +465,19 @@ html {
   --neutral-900: 24 24 27;
   --neutral-950: 9 9 11;
 }
+
+/* 手機選單開著時鎖住背景捲動。寫在 CSS 不寫在 header.tsx：選單只在 lg 以下顯示，
+   開著時轉成橫向／拉寬視窗，選單消失、鎖也跟著解除，不會留下捲不動的頁面。 */
+@media (width < 64rem) {
+    body:has(#mobile-nav) {
+        overflow: hidden;
+    }
+}
+
+/* iOS Safari 聚焦字級小於 16px 的輸入框時會自動放大整個畫面，觸控裝置一律撐到 16px。
+   寫在 layer 外才蓋得過 text-sm；本來就用大字的（計時器等）要排除，否則反而被縮小。 */
+@media (pointer: coarse) {
+    :is(input, select, textarea):not(.text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl) {
+        font-size: 16px;
+    }
+}

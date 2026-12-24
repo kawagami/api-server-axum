@@ -156,10 +156,10 @@ export function DailyCard({ daily, record, played, busy, starting, shareText, on
 }) {
     return (
         <section className="relative overflow-hidden rounded-xl border border-amber-300 bg-gradient-to-br from-amber-50 to-white p-5 shadow-sm dark:border-amber-800 dark:from-amber-950/60 dark:to-neutral-800 flex flex-col gap-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex flex-col gap-1">
-                    <h2 className="flex items-center gap-1.5 text-lg font-bold">
-                        <CalendarDays size={20} aria-hidden className="text-amber-600 dark:text-amber-400" />
+                    <h2 className="flex flex-wrap items-center gap-x-1.5 text-lg font-bold">
+                        <CalendarDays size={20} aria-hidden className="shrink-0 text-amber-600 dark:text-amber-400" />
                         {t("dailyTitle")}
                         <span className="text-sm font-normal text-neutral-500 dark:text-neutral-400 tabular-nums">{daily.date}</span>
                     </h2>
@@ -167,7 +167,7 @@ export function DailyCard({ daily, record, played, busy, starting, shareText, on
                 </div>
                 {!played && (
                     <button type="button" onClick={onStart} disabled={busy}
-                        className="shrink-0 rounded-lg bg-amber-500 px-5 py-2.5 font-semibold text-white shadow-sm transition-colors hover:bg-amber-600 disabled:opacity-50">
+                        className="shrink-0 rounded-lg bg-amber-700 px-5 py-2.5 font-semibold text-white shadow-sm transition-colors hover:bg-amber-800 disabled:opacity-50">
                         {starting ? <Loader2 size={18} className="animate-spin" /> : t("dailyStart")}
                     </button>
                 )}

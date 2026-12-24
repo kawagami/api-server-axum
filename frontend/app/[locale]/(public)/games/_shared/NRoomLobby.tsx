@@ -31,9 +31,10 @@ export function NRoomLobby({
 
     if (connecting) {
         return (
-            <div className="flex h-[calc(100svh-120px)] flex-col items-center justify-center gap-3">
-                <h1 className="text-2xl font-bold text-neutral-800 dark:text-neutral-100">{t('lobbyTitle')}</h1>
-                <Loader2 className="h-10 w-10 animate-spin text-primary-500" />
+            // 標題位置與連上後的大廳相同，連上時才不會從畫面中間跳到上面
+            <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-5 px-4 py-6">
+                <h1 className="text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100">{t('lobbyTitle')}</h1>
+                <Loader2 className="mt-10 h-10 w-10 animate-spin text-primary-500" />
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('connecting')}</p>
             </div>
         );
@@ -89,7 +90,7 @@ export function NRoomLobby({
             <div className="flex flex-col gap-2">
                 <h2 className="text-sm font-semibold text-neutral-600 dark:text-neutral-300">{t('roomsHeading')}</h2>
                 {rooms.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-neutral-300 px-3 py-6 text-center text-sm text-neutral-400 dark:border-neutral-700">
+                    <p className="rounded-lg border border-dashed border-neutral-300 px-3 py-6 text-center text-sm text-neutral-500 dark:text-neutral-400 dark:border-neutral-700">
                         {t('noRooms')}
                     </p>
                 ) : (
@@ -100,7 +101,7 @@ export function NRoomLobby({
                                 <li key={r.id} className="flex items-center justify-between rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 dark:border-neutral-700 dark:bg-neutral-800">
                                     <span className="flex items-center gap-2 truncate text-sm text-neutral-700 dark:text-neutral-200">
                                         <span className="truncate">{r.name}</span>
-                                        <span className="flex flex-none items-center gap-1 text-xs text-neutral-400">
+                                        <span className="flex flex-none items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">
                                             <Users className="h-3.5 w-3.5" />{r.players}/{r.max}
                                         </span>
                                     </span>

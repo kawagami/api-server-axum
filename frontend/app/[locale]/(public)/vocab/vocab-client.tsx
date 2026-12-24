@@ -651,7 +651,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     const reviewDisabled = !isMember || reviewableCount === 0;
     return (
         <div className="flex flex-col gap-6">
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-x-2">
                 <VocabHeading ja={ja} t={t} />
                 <Link href={ja ? "/vocab" : "/vocab-ja"}
                     className="shrink-0 py-2 text-sm text-primary-700 dark:text-primary-400 hover:underline">
@@ -664,7 +664,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                 <DailyCard daily={daily} record={dailyRecord} played={dailyPlayed} busy={busy} starting={starting === "daily"}
                     shareText={shareText} onStart={() => start("daily")} t={t} />
             )}
-            <div className="bg-white dark:bg-neutral-800 rounded-xl p-6 shadow-sm flex flex-col gap-5">
+            <div className="bg-white dark:bg-neutral-800 rounded-xl p-4 sm:p-6 shadow-sm flex flex-col gap-5">
                 <div className="grid grid-cols-2 gap-3">
                     <ModeButton label={t("modeSurvival")} desc={t("modeSurvivalDesc")}
                         best={bestOf("survival")?.correct_count} busy={busy} starting={starting === "survival"} last={lastMode === "survival"}
@@ -680,9 +680,9 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                         disabled={busy || reviewDisabled}
                         aria-busy={starting === "review" || undefined}
                         title={!isMember ? t("loginToReview") : reviewableCount === 0 ? t("noReview") : undefined}
-                        className="flex flex-col items-center justify-center gap-1 px-4 py-4 rounded-lg border border-primary-500 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950 font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="flex flex-col items-center justify-center gap-1 px-2 py-4 sm:px-4 rounded-lg border border-primary-500 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950 font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                        <span className="flex items-center gap-1">{starting === "review" ? <Loader2 size={18} className="animate-spin" /> : <BookOpenCheck size={18} />}{t("reviewMistakes", { count: isMember ? reviewableCount : 0 })}</span>
+                        <span className="flex items-center gap-1">{starting === "review" ? <Loader2 size={18} className="animate-spin" /> : <BookOpenCheck size={18} className="shrink-0" />}{t("reviewMistakes", { count: isMember ? reviewableCount : 0 })}</span>
                         <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400">{isMember ? t("reviewMode") : t("memberOnly")}</span>
                     </button>
                 </div>

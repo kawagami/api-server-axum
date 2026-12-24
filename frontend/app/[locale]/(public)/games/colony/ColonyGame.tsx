@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import PageShell from '@/components/page-shell';
 import PageTitle from '@/components/page-title';
+import ScrollFade from '@/components/scroll-fade';
 import { cn } from '@/libs/cn';
 import { ConfirmTwiceButton } from '../_shared/ConfirmTwice';
 import { HowToPlayButton } from '../_shared/HowToPlay';
@@ -74,27 +75,30 @@ export default function ColonyGame() {
                     <RaidPanel state={state} actions={colony.actions} />
                     <CaravanPanel state={state} actions={colony.actions} />
 
-                    <div role="tablist" aria-label={t('title')} className="flex gap-1 overflow-x-auto">
-                        {TABS.map(id => (
-                            <button
-                                key={id}
-                                type="button"
-                                role="tab"
-                                id={`colony-tab-${id}`}
-                                aria-selected={tab === id}
-                                aria-controls={`colony-panel-${id}`}
-                                onClick={() => setTab(id)}
-                                className={cn(
-                                    'shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-colors',
-                                    tab === id
-                                        ? 'bg-primary-700 text-white'
-                                        : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800',
-                                )}
-                            >
-                                {t(`tabs.${id}`)}
-                            </button>
-                        ))}
-                    </div>
+                    {/* 手機英文版放不下六個分頁：右緣漸層提示還能往右滑。底色是頁面漸層，取中段的色 */}
+                    <ScrollFade fadeFrom="from-neutral-100 dark:from-neutral-900">
+                        <div role="tablist" aria-label={t('title')} className="flex w-max gap-1">
+                            {TABS.map(id => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    role="tab"
+                                    id={`colony-tab-${id}`}
+                                    aria-selected={tab === id}
+                                    aria-controls={`colony-panel-${id}`}
+                                    onClick={() => setTab(id)}
+                                    className={cn(
+                                        'shrink-0 rounded-lg px-2.5 py-2 text-sm sm:px-4 font-medium transition-colors',
+                                        tab === id
+                                            ? 'bg-primary-700 text-white'
+                                            : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800',
+                                    )}
+                                >
+                                    {t(`tabs.${id}`)}
+                                </button>
+                            ))}
+                        </div>
+                    </ScrollFade>
 
                     <div role="tabpanel" id={`colony-panel-${tab}`} aria-labelledby={`colony-tab-${tab}`}>
                         {tab === 'colonists' && <ColonistList state={state} />}

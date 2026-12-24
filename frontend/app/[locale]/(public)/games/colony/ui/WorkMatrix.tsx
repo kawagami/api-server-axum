@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import ScrollFade from '@/components/scroll-fade';
 import { cn } from '@/libs/cn';
 import { PUBLIC_INPUT } from '@/libs/input-styles';
 import { PRIORITY_VALUES, RESOURCES, TARGET_UNLIMITED, WORKS, type Priority, type ResourceId, type WorkId } from '../engine/defs';
@@ -30,7 +31,7 @@ export function WorkMatrix({ state, actions }: { state: ColonyState; actions: Co
         <div className="flex flex-col gap-4">
             <section className={cn(CARD, 'flex flex-col gap-3 p-4')}>
                 <p className={cn('text-sm', MUTED)}>{t('workHint')}</p>
-                <div className="overflow-x-auto">
+                <ScrollFade>
                     <table className="w-full min-w-xl border-separate border-spacing-1 text-sm">
                         <thead>
                             <tr>
@@ -63,7 +64,7 @@ export function WorkMatrix({ state, actions }: { state: ColonyState; actions: Co
                             ))}
                         </tbody>
                     </table>
-                </div>
+                </ScrollFade>
             </section>
 
             <section className={cn(CARD, 'flex flex-col gap-3 p-4')} aria-labelledby="colony-targets">
