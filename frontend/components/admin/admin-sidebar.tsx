@@ -59,9 +59,9 @@ function SidebarFooter({ admin, colorMode, defaultIsDark, onOpenPalette, onNavig
                 className="w-full flex items-center gap-2 px-4 py-2 text-sm text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors"
             >
                 <Search size={16} />
-                <span className="flex-1 text-left">快速跳頁</span>
+                <span className="flex-1 text-left whitespace-nowrap">快速跳頁</span>
                 {/* 兩個平台的快捷鍵一起標，免得為了偵測 OS 而弄出 hydration 不一致 */}
-                <kbd className="text-[10px] border border-neutral-200 dark:border-neutral-700 rounded-sm px-1.5 py-0.5">⌘/Ctrl K</kbd>
+                <kbd className="shrink-0 whitespace-nowrap font-sans text-[10px] border border-neutral-200 dark:border-neutral-700 rounded-sm px-1 py-0.5">⌘/Ctrl K</kbd>
             </button>
 
             <Link
