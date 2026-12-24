@@ -47,7 +47,12 @@ async function interceptUploads(page: Page, fail: (n: number) => boolean = () =>
     return seen;
 }
 
-const pick = (page: Page, files: Upload[]) => page.locator('input[type="file"]').setInputFiles(files);
+// 選檔框在伺服器輸出的 HTML 裡就有；React 接手前選檔，change 事件沒人收、整個流程不會開始，所以先等它掛上 props
+const pick = async (page: Page, files: Upload[]) => {
+    const input = page.locator('input[type="file"]');
+    await expect.poll(() => input.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps$")))).toBe(true);
+    await input.setInputFiles(files);
+};
 const uploadButton = (page: Page) => page.getByRole("button", { name: "上傳圖片", exact: true });
 
 test.beforeEach(async ({ page }) => {

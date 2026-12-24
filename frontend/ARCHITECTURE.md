@@ -112,7 +112,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 
 ### 全域狀態
 
-- 深色模式走 `globals.css` 的 `@custom-variant dark (&:where(.dark, .dark *))`，`.dark` 掛在 `<html>` 上。優先序：使用者 `theme` cookie ＞ admin 設定 `default_color_mode`（light/dark/system）＞ 系統 `prefers-color-scheme`；`libs/color-mode.ts` 管 resolve/套用，ThemeButton 三態循環（亮→暗→跟隨預設=清 cookie）
+- 深色模式走 `globals.css` 的 `@custom-variant dark (&:where(.dark, .dark *))`，`.dark` 掛在 `<html>` 上。優先序：使用者 `theme` cookie ＞ admin 設定 `default_color_mode`（light/dark/system）＞ 系統 `prefers-color-scheme`；`libs/color-mode.ts` 管 resolve/套用，ThemeButton 三態循環（亮→暗→跟隨預設=清 cookie）。瀏覽器原生元件（捲軸、下拉、日期欄、勾選框）靠同檔 `.dark { color-scheme: dark }` 變深，元件不必自己處理
 
 ---
 
