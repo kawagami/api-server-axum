@@ -262,6 +262,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
   5. **`table-fixed` 一定要配 `min-w-[…]`**：手機上固定寬欄先分走，主欄只剩 0～40px。`min-w` 取「固定欄寬總和＋主欄約 17rem」
   6. **auto layout 的多欄短中文表在手機上被擠成「一行一字」**（中文每字都是斷點）：數字／代號型資料表整張加 `whitespace-nowrap` 讓它橫捲，或把次要欄 `hidden sm:table-cell`；徽章一律 `whitespace-nowrap`
 - **欄寬不要寫死 px**（換字型 / 字級 / 語系就要重算）。不該折行的欄用 globals.css 的 `col-datetime` / `col-date` / `col-id` / `col-badge`（`calc(Nch + 2rem)`，`2rem` 補回 cell padding）、勾選欄 `col-check`；會折行的欄用 `w-[Nem]`。新的就加一條 `col-*`
+- **橫跨整列的 cell 用 `components/admin/full-span-cell.tsx`**（`AdminEmptyRow` 已內建），不要直接寫 `<td colSpan>`：收掉的欄仍算在 colSpan 裡，`table-fixed` 會補出空欄、把主欄擠窄
 - **結構性保險**：cell 帶 `overflow-hidden`，欄寬估錯最多是裁切，不會疊到隔壁欄
 
 ### 遊戲與單字闖關的樣式

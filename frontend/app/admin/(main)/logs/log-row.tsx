@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronRight } from "lucide-react";
+import FullSpanCell from "@/components/admin/full-span-cell";
 import { AdminRow, AdminTd } from "@/components/admin/table";
 import { LEVEL_BADGE, LEVEL_ROW_BG } from "@/libs/badge-styles";
 import { formatDateTimeSeconds } from "@/libs/admin-datetime";
@@ -30,13 +31,14 @@ export default function LogRow({ group, expanded: isExpanded, onToggle, onTrace,
     return (
         <>
             <AdminRow tone={LEVEL_ROW_BG[log.level]}>
-                <AdminTd className="text-neutral-500 dark:text-neutral-400 font-mono align-top hidden sm:table-cell">{log.id}</AdminTd>
+                <AdminTd className="text-neutral-600 dark:text-neutral-400 font-mono align-top hidden sm:table-cell">{log.id}</AdminTd>
                 <AdminTd className="align-top">
                     <span className={`px-2 py-0.5 rounded-sm text-xs font-semibold ${LEVEL_BADGE[log.level]}`}>
                         {log.level}
                     </span>
                 </AdminTd>
                 <AdminTd className="align-top">
+                    <span className="mb-0.5 block pl-5 text-xs text-neutral-600 dark:text-neutral-400 md:hidden">{formatDateTimeSeconds(log.created_at)}</span>
                     {/* chevron 與訊息同一顆 button：整段可點、鍵盤可用，
                         焦點框吃全站那條 focus-visible 規則，不必自己補 */}
                     {hasDetail ? (
@@ -80,14 +82,14 @@ export default function LogRow({ group, expanded: isExpanded, onToggle, onTrace,
                 >
                     {log.file}:{log.line}
                 </AdminTd>
-                <AdminTd className="text-neutral-500 dark:text-neutral-400 text-xs align-top whitespace-nowrap">
+                <AdminTd className="text-neutral-600 dark:text-neutral-400 text-xs align-top whitespace-nowrap hidden md:table-cell">
                     {formatDateTimeSeconds(log.created_at)}
                 </AdminTd>
             </AdminRow>
 
             {isExpanded && (
                 <tr>
-                    <td
+                    <FullSpanCell
                         colSpan={COLUMNS}
                         className="border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/40 px-4 py-3"
                     >
@@ -152,7 +154,7 @@ export default function LogRow({ group, expanded: isExpanded, onToggle, onTrace,
                                 </div>
                             )}
                         </div>
-                    </td>
+                    </FullSpanCell>
                 </tr>
             )}
         </>

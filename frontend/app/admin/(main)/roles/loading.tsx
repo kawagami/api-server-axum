@@ -10,7 +10,7 @@ export default function Loading() {
                 </div>
                 <div className="space-y-2">
                     {Array.from({ length: 5 }).map((_, i) => (
-                        <div key={i} className="border rounded-lg dark:border-neutral-700">
+                        <div key={i} className="border border-neutral-200 rounded-lg dark:border-neutral-700">
                             <div className="flex items-center justify-between px-4 py-3">
                                 <div className="flex items-center gap-2 flex-1">
                                     <div className="h-4 w-4 bg-neutral-200 dark:bg-neutral-700 rounded-sm animate-pulse" />

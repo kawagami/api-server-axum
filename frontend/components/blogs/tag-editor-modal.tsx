@@ -87,7 +87,7 @@ export default function TagEditorModal({ tags, allTags, onTagsChange, onClose }:
                     value={input}
                     onChange={(e) => { setInput(e.target.value); setHint(null); }}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) addTag(input); }}
-                    className="flex-1 min-w-0 p-2 border rounded-sm dark:bg-neutral-700 dark:border-neutral-600"
+                    className="flex-1 min-w-0 p-2 border border-neutral-300 rounded-sm dark:bg-neutral-700 dark:border-neutral-600"
                     placeholder="搜尋或輸入新標籤…"
                 />
                 <button

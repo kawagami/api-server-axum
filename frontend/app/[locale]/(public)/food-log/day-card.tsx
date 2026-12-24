@@ -115,7 +115,7 @@ function DayNote({ note, onSave }: { note: string | null; onSave: (note: string)
             <button
                 type="button"
                 onClick={() => { setDraft(note ?? ""); setEditing(true); }}
-                className="flex items-start gap-2 text-left text-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-400 border-t dark:border-neutral-700 pt-2 transition-colors"
+                className="flex items-start gap-2 text-left text-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-700 dark:hover:text-primary-400 border-t border-neutral-200 dark:border-neutral-700 pt-2 transition-colors"
             >
                 <NotebookPen size={14} className="mt-0.5 shrink-0" aria-hidden />
                 {note ? (
@@ -128,7 +128,7 @@ function DayNote({ note, onSave }: { note: string | null; onSave: (note: string)
     }
 
     return (
-        <div className="flex flex-col gap-2 border-t dark:border-neutral-700 pt-2">
+        <div className="flex flex-col gap-2 border-t border-neutral-200 dark:border-neutral-700 pt-2">
             <textarea
                 value={draft}
                 onChange={e => setDraft(e.target.value)}
@@ -142,7 +142,7 @@ function DayNote({ note, onSave }: { note: string | null; onSave: (note: string)
                 <button
                     type="button"
                     onClick={() => setEditing(false)}
-                    className="px-3 py-1.5 text-sm rounded-sm border dark:border-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-700"
+                    className="px-3 py-1.5 text-sm rounded-sm border border-neutral-300 dark:border-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-700"
                 >
                     {t("cancel")}
                 </button>

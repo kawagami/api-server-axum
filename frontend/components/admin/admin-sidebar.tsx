@@ -199,6 +199,12 @@ export default function AdminSidebar({
 }) {
     const pathname = usePathname();
     const [drawerOpen, setDrawerOpen] = useState(false);
+    // 瀏覽器上一頁／下一頁換頁時沒有點到抽屜裡的連結，不收的話新頁面會被抽屜蓋著、背景也捲不動
+    const [drawerPath, setDrawerPath] = useState(pathname);
+    if (drawerPath !== pathname) {
+        setDrawerPath(pathname);
+        setDrawerOpen(false);
+    }
     const [paletteOpen, setPaletteOpen] = useState(false);
     const groups = filterNavByPermissions(adminNavGroups, permissions, enabledFeatures);
 

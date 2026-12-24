@@ -20,7 +20,7 @@ interface Props {
     initialDays: number;
 }
 
-const CARD = "bg-white dark:bg-neutral-800 rounded-xl shadow-sm border dark:border-neutral-700";
+const CARD = "bg-white dark:bg-neutral-800 rounded-xl shadow-sm border border-neutral-200 dark:border-neutral-700";
 
 export default function StatsClient({ initial, initialDays }: Props) {
     const t = useTranslations("FoodLogStats");

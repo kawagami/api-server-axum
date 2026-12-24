@@ -1,3 +1,5 @@
+import FullSpanCell from "./full-span-cell";
+
 /**
  * `overflow-hidden` 是結構性保險，不是裝飾：cell 沒有它的話，`whitespace-nowrap` 的內容
  * 一旦比欄寬長就會**溢出格子、疊到右邊那欄的文字上**（gov_tenders 的類型欄實際踩過）。
@@ -63,12 +65,12 @@ export function AdminEmptyRow({
 }) {
     return (
         <tr>
-            <td
+            <FullSpanCell
                 colSpan={colSpan}
                 className="border border-neutral-300 dark:border-neutral-700 px-4 py-8 text-center text-neutral-500 dark:text-neutral-400"
             >
                 {children}
-            </td>
+            </FullSpanCell>
         </tr>
     );
 }

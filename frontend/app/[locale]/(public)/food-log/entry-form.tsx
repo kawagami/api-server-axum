@@ -177,7 +177,7 @@ export default function EntryForm({ initial, isEdit, today, stores, itemsByStore
                             type="button"
                             onClick={onClose}
                             disabled={busy}
-                            className="px-4 py-2 text-sm rounded-sm border dark:border-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-700 disabled:opacity-50"
+                            className="px-4 py-2 text-sm rounded-sm border border-neutral-300 dark:border-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-700 disabled:opacity-50"
                         >
                             {t("cancel")}
                         </button>

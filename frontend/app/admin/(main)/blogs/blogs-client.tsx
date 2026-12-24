@@ -200,13 +200,13 @@ export default function BlogsClient({
 
             <div className={`flex min-h-0 flex-1 flex-col transition-opacity ${isPending ? 'opacity-60' : ''}`}>
                 <AdminTableContainer stickyHead fill>
-                    <AdminTable className="text-sm table-fixed min-w-lg">
+                    <AdminTable className="text-sm table-fixed md:min-w-lg">
                         <thead>
                             <AdminHeadRow>
                                 <AdminTh>標題</AdminTh>
                                 <AdminTh className="w-[16em] hidden lg:table-cell">標籤</AdminTh>
                                 <AdminTh className="w-[11em] hidden xl:table-cell">建立</AdminTh>
-                                <AdminTh className="w-[11em]">更新</AdminTh>
+                                <AdminTh className="w-[11em] hidden md:table-cell">更新</AdminTh>
                                 <AdminTh className="w-[9em]">操作</AdminTh>
                             </AdminHeadRow>
                         </thead>
@@ -241,6 +241,9 @@ export default function BlogsClient({
                                                 {blogTitle(blog)}
                                             </Link>
                                             {blog.hidden && <HiddenBadge />}
+                                            <span className="mt-0.5 block text-xs text-neutral-500 dark:text-neutral-400 md:hidden">
+                                                {formatDateTime(blog.updated_at)} 更新
+                                            </span>
                                         </AdminTd>
                                         <AdminTd className="hidden lg:table-cell">
                                             <div className="flex flex-wrap gap-1">
@@ -260,7 +263,7 @@ export default function BlogsClient({
                                         <AdminTd className="whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400 hidden xl:table-cell">
                                             {formatDateTime(blog.created_at)}
                                         </AdminTd>
-                                        <AdminTd className="whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
+                                        <AdminTd className="whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400 hidden md:table-cell">
                                             {formatDateTime(blog.updated_at)}
                                         </AdminTd>
                                         <AdminTd className="whitespace-nowrap">

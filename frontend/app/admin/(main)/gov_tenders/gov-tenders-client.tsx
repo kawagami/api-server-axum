@@ -120,15 +120,15 @@ export default function GovTendersClient() {
                         {/* table-fixed：只有標案名稱設 min-w / max-w、其餘四欄任 auto layout 的話，
                             會按 min-content 分配。視窗一窄（側欄收起、瀏覽器放大）表格就被撐過容器寬度，
                             把關鍵字欄推出右邊。固定配寬讓標案名稱吃剩餘空間，其餘欄不再互搶。 */}
-                        <AdminTable className="text-sm table-fixed min-w-160">
+                        <AdminTable className="text-sm table-fixed md:min-w-160">
                             <thead>
                                 <AdminHeadRow>
-                                    <AdminTh className="col-date">公告日</AdminTh>
-                                    <AdminTh className="w-[9em] hidden sm:table-cell">類型</AdminTh>
+                                    <AdminTh className="col-date hidden md:table-cell">公告日</AdminTh>
+                                    <AdminTh className="w-[9em] hidden md:table-cell">類型</AdminTh>
                                     <AdminTh>標案名稱</AdminTh>
-                                    <AdminTh className="w-[11em]">機關</AdminTh>
+                                    <AdminTh className="w-[11em] hidden md:table-cell">機關</AdminTh>
                                     <AdminTh className="w-[15em] hidden xl:table-cell">廠商</AdminTh>
-                                    <AdminTh className="w-[6em]">關鍵字</AdminTh>
+                                    <AdminTh className="w-[6em] hidden md:table-cell">關鍵字</AdminTh>
                                 </AdminHeadRow>
                             </thead>
                             <tbody>
@@ -139,13 +139,16 @@ export default function GovTendersClient() {
                                 ) : (
                                     tenders.map(t => (
                                         <AdminRow key={t.id}>
-                                            <AdminTd className="whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
+                                            <AdminTd className="whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400 hidden md:table-cell">
                                                 {formatDate(t.date)}
                                             </AdminTd>
-                                            <AdminTd className="text-xs hidden sm:table-cell">
+                                            <AdminTd className="text-xs hidden md:table-cell">
                                                 {t.tender_type}
                                             </AdminTd>
                                             <AdminTd className="wrap-break-word">
+                                                <div className="mb-0.5 text-xs text-neutral-500 dark:text-neutral-400 md:hidden">
+                                                    {formatDate(t.date)} · {t.unit_name} · {t.keyword}
+                                                </div>
                                                 {/* 標題會折行，所以連結**不能**用 inline-flex —— 那種盒子只以第一行
                                                     參與行框的基線計算，其餘行會溢出行框、疊到下面的 category 上。
                                                     純 inline 流 + inline-block 圖示，圖示自然跟在最後一行後面。 */}
@@ -162,13 +165,13 @@ export default function GovTendersClient() {
                                                     <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">{t.category}</div>
                                                 )}
                                             </AdminTd>
-                                            <AdminTd className="text-xs">
+                                            <AdminTd className="text-xs hidden md:table-cell">
                                                 {t.unit_name}
                                             </AdminTd>
                                             <AdminTd className="hidden xl:table-cell text-xs">
                                                 {t.companies.length > 0 ? t.companies.join('、') : '—'}
                                             </AdminTd>
-                                            <AdminTd className="text-xs text-neutral-500 dark:text-neutral-400">
+                                            <AdminTd className="text-xs text-neutral-500 dark:text-neutral-400 hidden md:table-cell">
                                                 {t.keyword}
                                             </AdminTd>
                                         </AdminRow>

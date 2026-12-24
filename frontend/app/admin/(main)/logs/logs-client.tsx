@@ -217,7 +217,7 @@ export default function LogsClient() {
                     {/* table-fixed（同 audit_logs / gov_tenders / messages / blogs）。auto layout 下訊息欄的 min-content
                         會被 break 掉的字元拉到 1 字寬，而來源模組／檔案的長 token 不可斷、
                         反過來把寬度全吃走 —— 最該讀的欄位變最窄。固定配寬讓訊息吃剩下全部。 */}
-                    <AdminTable className="text-sm table-fixed min-w-160">
+                    <AdminTable className="text-sm table-fixed md:min-w-160">
                         <thead>
                             <AdminHeadRow>
                                 <AdminTh className="col-id hidden sm:table-cell">ID</AdminTh>
@@ -225,7 +225,7 @@ export default function LogsClient() {
                                 <AdminTh>訊息</AdminTh>
                                 <AdminTh className="w-[14em] hidden xl:table-cell">來源模組</AdminTh>
                                 <AdminTh className="w-[17em] hidden 2xl:table-cell">檔案</AdminTh>
-                                <AdminTh className="col-datetime">時間</AdminTh>
+                                <AdminTh className="col-datetime hidden md:table-cell">時間</AdminTh>
                             </AdminHeadRow>
                         </thead>
                         <tbody>
