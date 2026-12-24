@@ -4,6 +4,15 @@
 /// 格線、星位、河界字共用的墨色
 export const BOARD_INK = '#4a3418';
 
+export const BOARD_SVG_CLASS = 'block h-auto touch-manipulation select-none rounded-lg shadow-lg shadow-amber-950/30';
+
+/// 盤面 svg 的尺寸：放得進 GameFrame 盤位（container-type: size）的最大等比大小，上限為原始尺寸。
+/// 不要改回 width/height 屬性＋max-w-full max-h-full：那樣寬高各自被壓、比例跑掉，盤外多一圈留白，
+/// 而拖曳落點是拿整個 svg 盒子換算的（pointer.ts 的 toViewBox），會落到別格
+export function boardStyle(w: number, h: number): React.CSSProperties {
+    return { width: `min(${w}px, 100cqw, ${(w / h) * 100}cqh)` };
+}
+
 export function WoodDefs({ id }: { id: (name: string) => string }) {
     return (
         <>

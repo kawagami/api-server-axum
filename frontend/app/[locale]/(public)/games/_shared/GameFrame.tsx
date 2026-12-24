@@ -87,19 +87,19 @@ export function GameFrame({
             </div>
 
             {/* 盤面 */}
-            <div className={['relative flex min-h-0 w-full flex-1 items-center justify-center', shake ? 'animate-[shake_0.4s]' : ''].join(' ')}>
+            <div className={['relative flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]', shake ? 'animate-[shake_0.4s]' : ''].join(' ')}>
                 {board}
 
                 {phase === 'over' && result && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-neutral-900/80 px-6 text-center backdrop-blur-xs">
                         <p className="text-2xl font-bold text-neutral-50">{resultTitle}</p>
                         <p className="text-sm text-neutral-300">{reasonLabel(result.reason)}</p>
-                        <p className="text-xs text-neutral-400">
+                        <p className="text-xs text-neutral-300">
                             {t('movesCount', { count: room.moveCount })}
                             {room.durationMs !== null && ` · ${t('duration', { time: fmtDuration(room.durationMs) })}`}
                         </p>
                         {room.moveLog.length > 0 && (
-                            <p className="max-w-full truncate font-mono text-xs text-neutral-400">
+                            <p className="max-w-full truncate font-mono text-xs text-neutral-300">
                                 {t('lastMoves')}：{room.moveLog.join('  ')}
                             </p>
                         )}
@@ -115,8 +115,8 @@ export function GameFrame({
             </div>
 
             {/* 我方時鐘（下）＋ 控制 */}
-            <div className="flex w-full flex-none items-center gap-3">
-                <div className="flex-1">
+            <div className="flex w-full flex-none items-center gap-2 sm:gap-3">
+                <div className="min-w-0 flex-1">
                     <Clock
                         label={`${t('you')}（${sideLabel(myColor)}）`}
                         dotClass={sideDotClass(myColor)}
@@ -141,10 +141,10 @@ export function GameFrame({
                             actions.resign();
                         }}
                         className={resignArmed
-                            ? 'flex items-center gap-2 rounded-lg border border-red-600 bg-red-600 px-3 py-2 text-sm text-white transition-colors hover:bg-red-700'
-                            : 'flex items-center gap-2 rounded-lg border border-red-300 px-3 py-2 text-sm text-red-600 transition-colors hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950'}
+                            ? 'flex items-center gap-2 whitespace-nowrap rounded-lg border border-red-600 bg-red-600 px-3 py-2 text-sm text-white transition-colors hover:bg-red-700'
+                            : 'flex items-center gap-2 whitespace-nowrap rounded-lg border border-red-300 px-3 py-2 text-sm text-red-600 transition-colors hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950'}
                     >
-                        <Flag className="h-4 w-4" />{resignArmed ? t('resignConfirm') : t('resign')}
+                        <Flag className="hidden h-4 w-4 sm:block" />{resignArmed ? t('resignConfirm') : t('resign')}
                     </button>
                 )}
             </div>

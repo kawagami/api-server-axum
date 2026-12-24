@@ -200,7 +200,7 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                     <p className="text-sm">{t('voteOnTeam')}：{team.map(seatName).join('、')}</p>
                     {voted ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('votedWait')}</p> : (
                         <div className="flex gap-2">
-                            <button onClick={() => actions.teamVote(true)} className="flex items-center gap-1.5 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700">
+                            <button onClick={() => actions.teamVote(true)} className="flex items-center gap-1.5 rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800">
                                 <ThumbsUp className="h-4 w-4" />{t('approve')}
                             </button>
                             <button onClick={() => actions.teamVote(false)} className="flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
@@ -217,7 +217,7 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                     {!onTeam ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('notOnQuest')}</p>
                         : cardPlayed ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('cardPlayedWait')}</p> : (
                             <div className="flex gap-2">
-                                <button onClick={() => actions.questCard(true)} className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700">{t('questSuccess')}</button>
+                                <button onClick={() => actions.questCard(true)} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800">{t('questSuccess')}</button>
                                 {!isGood && <button onClick={() => actions.questCard(false)} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">{t('questFail')}</button>}
                             </div>
                         )}

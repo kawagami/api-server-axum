@@ -30,7 +30,7 @@ export function NRoomWaiting({
     const t = useTranslations(namespace);
 
     return (
-        <div className={`mx-auto flex w-full max-w-lg flex-col ${className ?? 'gap-4 py-6'}`}>
+        <div className={`mx-auto flex w-full max-w-lg flex-col px-4 ${className ?? 'gap-4 py-6'}`}>
             <div className="flex items-center justify-between">
                 <h1 className="truncate text-xl font-bold text-neutral-800 dark:text-neutral-100">{room.name}</h1>
                 <button onClick={onLeave} className="flex flex-none items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-sm text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800">

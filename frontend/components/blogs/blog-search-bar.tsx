@@ -20,6 +20,15 @@ export default function BlogSearchBar({ q, sort }: Props) {
     const t = useTranslations('BlogList')
     const [isPending, startTransition] = useTransition()
     const [value, setValue] = useState(q)
+    // 上一頁、清除篩選等「不是從這個框送出」的換頁，框裡的字要跟著網址走；
+    // 自己送出的不覆寫，免得等結果時又多打的字被吃掉
+    const [prevQ, setPrevQ] = useState(q)
+    const [submittedQ, setSubmittedQ] = useState(q)
+    if (prevQ !== q) {
+        setPrevQ(q)
+        if (q !== submittedQ) setValue(q)
+        setSubmittedQ(q)
+    }
 
     function commit(next: URLSearchParams) {
         next.delete('page')
@@ -33,6 +42,7 @@ export default function BlogSearchBar({ q, sort }: Props) {
         e.preventDefault()
         const params = new URLSearchParams(searchParams.toString())
         const trimmed = value.trim()
+        setSubmittedQ(trimmed)
         if (trimmed) params.set('q', trimmed)
         else params.delete('q')
         commit(params)
@@ -40,6 +50,7 @@ export default function BlogSearchBar({ q, sort }: Props) {
 
     function clearSearch() {
         setValue('')
+        setSubmittedQ('')
         const params = new URLSearchParams(searchParams.toString())
         params.delete('q')
         commit(params)

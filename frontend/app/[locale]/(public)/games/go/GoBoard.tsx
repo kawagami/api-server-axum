@@ -5,7 +5,7 @@ import { sound } from '../_shared/sound';
 import { useBoardCursor } from '../_shared/useBoardCursor';
 import { GridCoordLabels, gridCoord } from '../_shared/GridCoords';
 import { isTouchPointer } from '../_shared/pointer';
-import { BOARD_INK, PieceShadow, StoneDefs, WoodDefs, WoodSurface } from '../_shared/BoardWood';
+import { BOARD_INK, BOARD_SVG_CLASS, boardStyle, PieceShadow, StoneDefs, WoodDefs, WoodSurface } from '../_shared/BoardWood';
 import { useRemovedPieces } from '../_shared/useRemovedPieces';
 import type { HintsData } from '../_shared/wire';
 import { SIZE, STARS, key, type Cell, type GBoard, type GColor } from './go-logic';
@@ -83,8 +83,8 @@ export function GoBoard({
     );
 
     return (
-        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H}
-            className="max-h-full max-w-full touch-manipulation select-none rounded-lg shadow-lg shadow-amber-950/30"
+        <svg viewBox={`0 0 ${W} ${H}`} style={boardStyle(W, H)}
+            className={BOARD_SVG_CLASS}
             role="group" aria-label={boardLabel}>
             <defs>
                 <WoodDefs id={id} />

@@ -11,6 +11,8 @@ import { ResourceChips } from './FarmBoard';
 const ICON_BTN = 'flex items-center gap-1.5 rounded-lg border border-neutral-300 p-2 text-sm text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800';
 
 /// 頂部「現在狀況」橫幅：輪到誰、輪數進度、收穫糧食預估、語音字幕 + 再聽一次、錯誤提示。
+/// 手機（sm 以下）每一列的高度都是固定的：橫幅黏在行動板上方，別人每動一次文字行數就會變，
+/// 高度跟著變的話，正要按的行動格會跳走
 export function FarmStatus({
     state, mySeat, seatName, narration, notice, voice, muted, onToggleMute,
 }: {
@@ -34,17 +36,17 @@ export function FarmStatus({
             'sticky top-12.5 z-20 flex flex-col gap-2 rounded-lg border bg-white/90 p-3 shadow-sm backdrop-blur-xs dark:bg-neutral-900/90',
             myTurn ? 'border-primary-500 ring-2 ring-primary-400/60' : 'border-neutral-200 dark:border-neutral-700',
         )}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-2 text-lg font-bold text-neutral-800 dark:text-neutral-100">
+            <div className="flex h-10 items-center justify-between gap-2 sm:h-auto sm:flex-wrap">
+                <p className="flex min-w-0 items-center gap-2 text-base leading-tight font-bold sm:text-lg text-neutral-800 dark:text-neutral-100">
                     {cur !== null && <span className={cn('h-3 w-3 flex-none rounded-full', seatColor(cur).dot)} />}
                     {state.phase === 'game_over' || cur === null ? t('settling')
                         : myTurn ? <span className="text-primary-700 dark:text-primary-400">{t('yourTurnWorkers', { n: state.workers_left[cur] ?? 0 })}</span>
-                            : t('currentTurn', { name: seatName(cur) })}
+                            : <span className="line-clamp-2 break-all">{t('currentTurn', { name: seatName(cur) })}</span>}
                 </p>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-none items-center gap-1.5">
                     {voice.supported && (<>
-                        <button type="button" onClick={() => voice.replay(narration)} className={ICON_BTN}>
-                            <RotateCcw className="h-4 w-4" /><span>{t('replay')}</span>
+                        <button type="button" onClick={() => voice.replay(narration)} aria-label={t('replay')} className={ICON_BTN}>
+                            <RotateCcw className="h-5 w-5 sm:h-4 sm:w-4" /><span className="hidden sm:inline">{t('replay')}</span>
                         </button>
                         <button type="button" onClick={voice.toggle} aria-pressed={voice.enabled}
                             aria-label={voice.enabled ? t('voiceOff') : t('voiceOn')} title={voice.enabled ? t('voiceOff') : t('voiceOn')}
@@ -64,15 +66,15 @@ export function FarmStatus({
 
             {/* 手機版自己的面板在行動板下方、常不在畫面內：橫幅放一排自己的資源（也是飛行動畫的落點） */}
             {me && mySeat !== null && (
-                <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-sm lg:hidden">
+                <div className="grid grid-cols-10 text-xs sm:flex sm:flex-wrap sm:gap-x-2.5 sm:gap-y-1 sm:text-sm lg:hidden">
                     <ResourceChips p={me} seat={mySeat} />
                 </div>
             )}
 
             {narration && (
-                <p className="rounded-md bg-neutral-100 px-2.5 py-1.5 text-sm text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200" aria-live="polite">
-                    📢 {narration}
-                </p>
+                <div className="h-11 rounded-md bg-neutral-100 px-2.5 py-1.5 text-xs text-neutral-700 sm:h-auto sm:text-sm dark:bg-neutral-800 dark:text-neutral-200" aria-live="polite">
+                    <p className="line-clamp-2 sm:line-clamp-none">📢 {narration}</p>
+                </div>
             )}
 
             {notice && (
@@ -89,7 +91,7 @@ function RoundTrack({ round }: { round: number }) {
     const t = useTranslations('Farm');
     return (
         <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
+            <div className="flex h-5 items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
                 <span>{t('round', { n: round })}</span>
                 {HARVEST_ROUNDS.has(round) && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-700 dark:bg-amber-900 dark:text-amber-200">🌾 {t('harvestRound')}</span>}
             </div>
@@ -117,7 +119,7 @@ function FeedLine({ round, me }: { round: number; me: PlayerState }) {
     const f = feedingOutlook(me);
     const level = f.shortfall > 0 ? 'short' : f.food < f.need ? 'convert' : 'ok';
     return (
-        <p className={cn('flex flex-wrap items-center gap-x-2 text-sm',
+        <p className={cn('flex h-9 flex-wrap content-center items-center gap-x-2 overflow-hidden text-xs sm:h-auto sm:text-sm',
             level === 'short' ? 'font-semibold text-red-600 dark:text-red-400'
                 : level === 'convert' ? 'text-amber-700 dark:text-amber-300'
                     : 'text-neutral-600 dark:text-neutral-300')}>

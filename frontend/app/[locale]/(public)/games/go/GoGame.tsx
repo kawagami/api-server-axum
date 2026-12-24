@@ -55,9 +55,9 @@ export default function GoGame() {
                 <button
                     onClick={() => room.actions.sendMove({ pass: true })}
                     disabled={!interactive}
-                    className="flex items-center gap-2 rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-600 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                    className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-600 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
                 >
-                    <Hand className="h-4 w-4" />{t('pass')}
+                    <Hand className="hidden h-4 w-4 sm:block" />{t('pass')}
                 </button>
             }
             board={

@@ -45,15 +45,15 @@ export function Clock({
     return (
         <div
             className={[
-                'flex items-center justify-between gap-3 rounded-lg border px-4 py-2 transition-colors',
+                'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 sm:px-4 transition-colors',
                 running
                     ? 'border-primary-400 bg-primary-50 dark:border-primary-600 dark:bg-primary-950'
                     : 'border-neutral-200 bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-800',
             ].join(' ')}
         >
-            <span className="flex items-center gap-2 text-sm font-medium text-neutral-700 dark:text-neutral-200">
-                <span className={`inline-block h-3 w-3 rounded-full ${dotClass}`} />
-                {label}
+            <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-neutral-700 dark:text-neutral-200">
+                <span className={`inline-block h-3 w-3 flex-none rounded-full ${dotClass}`} />
+                <span className="truncate">{label}</span>
             </span>
             <span
                 className={[

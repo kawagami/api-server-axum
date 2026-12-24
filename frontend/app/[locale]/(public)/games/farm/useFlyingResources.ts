@@ -44,8 +44,10 @@ function arcKeyframes(dx: number, dy: number): Keyframe[] {
 }
 
 function pop(el: HTMLElement, label: string | null) {
+    // 整塊農地只微彈：放大 1.4 倍在手機上會超出畫面寬，頁面瞬間能左右滑
+    const peak = el.offsetWidth > 100 ? 1.03 : 1.4;
     el.animate(
-        [{ transform: 'scale(1)' }, { transform: 'scale(1.4)' }, { transform: 'scale(1)' }],
+        [{ transform: 'scale(1)' }, { transform: `scale(${peak})` }, { transform: 'scale(1)' }],
         { duration: 350, easing: 'ease-out' },
     );
     if (!label) return;

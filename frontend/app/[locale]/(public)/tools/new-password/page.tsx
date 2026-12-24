@@ -205,7 +205,7 @@ export default function NewPasswordPage() {
                                         key={key}
                                         className="flex items-center justify-between gap-3 rounded-md bg-white dark:bg-neutral-800 px-3 py-2 shadow-xs"
                                     >
-                                        <span className="font-mono text-sm wrap-break-word text-neutral-800 dark:text-neutral-100">
+                                        <span className="min-w-0 font-mono text-sm break-all text-neutral-800 dark:text-neutral-100">
                                             {[...password].map((char, i) => (
                                                 <span
                                                     key={i}
@@ -278,7 +278,8 @@ function SliderField({
                 max={max}
                 value={value}
                 onChange={(e) => onChange(Number(e.target.value))}
-                className="w-full accent-primary-500"
+                // 淺色模式用 700：強調色太淺時 Chrome 會把未選取的軌道畫成黑色
+                className="w-full accent-primary-700 dark:accent-primary-500"
             />
         </div>
     );

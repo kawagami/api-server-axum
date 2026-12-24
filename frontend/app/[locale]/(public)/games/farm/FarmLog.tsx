@@ -16,7 +16,7 @@ export function FarmLog({ log, seatName }: { log: FarmEvent[]; seatName: (s: num
                     {[...log].reverse().map((e, i) => (
                         <li key={`${e.seq}-${e.kind}-${i}`}>
                             {e.kind === 'round' ? (
-                                <p className="my-1 text-center text-xs text-neutral-400">— {t('round', { n: e.round })} —</p>
+                                <p className="my-1 text-center text-xs text-neutral-500 dark:text-neutral-400">— {t('round', { n: e.round })} —</p>
                             ) : e.kind === 'harvest' ? (
                                 <div className="rounded-md bg-amber-50 px-2 py-1 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
                                     🌾 {t('logHarvest', { n: e.round })}

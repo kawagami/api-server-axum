@@ -4,7 +4,7 @@ import { useId, useRef, useState } from 'react';
 import { sound } from '../_shared/sound';
 import { useBoardCursor } from '../_shared/useBoardCursor';
 import { isTouchPointer, toViewBox } from '../_shared/pointer';
-import { BOARD_INK, WoodDefs, WoodSurface } from '../_shared/BoardWood';
+import { BOARD_INK, BOARD_SVG_CLASS, boardStyle, WoodDefs, WoodSurface } from '../_shared/BoardWood';
 import { useRemovedPieces } from '../_shared/useRemovedPieces';
 import type { HintsData } from '../_shared/wire';
 import { WcPieceIcon, WcPieceShape } from './WcPiece';
@@ -168,10 +168,10 @@ export function WesternChessBoard({
     }
 
     return (
-        <div className="relative max-h-full max-w-full">
-            <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} width={W} height={H}
+        <div className="relative">
+            <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} style={boardStyle(W, H)}
                 onPointerMove={onSvgMove} onPointerUp={onSvgUp} onPointerLeave={() => setDrag(null)}
-                className="max-h-full max-w-full touch-manipulation select-none rounded-lg shadow-lg shadow-amber-950/30"
+                className={BOARD_SVG_CLASS}
                 role="group" aria-label={boardLabel}>
                 <defs>
                     <WoodDefs id={id} />

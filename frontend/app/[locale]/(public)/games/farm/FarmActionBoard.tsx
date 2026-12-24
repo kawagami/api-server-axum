@@ -81,7 +81,7 @@ function ActionCard({
             <span className="text-2xl leading-none" aria-hidden="true">{ACTION_ICON[action]}</span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-sm font-medium text-neutral-800 dark:text-neutral-100">{t(`action_${action}`)}</span>
-                <span className="text-[11px] leading-tight text-neutral-500 dark:text-neutral-400">{t(`hint_${action}`)}</span>
+                <span className="text-[11px] leading-tight text-neutral-600 dark:text-neutral-400">{t(`hint_${action}`)}</span>
                 {locked && <span className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400"><Lock className="h-3 w-3" />{t('locked')}</span>}
                 {occupiedSeat !== undefined && (
                     <span className={cn('flex items-center gap-1 text-[11px] font-medium', seatColor(occupiedSeat).text)}>
