@@ -197,16 +197,13 @@ impl Api {
     async fn get<T: DeserializeOwned>(&self, path: &str, query: &[(&str, &str)], ttl: u64) -> Result<T, Error> {
         let bad = |e: String| Error::Upstream(format!("GET {path}: {e}"));
         let key = format!("{path}?{query:?}");
-        let mut generation = 0;
-        if ttl > 0 {
-            let hit = {
-                let cache = self.cache.lock().unwrap();
-                generation = cache.generation;
-                cache.entries.get(&key).filter(|e| e.until > Instant::now()).map(|e| e.body.clone())
-            };
-            if let Some(body) = hit {
-                return serde_json::from_slice(&body).map_err(|e| bad(e.to_string()));
-            }
+        let (generation, hit) = {
+            let cache = self.cache.lock().unwrap();
+            let hit = cache.entries.get(&key).filter(|e| e.until > Instant::now()).map(|e| e.body.clone());
+            (cache.generation, hit)
+        };
+        if let Some(body) = hit {
+            return serde_json::from_slice(&body).map_err(|e| bad(e.to_string()));
         }
         let res = self
             .http
@@ -223,21 +220,19 @@ impl Api {
         }
         let body = res.bytes().await.map_err(|e| bad(e.to_string()))?;
         let value = serde_json::from_slice(&body).map_err(|e| bad(e.to_string()))?;
-        if ttl > 0 {
-            let now = Instant::now();
-            let mut cache = self.cache.lock().unwrap();
-            if cache.entries.len() >= MAX_ENTRIES {
-                cache.entries.retain(|_, e| e.until > now);
-            }
-            if cache.generation == generation && (cache.entries.len() < MAX_ENTRIES || cache.entries.contains_key(&key)) {
-                cache.entries.insert(
-                    key,
-                    Entry {
-                        until: now + Duration::from_secs(ttl),
-                        body: Arc::from(&body[..]),
-                    },
-                );
-            }
+        let now = Instant::now();
+        let mut cache = self.cache.lock().unwrap();
+        if cache.entries.len() >= MAX_ENTRIES {
+            cache.entries.retain(|_, e| e.until > now);
+        }
+        if cache.generation == generation && (cache.entries.len() < MAX_ENTRIES || cache.entries.contains_key(&key)) {
+            cache.entries.insert(
+                key,
+                Entry {
+                    until: now + Duration::from_secs(ttl),
+                    body: Arc::from(&body[..]),
+                },
+            );
         }
         Ok(value)
     }
@@ -269,14 +264,14 @@ impl Api {
         .await
     }
 
-    /// 不快取：新標籤要立刻顯示正確名稱
+    /// 每頁都要用。後台改標籤會清掉（key 在 `/blogs` 底下）；直接打後端新增的標籤，名稱最多晚 1 分鐘才對
     pub async fn tags(&self) -> Result<Vec<Tag>, Error> {
-        self.get("/blogs/tags", &[], 0).await
+        self.get("/blogs/tags", &[], 60).await
     }
 
     pub async fn tag_counts(&self, author: Option<&str>) -> Result<TagCounts, Error> {
         let query: Vec<_> = author.map(|a| ("author", a)).into_iter().collect();
-        self.get("/blogs/tags/counts", &query, 0).await
+        self.get("/blogs/tags/counts", &query, 60).await
     }
 
     pub async fn settings(&self) -> Result<Settings, Error> {

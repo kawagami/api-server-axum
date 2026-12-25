@@ -369,7 +369,7 @@ libs/                 # 工具函式庫
 - **標題由後端從 markdown 解析**（`services/blogs.rs` 的 `extract_title`），`PUT` body 沒有標題欄（編輯器送 `{ markdown, tags }`）—— 讓 client 送等於讓它決定文章標題（會進列表卡片 / WS 廣播 / SEO title）。後端規則對齊 `libs/blog-markdown.ts` 的 `extractHeadings`
 - `PUT /admin/blogs/:id` 是 upsert，UUID 不存在時自動新建
 - **隱藏文章**（後台清單的眼睛按鈕，`setBlogHidden`）：前台、sitemap、公開 API 都當它不存在，規則在後端 ARCHITECTURE。⚠️ **後台編輯頁一律用 `getAdminBlog`，不能用公開的 `getBlog`**：隱藏的文章在公開端是 404，會被當成新文章開出空白編輯器，一存檔就蓋掉原文。標籤管理的篇數同理用 `getAdminBlogTagCounts`（含隱藏）。從後台隱藏會順手清掉 rust-frontend 的文章快取，前台立刻 404
-- **快取在 rust-frontend 的記憶體**（`src/api.rs`）：文章 5 分鐘、列表與公開設定 1 分鐘、標籤不快取（新標籤要立刻顯示名稱）。經後台的寫入轉送成功後清掉對應的部分（`src/admin.rs`）；`scripts/kawa-post` 直接打後端、不會清，要等過期
+- **快取在 rust-frontend 的記憶體**（`src/api.rs`）：文章 5 分鐘，列表、標籤與公開設定 1 分鐘。經後台的寫入轉送成功後清掉對應的部分（`src/admin.rs`）；`scripts/kawa-post` 直接打後端、不會清，要等過期
 
 ### 圖片系統
 
