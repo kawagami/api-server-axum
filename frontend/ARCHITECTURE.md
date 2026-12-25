@@ -525,7 +525,7 @@ base URL：`process.env.API_URL`（`https://api.kawa.homes`，舊名 `axum.kawa.
 
 ## 部署
 
-流程細節見 `README.md`「部署」一節。動手時要記住：
+**2026-12-25 起 production 改跑 `rust-frontend/`**：本檔講 Next.js 伺服器的部分（proxy、Data Cache、Server Action、圖片最佳化）只適用本地開發，正式站的對應做法見 `rust-frontend/README.md`。下面是退回 Next.js 版時的流程，細節見 `README.md`「部署」一節。動手時要記住：
 
 - **push `master` = 直接上 production**（`build` 與 `test` 並行、閘門在 `deploy: needs: [test, build]` —— **test 不過不會部署，但 image 仍會推上 Docker Hub**）
 - `build` job 在 push 前先起 container 跑 `scripts/smoke-test.sh`：首頁 200 + `/_next/image` 不同 `w` 大小必須不同，擋下 `next build` 過、standalone 卻起不來或靜默不縮圖的 image（`next.config.mjs` 的 `outputFileTracingIncludes`）。本機跑法：`.next/standalone` 複製到專案外、`node server.js` 後對它跑腳本；**重跑反向測試前要刪 `.next/cache/images`**，否則讀到快取會誤判通過

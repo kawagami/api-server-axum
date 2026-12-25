@@ -1,7 +1,7 @@
 # rust-frontend
 
 用 Rust 取代 `frontend/` 的 Next.js 伺服器：公開頁、部落格、會員頁、後台全部由這一支程式送出，執行時不需要 Node。
-**還沒上線**：CI 會測試、推 image（`kawagami77/rust-frontend`），但 production 跑的仍是 Next.js 版。切換見「切換到正式站」。
+2026-12-25 起 production 跑的就是這支（image `kawagami77/rust-frontend`）。Next.js 只剩本地開發用。
 
 React 元件沒有重寫，直接用 `frontend/` 裡的原始碼，所以 `frontend/app`、`components`、`api`、`messages` 仍是唯一來源，改那邊兩版一起變。
 
@@ -57,17 +57,8 @@ cd ../frontend && E2E_RUST=1 pnpm e2e                # 整套 E2E 改測這一�
 
 - 程式碼上色自己寫（`src/highlight.rs`）：`syntect` 載入語法後常駐多 33 MB。
 
-## 切換到正式站
+## 部署
 
-image 的 context 是 repo 根目錄，因為要用 `frontend/` 的原始碼；`frontend/**` 有改動也會重 build。
-推 image 前先跑 `scripts/smoke-test.sh`。nginx 規則（`/assets/`、`/api/backend/`）已經在 `deploy/nginx/conf.d/kawa.homes.conf`，對 Next.js 版沒有影響。
+push 到 master 就由 `.github/workflows/rust-frontend.yml` 部署，`frontend/**` 有改動也會。image 的 context 是 repo 根目錄，因為要用 `frontend/` 的原始碼；推 image 前先跑 `scripts/smoke-test.sh`。
 
-容器名稱、埠、env、登入 cookie 都沿用，使用者不用重新登入。分兩次 push：
-
-1. 先推現在這些檔案，等 `rust-frontend-ci` 綠燈，確認 Docker Hub 有 `kawagami77/rust-frontend:latest`。
-2. 同一個 commit 改三處：
-   - `deploy/docker-compose.yml`：frontend 的 image 換成 `kawagami77/rust-frontend:latest`
-   - `.github/workflows/frontend.yml`：拿掉 `build` 與 `deploy`，留 `test`
-   - `.github/workflows/rust-frontend.yml`：補上 `deploy`（照抄 `frontend.yml` 原本那段，換 image 名稱）
-
-**回退**：還原第 2 步那個 commit 再 push，compose 會拉回 `kawagami77/my-next-blog:latest`。
+**退回 Next.js 版**：還原把 `deploy/docker-compose.yml` 的 image 換成 `kawagami77/rust-frontend` 的那個 commit 再 push，compose 會拉回 `kawagami77/my-next-blog:latest`（2026-12-25 最後一版）。

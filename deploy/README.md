@@ -14,7 +14,7 @@
 | database | postgres 18 | 資料庫 |
 | valkey | valkey/valkey | Cache（Redis 相容）。RDB 快照落在 `/srv/kawa/valkey`，見下節 |
 | backend | kawagami77/api-server:latest | Rust/Axum 後端 |
-| frontend | kawagami77/my-next-blog:latest | Next.js 前端 |
+| frontend | kawagami77/rust-frontend:latest | 前端（Rust 伺服器） |
 
 第三方 image 釘確切版本（以 compose 為準），dependabot（`docker-compose`）每週一個 image 一個 PR。merge 後 deploy-env
 只重建那個服務，所以**挑時間合**：valkey = 重啟幾秒（不登出）、postgres 小版本 = 重啟約 10 秒、nginx / certbot 無感。
@@ -104,9 +104,9 @@ json-file 預設沒有上限。compose 用三個 anchor 依產量分級：
 - 改 `deploy/**` → `deploy.yml`（`sync_config: true`）：scp 到 staging → **先驗**：`compose config`、`compose pull --policy missing`
   （只拉本機沒有的 tag，例如 dependabot 剛升的版本；拉不到就停）、一次性容器用 compose 釘的同一版 nginx 對 staging 跑 `nginx -t` → 都過才 rsync 覆蓋 `~/kawa-deploy` → `compose up -d` → `nginx -s reload`
   → 冒煙檢查（`https://api.kawa.homes/health`）→ 通過才 `docker image prune --all`（沒有容器在用的全清，含升版後的舊 tag 與備份用的 rclone，後者下次備份自動重拉）。驗證沒過時 `~/kawa-deploy` 一個字都不會動。
-- 改 `backend/**` / `frontend/**` → 各自 build image 後 `pull`（重試 3 次）→ `compose up -d` → 冒煙檢查
+- 改 `backend/**` / `frontend/**`、`rust-frontend/**` → 各自 build image 後 `pull`（重試 3 次）→ `compose up -d` → 冒煙檢查
   （backend 打 `api.kawa.homes/health`、frontend 打 `kawa.homes/zh-TW`）。**不用 reload nginx**，見下節。
-  frontend 在 push image 前另外先在 runner 跑 `frontend/scripts/smoke-test.sh`（首頁 200、`/_next/image` 真的有縮圖），沒過就不 push 也不部署。
+  frontend 在 push image 前另外先在 runner 跑 `rust-frontend/scripts/smoke-test.sh`（主要頁面 200、頁面引用的檔案都在），沒過就不 push 也不部署。
 - test 與 build 並行、deploy 才 `needs: [test, build]`：**測試沒過不部署，但 image 照樣推上 Docker Hub**，
   `:latest` 可能指向沒過測試的 commit。手動 pull `:latest` 前先看 CI。回滾用 `:<sha>` tag。
 
@@ -138,7 +138,7 @@ pull 下來是新 ID；compose 判斷內容沒變不重建，`docker ps` 只好�
 
 ```bash
 docker image inspect <ps 上的 ID> --format '{{json .RootFS.Layers}}' | sha256sum
-docker image inspect kawagami77/my-next-blog:latest --format '{{json .RootFS.Layers}}' | sha256sum
+docker image inspect kawagami77/rust-frontend:latest --format '{{json .RootFS.Layers}}' | sha256sum
 ```
 
 兩個一樣就不用處理；不一樣才 `docker compose up -d --force-recreate <服務>`。

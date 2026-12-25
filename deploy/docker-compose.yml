@@ -52,7 +52,7 @@ x-hardening: &hardening
 # backend 是唯一兩邊都在的服務。
 #
 # 為什麼要拆：同一個網路時，frontend 連得到 database:5432 與 valkey:6379（valkey 沒有密碼）。
-# frontend（Next.js）是全站最常出安全修補的元件，它本來就持有 JWT_SECRET；一旦被打穿又能寫
+# frontend 是直接面對訪客的元件，它的 env 裡本來就有 JWT_SECRET；一旦被打穿又能寫
 # valkey，就能自己塞 admin session（`user:login:{id}`）或改身分快取（`user:identity:{id}` 裡
 # 存著權限清單），等於拿下後台全權。frontend 只打 backend 的 API，不需要碰資料層。
 # certbot 不列 networks，留在 compose 的 default 網路，跟其他服務都不相通（它只需要對外連 CF API）。
@@ -186,13 +186,13 @@ services:
 
   frontend:
     <<: [*logging-normal, *hardening]
-    image: kawagami77/my-next-blog:latest
-    # Next.js standalone + sharp 的圖片最佳化是這台機器上最會吃記憶體的一段
+    image: kawagami77/rust-frontend:latest
+    # 平常只用幾十 MB，縮圖時短暫升高（rust-frontend/src/image.rs）；沿用 Next.js 時期的上限，量過再收
     mem_limit: 320m
     container_name: frontend
     restart: unless-stopped
-    # stop_grace_period 用預設 10 秒（同 backend）：Next 收到 SIGTERM 會停收新連線、等處理中的請求
-    # 跑完就自己結束（next/dist/server/lib/start-server.js 的 cleanup），10 秒只是上限，不會拖慢部署。
+    # stop_grace_period 用預設 10 秒（同 backend）：收到 SIGTERM 會停收新連線、等處理中的請求
+    # 跑完就自己結束（rust-frontend/src/main.rs 的 shutdown），10 秒只是上限，不會拖慢部署。
     # 只有 edge：frontend 只打 backend 的 API，碰不到 DB / valkey（見檔頭「網路分層」）
     networks: [edge]
     env_file:

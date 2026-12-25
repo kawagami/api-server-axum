@@ -275,7 +275,6 @@
     "tech": [
       "Rust",
       "Axum",
-      "Next.js",
       "React",
       "TypeScript",
       "PostgreSQL",
