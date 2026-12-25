@@ -11,12 +11,21 @@ import PublicLayout from "@/app/[locale]/(public)/layout";
 import { SITE_NAME } from "@/libs/seo";
 import { hostOf } from "./async-host";
 import { resolveAsync } from "./async-tree";
-import { getMessages, setRequestLocale } from "@/i18n/messages";
+import { getMessages, getTranslations, setRequestLocale } from "@/i18n/messages";
 
 export { pages };
 type Params = Record<string, string>;
 
 export const isAdmin = (path: string) => path === "/admin" || path.startsWith("/admin/");
+
+/** 翻譯與程式一起抓；`metadataOf`、`renderPage` 之前要先等它 */
+export async function preparePage(entry: PageEntry, locale: string): Promise<void> {
+    await Promise.all([entry.page(), ...entry.layouts.map((load) => load()), entry.loading?.(), entry.messages && getMessages(locale, entry.messages[locale])]);
+}
+
+const intl = (locale: string, messages: Record<string, unknown>, children: ReactNode) => (
+    <IntlProvider locale={locale} messages={messages} timeZone="Asia/Taipei">{children}</IntlProvider>
+);
 
 /** 由外到內合併，內層蓋掉外層；前台沒寫描述的頁用站台描述 */
 export async function metadataOf(entry: PageEntry, params: Params): Promise<Metadata> {
@@ -24,7 +33,7 @@ export async function metadataOf(entry: PageEntry, params: Params): Promise<Meta
         const m = await load();
         return (m.generateMetadata ? await m.generateMetadata({ params: Promise.resolve(params) }) : m.metadata) ?? {};
     }));
-    const site = isAdmin(entry.path) ? {} : { description: ((await getMessages({ locale: params.locale })).Home as { metaDescription: string }).metaDescription };
+    const site = isAdmin(entry.path) ? {} : { description: (await getTranslations({ locale: params.locale, namespace: "Home" }))("metaDescription") };
     return Object.assign(site, ...layers.reverse());
 }
 
@@ -51,7 +60,9 @@ export async function renderPage(entry: PageEntry, params: Params, search: URLSe
     // 有 metadata 的 page.tsx 是載入資料的普通函式，直接呼叫（所以裡面不能用 hook）；其餘是一般元件
     const isServer = !!(module.metadata || module.generateMetadata);
     const tree: ReactNode = isServer ? await (Page as (p: typeof props) => ReactNode | Promise<ReactNode>)(props) : createElement(hostOf(Page) as ComponentType<typeof props>, props);
-    return resolveAsync(tree, waitAll);
+    const body = await resolveAsync(tree, waitAll);
+    // 外框只載一次，它的翻譯不含後來換到的頁面，所以每頁自己帶
+    return isAdmin(entry.path) ? body : intl(params.locale, await getMessages(params.locale), body);
 }
 
 export async function loadingOf(entry: PageEntry): Promise<ReactNode> {
@@ -63,8 +74,8 @@ export async function loadingOf(entry: PageEntry): Promise<ReactNode> {
 /** 前台外框（導覽列、頁尾）與翻譯 */
 export async function publicFrame(locale: string, children: ReactNode): Promise<ReactNode> {
     setRequestLocale(locale);
-    const [messages, layout] = await Promise.all([getMessages({ locale }), PublicLayout({ children }).then((n) => resolveAsync(n, true))]);
-    return <IntlProvider locale={locale} messages={messages} timeZone="Asia/Taipei">{layout}</IntlProvider>;
+    const [messages, layout] = await Promise.all([getMessages(locale), PublicLayout({ children }).then((n) => resolveAsync(n, true))]);
+    return intl(locale, messages, layout);
 }
 
 export async function adminFrame(children: ReactNode): Promise<ReactNode> {

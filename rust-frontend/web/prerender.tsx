@@ -10,10 +10,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { routing } from "@/i18n/routing";
 import { WsProvider } from "@/libs/ws-context";
 import { boot } from "@/runtime/boot";
-import { getMessages, setRequestLocale } from "@/i18n/messages";
+import { getMessages, getTranslations, setRequestLocale } from "@/i18n/messages";
 import Slot from "./slot";
 import { StaticRouter } from "@/runtime/router";
-import { loadingOf, metadataOf, notFoundPage, pages, publicFrame, renderPage, titleOf } from "./site";
+import { loadingOf, metadataOf, notFoundPage, pages, preparePage, publicFrame, renderPage, titleOf } from "./site";
 
 const BASE = "https://kawa.homes";
 const out = process.argv[2];
@@ -52,11 +52,10 @@ function save(name: string, html: string) {
 
 for (const locale of routing.locales) {
     setRequestLocale(locale);
-    const messages = await getMessages({ locale });
-    const html = (href: string, body: ReactNode) => renderToStaticMarkup(
+    const html = async (href: string, body: ReactNode) => renderToStaticMarkup(
         <StaticRouter href={href} body={null}>
             <WsProvider hasSession={false} wsUrl="" lostLabel="">
-                <IntlProvider locale={locale} messages={messages} timeZone="Asia/Taipei">{body}</IntlProvider>
+                <IntlProvider locale={locale} messages={await getMessages(locale)} timeZone="Asia/Taipei">{body}</IntlProvider>
             </WsProvider>
         </StaticRouter>,
     ).replace("<page-slot></page-slot>", "<!--page-->")
@@ -65,20 +64,21 @@ for (const locale of routing.locales) {
     for (const member of [null, "0"]) {
         boot.member = member;
         const frame = await publicFrame(locale, <Slot />);
-        save(`frames/${locale}-${member ? "member" : "guest"}.html`, html(`/${locale}`, frame));
+        save(`frames/${locale}-${member ? "member" : "guest"}.html`, await html(`/${locale}`, frame));
     }
     boot.member = null;
 
-    save(`pages/${locale}/404.html`, `${head({ title: messages.NotFound ? (messages.NotFound as { title: string }).title : "404" })}<!--head-->${html(`/${locale}`, await notFoundPage(false))}`);
+    save(`pages/${locale}/404.html`, `${head({ title: (await getTranslations("NotFound"))("title") })}<!--head-->${await html(`/${locale}`, await notFoundPage(false))}`);
     for (const entry of pages) {
         if (!entry.path.startsWith("/[locale]")) continue;
         const rest = entry.path.slice("/[locale]".length);
         const params = { locale };
+        await preparePage(entry, locale);
         let body: string;
         try {
-            body = html(`/${locale}${rest}`, await renderPage(entry, params, new URLSearchParams(), true));
+            body = await html(`/${locale}${rest}`, await renderPage(entry, params, new URLSearchParams(), true));
         } catch (e) {
-            body = html(`/${locale}${rest}`, await loadingOf(entry)); // 要登入或要資料的頁：先放骨架
+            body = await html(`/${locale}${rest}`, await loadingOf(entry)); // 要登入或要資料的頁：先放骨架
             console.log(`只放骨架：/${locale}${rest}（${(e as Error).message}）`);
         }
         save(`pages/${locale}${rest || "/index"}.html`, `${head(await metadataOf(entry, params))}<!--head-->${body}`);

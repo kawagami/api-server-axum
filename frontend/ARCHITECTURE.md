@@ -83,7 +83,8 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 - 前台路由加 locale prefix（`/{locale}/blogs/[id]`）；Admin（`/admin/*`）、API（`/api/*`）、OAuth（`/auth/*`）**不加**
 - 翻譯字串放 `messages/*.json`，namespace 對應元件。元件用 `useTranslations('Namespace')`（`use-intl`）；載入函式與 metadata 用 `await getTranslations('Namespace')`（`@/i18n/messages`）。部落格的 HTML 由 Rust 直接讀同一份 json
 - 新增翻譯：`messages/zh-TW.json`、`ja.json`、`en.json` 同步加 key（縮排 2 空白）
-- 每個語系一個檔，只下載目前語系的那一份。缺 key 會顯示 `Namespace.key` 原文並在 console 印 `MISSING_MESSAGE`，`pnpm e2e smoke` 逐頁檢查
+- 只下載目前語系、這一頁用到的 namespace：打包時從 `useTranslations("X")` 自動拆（`rust-frontend/web/messages.mjs`），不用登記。所以名稱要**直接寫字串**；元件要由外面指定時，參數一律叫 `namespace`、呼叫端寫字串（見 `games/_shared/NRoomLobby.tsx`）。看不出名稱、名稱打錯、漏拆都會讓打包失敗。`pnpm dev` 不拆
+- 缺 key 會顯示 `Namespace.key` 原文並在 console 印 `MISSING_MESSAGE`，`pnpm e2e smoke` 逐頁檢查
 - 公開頁的 `Link` / `redirect` / `useRouter` 從 `@/i18n/navigation` 引入（自動帶 locale）；Admin 元件用 `@/runtime/router`。外部連結一律 `<a>`
 - **前台不留寫死的中文**。**`actions.ts` 不要回傳中文訊息**（那裡不是元件、拿不到翻譯），回 `messageKey` 讓 client 翻（見 `tools/convert-text/actions.ts`）。語音內容與 `SpeechSynthesisUtterance.lang` 也跟著語系走
 - **不要把後端錯誤訊息印給前台使用者**：後端訊息全是寫死繁中。一律用 `libs/api-error.ts` 的 `apiErrorStatus(e)` 依 status 分流到自己 namespace 的 key（409=已存在、422=`errorInvalid`、其餘 `errorSave`）。後端回應的 `code` 只是 HTTP 狀態碼、不是機器可讀原因，別拿來做更細的分支

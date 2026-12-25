@@ -15,7 +15,7 @@ import { keepEarlyInput } from "./early-input";
 import { setRequestLocale } from "@/i18n/messages";
 import { notFound } from "@/runtime/interrupt";
 import { loadFirst, Router, type RouterConfig, type View } from "@/runtime/router";
-import { adminFrame, isAdmin, loadingOf, metadataOf, notFoundPage, pages, publicFrame, renderPage, titleOf } from "./site";
+import { adminFrame, isAdmin, loadingOf, metadataOf, notFoundPage, pages, preparePage, publicFrame, renderPage, titleOf } from "./site";
 
 const LOCALE = /^\/(zh-TW|ja|en)(?=\/|$)/;
 const BLOG = /^\/[^/]+\/blogs(\/|$)/;
@@ -39,6 +39,7 @@ const config: RouterConfig = {
             if (!m) continue;
             const params = Object.fromEntries(entry.params.map((name, i) => [name, decodeURIComponent(m[i + 1])]));
             return async () => {
+                await preparePage(entry, frame);
                 const [metadata, loading] = await Promise.all([metadataOf(entry, params), loadingOf(entry)]);
                 return {
                     title: titleOf(metadata, admin),

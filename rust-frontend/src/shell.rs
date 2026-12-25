@@ -21,7 +21,7 @@ pub struct Bundle {
     styles: Vec<String>,
     /// 每一頁都要的檔案
     base: Vec<String>,
-    /// 翻譯檔（key 是語系）
+    /// 外框的翻譯檔（key 是語系）
     messages: HashMap<String, Vec<String>>,
     /// 固定網址排在有參數的前面
     pages: Vec<Page>,
@@ -31,6 +31,8 @@ struct Page {
     /// `/admin/blogs/[id]` → `["admin", "blogs", "[id]"]`
     segments: Vec<String>,
     files: Vec<String>,
+    /// 這一頁另外要的翻譯檔（key 是語系）
+    messages: HashMap<String, Vec<String>>,
 }
 
 #[derive(Deserialize, Default)]
@@ -68,11 +70,23 @@ impl Bundle {
         base.retain(|f| *f != entry.file);
         let known = [base.as_slice(), std::slice::from_ref(&entry.file)].concat();
 
-        let messages = chunks
-            .keys()
-            .filter_map(|k| Some((k.split_once("/messages/")?.1.strip_suffix(".json")?.to_string(), k)))
-            .map(|(locale, k)| (locale, closure(&chunks, vec![k], &known)))
-            .collect();
+        // `messages/zh-TW.json?base` 是外框的，`?page={路徑}` 是那一頁的（web/messages.mjs）
+        let messages = |want: &str| -> HashMap<String, Vec<String>> {
+            chunks
+                .keys()
+                .filter_map(|k| {
+                    Some((
+                        k.split_once("/messages/")?
+                            .1
+                            .strip_suffix(want)?
+                            .strip_suffix(".json?")?
+                            .to_string(),
+                        k,
+                    ))
+                })
+                .map(|(locale, k)| (locale, closure(&chunks, vec![k], &known)))
+                .collect()
+        };
         // 每個 page.tsx 都是一個延後載入的檔案，路徑就是網址；`(main)` 這種只是分組
         let mut pages: Vec<Page> = chunks
             .keys()
@@ -84,8 +98,10 @@ impl Bundle {
                 let mut from = vec![k.as_str()];
                 from.extend(up.iter().filter_map(|d| find(d, "layout")));
                 from.extend(up.iter().find_map(|d| find(d, "loading")));
+                let segments: Vec<_> = dir.split('/').filter(|s| !s.starts_with('(')).map(str::to_string).collect();
                 Some(Page {
-                    segments: dir.split('/').filter(|s| !s.starts_with('(')).map(str::to_string).collect(),
+                    messages: messages(&format!("page=/{}", segments.join("/"))),
+                    segments,
                     files: closure(&chunks, from, &known),
                 })
             })
@@ -94,8 +110,8 @@ impl Bundle {
         Self {
             script: entry.file.clone(),
             styles: entry.css.clone(),
+            messages: messages("base"),
             base,
-            messages,
             pages,
         }
     }
@@ -116,11 +132,12 @@ impl Bundle {
     fn preload(&self, path: &str, locale: &str) -> impl Iterator<Item = &String> {
         let is_admin = path.starts_with("/admin");
         let messages = self.messages.get(locale).filter(|_| !is_admin);
-        let page = self.page(path).map(|p| &p.files);
+        let page = self.page(path);
         self.base
             .iter()
             .chain(messages.into_iter().flatten())
-            .chain(page.into_iter().flatten())
+            .chain(page.and_then(|p| p.messages.get(locale)).into_iter().flatten())
+            .chain(page.map(|p| &p.files).into_iter().flatten())
     }
 }
 
@@ -276,6 +293,14 @@ mod tests {
                 files.iter().any(|f| f.starts_with("zh-TW-")),
                 !path.starts_with("/admin"),
                 "{path} 的翻譯檔"
+            );
+        }
+        assert!(b.page("/zh-TW").unwrap().messages.is_empty(), "首頁只要外框的翻譯");
+        for locale in ["zh-TW", "ja", "en"] {
+            let own = &b.page("/zh-TW/games/colony").unwrap().messages[locale];
+            assert!(
+                b.preload("/zh-TW/games/colony", locale).any(|f| f == &own[0]),
+                "遊戲頁另外帶自己的翻譯"
             );
         }
         let files = |path| b.preload(path, "zh-TW").count();

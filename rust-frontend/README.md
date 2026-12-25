@@ -23,7 +23,7 @@ React 元件的原始碼在 `frontend/`，這裡負責打包、送出與登入�
 ## 目錄
 
 - `src/`：`main.rs` 路由；`admin.rs` 後台登入與轉送；`member.rs` 會員登入與續期；`pages.rs` 公開頁、轉址、404、sitemap；`blogs.rs` 部落格路由；`shell.rs` HTML 外殼與 CSP；`image.rs` 縮圖
-- `web/`：瀏覽器程式的進入點。`site.tsx` 路由表與外框，`prerender.tsx` 打包時產生 HTML，`blog.tsx` 部落格頁的互動部分
+- `web/`：瀏覽器程式的進入點。`site.tsx` 路由表與外框，`prerender.tsx` 打包時產生 HTML，`blog.tsx` 部落格頁的互動部分，`messages.mjs` 翻譯檔依頁拆開與漏列檢查
 - `static/web/`：打包產物（不進版控），`cargo build` 時嵌進執行檔
 
 `page.tsx` 新增、改名會自動納入路由，不用登記。部落格例外：版面在 `src/page.rs`，不在 `frontend/`。後台編輯器的預覽是另一套（`frontend/libs/blog-markdown.ts`），Markdown 規則要改兩邊。

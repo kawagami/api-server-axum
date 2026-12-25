@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { devServer } from "./dev.mjs";
+import { messagesOf, messagesPlugin } from "./messages.mjs";
 
 const here = import.meta.dirname;
 const frontend = path.resolve(here, "../../frontend");
@@ -28,15 +29,18 @@ function scan() {
         const load = (d, file) => `() => import(${JSON.stringify(`@/app/${d}/${file.replace(/\.tsx$/, "")}`)})`;
         const loading = near("loading.tsx");
         // 由內到外；最外面幾層是外框，在 site.tsx 直接引用
-        const layouts = up.filter((d) => !FRAMES.includes(d) && files.has(`${d}/layout.tsx`)).map((d) => load(d, "layout.tsx"));
-        const code = `{ pattern: /^\\/${pattern}\\/?$/, params: ${JSON.stringify(params)}, path: ${JSON.stringify("/" + url.join("/"))}, page: ${load(dir, "page.tsx")}, layouts: [${layouts}], loading: ${loading ? load(loading, "loading.tsx") : "null"} }`;
-        return { code, pattern: new RegExp(`^\\/${pattern}\\/?$`) };
+        const layoutDirs = up.filter((d) => !FRAMES.includes(d) && files.has(`${d}/layout.tsx`));
+        const layouts = layoutDirs.map((d) => load(d, "layout.tsx"));
+        const route = "/" + url.join("/");
+        const sources = [`${dir}/page.tsx`, ...layoutDirs.map((d) => `${d}/layout.tsx`), ...(loading ? [`${loading}/loading.tsx`] : [])].map((f) => path.join(app, f));
+        const code = (dev) => `{ pattern: /^\\/${pattern}\\/?$/, params: ${JSON.stringify(params)}, path: ${JSON.stringify(route)}, messages: ${dev ? "null" : messagesOf(route, sources)}, page: ${load(dir, "page.tsx")}, layouts: [${layouts}], loading: ${loading ? load(loading, "loading.tsx") : "null"} }`;
+        return { code, path: route, files: sources, pattern: new RegExp(`^\\/${pattern}\\/?$`) };
     };
     // 固定網址排在有參數的前面
     const sorted = pages.sort((a, b) => (a.match(/\[/g) ?? []).length - (b.match(/\[/g) ?? []).length || a.localeCompare(b));
     return sorted.map(entry);
 }
-const routes = () => `export default [\n${scan().map((r) => r.code).join(",\n")}\n];`;
+const routes = (dev) => `export default [\n${scan().map((r) => r.code(dev)).join(",\n")}\n];`;
 
 export default async ({ command, isSsrBuild }) => ({
     root: here,
@@ -52,7 +56,7 @@ export default async ({ command, isSsrBuild }) => ({
         devServer((url) => scan().some((r) => r.pattern.test(url))),
         // main.tsx 只能跑一次，改到它（含 page.tsx 這種不只匯出元件的檔案）就整頁重載
         (await import(require.resolve("@vitejs/plugin-react"))).default({ exclude: [/\/node_modules\//, path.join(here, "main.tsx")] }),
-    ] : []), {
+    ] : []), messagesPlugin(scan, command === "serve"), {
         // 本目錄的檔案找不到 node_modules，套件改從 frontend 找
         name: "frontend-packages",
         enforce: "pre",
@@ -66,7 +70,7 @@ export default async ({ command, isSsrBuild }) => ({
             }
         },
         load(id) {
-            if (id === "\0routes") return routes();
+            if (id === "\0routes") return routes(command === "serve");
         },
     }],
     resolve: {

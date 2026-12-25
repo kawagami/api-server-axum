@@ -15,6 +15,8 @@ declare module "virtual:routes" {
         params: string[];
         /** 例：`/[locale]/tools/timers` */
         path: string;
+        /** 這一頁另外要的翻譯（key 是語系），見 messages.mjs */
+        messages: Record<string, () => Promise<{ default: Record<string, unknown> }>> | null;
         page: () => Promise<PageModule>;
         /** 由內到外，不含整站外框 */
         layouts: (() => Promise<Omit<PageModule, "default"> & { default: (props: { children: ReactNode }) => ReactNode | Promise<ReactNode> }>)[];

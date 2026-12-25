@@ -28,12 +28,17 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // error boundary 的標題：後台 components/admin/admin-error-boundary.tsx、前台各語系 Error.title
 const ERROR_MARKERS = new RegExp(["頁面載入失敗", ...LOCALES.map(errorTitle)].map(escape).join("|"));
 
-async function visit(page: Page, url: string) {
-    // 缺翻譯時 use-intl 印 console.error（部落格由 Rust 產生，缺的在 web.log，由 run.sh 檢查）
+/** 缺翻譯時 use-intl 印 console.error（部落格由 Rust 產生，缺的在 web.log，由 run.sh 檢查） */
+function watchMissing(page: Page): string[] {
     const missing: string[] = [];
     page.on("console", (m) => {
         if (m.type() === "error" && m.text().includes("MISSING_MESSAGE")) missing.push(m.text());
     });
+    return missing;
+}
+
+async function visit(page: Page, url: string) {
+    const missing = watchMissing(page);
     const res = await page.goto(url);
     // 資料由瀏覽器抓，要等抓完才看得到有沒有錯。一直停不下來 = 重複抓個不停（輪詢都隔好幾秒，不會誤判）
     await page.waitForLoadState("networkidle", { timeout: 15_000 });
@@ -65,6 +70,23 @@ test.describe("後台頁面", () => {
             await res.json();
         }
     });
+});
+
+// 翻譯依頁拆開下載：直接打開沒問題，不代表從別頁換過來也有
+test("站內換頁會帶到新頁面的翻譯", async ({ page }) => {
+    const missing = watchMissing(page);
+    await page.goto("/ja");
+    await page.waitForLoadState("networkidle"); // React 接手前點連結是一般跳頁
+    const reloads: string[] = [];
+    page.on("load", () => { reloads.push(page.url()); });
+    for (const path of ["/games", "/games/colony", "/tools", "/tools/roster", "/vocab", "/games", "/games/sudoku", "/blogs", ""]) {
+        await page.locator(`a[href="/ja${path}"]`).first().evaluate((a: HTMLElement) => a.click());
+        await expect(page).toHaveURL(new RegExp(`/ja${path}$`));
+        await page.waitForLoadState("networkidle");
+        await expect(page.locator("main")).not.toContainText(ERROR_MARKERS);
+    }
+    expect(missing).toEqual([]);
+    expect(reloads, "中途沒有整頁重新載入").toEqual([]);
 });
 
 test.describe("前台頁面（會員登入）", () => {
