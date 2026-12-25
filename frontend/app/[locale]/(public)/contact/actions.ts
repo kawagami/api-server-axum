@@ -1,5 +1,3 @@
-"use server";
-
 import { postContactMessage } from "@/api/contact";
 import { apiErrorStatus } from "@/libs/api-error";
 

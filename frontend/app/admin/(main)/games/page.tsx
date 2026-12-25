@@ -1,7 +1,7 @@
 import { getGamesOverview } from "@/api/games";
 import GamesOverview from "./games-overview";
 import { requirePermission } from "@/libs/admin-permissions";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 
 export const metadata: Metadata = {
     title: "對局總覽",

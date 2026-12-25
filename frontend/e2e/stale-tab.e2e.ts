@@ -1,10 +1,8 @@
 import type { Page } from "@playwright/test";
-import { expect, RUST, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 
 // 分頁開著的時候網站更新：舊檔名在新版伺服器上回 404，換頁要自動整頁重新載入，不能停在錯誤畫面
 test.describe("網站更新後的舊分頁", () => {
-    test.skip(!RUST, "Next.js 自己會處理");
-
     /** 打開聯絡頁，再讓程式檔與 /health 回 `state` 指定的結果；整頁載入（＝拿到新版）之後恢復正常 */
     async function openOldTab(page: Page) {
         const state = { files: 200, health: 200, reloads: 0 };

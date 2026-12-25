@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import {
     EyeOff, Ghost, Moon, Shield, ShieldCheck, Skull, Swords, WandSparkles, Fingerprint,
     type LucideIcon,

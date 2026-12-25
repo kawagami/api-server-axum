@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/runtime/router";
 import { Power, PowerOff } from "lucide-react";
 import { updateEnabledFeatures } from "../settings/actions";
 import { callAction } from "@/libs/api-error";

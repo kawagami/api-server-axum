@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import type { Issue } from "./engine";
 

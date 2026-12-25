@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import VocabAdminClient from "./vocab-admin-client";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 import { requirePermission, getMyPermissions } from "@/libs/admin-permissions";
 import { ListTableSkeleton } from "@/components/loading/table-skeleton";
 

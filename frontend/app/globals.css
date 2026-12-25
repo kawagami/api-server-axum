@@ -278,7 +278,7 @@ html {
 /* ===== 主題色階（RGB 三元組，供本檔 @theme 的 rgb(var(--x)) 引用，opacity modifier 由 v4 的 color-mix 處理；
    Tailwind v4 起沒有 tailwind.config.js） =====
    換主題：<html data-theme="ocean">（值來自後端 app_settings 的 site_theme，
-   root layout 經 getPublicSettings() 設定；admin settings 頁可切換，不是 cookie）
+   rust-frontend 依後端設定寫進 HTML；admin settings 頁可切換，不是 cookie）
    新增主題：複製一段 [data-theme="..."] 區塊，11 階 primary + 11 階 neutral */
 
 /* forest（預設）：moss green + stone 暖灰 */

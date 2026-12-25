@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { unlockSpeech } from '@/libs/speech';
 import { sound } from '../_shared/sound';
 import { useActionAlert } from '../_shared/useActionAlert';

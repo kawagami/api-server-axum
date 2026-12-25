@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import Modal from "@/components/modal";
@@ -44,7 +42,7 @@ export default function VideoPlayerModal({ torrentId, file, onClose }: Props) {
     }, [torrentId, file.index]);
 
     useEffect(() => {
-        // 掛載時抓第一次連結（server action，非同步 setState）
+        // 掛載時抓第一次連結（非同步 setState）
         // eslint-disable-next-line react-hooks/set-state-in-effect
         void fetchSrc();
     }, [fetchSrc]);

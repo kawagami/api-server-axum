@@ -1,6 +1,5 @@
 /**
- * 簡繁轉換頁的共用契約（client / server action 兩邊都吃，所以不能放在
- * `api/tools.ts` —— 那是 `"use server"` 檔，只能 export async function）。
+ * 簡繁轉換的輸入上限與大小計算。
  */
 
 /**

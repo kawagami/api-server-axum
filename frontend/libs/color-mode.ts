@@ -9,14 +9,21 @@ export function resolveDefaultColorMode(value: string | undefined | null): Color
     return value === 'dark' || value === 'light' ? value : 'system';
 }
 
-/** Client-only：寫 cookie 並套用 class */
+/** 讀 cookie；預先產生 HTML 時沒有 */
+export function currentUserColorMode(): UserColorMode {
+    if (import.meta.env.SSR) return 'auto';
+    const mode = /(?:^|; )theme=(dark|light)(?:;|$)/.exec(document.cookie)?.[1];
+    return (mode as ColorMode | undefined) ?? 'auto';
+}
+
+/** 寫 cookie 並套用 class */
 export function applyUserColorMode(mode: ColorMode) {
     // 不加 httpOnly 是刻意的（server 要讀、client 要寫）；Secure + SameSite 則該補上
     document.cookie = `theme=${mode}; path=/; max-age=31536000; SameSite=Lax; Secure`;
     document.documentElement.classList.toggle('dark', mode === 'dark');
 }
 
-/** Client-only：清掉個人偏好，回到網站預設（defaultIsDark=null 表示跟隨系統） */
+/** 清掉個人偏好，回到網站預設（defaultIsDark=null 表示跟隨系統） */
 export function clearUserColorMode(defaultIsDark: boolean | null) {
     document.cookie = 'theme=; path=/; max-age=0; SameSite=Lax; Secure';
     const dark = defaultIsDark ?? window.matchMedia('(prefers-color-scheme: dark)').matches;

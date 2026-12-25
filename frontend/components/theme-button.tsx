@@ -1,17 +1,15 @@
-"use client";
-
 import { useState } from "react";
 import { Sun, Moon, SunMoon } from "lucide-react";
 import { applyUserColorMode, clearUserColorMode, type UserColorMode } from "@/libs/color-mode";
 
 interface Props {
-    /** SSR 當下的使用者選擇（auto = 無 cookie，跟隨網站預設） */
+    /** 載入當下的使用者選擇（auto = 無 cookie，跟隨網站預設） */
     initialMode: UserColorMode;
     /** 網站預設是否深色；null = 跟隨系統 */
     defaultIsDark: boolean | null;
     /**
      * 三態的 aria-label／title。
-     * 本元件前後台共用，而 admin 不在 [locale] 之下、沒有 NextIntlClientProvider，
+     * 本元件前後台共用，而 admin 不在 [locale] 之下、沒有 IntlProvider，
      * 所以**不能**在這裡呼叫 useTranslations —— 文案由呼叫端給：
      * 前台 Header 傳翻譯後的字串，admin 省略此 prop 吃預設繁中（後台文案一律繁中）。
      */

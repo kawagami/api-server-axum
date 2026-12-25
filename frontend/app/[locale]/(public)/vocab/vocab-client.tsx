@@ -1,11 +1,9 @@
-"use client";
-
 import { answerVocabRun, assistVocabRun, finishVocabRun, getVocabLeaderboard, getVocabMe, getVocabMistakes, startVocabRun } from "@/api/vocab.actions";
 import { callAction } from "@/libs/api-error";
 import type { VocabAssistKind, VocabDaily, VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakesPage, VocabQuestion, VocabRunMode, VocabRunResult } from "@/types";
 import { Link } from "@/i18n/navigation";
 import { BookOpenCheck, Clock, Loader2 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { vocabSound } from "./sound";
 import { canSpeak, speak } from "./speak";
@@ -99,8 +97,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         if (ja) import("wanakana").then(m => { toKanaRef.current = m.toKana; }).catch(() => { });
     }, [ja]);
     useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
-    // localStorage / speechSynthesis 都是 client-only:SSR 讀不到,只能 mount 後補同步,
-    // 否則首次 render 的 HTML 會和 client 不一致(hydration mismatch)。
+    // localStorage / speechSynthesis 都是 只有瀏覽器有,預先產生 HTML 時讀不到,mount 後補同步。
     /* eslint-disable react-hooks/set-state-in-effect */
     useEffect(() => {
         setMutedState(vocabSound.isMuted());
@@ -141,7 +138,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     /**
      * 依當前搜尋條件抓錯題本;page 1 為重抓,其他為「載入更多」。
      *
-     * 帶請求序號閘:fetcher 是 Server Action、沒得 abort,只能在回應端裁決 ——
+     * 帶請求序號閘:fetcher 沒有 abort,在回應端裁決 ——
      * 否則「載入更多」慢回時會把之後換過條件的結果接在後面,拼出一份混合清單。
      */
     const fetchMistakes = useCallback((query: MistakeQuery, page: number) => {
@@ -169,7 +166,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         return () => clearTimeout(id);
     }, [searchInput, mistakeQuery.q, isMember]);
 
-    // 首次 render 用 SSR 的資料,不重抓;之後條件變才打
+    // 首次 render 用頁面載入時抓好的資料,不重抓;之後條件變才打
     const firstQueryRef = useRef(true);
     useEffect(() => {
         if (firstQueryRef.current) {
@@ -220,7 +217,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             };
             saveDailyRecord(language, rec);
             setDailyRecord(rec);
-            // 刷新今日榜(拿自己的名次);讀取走 Route Handler,不和答題的 Server Action 排隊
+            // 刷新今日榜(拿自己的名次)
             fetch(`/api/vocab/daily?language=${language}`, { cache: "no-store" })
                 .then(r => (r.ok ? r.json() as Promise<VocabDaily> : Promise.reject(new Error(String(r.status)))))
                 .then(setDaily)

@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchEquip, fetchMysticCodes, fetchServant, fetchSkill, fetchTables } from "./_atlas/client";
 import { buildTriggerSkill, collectTriggerIds, functionListsOf } from "./_atlas/normalize";

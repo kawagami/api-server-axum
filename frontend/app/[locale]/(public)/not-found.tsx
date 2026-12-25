@@ -1,4 +1,4 @@
-import { getTranslations } from "next-intl/server";
+import { getTranslations } from "@/i18n/messages";
 import { Link } from "@/i18n/navigation";
 import PageTitle from "@/components/page-title";
 

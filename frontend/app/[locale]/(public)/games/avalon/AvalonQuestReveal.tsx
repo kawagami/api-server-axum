@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useEffectEvent, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Check, X } from 'lucide-react';
 import Modal from '@/components/modal';
 import { sound } from '../_shared/sound';

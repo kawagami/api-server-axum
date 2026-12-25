@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useMemo, useState } from "react";
 import { Trash2, Mail, ChevronRight, ChevronDown } from "lucide-react";
 import { getContactMessages, deleteContactMessages } from "@/api/contact.actions";

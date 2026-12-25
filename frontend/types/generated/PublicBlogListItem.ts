@@ -28,7 +28,7 @@ excerpt: string, created_at: string, updated_at: string, author_name: string | n
 image_count: number, 
 /**
  * 列表卡片縮圖：內文第一張圖，**且是站內上傳**（`images` 表查得到版位）才有；
- * 外部圖或沒有圖就是 null。只給站內圖是刻意的：前端用 next/image，網域白名單只有站內媒體網域
+ * 外部圖或沒有圖就是 null。只給站內圖是刻意的：前端縮圖端點只收站內媒體網域
  */
 cover: BlogCover | null, 
 /**

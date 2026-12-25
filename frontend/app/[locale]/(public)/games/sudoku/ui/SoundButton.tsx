@@ -1,7 +1,5 @@
-"use client";
-
 import { useSyncExternalStore } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Volume2, VolumeX } from 'lucide-react';
 import { sound } from '../../_shared/sound';
 import { SECONDARY_BTN } from './styles';
@@ -12,7 +10,7 @@ const subscribe = (listener: () => void) => {
     return () => { listeners.delete(listener); };
 };
 
-/** 靜音開關。偏好與其他遊戲、單字闖關共用；SSR 時讀不到，先當作有聲音 */
+/** 靜音開關。偏好與其他遊戲、單字闖關共用；預先產生 HTML 時讀不到，先當作有聲音 */
 export function SoundButton() {
     const t = useTranslations('GameLobby');
     const muted = useSyncExternalStore(subscribe, () => sound.isMuted(), () => false);

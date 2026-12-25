@@ -2,7 +2,7 @@ import { getRoles } from "@/api/roles";
 import { getPermissions } from "@/api/roles";
 import RolesManager from "./roles-manager";
 import { requirePermission } from "@/libs/admin-permissions";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 
 export const metadata: Metadata = {
     title: "角色",

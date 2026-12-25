@@ -1,7 +1,5 @@
-"use client";
-
 import { useState, useRef, useEffect, useDeferredValue, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/runtime/router';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';

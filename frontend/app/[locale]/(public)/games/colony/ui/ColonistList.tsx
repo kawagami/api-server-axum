@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { cn } from '@/libs/cn';
 import { MAX_SKILL, SKILLS, xpToNext, TICKS_PER_HOUR, MOOD_LOW, TRAITS, type SkillId, type TraitId } from '../engine/defs';
 import { moodColony, type MoodColony } from '../engine/core';

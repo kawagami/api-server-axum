@@ -1,7 +1,5 @@
-"use client";
-
 // 數獨的外部 store：讀寫存檔、計時、多分頁同步，React 端用 useSyncExternalStore 讀快照。
-// SSR 與 hydration 時快照固定是 loading，不會 mismatch。
+// 預先產生的 HTML 固定是 loading。
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { taipeiDate } from '@/libs/public-datetime';

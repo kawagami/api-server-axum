@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useRef, useState } from 'react';
 import { useWsContext } from '@/libs/ws-context';
 import { useRoomBase } from '../_shared/useRoomBase';

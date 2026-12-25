@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KeyRound, Loader2, Trash2 } from "lucide-react";
 import { startRegistration } from "@simplewebauthn/browser";

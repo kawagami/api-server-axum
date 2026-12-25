@@ -9,19 +9,14 @@ const here = import.meta.dirname;
 const frontend = path.resolve(here, "../../frontend");
 const require = createRequire(path.join(frontend, "package.json"));
 const tailwind = require("@tailwindcss/postcss");
-const shim = (name) => path.join(here, "shims", name);
-
-/** 部落格的 HTML 由 Rust 產生（src/page.rs）；404 由路由器處理 */
-const NOT_ROUTES = ["[locale]/(public)/blogs", "admin/(main)/[...missing]"];
 
 const FRAMES = ["admin", "admin/(main)", "[locale]", "[locale]/(public)"];
 
-/** 掃 frontend/app 的 page.tsx，新頁面不用另外登記 */
+/** 掃 frontend/app 的 page.tsx，新頁面不用另外登記。部落格不在裡面：HTML 由 Rust 產生（src/page.rs），互動由 blog.tsx 接手 */
 function scan() {
     const app = path.join(frontend, "app");
     const files = new Set(readdirSync(app, { recursive: true, encoding: "utf8" }).map((f) => f.split(path.sep).join("/")));
-    const pages = [...files].filter((f) => /(^|\/)page\.tsx$/.test(f)).map((f) => path.posix.dirname(f))
-        .filter((dir) => !NOT_ROUTES.some((skip) => dir === skip || dir.startsWith(`${skip}/`)));
+    const pages = [...files].filter((f) => /(^|\/)page\.tsx$/.test(f)).map((f) => path.posix.dirname(f));
     const escape = (s) => s.replace(/[.*+?^${}()|\\]/g, "\\$&");
     const entry = (dir) => {
         const segments = dir.split("/");
@@ -43,33 +38,16 @@ function scan() {
 }
 const routes = () => `export default [\n${scan().map((r) => r.code).join(",\n")}\n];`;
 
-const alias = {
-    "next/link": shim("link.ts"),
-    "next/image": shim("image.tsx"),
-    "next/navigation": shim("navigation.tsx"),
-    "next/cache": shim("server.ts"),
-    "next/headers": shim("server.ts"),
-    "next-intl/server": shim("intl.ts"),
-    "server-only": shim("empty.ts"),
-    "client-only": shim("empty.ts"),
-    jose: shim("jose.ts"),
-    "@/i18n/navigation": shim("i18n-navigation.tsx"),
-    "@/libs/backend": shim("backend.ts"),
-    "@/libs/admin-queries": shim("admin-queries.ts"),
-    "@/api/github": shim("github.ts"),
-    "@/api/images.actions": shim("images-actions.ts"),
-    "@/actions/auth": shim("logout.ts"),
-    "@/app/admin/login/actions": shim("logout.ts"),
-};
-
 export default async ({ command, isSsrBuild }) => ({
     root: here,
     cacheDir: path.resolve(here, "../target/vite"),
     base: "/assets/",
     publicDir: false,
     server: { port: 3000, strictPort: true },
+    // 開發時要先轉換的套件從這兩支開始找；JSX 那支是編譯時才引入的，不列就掃不到，頁面會整個畫不出來
+    optimizeDeps: { entries: ["main.tsx", "jsx-dev-runtime.ts"] },
     css: { postcss: { plugins: [tailwind({ base: here })] } },
-    define: { "process.env.NODE_ENV": command === "serve" ? '"development"' : '"production"', "process.env.JWT_SECRET": '""', "process.env.WS_URL": '""', "process.env.API_URL": '""', "process.env.GITHUB_REPO": "undefined", "process.env.API_PUBLIC_URL": "globalThis.apiPublicUrl" },
+    define: { "process.env.NODE_ENV": command === "serve" ? '"development"' : '"production"' },
     plugins: [...(command === "serve" ? [
         devServer((url) => scan().some((r) => r.pattern.test(url))),
         // main.tsx 只能跑一次，改到它（含 page.tsx 這種不只匯出元件的檔案）就整頁重載
@@ -81,7 +59,7 @@ export default async ({ command, isSsrBuild }) => ({
         resolveId(id, importer) {
             if (id === "virtual:routes") return "\0routes";
             for (const name of ["jsx-runtime", "jsx-dev-runtime"]) {
-                if (id === `react/${name}` && importer !== shim(`${name}.ts`)) return shim(`${name}.ts`);
+                if (id === `react/${name}` && importer !== path.join(here, `${name}.ts`)) return path.join(here, `${name}.ts`);
             }
             if (/^[a-z@][^:]*$/i.test(id) && !id.startsWith("@/") && (importer?.startsWith(here) || importer === "\0routes")) {
                 return this.resolve(id, path.join(frontend, "package.json"), { skipSelf: true });
@@ -94,8 +72,7 @@ export default async ({ command, isSsrBuild }) => ({
     resolve: {
         alias: [
             // 首頁的最新文章由 Rust 填（src/page.rs），這裡只留位置
-            ...(isSsrBuild ? [{ find: "./latest-posts", replacement: shim("slot.tsx") }] : []),
-            ...Object.entries(alias).map(([find, replacement]) => ({ find: new RegExp(`^${find}$`), replacement })),
+            ...(isSsrBuild ? [{ find: "./latest-posts", replacement: path.join(here, "slot.tsx") }] : []),
             { find: /^@\//, replacement: `${frontend}/` },
         ],
         dedupe: ["react", "react-dom"],
@@ -110,7 +87,7 @@ export default async ({ command, isSsrBuild }) => ({
         minify: isSsrBuild ? false : undefined,
         rollupOptions: {
             input: path.join(here, isSsrBuild ? "prerender.tsx" : "main.tsx"),
-            // "use client" / "use server" 是給 Next.js 看的，這裡沒有意義
+            // 有些套件檔頭的 "use client" 在這裡沒有意義
             onwarn: (warning, warn) => { if (warning.code !== "MODULE_LEVEL_DIRECTIVE") warn(warning); },
         },
     },

@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import Modal from "@/components/modal";
 import PendingButton from "@/components/pending-button";

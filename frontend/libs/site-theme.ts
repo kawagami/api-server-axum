@@ -83,7 +83,7 @@ export function resolveActiveTheme(
     return resolveSiteTheme(setting);
 }
 
-/** Client-only：即時套用 data-theme（樂觀更新；持久化走 updateSiteTheme server action） */
+/** 即時套用 data-theme（樂觀更新；持久化走 updateSiteTheme） */
 export function applySiteThemeAttr(theme: SiteTheme) {
     document.documentElement.setAttribute('data-theme', theme);
 }

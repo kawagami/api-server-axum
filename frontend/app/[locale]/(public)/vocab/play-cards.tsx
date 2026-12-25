@@ -1,5 +1,3 @@
-"use client";
-
 import type { VocabQuestion, VocabRunMode } from "@/types";
 import { BookOpenCheck, Check, Clock, Flame, Heart, Loader2, X } from "lucide-react";
 import { type Feedback, diffMarks, hasLives, hasTimer } from "./model";

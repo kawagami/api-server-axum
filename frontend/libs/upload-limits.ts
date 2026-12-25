@@ -1,7 +1,8 @@
 import type { ActionResult } from '@/libs/api-error';
+import { Interrupt } from '@/runtime/interrupt';
 
 // 單檔大小上限,對齊 server 端的三道：backend RequestBodyLimitLayer、nginx
-// client_max_body_size 10m、Next server action bodySizeLimit 10mb —— **三者現在都是
+// client_max_body_size 10m、rust-frontend 轉送上限（src/admin.rs）—— **三者現在都是
 // 10*1024*1024**（後端曾是 decimal 的 10*1000*1000，落在兩者之間的檔案會由 nginx 放行、
 // 後端才 413,已對齊,見 deploy/nginx/nginx.conf 的 client_max_body_size 註解）。
 // 多圖走「一張一請求」逐張上傳(part 數最少避開 WAF 誤殺、後端單張處理遠低於 30 秒逾時),
@@ -20,11 +21,10 @@ type UploadErrorShape = {
     /** 已是給人看的完整訊息（送出前就擋下的，例如單檔超限） */
     userMessage?: string;
     mark?: string;
-    /** `'server'` = Server Action 有回應、但回的是失敗（`unwrapUpload` 轉的）；沒有 = action 呼叫本身丟錯 */
+    /** `'server'` = `uploadImage` 回的失敗結果（`unwrapUpload` 轉的）；沒有 = 呼叫本身丟錯 */
     source?: 'server';
     status?: number;
     serverMessage?: string;
-    digest?: string;
 };
 
 const shape = (err: unknown): UploadErrorShape => (err ?? {}) as UploadErrorShape;
@@ -41,7 +41,7 @@ export function withUploadTimeout<T>(promise: Promise<T>): Promise<T> {
 
 /**
  * `uploadImage` 回的是 `ActionResult`，失敗結果在這裡轉回錯誤，帶著 status / 後端訊息交給
- * `uploadErrorMessage`。標 `source: 'server'`，和「action 呼叫本身丟錯（沒送到 / 沒拿到回應）」區分。
+ * `uploadErrorMessage`。標 `source: 'server'`，和「呼叫本身丟錯」區分。
  */
 export async function unwrapUpload<T>(pending: Promise<ActionResult<T>>): Promise<T> {
     const res = await pending;
@@ -55,16 +55,14 @@ export function isTimeoutError(err: unknown): boolean {
     return shape(err).mark === TIMEOUT_MARK;
 }
 
-/** 401 時 Server Action 丟的是 Next 的導頁，必須重丟讓它生效，不能當成上傳失敗吞掉。 */
+/** 401 時已經在前往登入頁（路由器用丟錯誤的方式離開），必須重丟，不能當成上傳失敗吞掉。 */
 export function isNavigationError(err: unknown): boolean {
-    const digest = shape(err).digest;
-    return typeof digest === 'string' && (digest.startsWith('NEXT_REDIRECT') || digest === 'NEXT_NOT_FOUND');
+    return err instanceof Interrupt;
 }
 
 /**
- * 值得自動重試的失敗：action 呼叫本身丟錯（網路中斷，請求沒到 origin —— 手機行動網路最常見的就是這種）、
- * 或後端 5xx / 後端連不上。**逾時不重試**：Server Action 一次只送一個且無法取消，
- * 卡住的那個還佔著佇列，重試只會排在它後面再等一輪。4xx（壞圖、超限）重試也不會變。
+ * 值得自動重試的失敗：沒有狀態碼（網路中斷，請求沒到主機 —— 手機行動網路最常見的就是這種）、
+ * 或後端 5xx / 後端連不上。**逾時不重試**：已經等了 90 秒，線路多半卡住了，再試只會再等一輪。4xx（壞圖、超限）重試也不會變。
  */
 export function isRetryableUploadError(err: unknown): boolean {
     const e = shape(err);

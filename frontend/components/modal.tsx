@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback } from "react";
 import useDialog from "@/hooks/useDialog";
 import { cn } from "@/libs/cn";

@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { Loader2, MessageSquare, UserRound } from "lucide-react";
 import ShowClientTime from "@/components/blogs/show-client-time";
 import MemberAvatar from "@/components/member-avatar";
@@ -55,7 +53,7 @@ export default function CommentSection({ blogId, isMember }: { blogId: string; i
                 appendItems([res.data]);
                 setContent("");
             } else {
-                // status 為 undefined = Server Action 本身沒送到（網路中斷等）
+                // status 為 undefined = 請求本身沒送到（網路中斷等）
                 setErrorKey(res.status === 429 ? "rateLimit" : res.status === 422 ? "invalid" : "failed");
             }
         } finally {

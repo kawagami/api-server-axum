@@ -10,10 +10,11 @@ import { getPublicSettings } from "@/api/settings";
 import { normalizeRotation, resolveActiveTheme } from "@/libs/site-theme";
 import { WsProvider } from "@/libs/ws-context";
 import { loadBlog } from "./blog";
-import { boot } from "./boot";
+import { boot } from "@/runtime/boot";
 import { keepEarlyInput } from "./early-input";
-import { setRequestLocale } from "./shims/intl";
-import { loadFirst, notFound, Router, type RouterConfig, type View } from "./shims/navigation";
+import { setRequestLocale } from "@/i18n/messages";
+import { notFound } from "@/runtime/interrupt";
+import { loadFirst, Router, type RouterConfig, type View } from "@/runtime/router";
 import { adminFrame, isAdmin, loadingOf, metadataOf, notFoundPage, pages, publicFrame, renderPage, titleOf } from "./site";
 
 const LOCALE = /^\/(zh-TW|ja|en)(?=\/|$)/;
@@ -59,7 +60,7 @@ const config: RouterConfig = {
     error(error, retry, fullscreen) {
         // 前台的錯誤頁要有翻譯，外框載不出來時退回全螢幕那一種
         if (!isAdmin(location.pathname) && !fullscreen) return <PublicError error={error} retry={retry} />;
-        const page = <AdminErrorBoundary error={error} retry={retry} fullscreen={fullscreen} />;
+        const page = <AdminErrorBoundary retry={retry} fullscreen={fullscreen} />;
         return fullscreen ? <AdminLayout>{page}</AdminLayout> : page;
     },
     shown({ title, frameKey }: View) {

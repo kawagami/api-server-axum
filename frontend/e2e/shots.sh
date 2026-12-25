@@ -2,7 +2,6 @@
 # 部落格教學文的截圖：跑 e2e/shots/<名稱>.shots.ts，輸出到 ../docs/blog-drafts/<名稱>/<語系>/（docs 不進版控）。
 # 用法（在 frontend/）：
 #   pnpm shots roster-guide                                    本機起整套環境（同 pnpm e2e）再拍
-#   E2E_SKIP_BUILD=1 pnpm shots roster-guide                   沿用現有 .next
 #   SHOTS_BASE_URL=https://kawa.homes pnpm shots roster-guide  直接拍正式站（備用：本機環境起不來時；預設拍本機）
 #   pnpm shots                                                 全部拍
 # 其餘參數原樣交給 `playwright test`（例如 --grep en）。說明見 ARCHITECTURE.md「E2E」的截圖一段。

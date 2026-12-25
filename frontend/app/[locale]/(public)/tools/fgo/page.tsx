@@ -1,5 +1,5 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import type { Metadata } from '@/types';
+import { getTranslations } from '@/i18n/messages';
 import { localeAlternates } from '@/libs/seo';
 import PageShell from '@/components/page-shell';
 import PageTitle from '@/components/page-title';
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     };
 }
 
-// 遊戲資料由瀏覽器直接向 Atlas Academy 抓（見 _atlas/client.ts），server 端只出外殼
+// 遊戲資料由瀏覽器直接向 Atlas Academy 抓（見 _atlas/client.ts），伺服器只出外殼
 export default async function FgoPage() {
     const t = await getTranslations('FgoPlanner');
 

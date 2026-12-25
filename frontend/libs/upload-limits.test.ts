@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Interrupt } from '@/runtime/interrupt';
 import {
     isRetryableUploadError, summarizeUpload, unwrapUpload, uploadErrorMessage, uploadProgressLabel, withRetry,
 } from './upload-limits';
@@ -21,7 +22,7 @@ describe('isRetryableUploadError', () => {
     it('逾時、送出前就擋下、導頁都不重試', () => {
         expect(isRetryableUploadError(Object.assign(new Error('upload timeout'), { mark: 'upload-timeout' }))).toBe(false);
         expect(isRetryableUploadError(Object.assign(new Error('x'), { userMessage: '太大' }))).toBe(false);
-        expect(isRetryableUploadError(Object.assign(new Error('x'), { digest: 'NEXT_REDIRECT;replace;/login' }))).toBe(false);
+        expect(isRetryableUploadError(new Interrupt('/login'))).toBe(false);
     });
 });
 

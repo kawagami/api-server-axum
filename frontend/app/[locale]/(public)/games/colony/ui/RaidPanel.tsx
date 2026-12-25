@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Swords } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { RAID_CHOICES, RAID_LOOT, RAID_STEAL_HIDE, RAID_STEAL_LOST, TICKS_PER_HOUR, type RaidChoice } from '../engine/defs';

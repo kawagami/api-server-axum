@@ -1,9 +1,9 @@
-import { getTranslations } from "next-intl/server";
+import { getTranslations } from "@/i18n/messages";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
 import RosterClient from "./roster-client";
 
-// metadata 在同目錄的 layout.tsx（與補 `Roster` i18n namespace 的 ScopedMessages 放一起）
+// metadata 在同目錄的 layout.tsx
 export default async function RosterPage() {
     const t = await getTranslations("Roster");
     return (

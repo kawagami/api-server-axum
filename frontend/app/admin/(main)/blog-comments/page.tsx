@@ -1,5 +1,5 @@
 import BlogCommentsClient from "./blog-comments-client";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 import { requirePermission, getMyPermissions } from "@/libs/admin-permissions";
 
 export const metadata: Metadata = {

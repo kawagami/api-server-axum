@@ -1,5 +1,3 @@
-"use server";
-
 import * as auth from "@/api/auth";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { PasskeyItem } from "@/types";

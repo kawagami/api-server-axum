@@ -1,5 +1,3 @@
-"use client";
-
 import { NRoomLobby } from '../_shared/NRoomLobby';
 import type { RoomSummary } from './farm-types';
 

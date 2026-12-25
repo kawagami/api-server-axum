@@ -1,5 +1,3 @@
-"use client";
-
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 // 下行訊息外殼。遊戲框架信封含 `game` 欄（chess / gomoku / banqi / western_chess / go / avalon / farm）；
@@ -167,8 +165,8 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
 }
 
 // 連線長時間中斷提示（背景仍持續重連，恢復後自動消失）。
-// WsProvider 掛在 root layout（NextIntlClientProvider 之外），拿不到 useTranslations，
-// 故文案由 root layout 的 getTranslations 算好後以 prop 餵進來（同 ThemeButton 的 labels）。
+// WsProvider 掛在 最外層（IntlProvider 之外），拿不到 useTranslations，
+// 故文案由 外層的 getTranslations 算好後以 prop 餵進來（同 ThemeButton 的 labels）。
 function WsLostBanner({ label }: { label: string }) {
     return (
         <div

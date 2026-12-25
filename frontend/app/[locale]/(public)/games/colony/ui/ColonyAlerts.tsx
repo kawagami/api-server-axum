@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { TriangleAlert } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { BUILDING_DEFS, MAX_SKILL, RAID_ALERT_LOST, RAID_STEAL_LOST, RESEARCH, SEASON_DAYS } from '../engine/defs';

@@ -1,5 +1,3 @@
-"use client";
-
 import { cn } from '@/libs/cn';
 import { minuteOfDay } from '../engine/state';
 

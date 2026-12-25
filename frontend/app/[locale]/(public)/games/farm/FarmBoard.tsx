@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { cn } from '@/libs/cn';
 import { FARM_TILES, type PlayerState } from './farm-types';
 import { ANIMAL_KEYS, HOUSE_ICON, RES_ICON, RES_KEYS, seatColor } from './farm-ui';

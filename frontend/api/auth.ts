@@ -1,5 +1,3 @@
-import "server-only";
-
 import { adminApi, path } from "@/libs/backend";
 import type { AuthUser, PasskeyItem } from "@/types";
 import type {

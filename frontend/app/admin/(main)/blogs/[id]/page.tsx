@@ -5,11 +5,12 @@ import HiddenBadge from "@/components/blogs/hidden-badge";
 import PageHeader from "@/components/admin/page-header";
 import { resolveImageCompressConfig } from "@/libs/image-config";
 import type { EditableBlog } from "@/components/blogs/useBlogDraft";
-import { notFound } from "next/navigation";
-import { isBlogId } from "@/libs/blog-existence";
+import { notFound } from "@/runtime/interrupt";
 import { apiErrorStatus } from "@/libs/api-error";
 import { nameTags } from "@/libs/blog-tags";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const metadata: Metadata = {
     title: "編輯文章",
@@ -18,8 +19,8 @@ export const metadata: Metadata = {
 
 export default async function BlogPage({ params }: { params: Promise<{ id: string }> }) {
     const id = (await params).id;
-    // 新增與編輯共用此頁（新文章的 id 是前端產的 UUID）；非 UUID 後端回 400，不先擋會整頁崩成 Next 內建錯誤頁
-    if (!isBlogId(id)) notFound();
+    // 新增與編輯共用此頁（新文章的 id 是前端產的 UUID）；非 UUID 後端回 400，不先擋會變成錯誤頁而不是 404
+    if (!UUID.test(id)) notFound();
     const [blogResult, allTags, publicSettings] = await Promise.all([
         // 不能用公開的 getBlog：隱藏的文章在那邊是 404，會掉進下面的「新文章」而開出空白編輯器
         getAdminBlog(id).catch((e: unknown): EditableBlog => {

@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-// 由 e2e/run.sh 驅動（它負責起 PG / Redis / 後端 / next start 並設好 E2E_* 環境變數），不要直接 `playwright test`。
+// 由 e2e/run.sh 驅動（它負責起 PG / Redis / 後端 / rust-frontend 並設好 E2E_* 環境變數），不要直接 `playwright test`。
 export default defineConfig({
     testDir: ".",
     // 不用 *.spec.ts / *.test.ts：那是 vitest 的預設 include，會被 `pnpm test` 撿去跑

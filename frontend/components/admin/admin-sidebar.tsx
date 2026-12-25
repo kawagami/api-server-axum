@@ -1,10 +1,7 @@
-"use client";
-
 import { useCallback, useEffect, useId, useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link, usePathname } from "@/runtime/router";
 import { ChevronRight, Menu, X, LogOut, ExternalLink, Search } from "lucide-react";
-import { clearSession } from "@/app/admin/login/actions";
+import { clearSession } from "@/libs/logout";
 import { stopTokenRefresh } from "@/libs/token-refresh";
 import useDialog from "@/hooks/useDialog";
 import useLogout from "@/hooks/useLogout";
@@ -60,7 +57,7 @@ function SidebarFooter({ admin, colorMode, defaultIsDark, onOpenPalette, onNavig
             >
                 <Search size={16} />
                 <span className="flex-1 text-left whitespace-nowrap">快速跳頁</span>
-                {/* 兩個平台的快捷鍵一起標，免得為了偵測 OS 而弄出 hydration 不一致 */}
+                {/* 兩個平台的快捷鍵一起標，免得還要偵測 OS */}
                 <kbd className="shrink-0 whitespace-nowrap font-sans text-[10px] border border-neutral-200 dark:border-neutral-700 rounded-sm px-1 py-0.5">⌘/Ctrl K</kbd>
             </button>
 

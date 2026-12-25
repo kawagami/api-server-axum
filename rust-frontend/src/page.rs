@@ -1,4 +1,4 @@
-//! 部落格的 HTML（內容部分；導覽列與頁尾由 `pages.rs` 套上）。class 與 Next.js 版的元件相同。
+//! 部落格的 HTML（內容部分；導覽列與頁尾由 `pages.rs` 套上）。
 //! 需要互動的幾塊放 `data-island`，React 接手後換成元件（`web/blog.tsx`），裡面的 HTML 是沒有 JavaScript 時用的。
 
 use crate::api::{Blog, Filter, List, ListItem, Tag, TagCount, TagCounts, PER_PAGE};

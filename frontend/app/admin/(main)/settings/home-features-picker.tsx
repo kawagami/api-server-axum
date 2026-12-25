@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/runtime/router";
 import { ArrowDown, ArrowUp, Eye, EyeOff } from "lucide-react";
 import { updateHomeFeatures } from "./actions";
 import { callAction } from "@/libs/api-error";

@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Flag, PartyPopper, Tent } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { GOAL_REWARD, GOALS, type ResourceId } from '../engine/defs';

@@ -1,5 +1,3 @@
-"use client";
-
 import { useState, useTransition } from 'react';
 import { roleLabel } from "@/libs/role-labels";
 import { ChevronDown, ChevronRight } from 'lucide-react';

@@ -1,5 +1,5 @@
 //! Markdown → HTML，以及從 markdown 算出的摘要、閱讀時間等。
-//! 規則對齊 `frontend/libs/blog-markdown.ts`；兩邊同時存在期間，改一邊要看另一邊。
+//! 編輯器預覽用的是 `frontend/libs/blog-markdown.ts`，改規則時兩邊要一致。
 
 use crate::api::ImagePlaceholder;
 use crate::highlight::highlight;

@@ -1,7 +1,5 @@
-"use client";
-
 import { useRef } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { TimerReset } from 'lucide-react';
 import useTimer from '@/hooks/useTimer';
 import { useAudioBeeper } from '@/hooks/useAudioBeeper';

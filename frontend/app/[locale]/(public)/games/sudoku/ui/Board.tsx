@@ -1,7 +1,5 @@
-"use client";
-
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { cn } from '@/libs/cn';
 import { UNITS, bit, boxOf, colOf, conflictsOf, digitsOf, rowOf } from '../engine/grid';
 import type { Game, Hint } from '../engine/state';

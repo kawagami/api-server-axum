@@ -1,5 +1,3 @@
-"use server";
-
 import * as tenders from "@/api/gov-tenders";
 import type { GovTender, PaginatedResponse } from "@/types";
 

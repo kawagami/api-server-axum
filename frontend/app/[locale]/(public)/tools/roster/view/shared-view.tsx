@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useMemo, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { Loader2, Printer } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import PageTitle from "@/components/page-title";

@@ -383,7 +383,7 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 
 ### 部落格列表的摘要與封面
 
-- `GET /blogs` 列表項帶 `cover: { url, width, height, blur_data_url } | null`：取內文第一張**站內上傳**圖（前端 next/image 的網域白名單只有站內媒體網域，外部圖給了會 400），整頁一次批次查 placeholder。
+- `GET /blogs` 列表項帶 `cover: { url, width, height, blur_data_url } | null`：取內文第一張**站內上傳**圖（前端縮圖端點 `/image/` 只收站內媒體網域的圖），整頁一次批次查 placeholder。
 - **`title` / `excerpt` / `cover_url` / `image_count` 是 `blog_contents` 表欄位，存檔時算**（`services/blogs.rs::list_summary` 是唯一算法）。列表查詢因此不撈 markdown。摘要規則：標題行、「整行只有一個連結」的行不進摘要，code block 先剝；只有圖片的文章摘要為空，前端改顯示「N 張照片」。
 - `excerpt IS NULL` = 尚未算過，啟動時 `backfill_summaries` 補算。⚠️ **改了摘要演算法、或用 SQL 直接改寫 `blog_contents.markdown` 時，要另寫 migration 把 `excerpt` 設回 NULL**，否則列表一直顯示舊值。
 - `GET /blogs/{id}` 回 `BlogDetail` = 文章 + `images`（markdown 圖片 URL → 寬高與模糊預覽，只收站內圖）+ `prev` / `next`（依 `(created_at, id)`）。

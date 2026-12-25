@@ -1,5 +1,3 @@
-"use client";
-
 import type { VocabLeaderboard, VocabLeaderboardPeriod, VocabLeaderboardRow } from "@/types";
 import { Loader2, Trophy } from "lucide-react";
 import MemberAvatar from "@/components/member-avatar";

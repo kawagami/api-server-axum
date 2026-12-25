@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from 'react';
 import { useImageManager, type ManagedImage } from '@/hooks/useImageManager';
 import usePagedList from '@/hooks/usePagedList';
@@ -10,7 +8,7 @@ import DeleteConfirmModal from '@/components/images/delete-confirm-modal';
 import PageHeader from '@/components/admin/page-header';
 import ErrorBanner, { LOAD_FAILED } from '@/components/admin/error-banner';
 import PendingButton from '@/components/pending-button';
-import { getImages } from '@/libs/admin-queries';
+import { getImages } from '@/api/images';
 import type { ImageCompressConfig } from '@/libs/image-config';
 import { applyImageToSummary } from '@/libs/image-summary';
 import { formatBytes } from '@/libs/format-bytes';

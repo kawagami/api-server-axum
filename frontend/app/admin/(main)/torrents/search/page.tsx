@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 import { requirePermission, getMyPermissions } from "@/libs/admin-permissions";
 import { ListTableSkeleton } from "@/components/loading/table-skeleton";
 import TorrentSearch from "./torrent-search";

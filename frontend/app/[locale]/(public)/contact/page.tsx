@@ -1,6 +1,6 @@
-import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
-import type { Metadata } from "next";
+import { notFound } from "@/runtime/interrupt";
+import { getTranslations } from "@/i18n/messages";
+import type { Metadata } from "@/types";
 import { localeAlternates } from "@/libs/seo";
 import { getPublicSettings } from "@/api/settings";
 import { resolveEnabledFeatures, isFeatureEnabled } from "@/libs/enabled-features";

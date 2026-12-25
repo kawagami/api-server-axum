@@ -1,7 +1,5 @@
-"use client";
-
 import { useOptimistic, useState, useTransition } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import { getFoodLogStats } from "@/api/food-log.actions";

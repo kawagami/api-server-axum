@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useState } from 'react';
 import { sound } from '../_shared/sound';
 import { useBoardCursor } from '../_shared/useBoardCursor';

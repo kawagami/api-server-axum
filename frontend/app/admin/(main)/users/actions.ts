@@ -1,6 +1,4 @@
-"use server";
-
-import { revalidatePath } from "next/cache";
+import { revalidate } from "@/runtime/router";
 import { adminApi, path } from "@/libs/backend";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { User } from "@/types";
@@ -24,7 +22,7 @@ export async function createUser(input: {
     };
     return runAction(async () => {
         const user = await adminApi.post<User>("/admin/users", { json: body });
-        revalidatePath("/admin/users");
+        revalidate(false);
         return user;
     });
 }
@@ -32,6 +30,6 @@ export async function createUser(input: {
 export async function deleteUser(id: number): Promise<ActionResult> {
     return runAction(async () => {
         await adminApi.send("DELETE", path`/admin/users/${id}`);
-        revalidatePath("/admin/users");
+        revalidate(false);
     });
 }

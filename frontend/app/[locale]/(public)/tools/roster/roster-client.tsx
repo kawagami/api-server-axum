@@ -1,7 +1,5 @@
-"use client";
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Link2, Loader2, Lock, Printer, Sparkles, Undo2, Upload } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import ConfirmDialog from "@/components/confirm-dialog";

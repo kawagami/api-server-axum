@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWsContext } from "@/libs/ws-context";
 import { useWsSubscribe } from "@/hooks/useWsSubscribe";

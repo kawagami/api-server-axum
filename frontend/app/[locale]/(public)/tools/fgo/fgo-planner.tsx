@@ -1,7 +1,5 @@
-"use client";
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { BookMarked, CheckCircle2, Download, Loader2, Plus, RotateCcw, Share2, X } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import ConfirmDialog from "@/components/confirm-dialog";
@@ -71,7 +69,7 @@ export default function FgoPlanner() {
         plannerRef.current = planner;
     });
 
-    // 開頁：分享連結（#p=…）優先，否則讀 localStorage。兩者都是 client-only，mount 後才讀得到。
+    // 開頁：分享連結（#p=…）優先，否則讀 localStorage。mount 後才讀得到。
     // 頁面已開著時貼上分享連結只會觸發 hashchange（同頁不重新載入），所以也要聽
     useEffect(() => {
         let alive = true;

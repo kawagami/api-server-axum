@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { redirect } from "next/navigation";
+import { redirect } from "@/runtime/interrupt";
 import { getMe } from "@/api/auth";
 import type { AuthUser } from "@/types";
 

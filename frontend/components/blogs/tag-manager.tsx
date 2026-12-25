@@ -1,7 +1,5 @@
-"use client";
-
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/runtime/router";
 import { Pencil, Trash2, Tags } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import ConfirmDialog from "@/components/confirm-dialog";
@@ -35,7 +33,7 @@ export default function TagManager({ tags, onChanged }: { tags: AdminTag[]; onCh
             showToast("error", res.message ?? "操作失敗，請稍後再試");
             return;
         }
-        // router.refresh 重抓 server 端的標籤與篇數；onChanged 讓列表那側也跟著更新（代號可能變了）
+        // router.refresh 重抓標籤與篇數；onChanged 讓列表那側也跟著更新（代號可能變了）
         startTransition(() => router.refresh());
         onChanged?.();
         setEditing(null);

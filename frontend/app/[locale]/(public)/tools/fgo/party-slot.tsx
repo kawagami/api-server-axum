@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { AlertTriangle, Loader2, Plus, X } from "lucide-react";
 import { cn } from "@/libs/cn";
 import { PUBLIC_INPUT } from "@/libs/input-styles";

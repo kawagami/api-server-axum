@@ -1,10 +1,8 @@
-"use client";
-
 import { useWsContext } from "@/libs/ws-context";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
 import { useEffect, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 import type { WsNotifyEventType } from "@/types";
 import { formatSiteDate } from "@/libs/public-datetime";
 

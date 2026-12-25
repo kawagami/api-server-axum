@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { Link } from "@/runtime/router";
 import { Search } from "lucide-react";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 import { getTorrents, getTorrentStorage } from "@/api/torrents";
 import { ListTableSkeleton } from "@/components/loading/table-skeleton";
 import PageHeader from "@/components/admin/page-header";

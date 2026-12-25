@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useRef, useState } from "react";
 import { ADMIN_LOCALE, ADMIN_TIME_ZONE, formatTimeOfDay } from "@/libs/admin-datetime";
 import { plainSpaces } from "@/libs/intl-spaces";

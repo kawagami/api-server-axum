@@ -1,6 +1,4 @@
-"use client";
-
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/runtime/router";
 import { useTransition } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { v4 as uuidv4 } from 'uuid';

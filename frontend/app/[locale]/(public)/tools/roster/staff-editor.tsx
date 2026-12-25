@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { ArrowDown, ArrowUp, Trash2, UserPlus } from "lucide-react";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import { cn } from "@/libs/cn";

@@ -1,5 +1,5 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import type { Metadata } from '@/types';
+import { getTranslations } from '@/i18n/messages';
 import { localeAlternates, DEFAULT_OG_IMAGES } from '@/libs/seo';
 import ProjectIntro from './project-intro';
 
@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const t = await getTranslations({ locale, namespace: 'Home' });
 
     return {
-        // 首頁標題自帶站名，用 absolute 跳過 root layout 的 template（否則站名會出現兩次）
+        // 首頁標題自帶站名，用 absolute 跳過 站名後綴的 template（否則站名會出現兩次）
         title: { absolute: t('metaTitle') },
         description: t('metaDescription'),
         alternates: localeAlternates(locale, ''),

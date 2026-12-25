@@ -1,5 +1,3 @@
-import "server-only";
-
 import { memberApi, path } from "@/libs/backend";
 import type {
     FoodLogDay,
@@ -16,8 +14,7 @@ export interface FoodLogOverview {
 }
 
 /**
- * 頁面一次要的三份資料。包成一支是因為 client 端寫入後要整份重抓，而 Next 一次只送
- * 一個 Server Action（三支分開呼叫會排隊成三趟），這裡在 server 端併發打後端。
+ * 頁面一次要的三份資料。包成一支是因為寫入後要整份重抓；三支併發送。
  * `from` / `to` 為 YYYY-MM-DD（台北日），兩端皆含。
  */
 export async function getFoodLogOverview(from: string, to: string): Promise<FoodLogOverview> {

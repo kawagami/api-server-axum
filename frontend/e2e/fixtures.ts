@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { test as base, expect, type BrowserContext, type Page, type Request } from "@playwright/test";
-import { SignJWT } from "jose";
 
 export { expect };
 
@@ -115,14 +115,18 @@ export function resetRateLimit(scope: string) {
     delKeys(`rate_limit:${scope}:*`);
 }
 
-/** 會員是 OAuth 登入，測試直接用 JWT_SECRET 自簽 access_token（跟 frontend proxy 驗的是同一把） */
+/** 會員是 OAuth 登入，測試直接用 JWT_SECRET 自簽 access_token（後端驗的是同一把） */
+/** 用測試後端的密鑰自簽 */
+function signJwt(claims: Record<string, string>, ttlSeconds: number): string {
+    const iat = Math.floor(Date.now() / 1000);
+    const encode = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
+    const body = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ ...claims, iat, exp: iat + ttlSeconds })}`;
+    return `${body}.${createHmac("sha256", env("E2E_JWT_SECRET")).update(body).digest("base64url")}`;
+}
+
 export async function loginMember(context: BrowserContext) {
     const memberId = sql("select id from members where name = '會員甲'");
-    const token = await new SignJWT({ role: "member", sub: memberId })
-        .setProtectedHeader({ alg: "HS256" })
-        .setIssuedAt()
-        .setExpirationTime("1h")
-        .sign(new TextEncoder().encode(env("E2E_JWT_SECRET")));
+    const token = signJwt({ role: "member", sub: memberId }, 3600);
     await context.addCookies([{ name: "access_token", value: token, url: env("E2E_BASE_URL") }]);
 }
 
@@ -135,11 +139,7 @@ export async function giveMemberRefreshTokenOnly(context: BrowserContext): Promi
     const memberId = sql("select id from members where name = '會員甲'");
     const jti = crypto.randomUUID();
     redis("set", `member:refresh:${memberId}:${jti}`, "1", "EX", "3600");
-    const token = await new SignJWT({ sub: memberId, jti })
-        .setProtectedHeader({ alg: "HS256" })
-        .setIssuedAt()
-        .setExpirationTime("30d")
-        .sign(new TextEncoder().encode(env("E2E_JWT_SECRET")));
+    const token = signJwt({ sub: memberId, jti }, 30 * 24 * 3600);
     await context.addCookies([{ name: "refresh_token", value: token, url: env("E2E_BASE_URL") }]);
     return jti;
 }
@@ -154,31 +154,22 @@ export function memberRefreshTtls(): Map<string, number> {
 /** 1×1 透明 PNG */
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 
-/** 跑的是 rust-frontend（`E2E_RUST=1`）而不是 Next.js */
-export const RUST = !!process.env.E2E_RUST;
-
-/** 後台／會員頁的操作：Next.js 的 Server Action，或 rust-frontend 的對應端點（兩邊都包含讀取） */
+/** 後台／會員頁的操作與讀取，都由 rust-frontend 轉給後端 */
 export function isAction(req: Request): boolean {
-    if (!RUST) return req.method() === "POST" && !!req.headers()["next-action"];
     const { pathname } = new URL(req.url());
     return pathname.startsWith("/api/backend/") || pathname === "/api/auth/logout";
 }
 
 /**
- * 換到某頁（或重抓目前這頁）的請求，含預抓。rust-frontend 換頁抓的是那頁的程式與資料，看不出是哪一頁，
+ * 換到某頁（或重抓目前這頁）的請求。換頁抓的是那頁的程式與資料，看不出是哪一頁，
  * 所以要在前一頁載完之後才開始扣；後台首頁例外，一定會先問「我是誰」，登入頁不會問
  */
 export function isPageLoad(req: Request, target: string): boolean {
     const { pathname } = new URL(req.url());
-    if (!RUST) return !!req.headers()["rsc"] && pathname === target;
     if (req.method() !== "GET") return false;
     if (target === "/admin") return pathname === "/api/backend/admin/auth/me";
     return pathname === target || pathname.startsWith("/api/backend/") || /^\/assets\/.*\.js$/.test(pathname);
 }
-
-/** 後台讀取端點：Next.js 的 Route Handler，或 rust-frontend 直接轉給後端 */
-export const adminEndpoint = (path: string) =>
-    RUST ? `/api/backend/admin/${path.replace("audit-logs", "audit_logs")}` : `/api/admin/${path}`;
 
 /** 把符合條件的請求扣住不放（檢查等待期間的畫面用）：`reached` 在第一個請求到達時完成，`release()` 全部放行 */
 export async function holdRequests(page: Page, match: (req: Request) => boolean) {
@@ -203,10 +194,10 @@ type Fixtures = {
 };
 
 export const test = base.extend<Fixtures>({
-    // 每個測試結束時檢查頁面沒有未捕捉例外（client 端 throw、hydration 失敗都會落在這）
+    // 每個測試結束時檢查頁面沒有未捕捉例外（client 端 throw、React 接手失敗都會落在這）
     page: async ({ page }, provide) => {
-        // 圖片最佳化一律回 1×1：seed 的圖片網址不存在，放行的話 next 會去抓外部網址、404 記進 web.log 被 run.sh 判失敗
-        await page.route(RUST ? /\/image\/\d+\/|\/\/media\.kawa\.homes\// : "**/_next/image**", (route) =>
+        // 圖片一律回 1×1：seed 的圖片網址不存在，不要真的打到正式站的圖片網域
+        await page.route(/\/image\/\d+\/|\/\/media\.kawa\.homes\//, (route) =>
             route.fulfill({ contentType: "image/png", body: PIXEL }));
         const errors: string[] = [];
         page.on("pageerror", (e) => errors.push(e.message));

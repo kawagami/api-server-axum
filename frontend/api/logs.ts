@@ -1,5 +1,3 @@
-import "server-only";
-
 import { adminApi, path } from "@/libs/backend";
 import type { Log, LogLevel, AuditLog, AuditActorType, HttpMethod, PaginatedResponse } from "@/types";
 

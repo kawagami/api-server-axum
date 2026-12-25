@@ -1,9 +1,7 @@
-"use client"
-
 import { useState, useTransition } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useSearchParams } from '@/runtime/router'
 import { useRouter, usePathname } from '@/i18n/navigation'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 import { navigateWithProgress } from '@/components/navigation-progress'
 import type { NamedTag } from '@/libs/blog-tags'
 

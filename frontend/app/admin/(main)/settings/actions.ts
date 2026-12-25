@@ -1,9 +1,7 @@
-"use server";
-
-import { revalidatePath, updateTag } from "next/cache";
+import { boot } from "@/runtime/boot";
+import { revalidate } from "@/runtime/router";
 import { adminApi, path } from "@/libs/backend";
 import { runAction, type ActionResult } from "@/libs/api-error";
-import { SETTINGS_TAG } from "@/libs/cache-tags";
 import type { Setting, SettingValue } from "@/types";
 
 // 以下寫入都由 client 元件直接呼叫，回結果而不 throw：後端對非法值回 422 並帶原因
@@ -13,9 +11,8 @@ import type { Setting, SettingValue } from "@/types";
 export async function updateSetting(key: string, value: SettingValue): Promise<ActionResult<Setting>> {
     return runAction(async () => {
         const response = await adminApi.patch<Setting>(path`/admin/settings/${key}`, { json: { value } });
-        // 公開設定（getPublicSettings）快取也一起失效；不分 key —— 判斷「哪些 key 是公開的」得再維護一份 PUBLIC_KEYS
-        updateTag(SETTINGS_TAG);
-        revalidatePath("/admin/settings");
+        boot.settings = null; // 隨頁面帶下來的公開設定已經舊了
+        revalidate(false);
         return response;
     });
 }
@@ -28,20 +25,18 @@ export async function updateSetting(key: string, value: SettingValue): Promise<A
 export async function updateSettings(values: Record<string, SettingValue>): Promise<ActionResult<Setting[]>> {
     return runAction(async () => {
         const response = await adminApi.patch<Setting[]>("/admin/settings", { json: { values } });
-        // 公開設定（getPublicSettings）快取也一起失效；不分 key —— 判斷「哪些 key 是公開的」得再維護一份 PUBLIC_KEYS
-        updateTag(SETTINGS_TAG);
-        revalidatePath("/admin/settings");
+        boot.settings = null; // 隨頁面帶下來的公開設定已經舊了
+        revalidate(false);
         return response;
     });
 }
 
 /**
- * 寫入一個影響全站渲染的 key。資料快取由 updateSetting 的 updateTag 失效；
- * 這裡再 revalidatePath 整站 layout，讓管理員當下這頁的 root layout（主題、深淺色）也跟著重繪
+ * 寫入一個影響全站渲染的 key。外框（主題、導覽選單）也一起重抓
  */
 async function updateSiteWideSetting(key: string, value: SettingValue): Promise<ActionResult<Setting>> {
     const result = await updateSetting(key, value);
-    if (result.ok) revalidatePath("/", "layout");
+    if (result.ok) revalidate(true);
     return result;
 }
 

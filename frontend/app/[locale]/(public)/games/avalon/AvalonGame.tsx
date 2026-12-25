@@ -1,5 +1,3 @@
-"use client";
-
 import { useAvalonRoom } from './useAvalonRoom';
 import { AvalonLobby } from './AvalonLobby';
 import { AvalonRoom } from './AvalonRoom';

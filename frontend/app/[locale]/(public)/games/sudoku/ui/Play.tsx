@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { ArrowLeft, Eraser, Lightbulb, Pause, Pencil, Play as PlayIcon, Undo2, WandSparkles } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { ConfirmTwiceButton } from '../../_shared/ConfirmTwice';

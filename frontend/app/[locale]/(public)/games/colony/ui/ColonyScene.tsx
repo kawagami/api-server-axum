@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import type { ColonyState } from '../engine/state';
 import { minuteOfDay } from '../engine/state';
 import { fieldAt, HORIZON, SCENE_H, SCENE_W, sceneModel, tentAt, type Figure } from './scene';

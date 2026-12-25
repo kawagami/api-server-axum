@@ -3,8 +3,8 @@ import { plainSpaces } from "./intl-spaces";
 /**
  * 前台的日期時間顯示：**locale 跟語系、時區釘死台北**（後台是 `admin-datetime.ts`，連 locale 也釘死 zh-TW）。
  *
- * 時區不能省：server component 跑在 UTC 容器裡，少了會跟瀏覽器差一天（或差 8 小時）。
- * 輸出一律過 `plainSpaces`：SSR 過、client 又重算的字串，Node 與瀏覽器的 ICU 吐的空白字元不同就是 #418。
+ * 時區不能省：少了就依訪客所在時區顯示，跟部落格頁（rust-frontend 產生，台北時間）差一天。
+ * 輸出一律過 `plainSpaces`：不同版本的 ICU 吐的空白字元不同。
  * 日期＋星期要一起顯示時用 `intl-spaces.ts` 的 `dateWithWeekday`（那個連有沒有空白都不一致）。
  */
 export const SITE_TIME_ZONE = "Asia/Taipei";

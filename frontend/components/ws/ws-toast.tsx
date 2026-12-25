@@ -1,8 +1,6 @@
-"use client";
-
 import { useWsNotification } from '@/hooks/useWsNotification';
 import type { WsNotifyEventType } from '@/types';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { X } from 'lucide-react';
 
 interface ToastItemProps {

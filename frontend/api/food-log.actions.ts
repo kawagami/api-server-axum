@@ -1,5 +1,3 @@
-"use server";
-
 import * as foodLog from "@/api/food-log";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { FoodLogDay, FoodLogEntryInput, FoodLogStats } from "@/types";
@@ -16,8 +14,7 @@ export async function getFoodLogStats(days: number): Promise<ActionResult<FoodLo
     return runAction(() => foodLog.getFoodLogStats(days));
 }
 
-// 寫入一律順手回整份 overview：client 少一趟 Server Action（它們是排隊送的），
-// 合計與「常吃」選項也跟著更新。
+// 寫入一律順手回整份 overview：合計與「常吃」選項才會跟著更新。
 
 /** 寫入後重抓 `range` 範圍的 overview */
 function thenOverview(write: () => Promise<void>, range: Range): Promise<ActionResult<Overview>> {

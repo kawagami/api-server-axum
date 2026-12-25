@@ -25,10 +25,3 @@ export function nameTags(slugs: readonly string[], tags: readonly BlogTag[], loc
         return { slug, name: tag ? labelOf(tag, locale) : slug };
     });
 }
-
-/** 用代號或任一語系的名稱找標籤。舊網址 `?tag=經濟` 靠這個找到 `economy` */
-export function findTag(raw: string, tags: readonly BlogTag[]): BlogTag | undefined {
-    const key = tagKey(raw);
-    return tags.find((tag) => tag.slug === key)
-        ?? tags.find((tag) => Object.values(tag.labels).some((label) => label && tagKey(label) === key));
-}

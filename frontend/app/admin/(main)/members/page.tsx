@@ -1,6 +1,6 @@
 import { getMembers } from "@/api/members";
-import Link from "next/link";
-import type { Metadata } from "next";
+import { Link } from "@/runtime/router";
+import type { Metadata } from "@/types";
 import AdminTableContainer from "@/components/admin/admin-table-container";
 import PageHeader from "@/components/admin/page-header";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";

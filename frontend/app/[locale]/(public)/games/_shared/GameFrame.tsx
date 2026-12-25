@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { ArrowLeft, Flag, Volume2, VolumeX } from 'lucide-react';
 import { Clock } from './Clock';
 import { Lobby } from './Lobby';

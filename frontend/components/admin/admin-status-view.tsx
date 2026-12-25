@@ -1,24 +1,20 @@
-import Link from "next/link";
+import { Link } from "@/runtime/router";
 
 /**
- * 後台的錯誤頁 / 404 共用外觀（`app/admin/error.tsx`、`app/admin/(main)/error.tsx`、`app/admin/(main)/not-found.tsx`）。
- * 沒有這層的話，任何一頁打 API 失敗就掉到 Next 內建的英文「This page couldn't load」，
- * 404 則落到前台的 404（沒側欄、「回首頁」把人帶去前台）。
+ * 後台的錯誤頁 / 404 共用外觀（`admin-error-boundary.tsx`、`app/admin/(main)/not-found.tsx`）。
+ * 跟前台的分開：前台 404 沒側欄、「回首頁」把人帶去前台。
  * fullscreen：layout 本身就掛了（拿不到管理員 / 公開設定）時沒有側欄可依附，要自己撐滿畫面置中。
  */
 export default function AdminStatusView({
     code,
     title,
     description,
-    detail,
     actions,
     fullscreen = false,
 }: {
     code: string;
     title: string;
     description: string;
-    /** 小字補充（例如錯誤代碼，供對照伺服器日誌） */
-    detail?: React.ReactNode;
     /** 主要動作（重試等），「回後台首頁」固定附在後面 */
     actions?: React.ReactNode;
     fullscreen?: boolean;
@@ -29,7 +25,6 @@ export default function AdminStatusView({
             <div>
                 <h1 className="text-xl font-semibold text-neutral-800 dark:text-neutral-100">{title}</h1>
                 <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">{description}</p>
-                {detail && <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">{detail}</p>}
             </div>
             <div className="flex flex-wrap justify-center gap-3">
                 {actions}

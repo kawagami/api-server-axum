@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/libs/cn";
 
@@ -28,7 +26,7 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-busy" | "aria-d
  * 版面 class（`inline-flex items-center gap-*`）由呼叫端給 —— `libs/cn.ts` 不處理 Tailwind 衝突，
  * 元件塞版面 class 會和呼叫端的 `flex` / `w-full` 打架。
  *
- * 後台（沒有 next-intl）用這支，慢網路文案預設中文；前台用 `PublicPendingButton`。
+ * 後台（沒有多語系）用這支，慢網路文案預設中文；前台用 `PublicPendingButton`。
  */
 export default function PendingButton({
     pending,

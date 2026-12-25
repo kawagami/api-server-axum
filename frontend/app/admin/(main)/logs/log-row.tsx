@@ -1,5 +1,3 @@
-"use client";
-
 import { ChevronDown, ChevronRight } from "lucide-react";
 import FullSpanCell from "@/components/admin/full-span-cell";
 import { AdminRow, AdminTd } from "@/components/admin/table";

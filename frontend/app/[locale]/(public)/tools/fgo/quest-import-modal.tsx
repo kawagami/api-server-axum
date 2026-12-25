@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useMemo, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { ChevronLeft, Loader2, X } from "lucide-react";
 import Modal from "@/components/modal";
 import { cn } from "@/libs/cn";

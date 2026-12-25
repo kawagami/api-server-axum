@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 import PageHeader from "@/components/admin/page-header";
 import { requirePermission } from "@/libs/admin-permissions";
 import TransferPanel from "./transfer-panel";

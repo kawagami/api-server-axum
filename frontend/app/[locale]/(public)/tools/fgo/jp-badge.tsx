@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 
 /** 台服還沒實裝、資料取自日服的從者 / 禮裝 */
 export default function JpBadge() {

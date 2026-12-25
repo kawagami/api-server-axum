@@ -1,6 +1,6 @@
 import { getMember } from "@/api/members";
-import { notFound } from "next/navigation";
-import type { Metadata } from "next";
+import { notFound } from "@/runtime/interrupt";
+import type { Metadata } from "@/types";
 import { AdminTable, AdminTh, AdminTd } from "@/components/admin/table";
 import PageHeader from "@/components/admin/page-header";
 import { formatDateTime } from "@/libs/admin-datetime";

@@ -1,5 +1,3 @@
-"use server";
-
 import * as vocab from "@/api/vocab";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type {
@@ -7,7 +5,7 @@ import type {
     VocabLeaderboardPeriod, VocabMe, VocabMistakesPage, VocabRunMode, VocabStartRun,
 } from "@/types";
 
-// 讀取：切語言 / 換榜單期間 / 錯題本搜尋時由 client 重抓（每日挑戰榜走 app/api/vocab/daily Route Handler）
+// 讀取：切語言 / 換榜單期間 / 錯題本搜尋時重抓（每日挑戰榜在 api/vocab.ts）
 
 export async function getVocabMe(language?: VocabLanguage): Promise<VocabMe> {
     return vocab.getVocabMe(language);

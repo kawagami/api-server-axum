@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect } from 'react';
 import type { FarmEvent } from './useFarmRoom';
 import { ACTION_GAIN, ACTION_ICON, RES_ICON } from './farm-ui';

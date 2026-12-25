@@ -1,12 +1,5 @@
-declare module "*.css";
-
-interface ImportMeta {
-    env: { SSR: boolean };
-    glob<T>(pattern: string): Record<string, () => Promise<T>>;
-}
-
 declare module "virtual:routes" {
-    import type { Metadata } from "next";
+    import type { Metadata } from "@/types";
     import type { ComponentType, ReactNode } from "react";
 
     interface PageModule {

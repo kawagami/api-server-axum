@@ -1,14 +1,15 @@
-"use server";
-
 import * as images from "@/api/images";
-import { runAction, type ActionResult } from "@/libs/api-error";
+import { apiErrorStatus, runAction, toActionFailure, type ActionResult } from "@/libs/api-error";
 import type { Image } from "@/types";
 
-// 上傳 / 刪除都由 client 直接呼叫，回結果而不 throw：後端 400（「不是有效的圖片」「圖片像素過大」）
-// 與 413 的狀態碼 / 原因要帶過 Server Action 邊界，throw 的話 production 會被剝掉
-
+/** 沒送到（斷線、逾時）會丟錯，跟伺服器拒絕分開：上傳流程要提示連線中斷並自動重試 */
 export async function uploadImage(formData: FormData): Promise<ActionResult<Image>> {
-    return runAction(() => images.uploadImage(formData));
+    try {
+        return { ok: true, data: await images.uploadImage(formData) };
+    } catch (e) {
+        if (apiErrorStatus(e) === undefined) throw e;
+        return toActionFailure(e);
+    }
 }
 
 export async function deleteImage(id: number): Promise<ActionResult> {

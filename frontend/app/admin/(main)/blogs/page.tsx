@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import type { Metadata } from 'next';
+import type { Metadata } from '@/types';
 import { getAdminBlogTagCounts, getBlogTags } from '@/api/blogs';
 import BlogsClient from './blogs-client';
 import { SKELETON_HEADERS } from './skeleton-headers';

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 import { getSystemMetrics } from "@/api/metrics";
 import { Suspense } from "react";
 import MetricsView from "./metrics-view";

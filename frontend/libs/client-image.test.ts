@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Interrupt } from '@/runtime/interrupt';
 import { compressAndUploadEach, type PreparedImage } from './client-image';
 import { MAX_UPLOAD_FILE_BYTES } from './upload-limits';
 
@@ -44,7 +45,7 @@ describe('compressAndUploadEach', () => {
         expect(upload).toHaveBeenCalledTimes(4);
     });
 
-    it('逾時：剩下的不再送（Server Action 佇列被卡住的那個佔著）', async () => {
+    it('逾時：剩下的不再送（逾時的那個可能還在傳）', async () => {
         const files = [file('a'), file('b'), file('c')];
         const upload = vi.fn(async () => {
             throw Object.assign(new Error('upload timeout'), { mark: 'upload-timeout' });
@@ -79,8 +80,8 @@ describe('compressAndUploadEach', () => {
     });
 
     it('401 導頁要往外丟，不當成失敗', async () => {
-        const upload = vi.fn(async () => { throw Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;replace;/login' }); });
-        await expect(run([file('a'), file('b')], upload).report).rejects.toThrow('NEXT_REDIRECT');
+        const upload = vi.fn(async () => { throw new Interrupt('/login'); });
+        await expect(run([file('a'), file('b')], upload).report).rejects.toThrow(Interrupt);
         expect(upload).toHaveBeenCalledTimes(1);
     });
 });

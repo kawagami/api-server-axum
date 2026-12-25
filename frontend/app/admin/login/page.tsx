@@ -1,7 +1,5 @@
-"use client";
-
 import { startTransition, useActionState, useCallback, useEffect, useRef, useState, useTransition } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from '@/runtime/router';
 import { KeyRound } from 'lucide-react';
 import {
     browserSupportsWebAuthn,
@@ -87,7 +85,7 @@ function passkeyErrorMessage(status: number | undefined): string {
 export default function Login() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    // open-redirect 防護：只收站內路徑（規則見 libs/safe-redirect.ts，proxy 與 OAuth callback 共用）
+    // open-redirect 防護：只收站內路徑（規則見 libs/safe-redirect.ts，rust-frontend/src/member.rs 有同一套）
     const redirectUrl = safeRedirectPath(searchParams.get('redirect'), '/admin');
 
     const [passkeyError, setPasskeyError] = useState<string | null>(null);
@@ -101,7 +99,7 @@ export default function Login() {
     const passwordRef = useRef<HTMLInputElement>(null);
     const upgradeHeadingRef = useRef<HTMLHeadingElement>(null);
 
-    // 換頁要等後台 layout 在 server 端抓完資料，慢網路下有好幾秒。用 transition 包住 push，
+    // 換頁要等後台外框抓完資料，慢網路下有好幾秒。用 transition 包住 push，
     // 按鈕才會一直轉圈到新頁面出現；否則登入 API 一回來就恢復成「登入」，看起來像沒按到
     const [navigating, startNavigation] = useTransition();
     const [loginVia, setLoginVia] = useState<LoginVia | null>(null);

@@ -1,7 +1,5 @@
-"use client";
-
 import { useId } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Crown, Shield, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { WoodDefs } from '../_shared/BoardWood';
 import type { AvalonPhase, PlayerInfo, VoteResultData } from './avalon-types';

@@ -53,7 +53,7 @@ describe("cachedLoad", () => {
         expect(await cachedLoad("k", { store: broken, version: async () => "h1", fetchJson: async () => 42 })).toBe(42);
     });
 
-    it("沒有 store（SSR）時直接打網路；格式不對的快取視為沒有", async () => {
+    it("沒有 store（瀏覽器沒有 IndexedDB）時直接打網路；格式不對的快取視為沒有", async () => {
         expect(await cachedLoad("k", { store: null, version: async () => "h1", fetchJson: async () => 1 })).toBe(1);
         const junk = memStore({ k: "not an entry" });
         expect(await cachedLoad("k", { store: junk, version: async () => "h1", fetchJson: async () => 2 })).toBe(2);

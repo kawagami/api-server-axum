@@ -1,8 +1,6 @@
-"use client";
-
 import { useCallback, useState } from "react";
 import { useWsSubscribe } from "@/hooks/useWsSubscribe";
-import { getTorrents, getTorrentStorage } from "@/libs/admin-queries";
+import { getTorrentStorage, getTorrents } from "@/api/torrents";
 import type { Torrent, TorrentProgressEvent, TorrentStorage } from "@/types";
 
 interface Args {

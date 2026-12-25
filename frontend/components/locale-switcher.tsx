@@ -1,6 +1,4 @@
-"use client";
-
-import { useLocale } from 'next-intl';
+import { useLocale } from 'use-intl';
 import { useRouter, usePathname } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 import { navigateWithProgress } from '@/components/navigation-progress';

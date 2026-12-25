@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata } from '@/types';
 import NavHubPage, { navHubMetadata } from '@/components/nav-hub-page';
 import { TOOLS } from '@/libs/site-nav';
 

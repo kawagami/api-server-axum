@@ -1,8 +1,6 @@
-'use client'
-
 import { Suspense, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useSearchParams } from '@/runtime/router'
+import { useTranslations } from 'use-intl'
 import PageShell from '@/components/page-shell'
 import PageTitle from '@/components/page-title'
 import { PublicPendingButton } from '@/components/pending-button'

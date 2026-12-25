@@ -1,12 +1,11 @@
 import type { Page, Request } from "@playwright/test";
-import { expect, holdRequests, isAction, isPageLoad, loginAdmin, loginMember, resetRateLimit, RUST, sql, test } from "./fixtures";
+import { expect, holdRequests, isAction, isPageLoad, loginAdmin, loginMember, resetRateLimit, sql, test } from "./fixtures";
 
 // 慢網路下「按了到底有沒有反應」：把請求扣住，斷言等待期間畫面看得出按了哪一顆、還在進行中。
 // 這類問題本機與快網路都看不到，功能測試也全綠
 
-/** 換頁 / router.refresh() 的請求（不含滑過連結的預抓） */
-const isNavigation = (path: string) => (r: Request) =>
-    isPageLoad(r, path) && !r.headers()["next-router-prefetch"];
+/** 換頁或重抓的請求 */
+const isNavigation = (path: string) => (r: Request) => isPageLoad(r, path);
 
 /** 頂部進度條 */
 const progressBar = (page: Page) => page.locator("div.fixed.top-0.h-0\\.5");
@@ -48,10 +47,7 @@ test.describe("按鈕換頁也有頂部進度條", () => {
         await expect(page).toHaveURL(/zzz/);
     });
 
-    // 連預抓一起扣：預抓好的話骨架屏會立刻出現，進度條正常地不顯示；要測的是還沒預抓到的時候
     test("後台命令面板按 Enter", async ({ page }) => {
-        const hold = () => holdRequests(page, (r) => isPageLoad(r, "/admin/vocab"));
-        const early = RUST ? null : await hold();
         await loginAdmin(page, "tester");
         // 登入後網址先變、側欄的快捷鍵晚幾十 ms 才裝好，太早按會落空（實測過），所以按到打開為止
         await expect(async () => {
@@ -59,7 +55,7 @@ test.describe("按鈕換頁也有頂部進度條", () => {
             await expect(page.getByRole("combobox")).toBeVisible({ timeout: 500 });
         }).toPass();
         await page.getByRole("combobox").fill("單字");
-        const nav = early ?? await hold();
+        const nav = await holdRequests(page, (r) => isPageLoad(r, "/admin/vocab"));
         await page.keyboard.press("Enter");
         await expect(page.getByRole("dialog")).toBeHidden();
         await expectBarWhile(page, nav);
@@ -143,26 +139,18 @@ test("單字闖關：開始、作答、結束，等伺服器時只有按下的�
     await expect(quit).toBeHidden();
 });
 
-// 這些清單等 JS 載完才抓資料；server 先畫出來的那一眼若是「沒有資料」，慢網路下會被當成真的沒有
-test("後台清單：server 畫出來的第一眼是載入中，不是「沒有資料」", async ({ page }) => {
+// 資料到之前的那一眼若是「沒有資料」，慢網路下會被當成真的沒有
+test("後台清單：第一眼是載入中，不是「沒有資料」", async ({ page }) => {
     await loginAdmin(page, "tester");
     for (const url of ["vocab", "messages", "blog-comments", "audit_logs", "gov_tenders", "logs", "blogs"]) {
-        if (RUST) {
-            // 後台由瀏覽器畫：把資料扣住，看畫面第一眼
-            const data = await holdRequests(page, (r) => isAction(r) && !r.url().includes("/auth/me"));
-            await page.goto(`/admin/${url}`);
-            await data.reached;
-            // 文章列表的骨架是灰條，沒有字
-            if (url !== "blogs") await expect(page.locator("tbody").first(), url).toContainText("載入中");
-            await expect(page.locator("main"), url).not.toContainText(/沒有/);
-            data.release();
-            continue;
-        }
-        const html = await (await page.request.get(`/admin/${url}`)).text();
-        // loading.tsx 的骨架也有 tbody，串流來的真表格在後面：全部一起看
-        const body = (html.match(/<tbody[\s\S]*?<\/tbody>/g) ?? []).join("");
-        expect(body, url).toContain("載入中");
-        expect(body, url).not.toMatch(/沒有/);
+        // 後台由瀏覽器畫：把資料扣住，看畫面第一眼
+        const data = await holdRequests(page, (r) => isAction(r) && !r.url().includes("/auth/me"));
+        await page.goto(`/admin/${url}`);
+        await data.reached;
+        // 文章列表的骨架是灰條，沒有字
+        if (url !== "blogs") await expect(page.locator("tbody").first(), url).toContainText("載入中");
+        await expect(page.locator("main"), url).not.toContainText(/沒有/);
+        data.release();
     }
 });
 

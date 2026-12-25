@@ -1,5 +1,3 @@
-"use client";
-
 // 單字闖關的附加機制:速度計時條、道具列、回頭再考標記、本局錯字回顧、每日挑戰卡。
 
 import type { VocabAssistKind, VocabDaily, VocabQuestionKind } from "@/types";

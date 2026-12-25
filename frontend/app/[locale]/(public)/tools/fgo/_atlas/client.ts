@@ -1,5 +1,5 @@
 // Atlas Academy API。瀏覽器端直接打（CORS: *），不經過我們的後端 ——
-// 刻意不放 api/*.ts：那邊是 "use server"，會變成 VPS 代抓。
+// 刻意不放 api/*.ts：那邊打的都是自己的後端。
 //
 // 兩層快取：分頁內的記憶體（同一個 promise 共用）＋ IndexedDB（以 /info 的 region 雜湊當版本，見 cache.ts）。
 // 遊戲資料以台服為主；日服只用在台服沒有的東西：

@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { GameFrame } from '../_shared/GameFrame';
 import { gridCoord } from '../_shared/GridCoords';
 import { useGameRoom } from '../_shared/useGameRoom';

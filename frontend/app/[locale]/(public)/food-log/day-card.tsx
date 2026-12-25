@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { Loader2, NotebookPen } from "lucide-react";
 import { cn } from "@/libs/cn";
 import { PublicPendingButton } from "@/components/pending-button";
@@ -23,7 +21,7 @@ export default function DayCard({ className, day, onEdit, onSaveNote }: Props) {
     const t = useTranslations("FoodLog");
     const locale = useLocale();
     // 正午 +08:00：日期字串本身沒有時區，取當天中間避免任何時區換算跨日。
-    // 日期與星期分開格式化：一起格式化時 server 與瀏覽器的 ICU 輸出不同（有沒有空白），會 hydration 失敗
+    // 日期與星期分開格式化：一起格式化時 不同版本的 ICU 輸出不同（有沒有空白）
     const heading = dateWithWeekday(locale, new Date(`${day.date}T12:00:00+08:00`), { month: "long", day: "numeric" });
 
     return (

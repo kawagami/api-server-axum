@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 import { getVisitorStats } from "@/api/stats";
 import VisitorStatsView from "./visitor-stats-view";
 import { requirePermission } from "@/libs/admin-permissions";

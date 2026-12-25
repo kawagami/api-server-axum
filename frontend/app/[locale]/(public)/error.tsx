@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import PageTitle from "@/components/page-title";
 
 export default function PublicError({ error, retry }: { error: unknown; retry: () => void }) {

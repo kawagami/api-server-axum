@@ -37,7 +37,7 @@ test("設定頁：數字與布林存檔後 DB 與重新整理後的值一致", a
 });
 
 test("平台頁：功能開關在「全部」與清單兩種形狀之間來回", async ({ page }) => {
-    // torrents 沒有前台路由：關掉它不會讓之後的 smoke 撞到 404（proxy 會快取開關 30 秒）
+    // torrents 沒有前台路由：關掉它不會讓之後的 smoke 撞到 404（rust-frontend 會快取開關 30 秒）
     const picker = page.locator("div.rounded-lg.p-4", { has: page.getByText("enabled_features", { exact: true }) });
     const allMode = page.getByLabel("全部啟用（含未來新增的功能）");
     const torrents = page.getByRole("button", { name: /Torrent 下載/ });

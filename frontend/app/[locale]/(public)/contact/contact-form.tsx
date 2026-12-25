@@ -1,7 +1,5 @@
-"use client";
-
 import { useActionState, useEffect, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { Send } from "lucide-react";
 import { PublicPendingButton } from "@/components/pending-button";
 import { submitMessageAction, type ContactFormState } from "./actions";

@@ -3,7 +3,7 @@
 // 語音品質完全看使用者裝置裝了哪些 voice,所以只當「加分功能」——
 // 不支援就把按鈕藏起來,不要留一顆按了沒反應的鈕。
 
-/** 有沒有可用的語音引擎(必須在 mount 後才問,SSR 沒有 window) */
+/** 有沒有可用的語音引擎(必須在 mount 後才問,預先產生 HTML 時沒有 window) */
 export function canSpeak(): boolean {
     return typeof window !== "undefined" && "speechSynthesis" in window;
 }

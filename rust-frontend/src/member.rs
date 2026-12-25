@@ -1,4 +1,4 @@
-//! 會員登入狀態、自動續期、OAuth 登入。對應 Next.js 版的 `proxy.ts`（會員部分）與 `app/auth/callback`。
+//! 會員登入狀態、自動續期、OAuth 登入。
 
 use crate::api::Forward;
 use crate::pages::preferred_locale;

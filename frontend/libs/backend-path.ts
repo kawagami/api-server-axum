@@ -1,7 +1,7 @@
 /**
  * 後端請求的路徑與 query 組裝（純函式，`libs/backend.ts` 用；可在 vitest 直接測）。
  *
- * 只收「以 `/` 開頭的路徑」而不是完整 URL：base（`API_URL`）由 `libs/backend.ts` 內部拼上，
+ * 只收「以 `/` 開頭的路徑」而不是完整 URL：前綴（`/api/backend`）由 `libs/backend.ts` 內部拼上，
  * 呼叫端從型別到執行期都沒辦法把請求送去後端以外的主機。
  */
 
@@ -16,7 +16,7 @@ export type Query = Record<string, QueryValue>;
  *
  *     path`/blogs/${id}/comments`
  *
- * 參數多半來自 Server Action 的引數（client 送來、不可信）。沒 encode 的話 `id = "x?admin=1"`、
+ * 參數可能來自網址或使用者輸入（不可信）。沒 encode 的話 `id = "x?admin=1"`、
  * `"a/b"` 都會改變打到的端點；`.` / `..` 不會被 encodeURIComponent 處理、fetch 會把它正規化成
  * 上一層，所以直接拒絕。
  */

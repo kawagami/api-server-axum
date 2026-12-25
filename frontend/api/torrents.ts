@@ -1,9 +1,6 @@
-import "server-only";
-
 import { adminApi, path } from "@/libs/backend";
+import { boot } from "@/runtime/boot";
 import type { Torrent, TorrentPaginatedResponse, TorrentDownloadLink, TorrentSearchParams, TorrentSearchResult, TorrentStorage } from "@/types";
-
-// 讀取：頁面初載走 Server Component，之後的輪詢 / WS 觸發刷新走 app/api/admin/torrents/** Route Handler
 
 export async function getTorrents(
     status: string | null = null,
@@ -32,8 +29,8 @@ export async function postTorrent(magnetUri: string): Promise<void> {
 export async function createTorrentDownloadLinks(id: number): Promise<TorrentDownloadLink[]> {
     const links = await adminApi.post<TorrentDownloadLink[]>(path`/admin/torrents/${id}/download_links`);
     // 後端回相對路徑，補上 base 給瀏覽器直接下載 — 必須用公開位址，
-    // production 的 API_URL 是 docker 內網 hostname，瀏覽器解析不了
-    const base = process.env.API_PUBLIC_URL || process.env.API_URL;
+    // /api/backend 是給程式呼叫的，不轉送大檔下載
+    const base = boot.apiPublicUrl;
     return links.map((l) => ({ ...l, url: `${base}${l.url}` }));
 }
 

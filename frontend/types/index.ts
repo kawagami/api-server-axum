@@ -13,3 +13,4 @@ export * from './contact';
 export * from './misc';
 export * from './vocab';
 export * from './metrics';
+export * from './metadata';

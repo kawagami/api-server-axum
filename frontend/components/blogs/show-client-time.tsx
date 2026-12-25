@@ -1,6 +1,4 @@
-"use client";
-
-import { useLocale } from "next-intl";
+import { useLocale } from "use-intl";
 import { formatSiteDate } from "@/libs/public-datetime";
 
 interface Props {
@@ -13,7 +11,7 @@ interface Props {
 export default function ShowClientTime({ datetimeString, variant = "full", className }: Props) {
     const locale = useLocale();
 
-    // SSR 與 hydrate 各算一次，靠 formatSiteDate 的固定時區＋空白正規化保持一致
+    // 靠 formatSiteDate 的固定時區＋空白正規化保持一致
     const formatted = formatSiteDate(datetimeString, locale, {
         year: "numeric", month: "2-digit", day: "2-digit",
         ...(variant === "full"

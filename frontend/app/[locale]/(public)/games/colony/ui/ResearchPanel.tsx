@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Check, FlaskConical, ListPlus, Lock, X } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { RESEARCH, RESEARCH_DEFS, type ResearchId } from '../engine/defs';

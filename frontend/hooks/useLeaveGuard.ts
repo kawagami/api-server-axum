@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useRef } from "react";
 import { setLeaveGuard } from "@/libs/leave-guard";
 
@@ -7,8 +5,8 @@ import { setLeaveGuard } from "@/libs/leave-guard";
  * `active` 為真時，攔下站內導頁並交給 `onBlocked(href)`（通常是開確認框，確認後由呼叫端 `router.push`）。
  *
  * 連結點擊在 window 的 capture 階段處理，比 React 的事件委派早；**只 `preventDefault`、不 `stopPropagation`**：
- * Next `<Link>` 自己的 onClick 照跑（行動版側欄點了會收起、快速跳頁點了會關閉），
- * 它看到 `defaultPrevented` 就不導頁（next/dist/client/app-dir/link.js）。
+ * `<Link>` 自己的 onClick 照跑（行動版側欄點了會收起、快速跳頁點了會關閉），
+ * 它看到 `defaultPrevented` 就不導頁（runtime/router.tsx）。
  *
  * 不攔：外站連結與另開分頁（交給 `beforeunload`）、修飾鍵點擊（開新分頁）、同頁錨點、download 連結。
  * 瀏覽器「上一頁」不攔（popstate 無法取消）—— 既有文章下次打開仍會從本機草稿復原。

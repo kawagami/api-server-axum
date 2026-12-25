@@ -1,11 +1,9 @@
-import "server-only";
-
 import { adminApi, publicApi } from "@/libs/backend";
 import type { ContactMessage, NewContactMessage, PaginatedResponse } from "@/types";
 
 // 公開端:訪客留言(不需登入;publicApi 的寫入自動轉發訪客 IP 給後端限流)
 export async function postContactMessage(input: NewContactMessage): Promise<ContactMessage> {
-    return publicApi.post("/messages", { json: input, cache: "no-store" });
+    return publicApi.post("/messages", { json: input });
 }
 
 // 後台:留言分頁列表(需 message:read)。回整包不解包 —— total 要不要用由呼叫端決定

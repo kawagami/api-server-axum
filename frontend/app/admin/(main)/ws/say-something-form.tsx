@@ -1,5 +1,3 @@
-"use client";
-
 import { startTransition, useActionState, useEffect, useRef } from "react";
 import { Send } from "lucide-react";
 import { saySomethingToSomeone, type SaySomethingResult } from "./actions";

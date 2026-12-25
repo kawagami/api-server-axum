@@ -1,5 +1,5 @@
 // localStorage:遊玩偏好 + 訪客本機紀錄。
-// 全部要在 mount 後才讀(SSR 沒有 localStorage,提前讀會 hydration 不一致)。
+// 全部要在 mount 後才讀(預先產生 HTML 時沒有 localStorage)。
 
 import type { VocabLanguage, VocabRunMode } from "@/types";
 

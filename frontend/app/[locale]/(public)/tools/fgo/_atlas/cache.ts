@@ -72,7 +72,7 @@ function request<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBReq
     );
 }
 
-/** 瀏覽器沒有 IndexedDB（SSR、極舊瀏覽器）時回 null */
+/** 瀏覽器沒有 IndexedDB（極舊瀏覽器、無痕模式）時回 null */
 export function indexedDbStore(): KvStore | null {
     if (typeof indexedDB === "undefined") return null;
     return {

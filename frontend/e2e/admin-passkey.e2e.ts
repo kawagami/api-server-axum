@@ -33,7 +33,7 @@ async function leaveAndClearCookies(page: Page) {
 
 const passkeyCount = () => sql("select count(*) from user_passkeys");
 
-// 後端把設定快取在記憶體，直接改 DB 不會生效，要走平台頁存檔。origin 含埠，預設值是 next dev 的 3000
+// 後端把設定快取在記憶體，直接改 DB 不會生效，要走平台頁存檔。origin 含埠，預設值是開發伺服器的 3000
 async function setRpOrigin(page: Page) {
     await page.goto("/admin/platform");
     const origin = page.locator("#webauthn-rp-origin");
@@ -84,7 +84,7 @@ test("Passkey：建立、按鈕登入、帳號欄自動填入登入，按鈕都�
         await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
         await leaveAndClearCookies(page);
 
-        // 沒有驗證器時瀏覽器回報不支援 autofill，頁面不會發挑戰，沒有請求可等；等載完（含 hydration）即可
+        // 沒有驗證器時瀏覽器回報不支援 autofill，頁面不會發挑戰，沒有請求可等；等載完（含 React 接手）即可
         await page.goto("/admin/login", { waitUntil: "networkidle" });
         authenticatorId = await plugAuthenticator(cdp);
         await cdp.send("WebAuthn.addCredential", { authenticatorId, credential: credentials[0] });

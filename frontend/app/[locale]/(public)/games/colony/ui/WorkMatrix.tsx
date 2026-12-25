@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import ScrollFade from '@/components/scroll-fade';
 import { cn } from '@/libs/cn';
 import { PUBLIC_INPUT } from '@/libs/input-styles';

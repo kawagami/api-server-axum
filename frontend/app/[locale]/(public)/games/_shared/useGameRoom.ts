@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWsContext } from '@/libs/ws-context';
 import { useRoomBase } from './useRoomBase';
@@ -22,7 +20,7 @@ const KNOWN_ERR = new Set([
 ]);
 
 // 走步被拒的 reason 白名單（→ i18n key `illegal_<reason>`）。**同 KNOWN_ERR 的理由**：
-// 沒有白名單的話，引擎新增一個 reason code 就會在畫面上變成一句 next-intl 的缺 key 訊息。
+// 沒有白名單的話，引擎新增一個 reason code 就會在畫面上變成一句 use-intl 的缺 key 訊息。
 // 來源：common/service.rs（NotYourTurn）＋ 各遊戲 adapter / engine 的錯誤字串。
 const ILLEGAL_KEYS = new Set([
     // 框架 / 各 adapter 的解析錯誤

@@ -1,5 +1,4 @@
 import {
-    RUST,
     adminId,
     expect,
     giveMemberRefreshTokenOnly,
@@ -90,18 +89,9 @@ test.describe("後台登入", () => {
         const context = await browser.newContext({ javaScriptEnabled: false });
         const page = await context.newPage();
         await page.goto("/admin/login?redirect=%2Fadmin%2Fblogs");
-        if (RUST) {
-            // 登入表單由 JS 畫出來：沒有 JS 時只說明需要 JS
-            expect(await page.locator("noscript").innerText()).toContain("JavaScript");
-            await expect(page.locator("form")).toHaveCount(0);
-            return context.close();
-        }
-        await page.fill("#name", "tester");
-        await page.fill("#password", PASSWORD);
-        const submitted = page.waitForResponse((r) => r.request().isNavigationRequest());
-        await page.click('button[type="submit"]');
-        expect((await submitted).status()).toBe(200);
-        await expect(page).toHaveURL(/\/admin\/login\?redirect=%2Fadmin%2Fblogs$/);
+        // 登入表單由 JS 畫出來：沒有 JS 時只說明需要 JS
+        expect(await page.locator("noscript").innerText()).toContain("JavaScript");
+        await expect(page.locator("form")).toHaveCount(0);
         await context.close();
     });
 
@@ -204,9 +194,8 @@ test.describe("會員", () => {
         await expect(page).toHaveURL(/\/zh-TW\/login\?redirect=%2Fzh-TW%2Ffood-log$/);
     });
 
-    // proxy.ts 續期後靠 req.cookies.set + next-intl 轉發 request header 讓「同一次 render」讀到新 token；
-    // 升 Next / next-intl 後必跑這條（ARCHITECTURE.md「認證」）
-    test("access_token 過期只剩 refresh_token：proxy 續期後同一次 render 就是登入狀態", async ({ page, context }) => {
+    // 續期在 rust-frontend/src/member.rs：換到新 token 後同一個請求就要用新的
+    test("access_token 過期只剩 refresh_token：伺服器續期後同一次請求就是登入狀態", async ({ page, context }) => {
         const oldJti = await giveMemberRefreshTokenOnly(context);
         const res = await page.goto("/zh-TW/food-log");
         expect(res?.status()).toBe(200);
@@ -222,10 +211,10 @@ test.describe("會員", () => {
     });
 
     // 2026-12-19 線上事故（Brave）：上一頁 / 下一頁時 Chromium 會直接用 HTTP 快取、過期也不驗證。
-    // proxy 的 307 沒帶 Cache-Control 就會被存起來：未登入時留下的「food-log → login」在登入後
+    // 轉址的 307 沒帶 Cache-Control 就會被存起來：未登入時留下的「food-log → login」在登入後
     // 被拿來用，登入頁（已登入）導回 food-log 又吃到同一筆快取 → ERR_TOO_MANY_REDIRECTS
     test("上一頁回到會員頁：不會吃到未登入時快取的轉址而無限互跳", async ({ browser }) => {
-        // fixtures 的 page 有 page.route（攔 /_next/image），Playwright 一攔請求 Chromium 就關掉
+        // fixtures 的 page 有 page.route（攔圖片），Playwright 一攔請求 Chromium 就關掉
         // HTTP 快取，重現不了 —— 自己開一個沒攔截的 context
         const context = await browser.newContext({ baseURL: process.env.E2E_BASE_URL });
         const page = await context.newPage();

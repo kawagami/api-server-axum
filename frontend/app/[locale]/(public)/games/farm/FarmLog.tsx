@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { cn } from '@/libs/cn';
 import type { FarmEvent } from './useFarmRoom';
 import { ACCUM_RES, ACTION_ICON, RES_ICON, seatColor } from './farm-ui';

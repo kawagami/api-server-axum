@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getTranslations } from "next-intl/server";
+import { getTranslations } from "@/i18n/messages";
 import FeatureCard from "@/components/feature-card";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";

@@ -117,7 +117,7 @@ test("後台補翻譯、合併：前台立刻反映，編輯器顯示中文名�
     await dialog.getByRole("button", { name: "儲存" }).click();
     await expect(page.getByText("已更新標籤「總體 經濟」")).toBeVisible();
     await page.goto(`/en/blogs/${ID}`);
-    await expect(page.getByRole("link", { name: "Macro", exact: true }), "前台要立刻是新名稱（updateTag）").toBeVisible();
+    await expect(page.getByRole("link", { name: "Macro", exact: true }), "前台要立刻是新名稱（寫入後清快取）").toBeVisible();
 
     await page.goto(`/admin/blogs/${ID}`);
     await expect(page.getByLabel("移除 總體 經濟")).toBeVisible();

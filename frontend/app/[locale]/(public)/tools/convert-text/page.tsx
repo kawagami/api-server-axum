@@ -1,7 +1,5 @@
-"use client";
-
 import { useState, useActionState, useEffect, useMemo, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { ArrowLeftRight } from "lucide-react";
 import { convertTextAction, type ConvertTextState } from "@/app/[locale]/(public)/tools/convert-text/actions";
 import {

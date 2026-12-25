@@ -1,14 +1,12 @@
-"use client";
-
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { Link, usePathname } from '@/i18n/navigation';
 import ThemeButton from "@/components/theme-button";
 import KawaLogo from "@/components/kawa-logo";
-import { logout as logoutAction } from '@/actions/auth';
+import { logout as logoutAction } from '@/libs/logout';
 import useLogout from '@/hooks/useLogout';
 import { PublicPendingButton } from '@/components/pending-button';
 import { User, ChevronDown, X, Menu } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { TOOLS, GAMES, MEMBER_LINKS, filterNavByFeatures } from '@/libs/site-nav';
 import { isFeatureEnabled } from '@/libs/enabled-features';

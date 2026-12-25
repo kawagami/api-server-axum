@@ -1,10 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import sharp from "sharp";
 import { BLOG_A, expect, isAction, loginAdmin, sql, test } from "./fixtures";
 
-// 圖片上傳整條路：瀏覽器壓縮（libs/client-image.ts）→ 逐張送 Server Action → 後端驗證落地（services/images.rs）。
+// 圖片上傳整條路：瀏覽器壓縮（libs/client-image.ts）→ 逐張送 → 後端驗證落地（services/images.rs）。
 // 2026-11-29 事故：手機壓縮失敗默默改送原檔、行動網路傳大檔斷線，而且一張失敗後面整批停。
 
 /** 後端 UPLOAD_PATH（run.sh 指到這裡） */
@@ -13,20 +12,39 @@ const UPLOADS = path.join(__dirname, ".artifacts", "uploads");
 type Upload = { name: string; mimeType: string; buffer: Buffer };
 type Row = { id: number; storage_key: string; url: string; status: string; width: number; height: number; size_bytes: number };
 
+/** 在瀏覽器的 canvas 畫一張圖；`noise` 讓它壓不小 */
+async function draw(page: Page, opts: { width: number; height: number; color: string; type: string; noise?: boolean }): Promise<Buffer> {
+    return Buffer.from(await page.evaluate(async ({ width, height, color, type, noise }) => {
+        const canvas = new OffscreenCanvas(width, height);
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, width, height);
+        if (noise) {
+            const image = ctx.getImageData(0, 0, width, height);
+            for (let i = 0; i < image.data.length; i++) if (i % 4 !== 3) image.data[i] += Math.random() * 80 - 40;
+            ctx.putImageData(image, 0, 0);
+        }
+        const blob = await canvas.convertToBlob({ type, quality: 0.8 });
+        return new Promise<string>((done) => {
+            const reader = new FileReader();
+            reader.onload = () => done((reader.result as string).split(",")[1]);
+            reader.readAsDataURL(blob);
+        });
+    }, opts), "base64");
+}
+
 /** 小圖：低於 512KB，前端跳過壓縮直接送 */
-const smallPng = async (name: string, color: string): Promise<Upload> => ({
+const smallPng = async (page: Page, name: string, color: string): Promise<Upload> => ({
     name,
     mimeType: "image/png",
-    buffer: await sharp({ create: { width: 64, height: 48, channels: 3, background: color } }).png().toBuffer(),
+    buffer: await draw(page, { width: 64, height: 48, color, type: "image/png" }),
 });
 
 /** 大圖 3200×2000：用雜訊撐過 512KB 的壓縮門檻（純色會被 JPEG 壓到幾十 KB） */
-const bigJpeg = async (name: string): Promise<Upload> => ({
+const bigJpeg = async (page: Page, name: string): Promise<Upload> => ({
     name,
     mimeType: "image/jpeg",
-    buffer: await sharp({
-        create: { width: 3200, height: 2000, channels: 3, background: "#888", noise: { type: "gaussian", mean: 128, sigma: 20 } },
-    }).jpeg({ quality: 80 }).toBuffer(),
+    buffer: await draw(page, { width: 3200, height: 2000, color: "#888", type: "image/jpeg", noise: true }),
 });
 
 /** 這個測試開始後新增的圖（seed 與其他測試的不算） */
@@ -78,7 +96,7 @@ test.describe("圖片頁", () => {
             };
         });
         await page.goto("/admin/images");
-        const big = await bigJpeg("big.jpg");
+        const big = await bigJpeg(page, "big.jpg");
         await pick(page, [big]);
         await uploadButton(page).click();
         await expect(page.getByText(/^2560×1600 · .* · WEBP$/)).toBeVisible({ timeout: 30_000 });
@@ -94,7 +112,7 @@ test.describe("圖片頁", () => {
         const file = path.join(UPLOADS, row.storage_key);
         const bytes = readFileSync(file);
         expect(bytes.length).toBe(row.size_bytes);
-        expect((await sharp(bytes).metadata()).format).toBe("webp");
+        expect(bytes.toString("latin1", 8, 12)).toBe("WEBP");
 
         // 新圖插在清單最前面
         await page.getByRole("button", { name: "刪除圖片" }).first().click();
@@ -109,7 +127,7 @@ test.describe("圖片頁", () => {
             window.createImageBitmap = () => Promise.reject(new Error("E2E：模擬記憶體不足"));
         });
         await page.goto("/admin/images");
-        await pick(page, [await bigJpeg("big.jpg")]);
+        await pick(page, [await bigJpeg(page, "big.jpg")]);
         await uploadButton(page).click();
         await expect(page.getByText(/1 張在瀏覽器壓縮失敗，已改傳原檔/)).toBeVisible({ timeout: 30_000 });
 
@@ -122,7 +140,7 @@ test.describe("圖片頁", () => {
     test("短暫斷線：自動重試後成功，沒有錯誤訊息也不會多存一張", async ({ page }) => {
         const requests = await interceptUploads(page, (n) => n === 1);
         await page.goto("/admin/images");
-        await pick(page, [await smallPng("a.png", "#c33")]);
+        await pick(page, [await smallPng(page, "a.png", "#c33")]);
         await uploadButton(page).click();
         await expect(page.getByRole("button", { name: /重試 1/ })).toBeVisible();
         await expect(page.getByText(/已選取/)).toBeHidden();
@@ -135,7 +153,7 @@ test.describe("圖片頁", () => {
         // 第 2～4 個請求 = 第二張的首次 + 自動重試 2 次
         const requests = await interceptUploads(page, (n) => n >= 2 && n <= 4);
         await page.goto("/admin/images");
-        await pick(page, [await smallPng("a.png", "#c33"), await smallPng("b.png", "#3c3"), await smallPng("c.png", "#33c")]);
+        await pick(page, [await smallPng(page, "a.png", "#c33"), await smallPng(page, "b.png", "#3c3"), await smallPng(page, "c.png", "#33c")]);
         await uploadButton(page).click();
 
         await expect(page.getByText(/^1\/3 張上傳失敗：b\.png（連線中斷/)).toBeVisible({ timeout: 20_000 });
@@ -156,7 +174,7 @@ test.describe("圖片頁", () => {
             { name: "fake.png", mimeType: "image/png", buffer: Buffer.from("這不是圖片") },
             // GIF 不壓縮（會掉動畫），超過 9.5MB 在送出前就擋下
             { name: "huge.gif", mimeType: "image/gif", buffer: Buffer.alloc(9_600_000) },
-            await smallPng("ok.png", "#c33"),
+            await smallPng(page, "ok.png", "#c33"),
         ]);
         await uploadButton(page).click();
 
@@ -213,7 +231,7 @@ test("編輯器上傳：插入 markdown，存檔後圖片轉使用中，從文�
     const save = page.getByRole("button", { name: "存檔", exact: true });
     await expect(editor).toHaveValue(original);
 
-    await pick(page, [await smallPng("a.png", "#c33")]);
+    await pick(page, [await smallPng(page, "a.png", "#c33")]);
     await expect(editor).toHaveValue(/!\[image\]\(https:\/\/media\.kawa\.homes\/[0-9a-f-]+\.webp\)/);
     const [row] = uploaded();
     await expect(editor).toHaveValue(new RegExp(row.url.replace(/[.]/g, "\\.")));

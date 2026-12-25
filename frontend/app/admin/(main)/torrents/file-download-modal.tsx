@@ -1,5 +1,3 @@
-"use client";
-
 import { Check, Copy, Download, Loader2, Play, X } from "lucide-react";
 import { formatBytes } from "@/libs/format-bytes";
 import Modal from "@/components/modal";

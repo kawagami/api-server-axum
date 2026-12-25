@@ -7,7 +7,7 @@ import { resolveHomeFeatures } from "@/libs/home-features";
 import { requirePermission } from "@/libs/admin-permissions";
 import PageHeader from "@/components/admin/page-header";
 import type { SettingsResponse } from "@/types";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 
 export const metadata: Metadata = {
     title: "一般設定",

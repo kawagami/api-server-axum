@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Lock, Plus, X } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { BUILDING_DEFS, BUILDINGS, type ResourceId } from '../engine/defs';

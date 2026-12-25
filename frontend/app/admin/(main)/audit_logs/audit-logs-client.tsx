@@ -1,7 +1,5 @@
-"use client";
-
 import { useState, useEffect, useRef } from "react";
-import { getAuditLogs } from "@/libs/admin-queries";
+import { getAuditLogs } from "@/api/logs";
 import ErrorBanner, { LOAD_FAILED } from "@/components/admin/error-banner";
 import PageHeader from "@/components/admin/page-header";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
@@ -30,7 +28,7 @@ interface Filters {
 const defaultFilters: Filters = { actor: '', method: '', path: '', from: '', to: '', actor_type: '' };
 
 // datetime-local 是無時區的本地時間字串（2026-07-27T10:30），後端要 RFC3339；
-// 必須在瀏覽器轉才吃得到使用者當地時區，不能丟給 server action 換算
+// 必須在瀏覽器轉才吃得到使用者當地時區，不能交給後端換算
 function toIso(local: string): string | undefined {
     if (!local) return undefined;
     const t = new Date(local).getTime();

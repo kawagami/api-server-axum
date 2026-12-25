@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { GameFrame } from '../_shared/GameFrame';
 import { useGameRoom } from '../_shared/useGameRoom';
 import { sound } from '../_shared/sound';

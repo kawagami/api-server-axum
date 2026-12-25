@@ -1,5 +1,3 @@
-"use client";
-
 import { cn } from "@/libs/cn";
 
 interface Props<T extends string | number> {

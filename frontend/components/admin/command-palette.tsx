@@ -1,9 +1,6 @@
-"use client";
-
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { Link, useRouter } from "@/runtime/router";
 import { shouldBlockLeave } from "@/libs/leave-guard";
-import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import useDialog from "@/hooks/useDialog";
 import { navigateWithProgress } from "@/components/navigation-progress";

@@ -1,7 +1,5 @@
-"use client";
-
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { Link } from "@/runtime/router";
 import { ExternalLink, Eye, EyeOff, Loader2, Trash2 } from "lucide-react";
 import { getAdminBlogs, deleteBlog, setBlogHidden } from "@/api/blogs.actions";
 import { callAction } from "@/libs/api-error";

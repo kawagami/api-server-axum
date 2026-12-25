@@ -130,8 +130,8 @@ export interface UploadEachOptions<T> {
  * 順序保持(onUploaded 依 index 循序觸發)。
  *
  * **一張失敗不中斷整批**：網路類失敗先自動重試（`RETRY_DELAYS_MS`），仍失敗就記進
- * `failures` 繼續下一張，由呼叫端列出並讓使用者重試。唯一例外是**逾時**：Server Action
- * 一次只送一個、卡住的無法取消，後面每張都會排在它後面各等滿逾時，所以剩下的直接記為未送出。
+ * `failures` 繼續下一張，由呼叫端列出並讓使用者重試。唯一例外是**逾時**：線路多半
+ * 卡住了，後面每張都可能各等滿逾時，所以剩下的直接記為未送出。
  * config.enabled=false 時跳過壓縮,直接送原檔(後端仍會驗證;非乾淨 WebP 會轉檔)。
  */
 export async function compressAndUploadEach<T>(files: File[], opts: UploadEachOptions<T>): Promise<UploadReport> {

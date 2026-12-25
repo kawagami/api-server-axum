@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { cn } from "@/libs/cn";
 import AtlasImg from "./atlas-img";

@@ -1,8 +1,6 @@
-"use client";
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cpu, MemoryStick, HardDrive, Activity, Loader2 } from "lucide-react";
-import { getSystemMetrics } from "@/libs/admin-queries";
+import { getSystemMetrics } from "@/api/metrics";
 import type { SystemMetric } from "@/types";
 import PageHeader from "@/components/admin/page-header";
 import usePolling from "@/hooks/usePolling";
@@ -38,7 +36,7 @@ const snapshotFmt = new Intl.DateTimeFormat(ADMIN_LOCALE, {
 function fmtSnapshotTime(iso: string) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    // SSR 也會算這串：Node ICU 在日期與時間之間放 U+2009，瀏覽器放一般空格 → 不過 plainSpaces 就 #418
+    // 有的 ICU 版本在日期與時間之間放 U+2009，統一成一般空格
     return plainSpaces(snapshotFmt.format(d));
 }
 

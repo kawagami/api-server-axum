@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Swords, ThumbsUp, ThumbsDown, Volume2, VolumeX } from 'lucide-react';
 import { sound } from '../_shared/sound';
 import { AvalonChat } from './AvalonChat';

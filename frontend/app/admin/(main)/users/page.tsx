@@ -5,7 +5,7 @@ import { requirePermission, getCurrentAdmin } from "@/libs/admin-permissions";
 import UserRolesPanel from "./user-roles-panel";
 import CreateUserForm from "./create-user-form";
 import DeleteUserButton from "./delete-user-button";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 import AdminTableContainer from "@/components/admin/admin-table-container";
 import PageHeader from "@/components/admin/page-header";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";

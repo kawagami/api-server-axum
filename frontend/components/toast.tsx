@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useState } from "react";
 
 export type ToastKind = "success" | "error";
@@ -10,7 +8,7 @@ export interface ToastState {
 
 /**
  * 一次性提示的單一來源（前後台通用 —— 本檔只吃 message 字串、不碰 i18n，
- * 所以沒有 NextIntlClientProvider 的 admin 也能直接用）。
+ * 所以沒有 IntlProvider 的 admin 也能直接用）。
  * 取代散在各頁的 `alert()` 與自己刻的置中覆蓋層
  * ——alert 會擋住整個視窗、無法套樣式，覆蓋層則各頁位置不一。
  * 固定浮在畫面底部中央，role="status" 讓螢幕閱讀器也讀得到。

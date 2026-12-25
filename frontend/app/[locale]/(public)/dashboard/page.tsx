@@ -1,6 +1,6 @@
 import { getCurrentMember } from "@/api/members";
-import { getTranslations } from "next-intl/server";
-import type { Metadata } from "next";
+import { getTranslations } from "@/i18n/messages";
+import type { Metadata } from "@/types";
 import FeatureCard from "@/components/feature-card";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";

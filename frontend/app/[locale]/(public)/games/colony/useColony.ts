@@ -1,10 +1,8 @@
-"use client";
-
 // 殖民地的外部 store：讀寫存檔、每秒依現實時間推進、多分頁同步，React 端用 useSyncExternalStore 讀快照。
-// 模擬只在瀏覽器跑；SSR 與 hydration 時快照固定是 loading，不會 mismatch。
+// 模擬只在瀏覽器跑；預先產生的 HTML 固定是 loading。
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale } from 'use-intl';
 import { advance, catchUp, summarize, type AwaySummary } from './engine/advance';
 import {
     buyRelic, cancelJob, enqueueBuilding, recruit, setExpeditionRepeat, setPriority, setRaidChoice, setResearch, setTarget, startExpedition,

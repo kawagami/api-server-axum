@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useId, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { Trash2 } from "lucide-react";
 import Modal from "@/components/modal";
 import { PublicPendingButton } from "@/components/pending-button";

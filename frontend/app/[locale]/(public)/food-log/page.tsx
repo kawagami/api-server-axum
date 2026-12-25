@@ -1,7 +1,7 @@
 import { getFoodLogOverview } from "@/api/food-log";
 import FoodLogClient from "./food-log-client";
-import { getTranslations } from "next-intl/server";
-import type { Metadata } from "next";
+import { getTranslations } from "@/i18n/messages";
+import type { Metadata } from "@/types";
 import { Link } from "@/i18n/navigation";
 import { ChartColumn, LayoutDashboard } from "lucide-react";
 import PageShell from "@/components/page-shell";

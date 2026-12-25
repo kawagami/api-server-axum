@@ -1,5 +1,3 @@
-import "server-only";
-
 import { publicApi } from "@/libs/backend";
 import type { ConversionDirection } from "@/types";
 

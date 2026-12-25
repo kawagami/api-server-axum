@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { NRoomWaiting } from '../_shared/NRoomWaiting';
 import type { RoomUpdateData } from './farm-types';
 

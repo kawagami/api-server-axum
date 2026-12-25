@@ -4,7 +4,7 @@ import EnabledFeaturesPicker from "./enabled-features-picker";
 import WebauthnSettings from "./webauthn-settings";
 import { requirePermission } from "@/libs/admin-permissions";
 import PageHeader from "@/components/admin/page-header";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 
 export const metadata: Metadata = {
     title: "平台設定",

@@ -1,4 +1,4 @@
-//! 向 backend 拿公開資料。快取時間對齊 Next.js 版（文章 5 分、列表與設定 1 分）。
+//! 向 backend 拿公開資料。快取：文章 5 分、列表與設定 1 分。
 
 use axum::http::HeaderMap;
 use chrono::{Datelike, Utc};
@@ -269,7 +269,7 @@ impl Api {
         .await
     }
 
-    /// 不快取，與 Next.js 版一致：新標籤要立刻顯示正確名稱
+    /// 不快取：新標籤要立刻顯示正確名稱
     pub async fn tags(&self) -> Result<Vec<Tag>, Error> {
         self.get("/blogs/tags", &[], 0).await
     }

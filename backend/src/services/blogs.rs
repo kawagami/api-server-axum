@@ -256,7 +256,7 @@ pub async fn get_blogs(
     Ok(Paginated::new(data, total))
 }
 
-/// 單篇公開內文，附上內文站內圖片的寬高 + 模糊預覽（前端 next/image 的 placeholder="blur"）。
+/// 單篇公開內文，附上內文站內圖片的寬高 + 模糊預覽（前端先顯示模糊小圖）。
 /// 另附前後篇（`prev` 較舊、`next` 較新，全站依 `created_at`），給文章底部的導覽。
 /// `locale` 沒有翻譯就回原文（實際語系看回應的 `locale`）。
 pub async fn get_blog(

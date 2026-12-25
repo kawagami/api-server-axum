@@ -1,6 +1,6 @@
 import { count, expect, loginAdmin, resetRateLimit, sql, test } from "./fixtures";
 
-// 聯絡表單：Server Action（app/[locale]/(public)/contact/actions.ts）→ publicApi 寫入（自動轉發訪客 IP，後端靠它限流）
+// 聯絡表單：contact/actions.ts → publicApi → rust-frontend 轉送（帶訪客 IP，後端靠它限流）
 test("聯絡表單：送出寫進 DB、後台看得到，同一 IP 第 6 則被限流", async ({ page }) => {
     resetRateLimit("messages");
     await page.goto("/zh-TW/contact");

@@ -7,7 +7,8 @@ import BlogSearchBar from "@/components/blogs/blog-search-bar";
 import ImageLightbox from "@/components/blogs/image-lightbox";
 import Pagination from "@/components/blogs/pagination";
 import TagFilterBar from "@/components/blogs/tag-filter-bar";
-import { followLink, notFound, type LoadedPage } from "./shims/navigation";
+import { notFound } from "@/runtime/interrupt";
+import { followLink, type LoadedPage } from "@/runtime/router";
 
 /** 名稱對應 HTML 裡的 `data-island`，屬性放在 `data-props`（JSON） */
 const ISLANDS = {

@@ -1,7 +1,5 @@
-"use client";
-
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { PersonStanding } from 'lucide-react';
 import { startSecondTick } from '@/libs/second-tick';
 import { speakText, stopSpeaking, unlockSpeech } from '@/libs/speech';
@@ -65,7 +63,7 @@ export default function SedentaryCard() {
     useEffect(() => {
         try {
             const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Record<string, unknown> | null;
-            // localStorage 是 client-only，mount 後才讀得到（在 render 期讀會 hydration 不一致）
+            // 預先產生 HTML 時沒有 localStorage，mount 後才讀
             if (typeof saved?.sit === 'string') {
                 // eslint-disable-next-line react-hooks/set-state-in-effect
                 setSitMin(saved.sit);

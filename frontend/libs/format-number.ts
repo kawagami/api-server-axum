@@ -2,8 +2,7 @@
  * 前台數字格式化（金額、數量）。
  *
  * **locale 一律明給**（`useLocale()` 的值），不要寫 `n.toLocaleString()`：不帶 locale 時
- * server 用 Node 的預設語系、瀏覽器用使用者的系統語系，千分位符號不同（`1,234` vs `1.234`）
- * 就是 hydration mismatch（#418）。
+ * 吃的是使用者的系統語系，千分位符號會跟網站語系對不上（`1,234` vs `1.234`）。
  */
 
 const intFormats = new Map<string, Intl.NumberFormat>();

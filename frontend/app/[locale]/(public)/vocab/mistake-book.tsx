@@ -1,5 +1,3 @@
-"use client";
-
 import type { VocabMistake, VocabMistakeSort, VocabMistakesPage } from "@/types";
 import { BookOpenCheck, CheckCircle2, Loader2, Search } from "lucide-react";
 import type { MistakeQuery } from "./model";
@@ -20,7 +18,7 @@ export function MistakeBook({ page, query, searchInput, loading, error, canTts, 
     const items = page?.data ?? [];
     const total = page?.total ?? 0;
     const filtering = query.q !== "" || query.unmastered;
-    // page 為 null = 從沒拿到資料(SSR 那趟就掛了),不能當成「沒錯過字」
+    // page 為 null = 從沒拿到資料(頁面載入那趟就掛了),不能當成「沒錯過字」
     if (!page) {
         return (
             <div className="bg-white dark:bg-neutral-800 rounded-xl p-6 shadow-sm flex justify-center text-sm text-red-600 dark:text-red-400">

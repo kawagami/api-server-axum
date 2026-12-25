@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { postTorrent } from "@/api/torrents.actions";

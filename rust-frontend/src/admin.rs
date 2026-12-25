@@ -1,6 +1,6 @@
 //! 後台登入與轉送 backend（前後台共用）。
 //!
-//! 對應 Next.js 版的 `proxy.ts`（後台部分）、`app/api/auth/**` 與 Server Actions。
+//! 後台登入、瀏覽器打 backend 的轉送與白名單。
 //! token 只放 httpOnly cookie，任何回應都不會把它交給瀏覽器端的 JavaScript。
 
 use crate::api::Forward;
@@ -77,7 +77,7 @@ fn text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 }
 
 /// 跨站請求防護。`SameSite=Lax` 擋不住同一個主網域下的其他子網域，所以會改資料的請求都要過這關
-/// （Next.js 的 Server Actions 內建同樣的檢查）
+/// （擋別的網站替使用者送出請求）
 fn same_origin(headers: &HeaderMap) -> bool {
     if let Some(site) = headers.get("sec-fetch-site") {
         return site == "same-origin";

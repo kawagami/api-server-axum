@@ -1,4 +1,4 @@
-//! 前台 React 頁面、404、轉址、sitemap 與 robots。對應 Next.js 版的 `proxy.ts`、`next.config.mjs` 的 redirects。
+//! 前台 React 頁面、404、轉址、sitemap 與 robots。
 //!
 //! 各頁的 HTML 在打包時就產生好（`web/prerender.tsx`），這裡依登入狀態與功能開關決定給不給，再補上會變的部分。
 
@@ -18,7 +18,7 @@ const SLOT: &str = "<!--page-->";
 /// 要登入才能看的頁（含底下各層）
 const MEMBER_PATHS: [&str; 3] = ["/dashboard", "/profile", "/food-log"];
 
-/// 路徑需要的功能開關，任一個開著就放行；第一條符合的生效。與 `frontend/libs/feature-routes.ts` 相同
+/// 路徑需要的功能開關，任一個開著就放行；第一條符合的生效。要跟 `frontend/libs/site-nav.ts`、`home-features.ts` 的 `feature` 一致（有測試）
 const FEATURES: [(&str, &[&str], bool); 9] = [
     ("/blogs", &["blog"], false),
     ("/vocab", &["vocab"], false),
@@ -397,6 +397,32 @@ mod tests {
         let css = hide_disabled_links(&only(&["roster"])).unwrap();
         assert!(css.contains("a[href^=\"/ja/games/\"]") && !css.contains("a[href=\"/ja/tools/roster\"]"));
         assert_eq!(hide_disabled_links(&Settings(json!({}))), None);
+    }
+
+    #[test]
+    fn navigation_agrees_with_route_features() {
+        let nav = [
+            include_str!("../../frontend/libs/site-nav.ts"),
+            include_str!("../../frontend/libs/home-features.ts"),
+        ];
+        let field = |line: &str, name: &str| Some(line.split_once(&format!("{name}: \""))?.1.split('"').next()?.to_string());
+        let none = Settings(json!({ "enabled_features": [] }));
+        let mut seen = 0;
+        for line in nav.iter().flat_map(|src| src.lines()) {
+            let Some(href) = field(line, "href") else { continue };
+            seen += 1;
+            match field(line, "feature") {
+                Some(f) => {
+                    assert!(!is_enabled(&href, &none), "{href} 關掉 {f} 還開得了");
+                    assert!(
+                        is_enabled(&href, &Settings(json!({ "enabled_features": [f] }))),
+                        "{href} 開了 {f} 還是擋"
+                    );
+                }
+                None => assert!(is_enabled(&href, &none), "{href} 不受開關控制"),
+            }
+        }
+        assert!(seen > 15, "只找到 {seen} 條，檔案格式變了？");
     }
 
     #[test]

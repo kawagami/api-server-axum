@@ -5,7 +5,7 @@ import ImageManager from "@/components/images/image-manager";
 import { parseImageFilter } from "@/libs/image-filter";
 import { requirePermission } from "@/libs/admin-permissions";
 import { resolveImageCompressConfig } from "@/libs/image-config";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 
 export const metadata: Metadata = {
     title: "圖片",

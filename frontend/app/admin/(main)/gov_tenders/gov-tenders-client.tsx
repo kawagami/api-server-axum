@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { getGovTenders, getGovTenderTypes } from "@/api/gov-tenders.actions";

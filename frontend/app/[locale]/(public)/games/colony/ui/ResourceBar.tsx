@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Beef, Coins, Hammer, Mountain, Package, Snowflake, Soup, Sprout, Target, TreePine } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { RESOURCES, SEASON_DAYS, TICKS_PER_DAY, TICKS_PER_HOUR, type ResourceId } from '../engine/defs';

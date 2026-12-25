@@ -63,11 +63,11 @@ updates:
       # 升 Node LTS 時三處一起手動改（Dockerfile / workflow / 這裡）。
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # eslint / typescript 的大版被 eslint-config-next 帶進來的成員卡住（2026-11-29 實測）：
-      #   eslint-plugin-import 2.32.0   peer eslint `^8 || ^9`            → eslint 10 解不開
+      # eslint / typescript 的大版被 lint 套件的 peer 範圍卡住：
+      #   eslint-plugin-react 7.37.5、eslint-plugin-jsx-a11y 6.10.2   peer eslint 只到 `^9`   → eslint 10 解不開
       #   typescript-eslint 8.73.0      peer typescript `>=4.8.4 <6.1.0` → typescript 7 解不開
       # 不擋的話 dependabot 每週把這兩條報成 update_not_possible、npm job 判紅。
-      # 解除條件：eslint-config-next 換成支援新大版的成員後拿掉，手動升時 eslint-config-next 一起升。
+      # 解除條件：上面那幾個支援新大版後拿掉，手動升時一起升。
       # 本機 `corepack pnpm outdated` 仍看得到這兩個大版，不會因此被遺忘。
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
@@ -77,7 +77,7 @@ updates:
       # 開發期依賴（eslint / 型別 / tailwind 等）合併成一個 PR，減少噪音。
       # ⚠ update-types 不可省：少了它，major 也會被掃進這個群組而「看起來只是例行更新」。
       # 2026-07-25 就發生過 —— 一個標題寫 dev-dependencies 的 PR 裡包了
-      # eslint 9→10（本專案明確釘 v9，eslint-config-next 尚不相容 v10）、
+      # eslint 9→10（本專案明確釘 v9，見上方 ignore）、
       # tailwindcss 3→4（v4 廢掉 tailwind.config.js，會讓整套主題 CSS variables 崩；
       # 後來以 ef4eb71 手動遷完，現已是 v4）、
       # typescript 6→7。major 一律單獨開 PR，才擋得掉。
@@ -85,7 +85,7 @@ updates:
         dependency-type: development
         patterns: ["*"]
         update-types: ["minor", "patch"]
-      # 生產依賴分開，方便逐一評估（next / react / sharp 這類要看 release note）
+      # 生產依賴分開，方便逐一評估（react / uuid 這類要看 release note）
       #
       # ⚠ **群組 PR 開出來，不代表群組成員到齊。** 少一個成員長得跟「那個包沒新版」
       # 一模一樣 —— 沒有紅燈、沒有警告、PR 標題照樣寫 3 updates。
@@ -101,10 +101,9 @@ updates:
       #
       # ⇒ **看到這個群組的 PR 時，先在 frontend/ 跑一次:**
       #       corepack pnpm outdated
-      #   它列出「所有」落後的包，所以不只擋 next 這一格 —— 任何被 dependabot 靜默跳過
+      #   它列出「所有」落後的包，所以不只擋單一套件 —— 任何被 dependabot 靜默跳過
       #   的成員都會現形。輸出空的才代表群組真的到齊了。
       #   單包點名用 `corepack pnpm view <pkg> version`（本機沒有 jq，別寫 curl+jq 的招）。
-      #   要補 next 就跟 eslint-config-next **一起**升，免得版本歪掉。
       #   ⚠ 一律用 `corepack pnpm` 而不是裸 pnpm:package.json 的 packageManager 釘 10.x，
       #   版本不同會寫出 CI `--frozen-lockfile` 讀不了的 lock。
       #
@@ -115,12 +114,12 @@ updates:
       # dependabot 兩個 update job 判 **failure**，接著把 PR #39 / #40 關掉
       # （`merged: false`）—— 因為 master 已經有 next 與 sharp 的目標版本。
       # 但那兩個 PR 是**群組**，我們只帶了其中兩個成員，於是
-      #   PR #40  jose 6.2.9→6.2.10 漏（proxy.ts 驗 session cookie 用的就是它）
+      #   PR #40  jose 6.2.9→6.2.10 漏（當時驗 session cookie 用的就是它）
       #   PR #39  @types/react-dom 19.2.4→19.2.5 漏
       # 靜默落地，要等下一次 weekly 才重開（後來以 commit 394330d 手動補上）。
       #
       # ⚠ **紅燈本身無害，被關掉的 PR 內容才是問題。** 那兩個 job 失敗不影響部署
-      # （同一時間的 frontend-ci 是 success，image 照推、VPS 照重啟）。
+      # （同一時間的 CI 是 success，image 照推、VPS 照重啟）。
       # 而 run log 匿名抓不到（`Must have admin rights to Repository.`），
       # 判讀靠時間軸:比對自己 push 的時間與
       #   /repos/<owner>/<repo>/pulls?state=all 裡各 PR 的 closed_at。
@@ -164,7 +163,6 @@ updates:
   - package-ecosystem: docker
     directories:
       - /backend
-      - /frontend
       - /rust-frontend
     schedule:
       interval: weekly
@@ -172,15 +170,11 @@ updates:
     ignore:
       # node 的主版只跟 LTS（偶數版）。dependabot 認得的是「有沒有新 tag」，
       # 不認得 25 是 Current、生產不該用，所以奇偶要靠這條擋。
-      # Node 26 已於 2026-10-28 進 LTS。2026-11-26 曾暫緩：Next 16.4.x 在 Node 26 上 inline Flight data
-      # 會一個 chunk 一個 <script>（vercel/next.js#101343，HTML gzip 約 4 倍）。修正 #100142 已隨
-      # Next 16.5.0（2026-12-02）發版、本專案已在 16.5.x，這個阻礙已解除。
-      # **2026-12-20 評估後決定暫不升**：本機 Node 26.15.1 實跑 tsc / lint / vitest / build / standalone
-      # 冒煙 / e2e 全過、RSS 與 Flight 輸出和 24 持平，但沒有實質好處（24 仍收安全修補、沒用到 26 的 API），
-      # 而 Next 官方 CI 還只測到 24。觸發條件（任一）：Next CI 或文件列入 26、某依賴要求 ≥ 26、2027 年底。
+      # Node 26 已於 2026-10-28 進 LTS，**2026-12-20 評估後決定暫不升**：沒有實質好處
+      # （24 仍收安全修補、沒用到 26 的 API；現在 Node 只在 build 時用）。觸發條件（任一）：某依賴要求 ≥ 26、2027 年底。
       # **期限**：Node 24 於 2028-04-30 EOL，Node 28 到 2028-10 才進 LTS，不能跳過 26 直接等 28。
       # 升時注意 Node 26 不再內建 corepack：Dockerfile 與 CI 的 `corepack enable` 前要先
-      # `npm i -g corepack@<釘版>`（Next 自家文件同寫法），並同步 @types/node 與上方 ignore 註解。
+      # `npm i -g corepack@<釘版>`，並同步 @types/node 與上方 ignore 註解。
       - dependency-name: node
         update-types: ["version-update:semver-major"]
 

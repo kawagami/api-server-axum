@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import Modal from '@/components/modal';
 import { cn } from '@/libs/cn';
 import type { AwaySummary as Summary } from '../engine/advance';

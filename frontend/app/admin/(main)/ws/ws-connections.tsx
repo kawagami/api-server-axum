@@ -1,8 +1,6 @@
-"use client";
-
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Loader2, RefreshCw, Send } from "lucide-react";
-import { getWsConnections } from "@/libs/admin-queries";
+import { getWsConnections } from "@/api/ws";
 import { useWsContext } from "@/libs/ws-context";
 import { AdminTable, AdminHeadRow, AdminRow, AdminTh, AdminTd, AdminEmptyRow } from "@/components/admin/table";
 import PageHeader from "@/components/admin/page-header";
@@ -78,7 +76,7 @@ export default function WsConnections({ initial }: { initial: WsConnection[] }) 
     const [onlyLoggedIn, setOnlyLoggedIn] = useState(false);
     const [selectedAddr, setSelectedAddr] = useState<string | null>(null);
     const [focusToken, setFocusToken] = useState(0);
-    // 時間相關的值一律 mount 後才填，避免 SSR 與 client 算出不同字串造成 hydration 不一致
+    // 時間相關的值一律 mount 後才填
     const [now, setNow] = useState<number | null>(null);
     const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 

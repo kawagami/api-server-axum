@@ -1,7 +1,5 @@
-"use client";
-
 import { useState, type ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Loader2, Plus, LogIn, Users } from 'lucide-react';
 import { HowToPlayButton } from './HowToPlay';
 import { GameNotice } from './GameNotice';

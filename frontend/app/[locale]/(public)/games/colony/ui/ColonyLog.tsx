@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/libs/cn';
 import { dayOf, type LogEntry, type LogKind } from '../engine/state';
 import { CARD, clockOf, MUTED } from './Shared';

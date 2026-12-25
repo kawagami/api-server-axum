@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { redirect } from "next/navigation";
+import { redirect } from "@/runtime/interrupt";
 import { callAction, createApiError, runAction } from "./api-error";
 
 describe("runAction", () => {
@@ -14,7 +14,7 @@ describe("runAction", () => {
         expect(res).toEqual({ ok: false, status: 422, message: "格式錯誤" });
     });
 
-    it("Next 的 redirect（401 導登入頁）照常重丟", async () => {
+    it("轉址（401 導登入頁）照常重丟", async () => {
         await expect(runAction(async () => redirect("/admin/login"))).rejects.toThrow();
     });
 });

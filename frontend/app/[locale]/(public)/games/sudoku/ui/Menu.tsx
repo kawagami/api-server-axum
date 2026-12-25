@@ -1,6 +1,4 @@
-"use client";
-
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { CalendarDays, Check, Flame, Play as PlayIcon } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { formatSiteDate } from '@/libs/public-datetime';

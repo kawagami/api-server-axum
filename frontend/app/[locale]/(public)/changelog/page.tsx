@@ -1,15 +1,12 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
-// eslint-disable-next-line no-restricted-imports -- 外部連結（GitHub），不需要 locale prefix
-import NextLink from "next/link";
+import type { Metadata } from "@/types";
+import { getTranslations } from "@/i18n/messages";
 import { Sparkles, Bug, Zap, Wrench, ShieldCheck, ExternalLink, type LucideIcon } from "lucide-react";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
 import GithubMark from "@/components/github-mark";
 import { localeAlternates, DEFAULT_OG_IMAGES } from "@/libs/seo";
-import { getChangelog, getChangelogRepo } from "@/api/github";
-import { groupByDay, type ChangelogType } from "@/libs/changelog";
+import { getChangelog } from "@/api/github";
+import { CHANGELOG_REPO, groupByDay, type ChangelogType } from "@/libs/changelog";
 
 const TYPE_ICON: Record<ChangelogType, LucideIcon> = {
     feat: Sparkles,
@@ -39,10 +36,6 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function Changelog({ params }: { params: Promise<{ locale: string }> }) {
     const { locale } = await params;
-    const repo = await getChangelogRepo();
-    // GITHUB_REPO 設空字串 = 這個 instance 不提供更新紀錄，整頁不存在
-    if (!repo) notFound();
-
     const [t, entries] = await Promise.all([
         getTranslations("Changelog"),
         getChangelog(),
@@ -101,7 +94,7 @@ export default async function Changelog({ params }: { params: Promise<{ locale: 
                                                     </p>
                                                 )}
                                             </div>
-                                            <NextLink
+                                            <a
                                                 href={entry.url}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
@@ -109,7 +102,7 @@ export default async function Changelog({ params }: { params: Promise<{ locale: 
                                             >
                                                 {entry.sha}
                                                 <ExternalLink className="w-3 h-3" />
-                                            </NextLink>
+                                            </a>
                                         </li>
                                     );
                                 })}
@@ -123,15 +116,15 @@ export default async function Changelog({ params }: { params: Promise<{ locale: 
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-xl">
                     {t("footnote")}
                 </p>
-                <NextLink
-                    href={`https://github.com/${repo}/commits`}
+                <a
+                    href={`https://github.com/${CHANGELOG_REPO}/commits`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white dark:bg-neutral-800 shadow-md text-neutral-700 dark:text-neutral-200 hover:text-primary-700 dark:hover:text-primary-400 hover:shadow-lg transition-all"
                 >
                     <GithubMark className="w-5 h-5 text-neutral-900 dark:text-white" />
                     {t("viewAll")}
-                </NextLink>
+                </a>
             </section>
         </PageShell>
     );

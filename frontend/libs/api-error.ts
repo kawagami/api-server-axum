@@ -1,9 +1,9 @@
-import { unstable_rethrow } from "next/navigation";
+import { rethrowInterrupt } from "@/runtime/interrupt";
 
 /**
  * 後端錯誤回應在前端的形狀。
  *
- * `libs/backend.ts`（publicApi / adminApi / memberApi）與 `libs/admin-queries.ts` 失敗時都丟這個：
+ * `libs/backend.ts`（publicApi / adminApi / memberApi）失敗時都丟這個：
  * message 是 `API {status}: {statusText}`，另掛 `status`（number）與 `errorData`（parse 過的 body）。
  * 一律用 `createApiError` 建，不要各自 `Object.assign`。
  *
@@ -37,11 +37,8 @@ export function apiErrorMessage(e: unknown, fallback: string): string {
 }
 
 /**
- * Server Action 的失敗結果。
- *
- * Server Action **丟出**的錯誤在 production 會被 Next 清掉 `status` / `errorData`
- * （client 只拿到一個通用訊息加 digest），於是 client 端的 `e.status === 409` 這類分流
- * 只在 dev 有效。要讓 client 依狀態碼顯示訊息，就得把它放在**回傳值**裡帶過邊界。
+ * 寫入動作的失敗結果。放在**回傳值**裡而不是丟錯：型別會逼呼叫端處理失敗，
+ * 丟錯的話漏接只會變成一顆按了沒反應的按鈕。
  */
 export interface ActionFailure {
     ok: false;
@@ -53,17 +50,17 @@ export interface ActionFailure {
 export type ActionResult<T = void> = { ok: true; data: T } | ActionFailure;
 
 /**
- * 把 catch 到的錯誤轉成 `ActionFailure`。只能在 server 端（Server Action 內）呼叫。
- * `adminApi` / `memberApi` 在 401 丟的是 Next 的 redirect，必須重丟，吞掉導頁就失效。
+ * 把 catch 到的錯誤轉成 `ActionFailure`。
+ * `adminApi` / `memberApi` 丟出的轉址必須重丟，吞掉導頁就失效。
  */
 export function toActionFailure(e: unknown): ActionFailure {
-    unstable_rethrow(e);
+    rethrowInterrupt(e);
     return { ok: false, status: apiErrorStatus(e), message: (e as ApiError | null)?.errorData?.message };
 }
 
 /**
- * Server Action 的標準包裝：`fn` 成功 → `{ ok: true, data }`，丟錯 → `toActionFailure`
- * （401 的 redirect 照常重丟）。client 直接呼叫的 Server Action 一律用它，不要自己寫 try/catch。
+ * 寫入動作（`api/*.actions.ts`、頁面的 `actions.ts`）的標準包裝：`fn` 成功 → `{ ok: true, data }`，丟錯 → `toActionFailure`
+ * （轉址照常重丟）。一律用它，不要自己寫 try/catch。
  */
 export async function runAction<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
     try {
@@ -74,9 +71,9 @@ export async function runAction<T>(fn: () => Promise<T>): Promise<ActionResult<T
 }
 
 /**
- * client 端呼叫回 `ActionResult` 的 Server Action：**沒送達**（網路中斷、伺服器沒回應）也收成
+ * 呼叫回 `ActionResult` 的函式：萬一它還是丟錯（沒用 `runAction` 包到的部分）也收成
  * `{ ok: false }`（status 為 undefined），呼叫端只要一個 `if (!res.ok)`，不必再包 try/catch。
- * 401 的導頁（Next 的 redirect error）照常重丟。
+ * 轉址照常重丟。
  *
  *     const res = await callAction(() => deleteBlog(id));
  *     if (!res.ok) return setError(res.message ?? DELETE_FAILED);
@@ -85,7 +82,7 @@ export async function callAction<T>(fn: () => Promise<ActionResult<T>>): Promise
     try {
         return await fn();
     } catch (e) {
-        unstable_rethrow(e);
+        rethrowInterrupt(e);
         return { ok: false };
     }
 }

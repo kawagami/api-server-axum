@@ -1,5 +1,3 @@
-import "server-only";
-
 import { memberApi, path } from "@/libs/backend";
 import type { VocabAnswer, VocabAnswerInput, VocabAssist, VocabAssistKind, VocabDaily, VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakeSort, VocabMistakesPage, VocabRunMode, VocabStartRun } from "@/types";
 

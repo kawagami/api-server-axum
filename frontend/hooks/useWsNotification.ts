@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from 'react';
 import { useWsSubscribe } from '@/hooks/useWsSubscribe';
 import type { WsNotification, WsNotifyEventType } from '@/types';

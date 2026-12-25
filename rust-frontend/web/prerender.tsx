@@ -1,43 +1,43 @@
 // 打包時預先產生前台各頁的三語 HTML（搜尋引擎與第一眼用），由 Rust 嵌進執行檔。瀏覽器載好 React 後接手。
 // 產物：static/web/pages/{語系}/{頁面}.html，`<!--head-->` 之前是 <head> 內容、之後是頁面內容；
 //       static/web/frames/{語系}-{guest|member}.html 是外框，`<!--page-->` 放頁面內容
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { NextIntlClientProvider } from "next-intl";
+import { IntlProvider } from "use-intl";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { routing } from "@/i18n/routing";
 import { WsProvider } from "@/libs/ws-context";
-import { boot } from "./boot";
-import { getMessages, setRequestLocale } from "./shims/intl";
-import Slot from "./shims/slot";
-import { StaticRouter } from "./shims/navigation";
+import { boot } from "@/runtime/boot";
+import { getMessages, setRequestLocale } from "@/i18n/messages";
+import Slot from "./slot";
+import { StaticRouter } from "@/runtime/router";
 import { loadingOf, metadataOf, notFoundPage, pages, publicFrame, renderPage, titleOf } from "./site";
 
 const BASE = "https://kawa.homes";
 const out = process.argv[2];
-const abs = (url: string | URL) => new URL(String(url), BASE).href.replace(/\/$/, "");
+const abs = (url: string) => new URL(url, BASE).href.replace(/\/$/, "");
 
 function head(m: Metadata): string {
-    const og = m.openGraph as (Metadata["openGraph"] & { type?: string }) | undefined;
-    const image = [og?.images].flat()[0] as string | undefined;
+    const og = m.openGraph;
+    const image = og?.images?.[0];
     const title = titleOf(m, false);
-    const languages = Object.entries((m.alternates?.languages ?? {}) as Record<string, string>);
+    const languages = Object.entries(m.alternates?.languages ?? {});
     return renderToStaticMarkup(
         <>
             <title>{title}</title>
             {m.description && <meta name="description" content={m.description} />}
             {m.robots && <meta name="robots" content="noindex, nofollow" />}
-            {m.alternates?.canonical && <link rel="canonical" href={abs(m.alternates.canonical as string)} />}
+            {m.alternates?.canonical && <link rel="canonical" href={abs(m.alternates.canonical)} />}
             {languages.map(([lang, href]) => <link key={lang} rel="alternate" hrefLang={lang} href={abs(href)} />)}
-            <meta property="og:title" content={(og?.title as string) ?? title} />
+            <meta property="og:title" content={og?.title ?? title} />
             {(og?.description ?? m.description) && <meta property="og:description" content={og?.description ?? m.description!} />}
             {og?.url && <meta property="og:url" content={abs(og.url)} />}
             <meta property="og:image" content={abs(image ?? "/opengraph-image")} />
             <meta property="og:type" content={og?.type ?? "website"} />
             <meta name="twitter:card" content="summary_large_image" />
-            <meta name="twitter:title" content={(og?.title as string) ?? title} />
+            <meta name="twitter:title" content={og?.title ?? title} />
             {(og?.description ?? m.description) && <meta name="twitter:description" content={og?.description ?? m.description!} />}
             <meta name="twitter:image" content={abs(image ?? "/opengraph-image")} />
         </>,
@@ -56,7 +56,7 @@ for (const locale of routing.locales) {
     const html = (href: string, body: ReactNode) => renderToStaticMarkup(
         <StaticRouter href={href} body={null}>
             <WsProvider hasSession={false} wsUrl="" lostLabel="">
-                <NextIntlClientProvider locale={locale} messages={messages} timeZone="Asia/Taipei">{body}</NextIntlClientProvider>
+                <IntlProvider locale={locale} messages={messages} timeZone="Asia/Taipei">{body}</IntlProvider>
             </WsProvider>
         </StaticRouter>,
     ).replace("<page-slot></page-slot>", "<!--page-->")

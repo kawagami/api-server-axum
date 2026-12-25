@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, UploadCloud, X } from "lucide-react";
 import { uploadProgressLabel, type UploadProgress } from "@/libs/upload-limits";
@@ -80,7 +78,7 @@ const UploadSection = ({
                     <div className="flex flex-wrap gap-3">
                         {previewUrls.map((url, i) => (
                             <div key={url} className="relative group">
-                                {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL 無法經 next/image 最佳化 */}
+                                {/* blob: 網址，不用 runtime/image 的縮圖 */}
                                 <img src={url} className="w-24 h-24 object-cover rounded-lg ring-1 ring-neutral-200 dark:ring-neutral-700" alt={`已選取 ${i + 1}`} />
                                 <button
                                     onClick={() => onRemoveSelectedAt(i)}

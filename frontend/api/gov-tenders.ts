@@ -1,5 +1,3 @@
-import "server-only";
-
 import { adminApi } from "@/libs/backend";
 import type { GovTender, PaginatedResponse } from "@/types";
 

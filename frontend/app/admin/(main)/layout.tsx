@@ -1,24 +1,20 @@
-import { cookies } from "next/headers";
 import AdminSidebar from "@/components/admin/admin-sidebar";
 import AdminBreadcrumb from "@/components/admin/admin-breadcrumb";
 import TokenRefreshInit from "@/components/admin/token-refresh-init";
 import { getCurrentAdmin } from "@/libs/admin-permissions";
 import { getPublicSettings } from "@/api/settings";
 import { resolveEnabledFeatures } from "@/libs/enabled-features";
-import { resolveDefaultColorMode, type UserColorMode } from "@/libs/color-mode";
+import { currentUserColorMode, resolveDefaultColorMode } from "@/libs/color-mode";
 
 export default async function AdminMainLayout({ children }: { children: React.ReactNode }) {
-    const [admin, publicSettings, cookieStore] = await Promise.all([
+    const [admin, publicSettings] = await Promise.all([
         getCurrentAdmin(),
         getPublicSettings(),
-        cookies(),
     ]);
     const enabledFeatures = resolveEnabledFeatures(publicSettings.enabled_features);
 
     // 深淺色切換：與前台共用同一個 theme cookie，優先序也一致（cookie ＞ 站台預設 ＞ 系統）
-    const themeCookie = cookieStore.get('theme')?.value;
-    const colorMode: UserColorMode =
-        themeCookie === 'dark' ? 'dark' : themeCookie === 'light' ? 'light' : 'auto';
+    const colorMode = currentUserColorMode();
     const defaultMode = resolveDefaultColorMode(publicSettings.default_color_mode);
     const defaultIsDark = defaultMode === 'system' ? null : defaultMode === 'dark';
 

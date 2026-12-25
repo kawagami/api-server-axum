@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useRef, useState } from 'react';
 
 // 盤面鍵盤操作（五個盤面共用）。

@@ -1,4 +1,4 @@
-import { adminEndpoint, expect, loginAdmin, loginMember, sql, test } from "./fixtures";
+import { expect, loginAdmin, loginMember, sql, test } from "./fixtures";
 
 // 後端把這些欄位讀成 enum / 具名 struct（structs/{logs,torrents,gov_tenders,audit_logs,vocab}.rs）。
 // 欄位型別（varchar / text / jsonb）或列舉值對不上時整支查詢 500，而後端單元測試不連 PG、抓不到。
@@ -16,7 +16,7 @@ test("logs.level：三種等級都讀得回來", async ({ page }) => {
     sql(`insert into logs (level, message, target, fields) values
          ('INFO', 'e2e-typed-row', 'e2e-typed', '{"a":1}'), ('WARN', 'e2e-typed-row', 'e2e-typed', null), ('ERROR', 'e2e-typed-row', 'e2e-typed', null)`);
     await loginAdmin(page, "tester");
-    const res = await page.request.get(adminEndpoint("logs?q=e2e-typed-row"));
+    const res = await page.request.get("/api/backend/admin/logs?q=e2e-typed-row");
     expect(res.status()).toBe(200);
     const { data } = await res.json();
     expect(data.map((l: { level: string }) => l.level).sort()).toEqual(["ERROR", "INFO", "WARN"]);
@@ -28,7 +28,7 @@ test("torrents：狀態與檔案清單（含 NULL）", async ({ page }) => {
          ('e2e1', 'x', 'a', 'completed', '[{"index":0,"path":"a.mp4","size":5}]', 'e2e-typed'),
          ('e2e2', 'x', 'b', 'failed', null, 'e2e-typed')`);
     await loginAdmin(page, "tester");
-    const res = await page.request.get(adminEndpoint("torrents"));
+    const res = await page.request.get("/api/backend/admin/torrents");
     expect(res.status()).toBe(200);
     const rows = (await res.json()).data.filter((t: { created_by: string }) => t.created_by === "e2e-typed");
     const byHash = Object.fromEntries(rows.map((t: { info_hash: string }) => [t.info_hash, t]));
@@ -51,7 +51,7 @@ test("admin_audit_logs.actor_type：登入後的操作記成 admin", async ({ pa
     // 稽核是批次寫入，等它落 DB
     await expect
         .poll(async () => {
-            const res = await page.request.get(adminEndpoint("audit-logs?actor_type=admin"));
+            const res = await page.request.get("/api/backend/admin/audit_logs?actor_type=admin");
             expect(res.status()).toBe(200);
             return (await res.json()).data.some((l: { actor_type: string }) => l.actor_type === "admin");
         }, { timeout: 15_000 })

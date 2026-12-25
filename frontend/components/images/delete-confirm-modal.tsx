@@ -1,6 +1,4 @@
-"use client";
-
-import Image from "next/image";
+import Image from "@/runtime/image";
 import Modal from "@/components/modal";
 import ErrorBanner from "@/components/admin/error-banner";
 import type { ManagedImage } from "@/hooks/useImageManager";

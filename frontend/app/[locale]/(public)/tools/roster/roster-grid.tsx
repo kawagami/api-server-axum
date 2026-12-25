@@ -1,7 +1,5 @@
-"use client";
-
 import { useMemo } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { Eraser } from "lucide-react";
 import ScrollFade from "@/components/scroll-fade";
 import { cn } from "@/libs/cn";

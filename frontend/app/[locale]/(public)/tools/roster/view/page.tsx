@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import type { Metadata } from "@/types";
+import { getTranslations } from "@/i18n/messages";
 import PageShell from "@/components/page-shell";
 import { localeAlternates } from "@/libs/seo";
 import SharedView from "./shared-view";

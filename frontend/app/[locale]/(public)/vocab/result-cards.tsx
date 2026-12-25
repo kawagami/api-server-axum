@@ -1,5 +1,3 @@
-"use client";
-
 import type { VocabRunMode, VocabRunResult } from "@/types";
 import { Link } from "@/i18n/navigation";
 import { BookOpenCheck, Loader2, LogIn, Sparkles, Trophy } from "lucide-react";

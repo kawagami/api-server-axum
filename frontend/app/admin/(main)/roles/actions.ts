@@ -1,6 +1,4 @@
-"use server";
-
-import { revalidatePath } from 'next/cache';
+import { revalidate } from '@/runtime/router';
 import { adminApi, path } from "@/libs/backend";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { Role } from "@/types";
@@ -17,7 +15,7 @@ export async function createRole(formData: FormData): Promise<ActionResult<Role>
                 description: formData.get('description') || undefined,
             },
         });
-        revalidatePath('/admin/roles');
+        revalidate(false);
         return role;
     });
 }
@@ -25,20 +23,20 @@ export async function createRole(formData: FormData): Promise<ActionResult<Role>
 export async function deleteRole(id: number): Promise<ActionResult> {
     return runAction(async () => {
         await adminApi.send('DELETE', path`/admin/roles/${id}`);
-        revalidatePath('/admin/roles');
+        revalidate(false);
     });
 }
 
 export async function setRolePermissions(roleId: number, permissionIds: number[]): Promise<ActionResult> {
     return runAction(async () => {
         await adminApi.send('PUT', path`/admin/roles/${roleId}/permissions`, { json: { permission_ids: permissionIds } });
-        revalidatePath('/admin/roles');
+        revalidate(false);
     });
 }
 
 export async function setUserRoles(userId: number, roleIds: number[]): Promise<ActionResult> {
     return runAction(async () => {
         await adminApi.send('PUT', path`/admin/users/${userId}/roles`, { json: { role_ids: roleIds } });
-        revalidatePath('/admin/users');
+        revalidate(false);
     });
 }

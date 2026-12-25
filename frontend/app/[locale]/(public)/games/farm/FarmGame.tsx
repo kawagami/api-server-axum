@@ -1,5 +1,3 @@
-"use client";
-
 import { useFarmRoom } from './useFarmRoom';
 import { FarmLobby } from './FarmLobby';
 import { FarmRoom } from './FarmRoom';

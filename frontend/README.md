@@ -1,6 +1,6 @@
-# blog-next
+# frontend
 
-個人部落格與工具整合平台，Next.js 16 + React 19，後端對接 Rust Axum API (`api.kawa.homes`)。
+個人部落格與工具整合平台的 React 原始碼。打包、路由、登入與部落格 HTML 由 [`../rust-frontend/`](../rust-frontend/README.md) 負責，後端是 Rust Axum API（`api.kawa.homes`）。
 
 內部架構、慣例、踩過的坑與已知技術債見 [`ARCHITECTURE.md`](ARCHITECTURE.md)；對戰遊戲 WS 協定見 [`../protocol/games-wire.md`](../protocol/games-wire.md)，後台檔案直傳 signaling 見 [`../protocol/transfer-wire.md`](../protocol/transfer-wire.md)。
 
@@ -49,15 +49,14 @@
 
 ## 技術棧
 
-- **框架**：Next.js 16 (App Router, Turbopack)
+- **打包**：Vite 8（設定在 `../rust-frontend/web/`）；公開頁打包時就產生三語 HTML
 - **UI**：React 19 + Tailwind CSS + lucide-react；主題系統 runtime 切換（7 套主題 + auto 每日輪播，admin 設定全站生效，CSS variables）
-- **i18n**：next-intl v4，支援 zh-TW / ja / en
-- **Markdown**：react-markdown + remark-gfm（rehype-highlight 程式碼高亮、rehype-slug 標題錨點 + 自動目錄 TOC）
-- **圖片**：next/image（自動 WebP 轉換、lazy loading、縮圖）；公開網域 `media.kawa.homes`（nginx 直出 VPS 上的 `/srv/kawa/uploads`），`remotePatterns` 只放行這一個 host
-- **認證**：JWT（`jose`），`proxy.ts`（Next 16 起 middleware 改名）保護 `/admin/*` 與 `/{locale}/dashboard|profile|food-log`（`proxy.ts` 的 `memberPaths`；各功能的設定子頁由所屬 prefix 涵蓋，沒有獨立的 `/{locale}/settings`）
+- **i18n**：use-intl v4，支援 zh-TW / ja / en
+- **Markdown**：部落格由 `rust-frontend` 產生；後台預覽用 react-markdown + remark-gfm（rehype-highlight、rehype-slug）
+- **圖片**：`runtime/image.tsx`（縮圖由 `rust-frontend` 的 `/image/` 產生、lazy loading）；公開網域 `media.kawa.homes`（nginx 直出 VPS 上的 `/srv/kawa/uploads`）
+- **認證**：token 存 httpOnly cookie，由 `rust-frontend` 讀寫並保護 `/admin/*` 與 `/{locale}/dashboard|profile|food-log`
 - **後端 API**：`https://api.kawa.homes`（Rust Axum；舊名 `axum.kawa.homes` 仍為有效 alias）
 - **WebSocket**：`wss://api.kawa.homes`
-- **部署**：Docker multi-stage build，standalone output
 
 ---
 
@@ -67,20 +66,17 @@
 app/
   [locale]/   # 前台（zh-TW / ja / en）
   admin/      # 後台（無 locale prefix）
-  api/        # Route Handlers
-  auth/       # OAuth callback
+runtime/      # 路由、轉址、圖片、伺服器隨 HTML 帶下來的資料
 components/   # 共用 UI 元件
-i18n/         # next-intl 設定（routing / request / navigation）
+i18n/         # 多語系（routing / messages / navigation）
 messages/     # 翻譯字串（zh-TW.json / ja.json / en.json）
-api/          # 一個資源一組：<資源>.ts 資料存取層（server-only，經 libs/backend.ts 打後端）＋ <資源>.actions.ts（client 要呼叫的 Server Action）
-actions/      # 跨 route 共用的 Server Actions（單一 route 用的 colocate 在該 route）
+api/          # 一個資源一組：<資源>.ts 資料存取層（經 libs/backend.ts 打後端）＋ <資源>.actions.ts（元件呼叫的寫入）
 types/        # 後端 API 共用型別（generated/ 由後端 ts-rs 產生，不要手改）
 hooks/        # React custom hooks
 libs/         # 工具函式庫
 public/       # 靜態資源
-scripts/      # check-conventions.sh（慣例檢查）、smoke-test.sh（CI 冒煙測試）
+scripts/      # check-conventions.sh（慣例檢查）、generate-sudoku.mjs
 e2e/          # Playwright E2E（只在本機跑，pnpm e2e）；e2e/shots/ 是部落格截圖（pnpm shots）
-proxy.ts      # 路由保護（Next 16 起 middleware 改名），見「技術棧」的認證一項
 ```
 
 ---
@@ -89,7 +85,7 @@ proxy.ts      # 路由保護（Next 16 起 middleware 改名），見「技術�
 
 ```bash
 pnpm install
-pnpm dev          # http://localhost:3000，跑 rust-frontend 的開發伺服器（要有 cargo）；舊的 Next.js 用 pnpm dev:next
+pnpm dev          # http://localhost:3000，跑 rust-frontend 的開發伺服器（要有 cargo）
 pnpm lint         # ESLint（flat config）
 pnpm test         # vitest（純邏輯模組的單元測試）
 pnpm e2e          # Playwright E2E（只在本機跑；自起 PG/Valkey/後端（版本同 production），需 Docker + cargo，第一次先跑 e2e/install-browser.sh）
@@ -103,7 +99,6 @@ pnpm shots <名稱> # 部落格截圖（e2e/shots/<名稱>.shots.ts → ../docs/
 ```env
 API_URL=https://api.kawa.homes
 WS_URL=wss://api.kawa.homes
-JWT_SECRET=...
 # 選填：瀏覽器直接打的連結用（torrent 下載），沒設 fallback API_URL
 API_PUBLIC_URL=https://api.kawa.homes
 # 選填：/changelog 的來源 repo，沒設 fallback 本 repo，空字串 = 關閉該頁
@@ -116,10 +111,4 @@ GITHUB_REPO=kawagami/api-server-axum
 
 ## 部署
 
-> 2026-12-25 起 production 改跑 `rust-frontend/`（見該目錄 README），**本目錄的 Dockerfile 與 `scripts/smoke-test.sh` 已不在 CI 使用**，只留作退回用；以下是退回後的流程。
-
-push `master` 即自動部署：GitHub Actions 的 test（`tsc --noEmit` + `pnpm lint` + `scripts/check-conventions.sh` + `pnpm test`）與 build →冒煙測試（起 container 跑 `scripts/smoke-test.sh`：首頁 200、`/_next/image` 真的有縮圖，沒過不 push）→ push image（`kawagami77/my-next-blog`，`:latest` + `:<commit sha>` 供回滾）**並行**，兩者都過才 SSH 進 VPS pull + 重啟（monorepo 根 `.github/workflows/frontend.yml`）。**test 沒過不會部署，但 image 仍會被推上 Docker Hub。**
-
-- image 不含任何 env/secrets，設定由 VPS `/srv/kawa/env/` 的 env 檔經 compose `env_file` 於 runtime 注入（見 `deploy/`）
-- multi-stage build（deps → builder → Node Alpine runner，non-root、standalone output）
-- 本機驗證 image：`docker build -t blog-next . && docker run --env-file .env.local -p 3000:3000 blog-next`
+push `master` 即自動部署，流程見 `../rust-frontend/README.md`。本目錄的檢查（`tsc --noEmit`、`pnpm lint`、`scripts/check-conventions.sh`、`pnpm test`）在 `.github/workflows/frontend.yml`，不過就不部署。

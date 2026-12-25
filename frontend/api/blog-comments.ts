@@ -1,8 +1,4 @@
-import "server-only";
-
-import { cookies } from "next/headers";
 import { adminApi, path, publicApi } from "@/libs/backend";
-import { MEMBER_ACCESS_COOKIE } from "@/libs/member-session";
 import type { BlogComment, NewBlogComment, BlogCommentListResponse, AdminBlogCommentListResponse } from "@/types";
 
 // 公開端:單篇 blog 留言列表(舊到新,不需登入)
@@ -11,18 +7,13 @@ export async function getBlogComments(
     page = 1,
     per_page = 50,
 ): Promise<BlogCommentListResponse> {
-    return publicApi.get(path`/blogs/${blogId}/comments`, { query: { page, per_page }, cache: "no-store" });
+    return publicApi.get(path`/blogs/${blogId}/comments`, { query: { page, per_page } });
 }
 
 // 公開端:提交留言。有 access_token cookie 就帶上(後端 optional-auth 綁 member_id),否則為訪客。
 // 不用 memberApi:訪客也能留言,token 失效時該照訪客送出,而不是被導去登入頁。
 export async function postBlogComment(blogId: string, input: NewBlogComment): Promise<BlogComment> {
-    const token = (await cookies()).get(MEMBER_ACCESS_COOKIE)?.value;
-    return publicApi.post(path`/blogs/${blogId}/comments`, {
-        json: input,
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        cache: "no-store",
-    });
+    return publicApi.post(path`/blogs/${blogId}/comments`, { json: input });
 }
 
 // 後台:全站留言分頁列表(需 comment:read)

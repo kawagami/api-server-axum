@@ -1,7 +1,5 @@
-"use client";
-
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/runtime/router";
 import { Loader2, Trash2 } from "lucide-react";
 import ErrorBanner, { DELETE_FAILED } from "@/components/admin/error-banner";
 import ConfirmDialog from "@/components/confirm-dialog";

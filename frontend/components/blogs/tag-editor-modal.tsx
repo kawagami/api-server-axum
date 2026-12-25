@@ -1,5 +1,3 @@
-"use client";
-
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Check, X } from 'lucide-react';
 import Modal from '@/components/modal';

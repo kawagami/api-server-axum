@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { Loader2, X } from "lucide-react";
 import Modal from "@/components/modal";
 import ScrollFade from "@/components/scroll-fade";

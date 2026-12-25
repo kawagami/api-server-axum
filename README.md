@@ -34,7 +34,7 @@
 |---|---|---|
 | 語言 / 框架 | Rust 2021 · Axum 0.8 · Tokio | React 19 · Rust / Axum 伺服器(`rust-frontend/`)· Vite |
 | 資料 | PostgreSQL 18(sqlx)· Redis/Valkey(bb8) | — |
-| 其他 | JWT 認證 · passkey(webauthn-rs)· tokio-cron 排程 · WebSocket · librqbit · 圖片轉 WebP(image + libwebp)· 寄信(lettre) | Tailwind CSS v4 · next-intl(zh-TW/ja/en)· JWT(jose)· passkey(@simplewebauthn) |
+| 其他 | JWT 認證 · passkey(webauthn-rs)· tokio-cron 排程 · WebSocket · librqbit · 圖片轉 WebP(image + libwebp)· 寄信(lettre) | Tailwind CSS v4 · use-intl(zh-TW/ja/en)· passkey(@simplewebauthn) |
 | 套件管理 | cargo | pnpm |
 
 ## 主要功能
@@ -89,7 +89,7 @@ cd frontend && pnpm install && pnpm dev
 
 各自需要的環境變數見 `backend/.env.example` 與 `frontend/.env.example`。
 
-測試:後端 `cargo test`(Redis 整合測試連 `REDIS_URL`,未設預設 `127.0.0.1:6379`,連不上自動跳過);前端 `pnpm test`(vitest)、`pnpm e2e`(Playwright,自起 PG / Valkey / 後端,需 Docker + cargo;`E2E_RUST=1` 改測 rust-frontend)。細節見 `frontend/README.md`。
+測試:後端 `cargo test`(Redis 整合測試連 `REDIS_URL`,未設預設 `127.0.0.1:6379`,連不上自動跳過);前端 `pnpm test`(vitest)、`pnpm e2e`(Playwright,自起 PG / Valkey / 後端,需 Docker + cargo)。細節見 `frontend/README.md`。
 
 ## CI / 部署
 

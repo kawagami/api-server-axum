@@ -1,37 +1,29 @@
-"use client";
-
-import { Suspense, useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 // 前後台共用、只拿來偵測「網址變了」：要的是含 locale 的原始 pathname，不用 i18n 版
 // eslint-disable-next-line no-restricted-imports
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "@/runtime/router";
 
 /**
- * 全站換頁進度條（掛在 root layout，前後台共用）。
+ * 全站換頁進度條（掛在最外層，前後台共用）。
  *
- * 為什麼需要：`loading.tsx` 要等 prefetch 抓到才會「點了立刻出骨架」，慢網路下 prefetch 還沒回來，
- * 點下去畫面完全不動，直到 server 回應才切換 —— 使用者分不出是沒點到還是在跑。
+ * 為什麼需要：換頁要等程式碼與資料抓完才切換，慢網路下
+ * 點下去畫面完全不動 —— 使用者分不出是沒點到還是在跑。
  *
  * 做法：document 層攔站內 `<a>` 的點擊開始跑，pathname / searchParams 變了就收尾。
- * - `useLinkStatus` 只能用在個別 `<Link>` 底下，做不到全域，所以不用它
  * - 只吃連結點擊；`router.push` 的呼叫端（分頁、搜尋、篩選）各自已有 `isPending` 回饋
- * - 前 150ms 不顯示：prefetch 命中的換頁幾乎瞬間完成，不該閃一下
+ * - 前 150ms 不顯示：快的換頁幾乎瞬間完成，不該閃一下
  * - 20 秒保底收掉：避免換頁失敗 / 連結被別的 handler 攔下時永遠卡著
  */
 export default function NavigationProgress() {
-    // useSearchParams 必須包 Suspense，否則整個 root layout 會退成 client render
-    return (
-        <Suspense fallback={null}>
-            <Bar />
-        </Suspense>
-    );
+    return <Bar />;
 }
 
-/** 掛載中的 Bar 提供的執行器；沒掛載（Suspense 還沒好）時為 null */
+/** 掛載中的 Bar 提供的執行器；沒掛載時為 null */
 let runNavigation: ((navigate: () => void) => void) | null = null;
 
 /**
  * 按鈕 / 鍵盤觸發的換頁：`navigateWithProgress(() => router.push(href))`，頂部進度條從按下跑到新畫面出現，
- * 跟點 `<a>` 一致。transition 由 Bar 持有（它掛在 root layout、換頁不會卸載），
+ * 跟點 `<a>` 一致。transition 由 Bar 持有（它掛在最外層、換頁不會卸載），
  * 所以按下後自己就消失的元件（命令面板、確認框）也能用；網址沒變時 transition 結束就收，不會卡住。
  */
 export function navigateWithProgress(navigate: () => void) {

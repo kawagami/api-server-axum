@@ -1,8 +1,6 @@
-"use client";
-
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell, BellOff, BellRing } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { startSecondTick } from '@/libs/second-tick';
 import { speakText, stopSpeaking, unlockSpeech } from '@/libs/speech';
 import TimerCard from './timer-card';

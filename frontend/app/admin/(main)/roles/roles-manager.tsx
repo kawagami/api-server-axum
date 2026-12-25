@@ -1,5 +1,3 @@
-"use client";
-
 import { useMemo, useState, useTransition } from 'react';
 import { Trash2, ChevronDown, ChevronRight, Plus, CheckCheck, X } from 'lucide-react';
 import { createRole, deleteRole, setRolePermissions } from '@/app/admin/(main)/roles/actions';

@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import Link from "next/link";
+import { Link } from "@/runtime/router";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Loader2, Play, RotateCcw, Trash2 } from "lucide-react";
 import { AdminEmptyRow, AdminHeadRow, AdminRow, AdminTable, AdminTd, AdminTh } from "@/components/admin/table";
 import { createTorrentDownloadLinks, deleteTorrent, retryTorrent } from "@/api/torrents.actions";

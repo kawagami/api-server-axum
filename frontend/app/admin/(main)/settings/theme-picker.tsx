@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/runtime/router";
 import { Trees, Waves, CloudSun, Sunset, Flower2, Grape, Contrast, Repeat } from "lucide-react";
 import { updateSiteTheme, updateThemeRotation } from "./actions";
 import { callAction } from "@/libs/api-error";

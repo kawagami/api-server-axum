@@ -1,7 +1,7 @@
 /**
- * 站內導頁的「離開前確認」登記處（client-only，模組層級單例）。
+ * 站內導頁的「離開前確認」登記處（模組層級單例）。
  *
- * `beforeunload` 只管重新整理／關分頁，管不到 Next 的 client 端導頁 —— 編輯器寫到一半
+ * `beforeunload` 只管重新整理／關分頁，管不到 站內換頁 —— 編輯器寫到一半
  * 點側欄就直接被帶走（新文章的 id 是前端產的，再按「新增文章」是另一個 id，本機草稿等於找不回來）。
  * 連結點擊由 `hooks/useLeaveGuard.ts` 在 window capture 階段攔；不經連結、直接 `router.push`
  * 的地方（快速跳頁的 Enter）要自己先問 `shouldBlockLeave(href)`。

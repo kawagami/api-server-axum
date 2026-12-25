@@ -1,5 +1,5 @@
 // 單字闖關的純常數(server 的 load.ts 與 client 的 vocab-client.tsx 共用,
-// 所以這支不能 import 任何 server-only 或 client-only 模組)
+// 所以這支不能 import 任何 只能在瀏覽器執行的模組)
 
 /** 答後回饋停留毫秒;使用者按 Enter / 點畫面可提前跳過。
  *  答對短一點保持節奏,答錯留久一點讓人看清正解與讀音。

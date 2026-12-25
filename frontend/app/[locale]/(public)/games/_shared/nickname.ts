@@ -1,7 +1,7 @@
 // 阿瓦隆 / 農場大廳的暱稱：記在 localStorage，回大廳或下次再來不必重打。
 // 兩個遊戲共用同一個值（同一個人在哪個房都叫同一個名字）。
-// 讀取放在 useState 的 lazy initializer：大廳在 SSR 與 hydration 時都是「連線中」畫面，
-// 輸入框要等收到 room_list 才渲染，所以初始值與伺服器不同不會造成 hydration mismatch。
+// 讀取放在 useState 的 lazy initializer：大廳一開始都是「連線中」畫面，
+// 輸入框要等收到 room_list 才渲染，所以初始值不會跟預先產生的 HTML 對不上。
 
 const KEY = 'games:nickname';
 

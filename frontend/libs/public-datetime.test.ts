@@ -17,7 +17,7 @@ describe("formatSiteDate", () => {
             .toBe("12/14/2026");
     });
 
-    it("輸出不含特殊空白（避免 SSR 與瀏覽器不一致）", () => {
+    it("輸出不含特殊空白（避免預先產生的 HTML 與瀏覽器不一致）", () => {
         const s = formatSiteDate(CROSSES_MIDNIGHT, "en-US", { hour: "numeric", minute: "2-digit" });
         expect(s).not.toMatch(/[   ]/);
         expect(s).toBe("12:30 AM");

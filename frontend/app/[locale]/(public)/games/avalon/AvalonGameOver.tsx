@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useEffectEvent } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { RotateCcw } from 'lucide-react';
 import { sound } from '../_shared/sound';
 import { ROLE_ICON } from './AvalonRoleCard';

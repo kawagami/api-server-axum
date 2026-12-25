@@ -1,7 +1,7 @@
 import { cache, Suspense } from "react";
-import Link from "next/link";
-import type { Metadata } from "next";
-import { unstable_rethrow } from "next/navigation";
+import { Link } from "@/runtime/router";
+import { rethrowInterrupt } from "@/runtime/interrupt";
+import type { Metadata } from "@/types";
 import { FileText, Users, MessageSquare, Radio, Mail, type LucideIcon } from "lucide-react";
 import PageHeader from "@/components/admin/page-header";
 import { getAdminOverview } from "@/api/stats";
@@ -52,8 +52,8 @@ async function StatValue({ field }: { field: Stat["field"] }) {
     try {
         value = (await loadOverview())[field] ?? null;
     } catch (e) {
-        // adminApi 401 丟的是 Next redirect，吞掉就不會導回登入頁
-        unstable_rethrow(e);
+        // adminApi 401 丟的是 轉址，吞掉就不會導回登入頁
+        rethrowInterrupt(e);
     }
     return (
         <>

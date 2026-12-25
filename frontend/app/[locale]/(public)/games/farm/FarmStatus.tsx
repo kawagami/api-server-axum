@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Speech, Volume2, VolumeX, RotateCcw } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { HARVEST_ROUNDS, TOTAL_ROUNDS, type FarmState, type PlayerState } from './farm-types';

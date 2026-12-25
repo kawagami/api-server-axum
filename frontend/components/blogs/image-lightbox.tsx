@@ -1,8 +1,6 @@
-"use client";
-
 import { useCallback, useRef, useState } from "react";
-import Image from "next/image";
-import { useTranslations } from "next-intl";
+import Image from "@/runtime/image";
+import { useTranslations } from "use-intl";
 import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import useDialog from "@/hooks/useDialog";
 
@@ -14,7 +12,7 @@ interface ZoomItem {
     blur: string | null;
 }
 
-/** 讀 `MarkdownImage` 放大鈕上的 data-zoom-*（寬高沒給＝外部圖，不走 next/image 最佳化） */
+/** 讀 `MarkdownImage` 放大鈕上的 data-zoom-*（寬高沒給＝外部圖，不走縮圖） */
 function readItem(el: HTMLElement): ZoomItem {
     const num = (v?: string) => (v && Number.isFinite(Number(v)) ? Number(v) : null);
     return {

@@ -1,5 +1,3 @@
-"use server";
-
 import * as comments from "@/api/blog-comments";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { AdminBlogCommentListResponse, BlogComment, BlogCommentListResponse, NewBlogComment } from "@/types";

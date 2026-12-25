@@ -1,7 +1,5 @@
-"use client";
-
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { Check, Copy, RefreshCw, ShieldCheck } from "lucide-react";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
@@ -65,8 +63,7 @@ export default function NewPasswordPage() {
 
     // 進站就先給一批，之後每次調整選項也即時換一批（產生是本機運算，沒有請求成本，
     // 不必讓使用者先按一下才看到東西；調了長度卻還看著舊密碼更怪）。
-    // 不能在 render 期間算：`crypto.getRandomValues` 是 client-only，而且亂數在
-    // server / client 兩邊必然對不上，會 hydration mismatch。
+    // 不能在 render 期間算：預先產生的 HTML 會帶著一組固定的密碼。
     // eslint-disable-next-line react-hooks/set-state-in-effect
     useEffect(() => regenerate(), [regenerate]);
 

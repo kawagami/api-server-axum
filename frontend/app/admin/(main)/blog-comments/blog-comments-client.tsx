@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { Link } from "@/runtime/router";
 import { Trash2, ExternalLink } from "lucide-react";
 import { getAllBlogComments, deleteBlogComment } from "@/api/blog-comments.actions";
 import { callAction } from "@/libs/api-error";

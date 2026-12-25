@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Pencil } from "lucide-react";
 import { getAdminVocabWords, updateAdminVocabWord } from "@/api/admin-vocab.actions";
@@ -278,7 +276,7 @@ function EditModal({ word, onClose, onSaved }: {
             difficulty: form.difficulty,
             enabled: form.enabled,
         };
-        // 不要顯示 (e as Error).message：production 下那是 Next 的通用英文錯誤句，不是後端原因
+        // 不要顯示 (e as Error).message：那是「API 500: …」這種原文
         const res = await callAction(() => updateAdminVocabWord(word.id, input));
         if (!res.ok) {
             setError(res.message ?? '儲存失敗');

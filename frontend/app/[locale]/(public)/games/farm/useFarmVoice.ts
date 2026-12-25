@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useState } from 'react';
 import { canSpeak, speakText, stopSpeaking } from '@/libs/speech';
 
@@ -10,7 +8,7 @@ function loadVoiceOff(): boolean {
 }
 
 /// 語音導覽：自動念（可關，偏好存 localStorage）＋ 手動「再聽一次」（關掉自動念也能用）。
-/// FarmPlay 只在收到 WS state 後才 render（不經 SSR），所以初值可以直接讀 window。
+/// FarmPlay 只在收到 WS state 後才 render（不會預先產生 HTML），所以初值可以直接讀 window。
 export function useFarmVoice(lang: string) {
     const [supported] = useState(canSpeak);
     const [enabled, setEnabled] = useState(() => !loadVoiceOff());

@@ -1,5 +1,5 @@
-import { getTranslations } from "next-intl/server";
-import type { Metadata } from "next";
+import { getTranslations } from "@/i18n/messages";
+import type { Metadata } from "@/types";
 import { localeAlternates } from "@/libs/seo";
 import WesternChessGame from "./WesternChessGame";
 

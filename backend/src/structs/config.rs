@@ -4,7 +4,7 @@ pub struct OAuthProviderConfig {
 
 /// JWT 密鑰的最低長度（bytes）。HS256 的安全性完全取決於這把 key 的熵，
 /// 而同一把 secret 簽了 4 種 token（admin access / member access / member refresh /
-/// torrent 下載）並與 Next.js 共用。
+/// torrent 下載）。
 ///
 /// 弱密鑰最直接的後果是**偽造 member token**：`authorize_member` 不查 Redis session
 /// 也不查 DB，偽造出來的 token 立即生效，可讀寫任一會員的飲食與闖關紀錄。

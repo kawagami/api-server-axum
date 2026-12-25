@@ -1,7 +1,5 @@
-"use client";
-
 import { useCallback, useMemo } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "@/runtime/router";
 
 export type FilterValue = string | boolean;
 
@@ -11,7 +9,7 @@ export type FilterValue = string | boolean;
  * 只做「讀初始值」與「寫回 URL」兩件事，資料抓取仍由呼叫端的 usePagedList 負責。
  *
  * 寫回用 `history.replaceState` 而不是 `router.replace`：
- * - 不觸發 RSC 導航（清單已在 client 端抓好了，再跑一次 server render 純屬浪費）
+ * - 不觸發換頁（清單已經抓好了，再跑一次頁面載入純屬浪費）
  * - 不動捲軸位置
  * - replace 而非 push，避免每改一個下拉就在「上一頁」堆一筆歷程
  *   （代價：上一頁不會逐步倒回先前的篩選條件，對篩選列來說是刻意取捨）

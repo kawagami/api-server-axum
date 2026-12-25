@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Coins, Gem, Package, Truck, UserPlus } from 'lucide-react';
 import { cn } from '@/libs/cn';
 import { GOODS_PRICE, MAX_COLONISTS, RECRUIT_PRICE, RELIC_MAX, RELIC_PRICE, TICKS_PER_HOUR, TRADE_BUNDLE, TRADE_GOODS, TRADE_PRICE } from '../engine/defs';

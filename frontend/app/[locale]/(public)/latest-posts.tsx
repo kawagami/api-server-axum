@@ -1,5 +1,5 @@
-import Image from "next/image";
-import { getLocale, getTranslations } from "next-intl/server";
+import Image from "@/runtime/image";
+import { getLocale, getTranslations } from "@/i18n/messages";
 import { ArrowRight, Images } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import ShowClientTime from "@/components/blogs/show-client-time";

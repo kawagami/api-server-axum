@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { updateSettings } from "../settings/actions";
 import { callAction } from "@/libs/api-error";

@@ -1,6 +1,6 @@
 import { getWsConnections } from "@/api/ws";
 import WsConnections from "./ws-connections";
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 import { requirePermission } from "@/libs/admin-permissions";
 
 export const metadata: Metadata = {

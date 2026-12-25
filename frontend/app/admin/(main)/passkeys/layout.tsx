@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata } from "@/types";
 
 // page.tsx 是 client component（WebAuthn ceremony），metadata 只能掛在 layout
 export const metadata: Metadata = {

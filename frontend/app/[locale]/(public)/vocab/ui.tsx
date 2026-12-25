@@ -1,9 +1,7 @@
-"use client";
-
 import type { VocabMe } from "@/types";
 import { Link } from "@/i18n/navigation";
 import { Flame, GraduationCap, Loader2, LogIn, Speech, Volume2, VolumeX } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { useEffect, useState } from "react";
 import type { GuestStats } from "./prefs";
 import PageTitle from "@/components/page-title";

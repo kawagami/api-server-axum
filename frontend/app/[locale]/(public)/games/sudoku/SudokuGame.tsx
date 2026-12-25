@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import PageShell from '@/components/page-shell';
 import PageTitle from '@/components/page-title';
 import { cn } from '@/libs/cn';

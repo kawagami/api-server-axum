@@ -1,5 +1,5 @@
 // 瀏覽器版的 React 不支援 async 元件：每次重畫都會重跑、重抓資料，永遠停不下來。
-// 建立元素時（shims/jsx-runtime.ts）換成下面的包裝：同一個元素只跑一次，還沒好就讓外層的 <Suspense> 顯示骨架
+// 建立元素時（jsx-runtime.ts）換成下面的包裝：同一個元素只跑一次，還沒好就讓外層的 <Suspense> 顯示骨架
 import { use, type ReactNode } from "react";
 
 type Props = object;

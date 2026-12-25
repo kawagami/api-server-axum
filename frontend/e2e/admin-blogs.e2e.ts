@@ -1,8 +1,8 @@
 import { BLOG_A, BLOG_B, expect, loginAdmin, sql, test } from "./fixtures";
 
 // 後台文章：寫入一律回 ActionResult —— 沒送達要顯示錯誤、送達要真的寫進 DB（ARCHITECTURE.md「API 請求分層」）。
-// 每個測試都先開前台把 Data Cache 暖起來（文章頁 revalidate 300 秒、列表 60 秒），寫入成功後前台要立刻反映：
-// 漏了 updateTag 時 DB 是對的、前台卻要等快取過期，什麼錯都不會報
+// 每個測試都先開前台把 rust-frontend 的快取暖起來（文章 5 分鐘、列表 1 分鐘），寫入成功後前台要立刻反映：
+// 寫入後漏了清快取時 DB 是對的、前台卻要等快取過期，什麼錯都不會報
 test.beforeEach(async ({ page }) => {
     await loginAdmin(page, "tester");
 });
@@ -26,7 +26,7 @@ test("存檔：沒送達顯示錯誤，重送成功寫入 DB 並清掉錯誤", a
     await expect(failed).toBeHidden();
 
     await page.goto(`/zh-TW/blogs/${BLOG_A}`);
-    await expect(page.getByText("改過一次").first(), "前台文章頁要立刻是新內容（updateTag blog:id）").toBeVisible();
+    await expect(page.getByText("改過一次").first(), "前台文章頁要立刻是新內容").toBeVisible();
 });
 
 test("刪除：沒送達顯示錯誤且對話框留著，重送成功從 DB 與列表移除", async ({ page, actions }) => {
@@ -49,7 +49,7 @@ test("刪除：沒送達顯示錯誤且對話框留著，重送成功從 DB 與�
     await expect(rowDelete).toBeHidden();
 
     await page.goto("/zh-TW/blogs");
-    await expect(page.getByText("要刪的文章"), "前台列表要立刻少掉這篇（updateTag blogs）").toHaveCount(0);
+    await expect(page.getByText("要刪的文章"), "前台列表要立刻少掉這篇").toHaveCount(0);
 });
 
 test("刪除標籤：沒送達跳錯誤 toast，重送成功 toast 帶篇數且 DB 移除", async ({ page, actions }) => {
@@ -100,7 +100,7 @@ test("隱藏：前台與公開 API 都當文章不存在，編輯存檔不會變
 
     await page.goto("/admin/blogs");
     const hide = page.getByLabel("隱藏 測試文章");
-    await expect(hide).toBeVisible(); // 清單也是 Server Action 載的，等它回來才能開始攔
+    await expect(hide).toBeVisible(); // 清單等資料回來才能開始攔
     actions.drop();
     await hide.click();
     await expect(page.getByText("隱藏失敗，請稍後再試")).toBeVisible();

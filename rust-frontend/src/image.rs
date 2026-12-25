@@ -1,4 +1,4 @@
-//! 縮圖：`/image/{寬}/{media 上的路徑}`，取代 Next.js 的 `/_next/image`。
+//! 縮圖：`/image/{寬}/{media 上的路徑}`。
 //! 來源網域固定，網址只帶路徑，不會被當成代抓任意網站的工具。
 
 use crate::{asset, Shared};
@@ -11,7 +11,7 @@ use std::io::Cursor;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Semaphore;
 
-/// 與 `web/shims/image.tsx` 的 WIDTHS、MEDIA 一致
+/// 與 `frontend/runtime/image.tsx` 的 WIDTHS、MEDIA 一致
 pub const WIDTHS: [u32; 5] = [128, 256, 640, 1080, 1920];
 pub const MEDIA: &str = "https://media.kawa.homes/";
 const MAX_SOURCE: usize = 10 * 1024 * 1024;

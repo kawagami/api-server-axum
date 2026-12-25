@@ -1,7 +1,5 @@
-"use client";
-
 import { startTransition, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { ChevronDown, Loader2 } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import { deleteFoodLogEntry, getFoodLogDays, postFoodLogEntry, putFoodLogDayNote, putFoodLogEntry } from "@/api/food-log.actions";
@@ -46,7 +44,7 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
     /**
      * 寫入與載入一律排隊依序執行。每次寫入回的都是整份 overview，而且重抓範圍取決於上一筆
      * 寫入後的 `fromRef` —— 所以範圍要在輪到自己時才算，不能在點擊當下算。
-     * （Next 本身也一次只送一個 Server Action，這裡是讓「算範圍 → 送出 → 套用」整段不交錯。）
+     * （讓「算範圍 → 送出 → 套用」整段不交錯。）
      */
     function enqueue<T>(task: () => Promise<T>): Promise<T> {
         const run = queue.current.then(task);
@@ -67,7 +65,7 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
     ): Promise<boolean> {
         return enqueue(async () => {
             const range = rangeFor(day);
-            // 網路中斷時 Server Action 本身會 throw（沒有 ActionResult 可拿）
+            // 網路中斷時讀取會 throw（沒有 ActionResult 可拿）
             const result: ActionResult<FoodLogOverview> = await callAction(() => send(range));
             if (!result.ok) {
                 showToast("error", result.status === 422 ? t("errorInvalid") : t("errorSave"));

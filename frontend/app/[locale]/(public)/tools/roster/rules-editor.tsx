@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { Plus, Trash2 } from "lucide-react";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import { cn } from "@/libs/cn";
