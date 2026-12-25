@@ -237,6 +237,9 @@ pub async fn public(State(app): Shared, method: Method, uri: Uri, headers: Heade
     if let Some(to) = moved(path) {
         return Redirect::permanent(&format!("{to}{query}")).into_response();
     }
+    if path == "/admin/" {
+        return private(Redirect::temporary(&format!("/admin{query}")));
+    }
     let Some((locale, rest)) = split_locale(path) else {
         // 前面一定接語系，`//evil.example` 這種路徑不會變成別的網站
         let to = path.trim_end_matches('/');

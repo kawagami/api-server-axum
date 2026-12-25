@@ -188,9 +188,10 @@ impl App {
     pub fn csp(ws_url: &str, api_public_url: &str) -> HeaderValue {
         // 行內 style：目錄縮排、模糊底圖、背景動畫。blob:／data:：上傳前的圖片預覽、列印用的 iframe、提示音。
         // atlasacademy：FGO 工具由瀏覽器直接抓資料；api_public_url：後台的影片播放
+        // cloudflareinsights：Cloudflare 流量統計，由 CF 在邊緣插進頁面，本機看不到
         let csp = format!(
-            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data: blob:; font-src 'self'; \
-             media-src 'self' blob: data: {api_public_url}; connect-src 'self' {ws_url} https://api.atlasacademy.io; frame-src 'self' blob:; \
+            "default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data: blob:; font-src 'self'; \
+             media-src 'self' blob: data: {api_public_url}; connect-src 'self' {ws_url} https://api.atlasacademy.io https://cloudflareinsights.com; frame-src 'self' blob:; \
              base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
         );
         HeaderValue::from_str(&csp).expect("WS_URL、API_PUBLIC_URL 不能放進標頭")
