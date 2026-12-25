@@ -1,15 +1,17 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
+import { localeAlternates } from "@/libs/seo";
 import { getPublicSettings } from "@/api/settings";
 import { resolveEnabledFeatures, isFeatureEnabled } from "@/libs/enabled-features";
 import ContactForm from "./contact-form";
 import PageShell from "@/components/page-shell";
 import PageTitle from "@/components/page-title";
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+    const { locale } = await params;
     const t = await getTranslations("Contact");
-    return { title: t("title"), description: t("subtitle") };
+    return { title: t("title"), description: t("subtitle"), alternates: localeAlternates(locale, "/contact") };
 }
 
 export default async function ContactPage() {

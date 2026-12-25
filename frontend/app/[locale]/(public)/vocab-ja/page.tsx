@@ -1,12 +1,14 @@
 import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
+import { localeAlternates } from "@/libs/seo";
 import VocabClient from "../vocab/vocab-client";
 import PageShell from "@/components/page-shell";
 import { loadVocabPage } from "../vocab/load";
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+    const { locale } = await params;
     const t = await getTranslations("Vocab");
-    return { title: t("titleJa") };
+    return { title: t("titleJa"), alternates: localeAlternates(locale, "/vocab-ja") };
 }
 
 export default async function VocabJaPage() {

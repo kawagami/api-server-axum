@@ -99,4 +99,6 @@ cd frontend && pnpm install && pnpm dev
 - 三條 workflow 的部署都呼叫 `_deploy.yml`(同一份 SSH 腳本):`deploy.yml` push 時先在 VPS staging 驗 `docker compose config`、拉好 compose 釘版的第三方 image、`nginx -t`→ 都過才 rsync 覆蓋 `~/kawa-deploy` → `docker compose up -d` → reload nginx;backend / frontend 則 pull 新 image → `up -d`。最後都在 VPS 上打真實 URL 冒煙檢查,通過才 prune 舊 image。細節見 `deploy/README.md`。
 - image 同時推 `:latest`(部署契約)與 `:<commit sha>`(回滾用)。
 - **push `master` = 直接上 production**(test 與 build image 並行 → 兩者都過才 SSH VPS → pull + 重啟)。
+- **換掉整個服務的 image 時分兩次 push**(2026-12-25 前端從 Next.js 換成 Rust 版的做法):先只讓 CI build、冒煙測試、推新 image;確認能用後,再用一個 commit 換 compose 的 image 名稱並補上 `deploy` job。回退就是還原那個 commit。
+- **拆或搬 workflow 時,逐項核對原本擋部署的檢查還在不在 `deploy` 的 `needs` 裡**:分成兩條 workflow 後彼此不會等,一條紅燈擋不住另一條部署。要當門檻就用 `workflow_call` 呼叫(`rust-frontend.yml` 呼叫 `frontend.yml` 就是為此)。
 - 環境變數一律 **runtime 注入**,image 內不烤設定值;秘密值只存在 VPS `/srv/kawa/env/`(範例見 `deploy/env.example/`)。

@@ -369,6 +369,22 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn indexed_pages_link_their_translations() {
+        // /blogs 的標頭由 page.rs 即時產生
+        let core = CORE.iter().map(|(p, _)| p.to_string()).filter(|p| p != "/blogs");
+        for path in core.chain(pages_in("tools")).chain(pages_in("games")) {
+            let name = if path.is_empty() { "/index" } else { &path };
+            let html = file(&format!("pages/ja{name}.html")).unwrap_or_else(|| panic!("沒有 {path}"));
+            for want in [
+                format!(r#"<link rel="canonical" href="{}/ja{path}"/>"#, page::MAIN_SITE),
+                format!(r#"<link rel="alternate" hrefLang="en" href="{}/en{path}"/>"#, page::MAIN_SITE),
+            ] {
+                assert!(html.contains(&want), "{path} 少了 {want}，page.tsx 要寫 localeAlternates");
+            }
+        }
+    }
+
+    #[test]
     fn features_gate_their_routes() {
         let only = |f: &[&str]| Settings(json!({ "enabled_features": f }));
         assert!(is_enabled("/tools", &only(&["roster"])) && is_enabled("/tools/roster", &only(&["roster"])));

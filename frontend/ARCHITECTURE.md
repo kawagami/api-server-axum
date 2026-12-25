@@ -4,11 +4,17 @@
 > 對戰遊戲的 WS 協定在 monorepo 根 `protocol/games-wire.md`、檔案直傳在 `protocol/transfer-wire.md`（前後端唯一契約）。
 > 引用 `docs/**` 的連結指向**不進版控**的本機文件，只當備查；要長期成立的結論一律寫在本檔本文。
 
+> ⚠️ **2026-12-25 起 production 不跑 Next.js，改由 `rust-frontend/` 送出**（同一份 React 原始碼）。讀本檔時要分兩種：
+> - **元件、樣式、互動、遊戲與工具的規則**：兩邊都適用。
+> - **Next.js 伺服器的行為**（`proxy.ts`、Server Component / Server Action、Data Cache 與 `updateTag`、`next/image`、Route Handler、standalone）：只適用本地 `next dev` 與退回 Next.js 版時；production 的對應做法見 `rust-frontend/README.md`。
+>
+> 改完要用 `E2E_RUST=1 pnpm e2e` 測 production 那一版。
+
 ---
 
 ## 專案概述
 
-個人部落格 + 工具整合平台。Next.js 16 App Router，後端為 Rust Axum（`https://api.kawa.homes`）。
+個人部落格 + 工具整合平台。原始碼照 Next.js 16 App Router 的結構寫，後端為 Rust Axum（`https://api.kawa.homes`）。
 
 ---
 
