@@ -17,7 +17,7 @@
 # 3. code 一定要是 200、size 要合理。看到 code=301 size=0 就是打到 nginx 的轉址
 #    而不是應用程式（踩過：用 http://127.0.0.1 會命中 port 80 的 return 301）。
 # 4. 圖片最佳化：不同 w 的回傳 size 必須不同。全部一樣或 code 不是 200 = 縮圖壞了
-#    （rust-frontend/src/image.rs）。
+#    （web-server/src/image.rs）。
 #
 set -uo pipefail
 
@@ -70,7 +70,7 @@ if [ "$MODE" = "origin" ]; then
     done
     echo
     echo "── 直打容器（無 nginx、無 TLS，= 應用程式本身）"
-    for spec in "frontend:3000/zh-TW" "backend:3000/health" "backend:3000/blogs?page=1&per_page=10"; do
+    for spec in "web-server:3000/zh-TW" "backend:3000/health" "backend:3000/blogs?page=1&per_page=10"; do
         printf "  %-46s " "$spec"
         docker exec nginx sh -c "time wget -qO /dev/null 'http://$spec'" 2>&1 \
             | awk '/real/{print $2, $3}' || echo "(需要 docker 與名為 nginx 的容器)"
@@ -159,7 +159,7 @@ else
         PREV="$S"
     done
     if [ "$SAME" = "1" ]; then
-        echo "    ⚠ 各寬度 size 相同 —— 縮圖端點壞了，看 docker logs frontend"
+        echo "    ⚠ 各寬度 size 相同 —— 縮圖端點壞了，看 docker logs web-server"
     else
         echo "    ✓ size 隨寬度變化，最佳化正常"
     fi

@@ -1,6 +1,6 @@
 name: _deploy
 
-# 三條 CI（backend / frontend / deploy）共用的 VPS 部署，以 workflow_call 呼叫，caller 用 `secrets: inherit`。
+# 三條 CI（backend / web-server / deploy）共用的 VPS 部署，以 workflow_call 呼叫，caller 用 `secrets: inherit`。
 # 流程：[sync_config] staging 驗證 compose、拉缺的 image、nginx -t → rsync 覆蓋 ~/kawa-deploy
 #       → [image] pull → compose up -d → [sync_config] reload nginx → 冒煙檢查 → prune
 # 換 image 不必 reload nginx：upstream 用 `resolve` 自動跟上容器新 IP（deploy/nginx/conf.d/02-proxy.conf）。
@@ -84,7 +84,7 @@ jobs:
               # 套用前先驗 staging：任何一項沒過，~/kawa-deploy 一個字都不會動
               docker compose -f "$ST/docker-compose.yml" config --quiet
               # 第三方 image 釘版本：dependabot 升版的 PR 合進來時，新 tag 本機沒有，先在這裡拉好（只拉缺的，
-              # 不會順手更新 backend / frontend 的 :latest）。拉不到就停在這裡，~/kawa-deploy 不動。
+              # 不會順手更新 backend / web-server 的 :latest）。拉不到就停在這裡，~/kawa-deploy 不動。
               retry docker compose -f "$ST/docker-compose.yml" pull --policy missing --quiet
               # 一次性容器驗 staging 的 nginx 設定，用 staging compose 釘的同一版
               # （upstream 用 resolve，載入時不必解析得到內網名稱）

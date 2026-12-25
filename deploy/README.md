@@ -9,19 +9,19 @@
 
 | 服務 | Image | 說明 |
 |------|-------|------|
-| nginx | nginx | 反向代理（`kawa.homes` → frontend、`api.kawa.homes` → backend，舊名 `axum.kawa.homes` 為 alias；api vhost 的 `/uploads/` 一律 301 到 media）＋ `media.kawa.homes` 直出上傳圖片（唯讀掛 `/srv/kawa/uploads`） |
+| nginx | nginx | 反向代理（`kawa.homes` → web-server、`api.kawa.homes` → backend，舊名 `axum.kawa.homes` 為 alias；api vhost 的 `/uploads/` 一律 301 到 media）＋ `media.kawa.homes` 直出上傳圖片（唯讀掛 `/srv/kawa/uploads`） |
 | certbot | certbot/dns-cloudflare | Let's Encrypt wildcard 憑證自動 renew（DNS-01） |
 | database | postgres 18 | 資料庫 |
 | valkey | valkey/valkey | Cache（Redis 相容）。RDB 快照落在 `/srv/kawa/valkey`，見下節 |
 | backend | kawagami77/api-server:latest | Rust/Axum 後端 |
-| frontend | kawagami77/rust-frontend:latest | 前端（Rust 伺服器） |
+| web-server | kawagami77/web-server:latest | 前端（Rust 伺服器） |
 
 第三方 image 釘確切版本（以 compose 為準），dependabot（`docker-compose`）每週一個 image 一個 PR。merge 後 deploy-env
 只重建那個服務，所以**挑時間合**：valkey = 重啟幾秒（不登出）、postgres 小版本 = 重啟約 10 秒、nginx / certbot 無感。
 postgres 大版本不會開 PR，照「PG 大版本升級」手動做。
 dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動同步寫死的版本**：`.github/workflows/backend.yml` 的 valkey service、
 `backend/src/repositories/redis.rs` 與 `backend/ARCHITECTURE.md` 的本機指令、本檔「還原演練」（`git grep -nE 'postgres:18\.|valkey:9\.'` 找）。
-`frontend/e2e/run.sh` 直接讀 compose，不用改。
+`web-ui/e2e/run.sh` 直接讀 compose，不用改。
 
 ## 邊界原則
 
@@ -29,7 +29,7 @@ dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動�
 ~/kawa-deploy/     ← 本目錄的 rsync 快照。CI 每次部署整個覆蓋（--delete），
                       在 VPS 上直接改 = 下次部署被無聲蓋掉。要改就改 repo。
 /srv/kawa/         ← 秘密值 + 持久資料。部署永遠不碰。
-├── env/           ← kawa.env（全站唯一 env 檔，backend/frontend/database 共用，chmod 600）
+├── env/           ← kawa.env（全站唯一 env 檔，backend/web-server/database 共用，chmod 600）
 │                     + cloudflare.ini（certbot 用，格式限制沒法併）
 │                     + backup.env（異地備份用，容器不吃）。範例見 env.example/
 ├── uploads/       ← 後端上傳檔案
@@ -38,7 +38,7 @@ dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動�
 └── valkey/        ← valkey 的 dump.rdb（session、限流等暫時資料；不進 B2 備份）
 ```
 
-**改 kawa.env 任何一行 = 下次 `up -d` 重建 database / backend / frontend / nginx**（compose 把 env_file 內容算進設定比對）。
+**改 kawa.env 任何一行 = 下次 `up -d` 重建 database / backend / web-server / nginx**（compose 把 env_file 內容算進設定比對）。
 要當成一次完整部署安排，不是「只改個設定」。
 
 **valkey 用 RDB 快照持久化到 `/srv/kawa/valkey`**：image 預設存檔點 `save 3600 1 300 100 60 10000`，
@@ -71,15 +71,15 @@ compose 定義兩個網路，**backend 是唯一兩邊都在的服務**：
 
 | 網路 | 成員 | 對外網路 |
 |---|---|---|
-| `edge` | nginx、frontend、backend | 有 |
+| `edge` | nginx、web-server、backend | 有 |
 | `data` | backend、database、valkey | 無（`internal: true`） |
 
 certbot 不列 networks，留在 compose 的 default 網路，跟其他服務都不相通。
 
-- **為什麼拆**：frontend 持有 `JWT_SECRET`，若又連得到沒密碼的 valkey，被打穿時能自己塞 admin session 或改身分快取（含權限清單），等於拿下後台全權。frontend 只打 backend API，不需要資料層。
+- **為什麼拆**：web-server 持有 `JWT_SECRET`，若又連得到沒密碼的 valkey，被打穿時能自己塞 admin session 或改身分快取（含權限清單），等於拿下後台全權。web-server 只打 backend API，不需要資料層。
 - **新服務放哪層**：要連 DB / valkey 才進 `data`；要對外連線或被 nginx 代理才進 `edge`。
 - ⚠ 改任何服務的 `networks` 都會 recreate 它（valkey 資料在 `/srv/kawa/valkey`，recreate 不登出）。
-- 驗證：`docker exec frontend getent hosts valkey` 應該沒有輸出（名稱解析不到）；backend 的對外連線看 `scripts/kawa-logs logs -q "對外請求暫時性失敗"` 沒有暴增。
+- 驗證：`docker exec web-server getent hosts valkey` 應該沒有輸出（名稱解析不到）；backend 的對外連線看 `scripts/kawa-logs logs -q "對外請求暫時性失敗"` 沒有暴增。
 
 ## 日誌 rotation
 
@@ -88,7 +88,7 @@ json-file 預設沒有上限。compose 用三個 anchor 依產量分級：
 | 額度 | 服務 | 上限 |
 |---|---|---|
 | `x-logging-heavy` | nginx | 20m × 5 |
-| `x-logging-normal` | backend / frontend | 10m × 3 |
+| `x-logging-normal` | backend / web-server | 10m × 3 |
 | `x-logging-quiet` | database / valkey / certbot | 10m × 2 |
 
 這裡限制的是 `docker logs` 能回看多久。backend 是 distroless、`exec` 進不去，**INFO 只存在 `docker logs`**，
@@ -104,24 +104,25 @@ json-file 預設沒有上限。compose 用三個 anchor 依產量分級：
 - 改 `deploy/**` → `deploy.yml`（`sync_config: true`）：scp 到 staging → **先驗**：`compose config`、`compose pull --policy missing`
   （只拉本機沒有的 tag，例如 dependabot 剛升的版本；拉不到就停）、一次性容器用 compose 釘的同一版 nginx 對 staging 跑 `nginx -t` → 都過才 rsync 覆蓋 `~/kawa-deploy` → `compose up -d` → `nginx -s reload`
   → 冒煙檢查（`https://api.kawa.homes/health`）→ 通過才 `docker image prune --all`（沒有容器在用的全清，含升版後的舊 tag 與備份用的 rclone，後者下次備份自動重拉）。驗證沒過時 `~/kawa-deploy` 一個字都不會動。
-- 改 `backend/**` / `frontend/**`、`rust-frontend/**` → 各自 build image 後 `pull`（重試 3 次）→ `compose up -d` → 冒煙檢查
-  （backend 打 `api.kawa.homes/health`、frontend 打 `kawa.homes/zh-TW`）。**不用 reload nginx**，見下節。
-  frontend 在 push image 前另外先在 runner 跑 `rust-frontend/scripts/smoke-test.sh`（主要頁面 200、頁面引用的檔案都在），沒過就不 push 也不部署。
+- 改 `backend/**` / `web-ui/**`、`web-server/**` → 各自 build image 後 `pull`（重試 3 次）→ `compose up -d` → 冒煙檢查
+  （backend 打 `api.kawa.homes/health`、web-server 打 `kawa.homes/zh-TW`）。**不用 reload nginx**，見下節。
+  web-server 在 push image 前另外先在 runner 跑 `web-server/scripts/smoke-test.sh`（主要頁面 200、頁面引用的檔案都在），沒過就不 push 也不部署。
 - test 與 build 並行、deploy 才 `needs: [test, build]`：**測試沒過不部署，但 image 照樣推上 Docker Hub**，
   `:latest` 可能指向沒過測試的 commit。手動 pull `:latest` 前先看 CI。回滾用 `:<sha>` tag。
 
 ### 退回前端
 
-改 `deploy/docker-compose.yml` 的 `frontend.image`，commit 後 push，CI 會拉該 image 並重啟前端。還原那個 commit 就回到目前版本。
+改 `deploy/docker-compose.yml` 裡 `web-server` 服務的 `image`，commit 後 push，CI 會拉該 image 並重啟前端。還原那個 commit 就回到目前版本。
 
 | 退回到 | image |
 |---|---|
-| 某一版 Rust 前端 | `kawagami77/rust-frontend:<commit sha>` |
+| 某一版 Rust 前端（2026-12-25 改名後） | `kawagami77/web-server:<commit sha>` |
+| 某一版 Rust 前端（改名前，當時叫 rust-frontend） | `kawagami77/rust-frontend:<commit sha>` |
 | Next.js 最後一版（2026-12-25） | `kawagami77/my-next-blog:850650908b9913dbad8a5e846e482f504f9c0dda` |
 
-- repo 裡已經沒有 Next.js 的程式碼，那個 image 不能再改、只能整個拿來用；Docker Hub 上的這個 tag **不要刪**。
+- repo 裡已經沒有 Next.js 的程式碼，那個 image 不能再改、只能整個拿來用；Docker Hub 上的這個 tag 與 `kawagami77/rust-frontend` **不要刪**。
 - 它跟當時的後端 API 相容，之後後端 API 有不相容的改動就不能退回了。env 仍在 `kawa.env`（`JWT_SECRET`、`API_URL` 等），不用另外設。
-- 退回期間 push `frontend/**` 或 `rust-frontend/**` 會照常建新 image，但不會換掉 compose 指定的版本。
+- 退回期間 push `web-ui/**` 或 `web-server/**` 會照常建新 image，但不會換掉 compose 指定的版本。
 
 ### 換 image 不必 reload nginx（upstream `resolve`）
 
@@ -151,7 +152,7 @@ pull 下來是新 ID；compose 判斷內容沒變不重建，`docker ps` 只好�
 
 ```bash
 docker image inspect <ps 上的 ID> --format '{{json .RootFS.Layers}}' | sha256sum
-docker image inspect kawagami77/rust-frontend:latest --format '{{json .RootFS.Layers}}' | sha256sum
+docker image inspect kawagami77/web-server:latest --format '{{json .RootFS.Layers}}' | sha256sum
 ```
 
 兩個一樣就不用處理；不一樣才 `docker compose up -d --force-recreate <服務>`。
@@ -166,13 +167,13 @@ key 是 `$binary_remote_addr`，真實性靠 `conf.d/00-cloudflare-realip.conf` 
 |---|---|---|
 | `general` | 30r/s | 所有 location（`/assets/` 除外） |
 | `auth` | 10r/m | `api` 的 `/admin/auth`、`/oauth/`；`kawa.homes` 的 `= /api/auth/login`、`/api/auth/passkey/login/` |
-| `assets` | 60r/s | `kawa.homes` 的 `/assets/`（rust-frontend 的打包檔，開一頁抓 60～80 個；跟 `general` 共用會害後面的 API 請求 429） |
+| `assets` | 60r/s | `kawa.homes` 的 `/assets/`（web-server 的打包檔，開一頁抓 60～80 個；跟 `general` 共用會害後面的 API 請求 429） |
 | `search` | 20r/m | `api` 的 `/blogs`、`kawa.homes` 的 `/` 與 `/api/backend/blogs` |
 
 - `auth` 逐一列「猜憑證」的端點，**不要**改成 `location /api/auth/`：`/api/auth/refresh` 與 `/api/auth/ws-ticket` 會被定期呼叫，套 10r/m 會壞。
 - `search` 的 key 是 `map $arg_q`：沒有 `q=` 時 key 為空，limit_req 不計數，所以只對帶 `q=` 的請求生效。
   搜尋的 count 半邊無法靠 LIMIT 提早結束，常見詞一次 ≈ 60ms PG CPU，general 的 30r/s 放進來就是單核吃滿。
-- `search` **兩個 vhost 都要掛**：blog 搜尋頁的 HTML 由 rust-frontend 走內網打 backend、不經 api vhost。同一 IP 共用額度是刻意的。
+- `search` **兩個 vhost 都要掛**：blog 搜尋頁的 HTML 由 web-server 走內網打 backend、不經 api vhost。同一 IP 共用額度是刻意的。
 
 #### ⚠ map 只看 `q=`、不看路徑 —— 不是搜尋的 `q=` 要開獨立 location
 
@@ -180,7 +181,7 @@ key 是 `$binary_remote_addr`，真實性靠 `conf.d/00-cloudflare-realip.conf` 
 
 - `location /admin`：後台篩選列把 `q` 寫進網址，開頁 / 重新整理會被當搜尋。
   **結尾不可加斜線**：`/admin/` 會被 nginx 301 加斜線、前端再轉回去，無限轉址（只測子頁會漏掉）。
-  未登入的請求在 rust-frontend 就被擋，不會變成繞過搜尋限流的門。
+  未登入的請求在 web-server 就被擋，不會變成繞過搜尋限流的門。
 - `location /api/backend/`：瀏覽器抓資料的入口，後台篩選與會員錯題搜尋都帶 `q`。
   `/api/backend/blogs` 例外、照掛 search：它打得到公開的文章搜尋，放寬等於開後門。
 
@@ -199,14 +200,14 @@ curl -sI 'https://kawa.homes/image/1920/<media 上的檔名>'
 ### 公開 API 快取（`api_cache`）
 
 只開在 `api.kawa.homes` 的 `location /blogs`（zone 與 map 在 `conf.d/02-proxy.conf`）。網站讀 blog 走內網、
-有 rust-frontend 的記憶體快取；這層擋的是「拿 origin IP 直接洪水打公開 API」，那時 PG 沒有任何緩衝。
+有 web-server 的記憶體快取；這層擋的是「拿 origin IP 直接洪水打公開 API」，那時 PG 沒有任何緩衝。
 
 - **能不能快取由 backend 決定**：沒有 `proxy_cache_valid 200`，只有帶 `Cache-Control`（`routes.rs` 的 `public_cache()`，`s-maxage=60`）
   的回應會被存，不必在 nginx 維護排除清單。
 - 帶 `Authorization` 或任何 `Cookie` → 完全繞過（`proxy_cache_bypass` 與 `proxy_no_cache` 都要下，少一個就漏一邊）。
 - 帶 `?q=` → 繞過，免得任意關鍵字把 LRU 沖掉。
 - **絕不在 server 層開**：這個 vhost 多數是動態端點，server 層開等於預設全可快取，新端點忘了帶 `Cache-Control` 就被靜默共用。
-- 後台存檔只會清 rust-frontend 的快取，清不到這一層：直接打公開 API 的人最久等 60 秒。
+- 後台存檔只會清 web-server 的快取，清不到這一層：直接打公開 API 的人最久等 60 秒。
 - 只吃得到重複的匿名 GET（換 `?q=`、換 `Origin` 就 miss），擋的是流量放大與正常尖峰，不是針對性攻擊。
 
 驗證（失效時是靜默的，只會一直 MISS）：
