@@ -274,7 +274,8 @@ Server-authoritative，匿名可玩。回合制 2 人：象棋 chess / 五子棋
 - **不經 `WsEvent` / `broadcast()`**：`send_to` 點對點，大廳更新只送 lobby 訂閱集，整批 outbox 走 `flush` → `send_outbox`（保證順序）。
 - **合法步提示 `hints`**：只推給當前輪到的一方（`match_found` 與每次 `move_made` 之後同批送）。**不是權威**（判定只有 `try_move`），但必須由 server 出，否則前端得複刻棋規。圍棋只送禁著點（可下點前端看得出來）；五子棋不實作；暗棋在複本上試走（規則仍只有引擎一份）。
 - **新增 2 人遊戲**：engine（+ 測試）→ `game.rs` `impl GameEngine` → `games/mod.rs` → **只動 `registry.rs`**（`AnyHub` variant、`handle` / `disconnect` / `snapshot` / `spawn_watcher` 各一臂、`new()` 註冊）→ 更新 wire 協定。
-- **N 人遊戲（avalon / farm）** 走 `common/room.rs` 的泛型房框架：`RoomKind` trait + `RoomHubInner<K>` / `Room<K>`，大廳、房間、座位、斷線、`start_game`、`broadcast_to_room` 共用。各遊戲留 `engine.rs` + `hub.rs`（impl RoomKind）+ `service.rs`（遊戲專屬指令）。avalon 有私有角色推送；farm 完全資訊、全盤廣播，所以 `SEAT_IN_ROOM_UPDATE = true`（要判 `myTurn` 又沒有私有訊息可夾帶 seat）。
+- **N 人遊戲（avalon / farm）** 走 `common/room.rs` 的泛型房框架：`RoomKind` trait + `RoomHubInner<K>` / `Room<K>`，大廳、房間、座位、斷線、`start_game`、`broadcast_to_room` 共用。各遊戲留 `engine.rs` + `hub.rs`（impl RoomKind）+ `service.rs`（遊戲專屬指令）。avalon 有私有角色推送；farm 完全資訊、全盤廣播，所以 `SEAT_IN_ROOM_UPDATE = true`（要判 `myTurn` 又沒有私有訊息可夾帶 seat；avalon 也開，接回等待房的人要靠它認出自己是不是房主）。
+- **N 人房斷線接回**：`RoomKind::RESUMABLE`（目前只有 avalon）開啟後，斷線只把座位標成 `Conn::Offline`、保留 5 分鐘（等待中 2 分鐘），逾時由每次斷線各自 spawn 的計時移除。憑證 `seat_token` 是每座位一個 UUID，**等同該座位的私有角色，不可進廣播**。離線座位**刻意不留 `SocketAddr`**：反向代理後的 port 會重複使用，留著的話私有角色可能送給之後拿到同一個 port 的陌生人。房間滿額時先清「全員離線」的房。其他遊戲要支援：開 `RESUMABLE` ＋實作 `push_resume`。
 
 ## 身份識別：user vs member
 
@@ -612,4 +613,3 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
 - `AppStateInner` 封裝零違反；sync 鎖跨 `.await` 零違反（clippy 守著）；Redis TTL 不會漏（`cache_set` 的 `ttl_secs` 是必填參數）；handler 內零 inline SQL；job 註冊四處全對；migration up/down 全成對。
 - `blog_comments::count_by_blog` 只有單一等值條件，**刻意不抽 FILTER 常數**（抽了更難讀）。
 - avalon / farm 私有的 `msg` / `err1` 是一行委派 `room::msg::<K>` 的 turbofish 縮寫，不是重複邏輯；2 人框架 `illegal_move` 的兩處 inline 型別不是 `error`，不併。
-- 前端 avalon 的 `iAmHost` 用本地 flag 是**正確的**：host 離開 = 解散房間，重整後沒有房可回。

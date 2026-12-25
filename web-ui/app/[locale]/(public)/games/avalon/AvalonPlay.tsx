@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { Swords, ThumbsUp, ThumbsDown, Volume2, VolumeX } from 'lucide-react';
+import { Swords, ThumbsUp, ThumbsDown, WifiOff, Volume2, VolumeX } from 'lucide-react';
 import { sound } from '../_shared/sound';
 import { AvalonChat } from './AvalonChat';
+import { AvalonReconnecting } from './AvalonReconnecting';
+import { ConfirmTwiceButton } from '../_shared/ConfirmTwice';
 import { AvalonGameOver } from './AvalonGameOver';
 import { AvalonQuestReveal } from './AvalonQuestReveal';
 import { RoleIntro, RolePeek } from './AvalonRoleCard';
@@ -15,7 +17,7 @@ import type { UseAvalonRoom } from './useAvalonRoom';
 export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
     const t = useTranslations('Avalon');
     const tl = useTranslations('GameLobby');
-    const { role, gamePhase, proposedTeam, voteResult, questResult, gameOver, chat, notice, voted, cardPlayed, actions } = room;
+    const { role, gamePhase, proposedTeam, voteResult, questResult, gameOver, chat, notice, voted, cardPlayed, offline, connected, actions } = room;
 
     const phase = gamePhase?.phase;
     const mySeat = role?.your_seat ?? -1;
@@ -106,14 +108,25 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
                     <p className="text-sm text-neutral-600 dark:text-neutral-300">
                         {gamePhase && phase !== 'game_over' && <>{t('questN', { n: gamePhase.round + 1 })} · {t('leaderIs', { name: seatName(gamePhase.leader) })}</>}
                     </p>
+                    <div className="flex flex-none items-center gap-2">
+                    <ConfirmTwiceButton label={t('leave')} armedLabel={t('leaveConfirm')} onConfirm={actions.backToLobby} />
                     <button type="button" onClick={toggleMute} aria-label={muted ? tl('soundOn') : tl('soundOff')}
                         className="flex items-center rounded-lg border border-neutral-300 p-2 text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800">
                         {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
                     </button>
+                    </div>
                 </div>
+
+                {!connected && !gameOver && <AvalonReconnecting />}
+                {connected && offline.length > 0 && !gameOver && (
+                    <p role="status" className="flex items-center justify-center gap-2 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                        <WifiOff className="h-4 w-4 flex-none" />{t('offlineWaiting', { names: offline.map(seatName).join('、') })}
+                    </p>
+                )}
 
                 <div className="relative">
                     <AvalonTable
+                        offline={offline}
                         players={role.players} mySeat={mySeat} leader={gamePhase?.leader ?? null}
                         team={phase === 'team_building' ? [] : team} picked={picked} target={target} votes={voteResult}
                         phase={phase} round={gamePhase?.round ?? 0} results={gamePhase?.results ?? []}
@@ -152,7 +165,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
                 <AvalonChat chat={chat} onSend={actions.sendChat} />
             </div>
 
-            {introDone !== role && <RoleIntro role={myRole} knownHint={hintFor(role.known.map(seatName).join('、'))} onDone={() => setIntroDone(role)} />}
+            {introDone !== role && !role.resume && <RoleIntro role={myRole} knownHint={hintFor(role.known.map(seatName).join('、'))} onDone={() => setIntroDone(role)} />}
 
             {revealing && questResult && (
                 <AvalonQuestReveal key={questResult.round} round={questResult.round} size={role.sizes[questResult.round] ?? 0}

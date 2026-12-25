@@ -13,7 +13,7 @@ import type { RoomSummary } from './n-room-wire';
  * `createOptions` 給了就改成上下排的建房框，選項夾在房名與建立鈕之間（阿瓦隆的特殊角色）。
  */
 export function NRoomLobby({
-    namespace, connecting, rooms, notice, onCreate, onJoin, createOptions,
+    namespace, connecting, rooms, notice, onCreate, onJoin, createOptions, banner,
 }: {
     namespace: 'Avalon' | 'Farm';
     connecting: boolean;
@@ -22,6 +22,8 @@ export function NRoomLobby({
     onCreate: (roomName: string, nickname: string) => void;
     onJoin: (roomId: number, nickname: string) => void;
     createOptions?: ReactNode;
+    /** 暱稱欄上方（阿瓦隆的「回到剛才的房間」） */
+    banner?: ReactNode;
 }) {
     const t = useTranslations(namespace);
     const [nickname, setNickname] = useState(loadNickname);
@@ -62,6 +64,7 @@ export function NRoomLobby({
             <HowToPlayButton title={t('title')} rules={t.raw('rules') as string[]} />
 
             {notice && <GameNotice>{t(notice)}</GameNotice>}
+            {banner}
 
             <label className="flex flex-col gap-1 text-sm">
                 <span className="font-medium text-neutral-600 dark:text-neutral-300">{t('nickname')}</span>

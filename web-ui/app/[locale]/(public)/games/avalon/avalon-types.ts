@@ -32,21 +32,28 @@ export function minPlayersFor(options: RoomOptions | undefined): number {
 
 // 下行 data 形狀
 /** `can_start` / `min_players` 已含特殊角色的人數門檻 */
-export interface RoomUpdateData extends NRoomUpdate { options: RoomOptions; }
+export interface RoomUpdateData extends NRoomUpdate { options: RoomOptions; your_seat: number; }
 // ⚠️ 逐人私有，絕不外送 / 不渲染給他人
 export interface RoleAssignedData {
     your_seat: number; your_role: AvalonRole; known: number[];
     n: number; sizes: number[]; players: PlayerInfo[];
     /// 各輪需幾張失敗票任務才失敗（7 人以上第 4 輪 = 2）
     fails_required: number[];
+    /// 只有斷線接回時才有：上一次投完的投票（還沒投過或投票中 = null）
+    resume?: { last_vote: VoteResultData | null };
 }
 export interface PhaseChangedData {
     phase: AvalonPhase; leader: number; round: number; quest_size: number;
     results: boolean[]; rejects: number; team: number[];
+    /// 只有斷線接回時才有：這個階段自己是否已經投票／出牌
+    acted?: boolean;
 }
 export interface TeamProposedData { team: number[]; leader: number; }
 export interface VoteResultData { votes: { seat: number; approve: boolean }[]; approved: boolean; }
 export interface QuestResultData { round: number; fails: number; success: boolean; }
 export interface GameOverData { winner: 'good' | 'evil' | null; reason: string; roles: { seat: number; role: AvalonRole }[]; }
+/// 目前離線的座位（對局會等他們回來，後端逾時才中止）
+export interface PresenceData { offline: number[]; }
+export interface SeatTokenData { token: string; }
 export interface ChatData { seat: number; name: string; text: string; }
 export interface ChatEntry extends ChatData { id: number; } // 前端加流水號當 key

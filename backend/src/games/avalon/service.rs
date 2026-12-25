@@ -58,37 +58,65 @@ fn announce_start(room: &Room, outbox: &mut Vec<(SocketAddr, String)>) {
     let RoomState::Playing(st) = &room.state else {
         return;
     };
+    for (seat, p) in room.online() {
+        outbox.push((p, msg("role_assigned", role_payload(room, st, seat))));
+    }
+    broadcast_phase(room, outbox);
+}
+
+/// 某個座位自己的角色資訊。**私有**：只能送給坐在 `seat` 的人。
+fn role_payload(room: &Room, st: &AvalonState, seat: usize) -> Value {
     let n = room.players.len();
     let players: Vec<Value> = room
-        .names
+        .players
         .iter()
         .enumerate()
-        .map(|(i, name)| json!({ "seat": i, "name": name }))
+        .map(|(i, p)| json!({ "seat": i, "name": p.name }))
         .collect();
     // 各輪需幾張失敗票才算任務失敗（7 人以上第 4 輪 = 2）；整局固定，跟 sizes 一起開局給，前端只拿來顯示
     let fails_required: Vec<usize> = (0..st.sizes.len())
         .map(|r| roles::fails_required(n, r))
         .collect();
-    for seat in 0..n {
-        let role = st.roles[seat];
-        let known = roles::known_seats(&st.roles, seat);
-        outbox.push((
-            room.players[seat],
-            msg(
-                "role_assigned",
-                json!({
-                    "your_seat": seat,
-                    "your_role": role.as_str(),
-                    "known": known,
-                    "n": n,
-                    "sizes": st.sizes,
-                    "fails_required": fails_required,
-                    "players": players,
-                }),
-            ),
-        ));
-    }
-    broadcast_phase(room, outbox);
+    json!({
+        "your_seat": seat,
+        "your_role": st.roles[seat].as_str(),
+        "known": roles::known_seats(&st.roles, seat),
+        "n": n,
+        "sizes": st.sizes,
+        "fails_required": fails_required,
+        "players": players,
+    })
+}
+
+/// 斷線的人接回對局：補送他自己的角色與目前階段。
+/// `resume` 帶上次投票結果，`acted` 是這個階段他是否已經投票／出牌 —— 沒有這兩個，
+/// 前端會讓已經投過的人再投一次，也看不到離線期間誰投了什麼。
+pub(super) fn push_resume(
+    room: &Room,
+    seat: usize,
+    who: SocketAddr,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) {
+    let RoomState::Playing(st) = &room.state else {
+        return;
+    };
+    let mut role = role_payload(room, st, seat);
+    role["resume"] = json!({
+        "last_vote": engine::last_vote(st).map(|t| vote_payload(&t)),
+    });
+    outbox.push((who, msg("role_assigned", role)));
+    let mut phase = phase_payload(st);
+    phase["acted"] = json!(engine::has_acted(st, seat));
+    outbox.push((who, msg("phase_changed", phase)));
+}
+
+fn vote_payload(tally: &engine::VoteTally) -> Value {
+    let votes: Vec<Value> = tally
+        .votes
+        .iter()
+        .map(|(s, a)| json!({ "seat": s, "approve": a }))
+        .collect();
+    json!({ "votes": votes, "approved": tally.approved })
 }
 
 async fn chat(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: Option<&Value>) {
@@ -115,7 +143,7 @@ async fn chat(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: Option<&
             room,
             msg(
                 "chat",
-                json!({ "seat": seat, "name": room.names[seat], "text": text }),
+                json!({ "seat": seat, "name": room.players[seat].name, "text": text }),
             ),
             &mut outbox,
         );
@@ -187,17 +215,9 @@ async fn team_vote(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: Opt
             }
             Ok(None) => {} // 尚未投完，靜默
             Ok(Some(tally)) => {
-                let votes: Vec<Value> = tally
-                    .votes
-                    .iter()
-                    .map(|(s, a)| json!({ "seat": s, "approve": a }))
-                    .collect();
                 room::broadcast_to_room(
                     room,
-                    msg(
-                        "vote_result",
-                        json!({ "votes": votes, "approved": tally.approved }),
-                    ),
+                    msg("vote_result", vote_payload(&tally)),
                     &mut outbox,
                 );
                 push_transition(&mut h, room_id, &mut outbox);

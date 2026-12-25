@@ -1,5 +1,7 @@
 //! 阿瓦隆房型參數。大廳 / 房間狀態走 `common::room` 泛型框架。N 人房，重啟即丟失。
 
+use std::net::SocketAddr;
+
 use serde_json::{json, Map, Value};
 
 use super::engine::AvalonState;
@@ -19,6 +21,9 @@ impl RoomKind for AvalonRoom {
     const NAME: &'static str = super::NAME;
     const MIN_PLAYERS: usize = MIN_PLAYERS;
     const MAX_PLAYERS: usize = MAX_PLAYERS;
+    const RESUMABLE: bool = true;
+    // 重新整理後接回等待房的人，要靠它知道自己是不是房主
+    const SEAT_IN_ROOM_UPDATE: bool = true;
 
     fn default_room_name(id: u64) -> String {
         format!("房 #{id}")
@@ -42,6 +47,15 @@ impl RoomKind for AvalonRoom {
             "options".into(),
             json!({ "mordred": options.mordred, "oberon": options.oberon }),
         );
+    }
+
+    fn push_resume(
+        room: &Room,
+        seat: usize,
+        who: SocketAddr,
+        outbox: &mut Vec<(SocketAddr, String)>,
+    ) {
+        super::service::push_resume(room, seat, who, outbox);
     }
 
     /// 能組出合法角色表的最少人數（莫德雷／奧伯倫各佔一個壞人名額，見 `roles::build_roles`）。

@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { RotateCcw } from 'lucide-react';
 import { NRoomLobby } from '../_shared/NRoomLobby';
 import { minPlayersFor, type RoomSummary, type RoomOptions } from './avalon-types';
 
 export function AvalonLobby({
-    onCreate, ...props
+    onCreate, onReturn, ...props
 }: {
     connecting: boolean;
     rooms: RoomSummary[];
     notice: string | null;
     onCreate: (roomName: string, nickname: string, options: RoomOptions) => void;
     onJoin: (roomId: number, nickname: string) => void;
+    /** 這台裝置有還沒結束的座位（新開的分頁）才給 */
+    onReturn?: () => void;
 }) {
     const t = useTranslations('Avalon');
     const [mordred, setMordred] = useState(false);
@@ -20,6 +23,12 @@ export function AvalonLobby({
         <NRoomLobby
             namespace="Avalon"
             {...props}
+            banner={onReturn && (
+                <button type="button" onClick={onReturn}
+                    className="flex items-center justify-center gap-2 rounded-lg border border-primary-600 px-4 py-3 font-medium text-primary-700 transition-colors hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-950">
+                    <RotateCcw className="h-5 w-5" />{t('returnToRoom')}
+                </button>
+            )}
             onCreate={(roomName, nickname) => onCreate(roomName, nickname, { mordred, oberon })}
             createOptions={
                 // 只寫角色名沒人看得懂是什麼，補標題與一句效果說明

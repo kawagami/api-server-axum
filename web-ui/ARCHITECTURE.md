@@ -554,7 +554,8 @@ libs/                 # 工具函式庫
 - **結束畫面**：勝負／原因之外有手數、耗時與最後 6 手記譜（`useGameRoom` 收各遊戲 `formatMove` 的短記譜）。記譜：象棋＝傳統記法（`chess-logic.ts` 的 `xiangqiNotation`，有測試）、暗棋＝`車↑`／`炮×馬`／`翻帥`、五子棋／圍棋＝`H8`、西洋棋＝`e2→e4`。`formatMove` 在 `onMoveMade` **之前**呼叫，讀 `boardRef` 拿走子前的局面 —— ⚠️ `boardRef` 必須在 `onMoveMade` 裡**同步**更新，不能用 effect（兩手在 render 前連續到達時第二手會拿到舊局面）
 - **暱稱記住**：`_shared/nickname.ts` 存 `localStorage['games:nickname']`；大廳一開始都是「連線中」畫面、輸入框要等 `room_list` 才渲染，所以在 `useState` lazy initializer 讀沒問題
 - **notice**：大廳、房間與對局畫面都用 `_shared/GameNotice` 顯示 error，否則任何錯誤都變成按了沒反應
-- **斷線重連**（阿瓦隆、農場同）：協定不支援對局重連（任一人斷線即中止），WS 自動重連後 `onReconnectReset` 回大廳，原本在房內 / 對局中就先設 notice `closed_disconnected` 講明原因。client 先察覺斷線時，server 要等 pong 逾時（最長約 90 秒）才清房
+- **斷線重連（阿瓦隆）**：座位憑證存在 `avalon/seat-token.ts`，重連、重新整理、切頁回來都自動送 `resume_room` 接回；畫面留著，只加「正在接回」提示。`sessionStorage` 認這個分頁（自動接），`localStorage` 給新開的分頁（大廳顯示「回到剛才的房間」讓人自己按，**自動接會搶走另一個分頁的座位**）。從背景回來超過 5 秒會重新對一次狀態，4 秒沒回就 `reconnect()` —— 手機鎖屏後 socket 常已斷但瀏覽器以為還開著。`ws-context` 在回到前景／網路恢復時不等退避倒數、立刻重連。測試 `e2e/avalon-reconnect.e2e.ts`
+- **斷線（農場）**：不支援接回（任一人斷線即中止），WS 自動重連後 `onReconnectReset` 回大廳，原本在房內 / 對局中就先設 notice `closed_disconnected` 講明原因。client 先察覺斷線時，server 要等 pong 逾時（最長約 90 秒）才清房
 - `useActionAlert`（`_shared/`，阿瓦隆與農場共用）：輪到自己時響一聲 + 震動，分頁在背景時標題閃爍。事件音效在 handler 裡播，**不要放進 setState updater**（StrictMode 會呼叫兩次）
 
 ### 阿瓦隆（`games/avalon/`）
@@ -563,7 +564,7 @@ libs/                 # 工具函式庫
 - **對局畫面**：`AvalonTable` 圓桌（自己固定在正下方；隊長挑隊員、刺客挑目標都直接點座位；桌面中央是任務軌 + 否決軌，各輪失敗票門檻吃 `role_assigned.fails_required`，**規則以後端為準、前端只顯示**）、`AvalonRoleCard`（開局翻牌揭示；對局中按住才看，避免面對面玩被瞄到）、`AvalonQuestReveal`（server 只給失敗張數，卡片順序用輪次做確定性打散，純演出）
 - 身分提示（`knownHint`）在開了莫德雷時對梅林、開了奧伯倫時對其他壞人註明「X 不在名單內」—— 名單少一人是規則，不講會以為是 bug。連續否決 4 次時行動區明講「再否決壞人直接獲勝」
 - **特殊角色有人數門檻**：房內一律看後端 `room_update.can_start` / `min_players`（已把角色門檻算進去）。`avalon-types.ts` 的 `minPlayersFor()` 只剩建房表單的提示用（房還沒建、沒有 room_update），鏡射後端 `roles.rs`、有單元測試對照 —— **改 `roles.rs` 的 `good_evil` / `build_roles` 要一起改這支**
-- ⚠️ **私有角色（`role_assigned`）只存本地、絕不外送/不渲染給他人**；切頁送 `leave_room`
+- ⚠️ **私有角色（`role_assigned`）只存本地、絕不外送/不渲染給他人**；切頁送 `detach_room`（保留座位），真的要離開走對局畫面的「離開」（按兩次，整局結束）
 - 手機版角色卡與行動區一律並排（疊起來時行動鈕被擠出畫面）
 
 ### 農場經營（`games/farm/`）
@@ -592,7 +593,7 @@ libs/                 # 工具函式庫
 
 ### 已查證「不是問題」，別再動
 - **`(public)/loading.tsx` 用裸 `Loader2` spinner 而不是 `PublicPageSkeleton` 是對的**：會落到它的頁面多半是 games / tools 與 login —— 沒有要等的資料，很少真的看到
-- **avalon 的 `iAmHost` 用本地 `useState` 是正確的**：後端依 `K::SEAT_IN_ROOM_UPDATE` 決定要不要逐人注入 `your_seat`，avalon 吃預設 `false`，seat 從私有 `role_assigned` 拿，開局前只需要 host 旗標；而且 host 離開＝解散房間
+- **avalon 的 `iAmHost` 看 `room_update.your_seat === host_seat`**：不能用本地旗標，房主重新整理接回等待房後會認不得自己
 - i18n 三語系 key 完全同步；`types/` 的 barrel 100% 遵守
 - `usePagedList` 的消費點用法一致，沒有頁面自己手刻「載入更多」
 - 圖片慣例乾淨：原生 `<img>` 只剩 3 支列明例外（見「圖片系統」）

@@ -17,9 +17,13 @@ interface WsContextValue {
     // 只在「重連」時觸發，首次連線不呼叫（首次 init 仍由 consumer mount 時自行送）。
     // 回傳取消註冊函式。
     onReconnect: (fn: ReconnectHandler) => () => void;
+    // 丟掉目前的連線立刻重連：手機從背景回來時 socket 可能早就斷了，瀏覽器卻還以為開著
+    reconnect: () => void;
 }
 
 const WsContext = createContext<WsContextValue | null>(null);
+// 連線狀態另開一個 context：連上／斷線時只重畫有在看它的畫面
+const WsConnectedContext = createContext(false);
 
 const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 30000;
@@ -34,6 +38,8 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
     const pendingRef = useRef<string[]>([]);
     // 連線是否曾經成功過：用來區分「首次連上」與「重連連上」
     const hasConnectedRef = useRef(false);
+    const reconnectRef = useRef<() => void>(() => {});
+    const [connected, setConnected] = useState(false);
     // 長時間連不上時顯示提示（背景仍重試）
     const [lostConnection, setLostConnection] = useState(false);
 
@@ -55,7 +61,9 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
             timeoutId = setTimeout(connect, delay);
         };
 
+        let connecting = false;
         const connect = async () => {
+            connecting = true;
             // admin 已登入：先換一次性連線票（30 秒效期、票是一次性的，每次連線都要換新），
             // token 本體不進 WS URL；換票失敗就退回匿名連線
             let url = `${wsUrl}/ws`;
@@ -69,6 +77,7 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
                     }
                 } catch { /* 換票失敗，匿名連線 */ }
             }
+            connecting = false;
             if (destroyed) return;
 
             const ws = new WebSocket(url);
@@ -85,6 +94,7 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
 
             ws.onopen = () => {
                 attempt = 0;
+                setConnected(true);
                 setLostConnection(false);
                 const pending = pendingRef.current;
                 pendingRef.current = [];
@@ -103,6 +113,7 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
             const handleDown = () => {
                 ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
                 if (wsRef.current === ws) wsRef.current = null;
+                setConnected(false);
                 scheduleReconnect();
             };
             ws.onclose = handleDown;
@@ -114,9 +125,33 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
 
         void connect();
 
+        const reconnectNow = () => {
+            if (destroyed || connecting) return;
+            clearTimeout(timeoutId);
+            const ws = wsRef.current;
+            if (ws) {
+                ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+                ws.close();
+                wsRef.current = null;
+            }
+            attempt = 0;
+            setConnected(false);
+            void connect();
+        };
+        reconnectRef.current = reconnectNow;
+
+        // 回到前景或網路恢復時，不等退避倒數（最長 30 秒）立刻重連
+        const wake = () => {
+            if (!document.hidden && !wsRef.current) reconnectNow();
+        };
+        document.addEventListener('visibilitychange', wake);
+        window.addEventListener('online', wake);
+
         return () => {
             destroyed = true;
             clearTimeout(timeoutId);
+            document.removeEventListener('visibilitychange', wake);
+            window.removeEventListener('online', wake);
             const ws = wsRef.current;
             if (ws) {
                 // 清掉 handler 再關，避免 cleanup 觸發的 close 又排程重連
@@ -154,11 +189,12 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
             reconnectHandlersRef.current.add(fn);
             return () => { reconnectHandlersRef.current.delete(fn); };
         },
+        reconnect: () => reconnectRef.current(),
     }), []);
 
     return (
         <WsContext.Provider value={value}>
-            {children}
+            <WsConnectedContext.Provider value={connected}>{children}</WsConnectedContext.Provider>
             {lostConnection && <WsLostBanner label={lostLabel} />}
         </WsContext.Provider>
     );
@@ -176,6 +212,11 @@ function WsLostBanner({ label }: { label: string }) {
             {label}
         </div>
     );
+}
+
+/** 目前是否連著 WS；第一次連上之前也是 false */
+export function useWsConnected() {
+    return useContext(WsConnectedContext);
 }
 
 export function useWsContext() {

@@ -331,6 +331,7 @@
   },
   "GameLobby": {
     "howToPlay": "How to play",
+    "offline": "Offline",
     "close": "Close",
     "connecting": "Connecting…",
     "quickMatch": "Quick match",
@@ -537,6 +538,14 @@
     "chatEmpty": "No messages yet",
     "chatPlaceholder": "Type a message…",
     "chatSend": "Send message",
+    "reconnecting": "Connection lost. Reconnecting…",
+    "offlineWaiting": "{names} lost connection. The game will wait up to 5 minutes.",
+    "seatOffline": "offline",
+    "waitOffline": "Waiting for a disconnected player",
+    "leaveConfirm": "Tap again to end the game",
+    "returnToRoom": "Return to your room",
+    "closed_taken_over": "You are now playing in another tab",
+    "err_resume_failed": "That room has already ended",
     "youAre": "You are",
     "sideGood": "Good",
     "sideEvil": "Evil",
@@ -606,7 +615,7 @@
     "reason_evil_five_rejects": "Five rejects in a row — Evil wins",
     "reason_evil_assassinate": "Assassin found Merlin — Evil steals it",
     "closed_host_left": "Host left — room dissolved",
-    "closed_aborted": "Someone disconnected — game aborted",
+    "closed_aborted": "Someone left or was disconnected for too long. The game has ended.",
     "err_generic": "Action failed, please try again",
     "err_already_committed": "You're already in another room",
     "err_bad_room_id": "Invalid room id",
@@ -631,8 +640,7 @@
     "err_bad_player_count": "Bad player count",
     "err_too_many_rooms": "Room limit reached — try again shortly",
     "err_rate_limited": "Too many actions — some were ignored",
-    "err_feature_disabled": "Games are not enabled on this site",
-    "closed_disconnected": "Connection lost — you left the room (games can't be resumed)"
+    "err_feature_disabled": "Games are not enabled on this site"
   },
   "Farm": {
     "title": "Farm Manager",

@@ -194,3 +194,22 @@ fn fails_required_two_on_fourth_quest_big_table() {
     assert_eq!(roles::fails_required(5, 3), 1);
     assert_eq!(roles::fails_required(7, 0), 1);
 }
+
+#[test]
+fn resume_view_hides_running_vote_and_marks_own_action() {
+    let mut s = setup(5, Options::default()).unwrap();
+    let leader = s.leader;
+    assert!(last_vote(&s).is_none());
+    propose_team(&mut s, leader, &[0, 1]).unwrap();
+    team_vote(&mut s, 0, true).unwrap();
+    assert!(last_vote(&s).is_none(), "投票中不能洩漏誰投了什麼");
+    assert!(has_acted(&s, 0) && !has_acted(&s, 1));
+
+    for seat in 1..5 {
+        team_vote(&mut s, seat, seat < 3).unwrap();
+    }
+    assert!(last_vote(&s).unwrap().approved);
+    assert!(!has_acted(&s, 0));
+    quest_card(&mut s, 0, true).unwrap();
+    assert!(has_acted(&s, 0) && !has_acted(&s, 1));
+}

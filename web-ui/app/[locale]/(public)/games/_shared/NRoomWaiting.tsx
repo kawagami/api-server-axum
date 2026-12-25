@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { Crown, Play, LogOut } from 'lucide-react';
+import { Crown, Play, LogOut, WifiOff } from 'lucide-react';
 import { GameNotice } from './GameNotice';
 import type { NRoomUpdate } from './n-room-wire';
 
@@ -26,6 +26,7 @@ export function NRoomWaiting({
     className?: string;
 }) {
     const t = useTranslations(namespace);
+    const tl = useTranslations('GameLobby');
 
     return (
         <div className={`mx-auto flex w-full max-w-lg flex-col px-4 ${className ?? 'gap-4 py-6'}`}>
@@ -46,9 +47,10 @@ export function NRoomWaiting({
                 </h2>
                 <ul className="grid grid-cols-2 gap-2">
                     {room.players.map(p => (
-                        <li key={p.seat} className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-800">
+                        <li key={p.seat} className={`flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-800 ${p.online === false ? 'opacity-60' : ''}`}>
                             {p.seat === room.host_seat && <Crown className="h-4 w-4 flex-none text-amber-700 dark:text-amber-400" />}
                             <span className="truncate text-neutral-700 dark:text-neutral-200">{p.name || t('playerN', { n: p.seat + 1 })}</span>
+                            {p.online === false && <WifiOff aria-label={tl('offline')} className="ml-auto h-4 w-4 flex-none text-amber-700 dark:text-amber-400" />}
                         </li>
                     ))}
                 </ul>

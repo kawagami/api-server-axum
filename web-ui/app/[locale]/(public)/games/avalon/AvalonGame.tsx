@@ -12,6 +12,7 @@ export default function AvalonGame() {
                 connecting={room.uiPhase === 'connecting'}
                 rooms={room.rooms}
                 notice={room.notice}
+                onReturn={room.canReturn ? room.actions.returnToRoom : undefined}
                 onCreate={room.actions.createRoom}
                 onJoin={room.actions.joinRoom}
             />
@@ -23,6 +24,7 @@ export default function AvalonGame() {
             <AvalonRoom
                 room={room.room}
                 iAmHost={room.iAmHost}
+                connected={room.connected}
                 chat={room.chat}
                 notice={room.notice}
                 onStart={room.actions.startGame}

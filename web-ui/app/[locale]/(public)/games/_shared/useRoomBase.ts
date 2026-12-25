@@ -10,6 +10,8 @@ export interface RoomBaseOptions {
     genericErrorKey?: string;                           // 非白名單 reason 的 i18n key（預設 err_generic）
     handlers: Record<string, (data: unknown) => void>;  // 各遊戲訊息 handler（error 由底座處理）；每次 render 取最新，可直接閉包 state，不需 memo
     onReconnectReset: () => void;                       // 重連後（底座已重送 join_lobby）各遊戲清房內狀態、回 connecting
+    onEnter?: () => void;                               // 進頁送完 join_lobby 之後（阿瓦隆用來接回座位）
+    onError?: (reason: string) => void;                 // 除了顯示 notice 還要改狀態的錯誤
     leaveOnUnmount: () => void;                         // 切離頁面時依當下 phase 送 leave/resign（共用 socket 不會因切頁斷線）
 }
 
@@ -41,6 +43,7 @@ export function useRoomBase(opts: RoomBaseOptions): RoomBase {
                     const { knownErrors, genericErrorKey = 'err_generic' } = optsRef.current;
                     const r = (data as { reason: string }).reason;
                     setNotice(knownErrors.has(r) ? `err_${r}` : genericErrorKey);
+                    optsRef.current.onError?.(r);
                 } else {
                     if (msg.game !== game) return;
                     optsRef.current.handlers[type]?.(data);
@@ -58,6 +61,7 @@ export function useRoomBase(opts: RoomBaseOptions): RoomBase {
         if (startedRef.current) return;
         startedRef.current = true;
         send('join_lobby', undefined, game);
+        optsRef.current.onEnter?.();
     }, [send, game]);
 
     // 切離頁面主動退出：送什麼由各遊戲依當下 phase 決定

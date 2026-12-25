@@ -331,6 +331,7 @@
   },
   "GameLobby": {
     "howToPlay": "遊び方",
+    "offline": "切断中",
     "close": "閉じる",
     "connecting": "接続中…",
     "quickMatch": "クイックマッチ",
@@ -537,6 +538,14 @@
     "chatEmpty": "まだメッセージはありません",
     "chatPlaceholder": "メッセージを入力…",
     "chatSend": "メッセージを送信",
+    "reconnecting": "接続が切れました。再接続中…",
+    "offlineWaiting": "{names} の接続が切れました。最大 5 分間待ちます",
+    "seatOffline": "切断中",
+    "waitOffline": "切断中の人が戻るまで開始できません",
+    "leaveConfirm": "もう一度押すとゲーム終了",
+    "returnToRoom": "さっきの部屋に戻る",
+    "closed_taken_over": "別のタブで続行しています",
+    "err_resume_failed": "さっきの部屋はすでに終了しています",
     "youAre": "あなたは",
     "sideGood": "善",
     "sideEvil": "悪",
@@ -606,7 +615,7 @@
     "reason_evil_five_rejects": "5回連続否決で悪の勝ち",
     "reason_evil_assassinate": "暗殺者がマーリンを当て、悪の逆転",
     "closed_host_left": "ホストが退出したため、ルームは解散しました",
-    "closed_aborted": "接続が切れたプレイヤーがいるため、対局は中止されました",
+    "closed_aborted": "退出または長時間の切断があったため、対局を終了しました",
     "err_generic": "操作に失敗しました。もう一度お試しください",
     "err_already_committed": "すでに別のルームにいます",
     "err_bad_room_id": "ルーム番号が無効です",
@@ -631,8 +640,7 @@
     "err_bad_player_count": "人数が合いません",
     "err_too_many_rooms": "ルーム数が上限に達しています。しばらくしてからお試しください",
     "err_rate_limited": "操作が多すぎるため、一部の操作は無視されました",
-    "err_feature_disabled": "このサイトでは現在対戦ゲームを公開していません",
-    "closed_disconnected": "接続が切れたため、ルームから退出しました（対局は再開できません）"
+    "err_feature_disabled": "このサイトでは現在対戦ゲームを公開していません"
   },
   "Farm": {
     "title": "農場経営",

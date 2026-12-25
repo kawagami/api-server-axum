@@ -8,9 +8,11 @@
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Map, Value};
 use tokio::sync::Mutex;
+use uuid::Uuid;
 
 use crate::state::AppState;
 
@@ -28,6 +30,9 @@ pub trait RoomKind: Send + Sized + 'static {
     /// `room_update` 是否逐人注入 `your_seat`（等待中有人離開會重編號）。
     const SEAT_IN_ROOM_UPDATE: bool = false;
 
+    /// 斷線是否保留座位讓人接回。`false` = 斷線等同離開（對局中就是整局中止）。
+    const RESUMABLE: bool = false;
+
     /// 未命名房的預設房名。
     fn default_room_name(id: u64) -> String;
 
@@ -39,6 +44,15 @@ pub trait RoomKind: Send + Sized + 'static {
     /// `room_snapshot` 的附加欄位（如阿瓦隆的 `options`）。
     fn extend_room_snapshot(_options: &Self::Options, _obj: &mut Map<String, Value>) {}
 
+    /// 有人接回對局時，補送給**那個座位**目前的畫面。`RESUMABLE` 的遊戲要實作。
+    fn push_resume(
+        _room: &Room<Self>,
+        _seat: usize,
+        _who: SocketAddr,
+        _outbox: &mut Vec<(SocketAddr, String)>,
+    ) {
+    }
+
     /// 這組選項最少要幾人才能開局（阿瓦隆的特殊角色會拉高門檻）。
     /// `can_start` 與 `room_update.min_players` 都看這裡，前端不必自己鏡射規則。
     fn min_players(_options: &Self::Options) -> usize {
@@ -49,6 +63,14 @@ pub trait RoomKind: Send + Sized + 'static {
 /// 單一 N 人遊戲的房間數上限。理由同 `common/service.rs` 的 `MAX_TABLES`，
 /// 但 N 人房一間佔的資源更多（每間帶一份對局狀態 + 最多 10 個座位），故收得更緊。
 const MAX_ROOMS: usize = 100;
+
+/// 斷線後座位保留多久（`RESUMABLE`）。等待中較短：開局會被離線的人卡住；
+/// 但要夠房主切去通訊軟體傳連結揪人再回來。
+const WAITING_GRACE: Duration = Duration::from_secs(120);
+const PLAYING_GRACE: Duration = Duration::from_secs(300);
+
+/// 房主永遠是第一個座位：他離開房間就解散，其他人離開只會讓後面的座位遞補。
+pub const HOST_SEAT: usize = 0;
 
 pub type RoomHub<K> = Arc<Mutex<RoomHubInner<K>>>;
 
@@ -81,11 +103,34 @@ pub struct Room<K: RoomKind> {
     pub id: u64,
     pub name: String,
     /// 座位順序＝加入順序；對局開始後固定。index = seat。
-    pub players: Vec<SocketAddr>,
-    pub names: Vec<String>,
-    pub host: SocketAddr,
+    pub players: Vec<Player>,
     pub options: K::Options,
     pub state: RoomState<K::Playing>,
+}
+
+pub struct Player {
+    pub name: String,
+    pub conn: Conn,
+    /// 接回座位的憑證，只給本人。阿瓦隆靠它拿回私有角色，**不可放進任何廣播**。
+    token: String,
+}
+
+impl Player {
+    fn new(name: String, addr: SocketAddr) -> Self {
+        Player {
+            name,
+            conn: Conn::Online(addr),
+            token: Uuid::new_v4().to_string(),
+        }
+    }
+}
+
+/// 離線時刻意不留位址：反向代理後面的 port 會重複使用，
+/// 留著的話私有訊息可能送到之後拿到同一個 port 的陌生人手上。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Conn {
+    Online(SocketAddr),
+    Offline(Instant),
 }
 
 // 房間數少、Waiting 短命，Playing 大 payload 不 Box 也無記憶體壓力
@@ -97,7 +142,22 @@ pub enum RoomState<S> {
 
 impl<K: RoomKind> Room<K> {
     pub fn seat_of(&self, who: SocketAddr) -> Option<usize> {
-        self.players.iter().position(|&p| p == who)
+        self.players
+            .iter()
+            .position(|p| p.conn == Conn::Online(who))
+    }
+
+    /// 座位目前的連線；離線回 `None`。
+    pub fn addr_of(&self, seat: usize) -> Option<SocketAddr> {
+        match self.players.get(seat)?.conn {
+            Conn::Online(addr) => Some(addr),
+            Conn::Offline(_) => None,
+        }
+    }
+
+    /// 在線的 `(seat, 位址)`。
+    pub fn online(&self) -> impl Iterator<Item = (usize, SocketAddr)> + '_ {
+        (0..self.players.len()).filter_map(|s| Some((s, self.addr_of(s)?)))
     }
 
     pub fn is_full(&self) -> bool {
@@ -107,6 +167,7 @@ impl<K: RoomKind> Room<K> {
     pub fn can_start(&self) -> bool {
         matches!(self.state, RoomState::Waiting)
             && (K::min_players(&self.options)..=K::MAX_PLAYERS).contains(&self.players.len())
+            && self.online().count() == self.players.len()
     }
 }
 
@@ -132,7 +193,7 @@ pub fn broadcast_to_room<K: RoomKind>(
     m: String,
     outbox: &mut Vec<(SocketAddr, String)>,
 ) {
-    for &p in &room.players {
+    for (_, p) in room.online() {
         outbox.push((p, m.clone()));
     }
 }
@@ -181,12 +242,14 @@ pub fn room_snapshot<K: RoomKind>(room: &Room<K>) -> Value {
         .players
         .iter()
         .enumerate()
-        .map(|(seat, _)| json!({ "seat": seat, "name": room.names[seat] }))
+        .map(|(seat, p)| {
+            json!({ "seat": seat, "name": p.name, "online": room.addr_of(seat).is_some() })
+        })
         .collect();
     let mut v = json!({
         "room_id": room.id,
         "name": room.name,
-        "host_seat": room.seat_of(room.host),
+        "host_seat": HOST_SEAT,
         "players": players,
         "can_start": room.can_start(),
         "min_players": K::min_players(&room.options),
@@ -198,16 +261,29 @@ pub fn room_snapshot<K: RoomKind>(room: &Room<K>) -> Value {
 }
 
 pub fn push_room_update<K: RoomKind>(room: &Room<K>, outbox: &mut Vec<(SocketAddr, String)>) {
-    let base = room_snapshot(room);
+    for (seat, p) in room.online() {
+        outbox.push((p, room_update_for(room, seat)));
+    }
+}
+
+/// 給某個座位的 `room_update`。`your_seat` 每則都帶當前值：等待中有人離開會重編號。
+fn room_update_for<K: RoomKind>(room: &Room<K>, seat: usize) -> String {
+    let mut v = room_snapshot(room);
     if K::SEAT_IN_ROOM_UPDATE {
-        // 逐人注入 your_seat（等待中有人離開會重編號，故每則都帶當前 seat）
-        for (seat, &p) in room.players.iter().enumerate() {
-            let mut v = base.clone();
-            v["your_seat"] = json!(seat);
-            outbox.push((p, msg::<K>("room_update", v)));
-        }
-    } else {
-        broadcast_to_room(room, msg::<K>("room_update", base), outbox);
+        v["your_seat"] = json!(seat);
+    }
+    msg::<K>("room_update", v)
+}
+
+/// 把座位憑證交給剛入座的本人（只在建房／加入時送一次，接回後沿用）。
+fn push_seat_token<K: RoomKind>(
+    room: &Room<K>,
+    who: SocketAddr,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) {
+    if let (true, Some(seat)) = (K::RESUMABLE, room.seat_of(who)) {
+        let token = &room.players[seat].token;
+        outbox.push((who, msg::<K>("seat_token", json!({ "token": token }))));
     }
 }
 
@@ -227,6 +303,8 @@ pub async fn handle_common<K: RoomKind>(
         "create_room" => create_room(hub, state, who, data).await,
         "join_room" => join_room(hub, state, who, data).await,
         "leave_room" => leave_room(hub, state, who).await,
+        "resume_room" if K::RESUMABLE => resume_room(hub, state, who, data).await,
+        "detach_room" if K::RESUMABLE => hold_seat(hub, state, who).await,
         _ => return false,
     }
     true
@@ -261,6 +339,9 @@ pub async fn create_room<K: RoomKind>(
             return;
         }
         if h.rooms.len() >= MAX_ROOMS {
+            evict_abandoned(&mut h);
+        }
+        if h.rooms.len() >= MAX_ROOMS {
             err1::<K>(state, who, "too_many_rooms");
             return;
         }
@@ -280,16 +361,15 @@ pub async fn create_room<K: RoomKind>(
             Room {
                 id,
                 name,
-                players: vec![who],
-                names: vec![pname],
-                host: who,
+                players: vec![Player::new(pname, who)],
                 options,
                 state: RoomState::Waiting,
             },
         );
         h.conn_room.insert(who, id);
         outbox.push((who, msg::<K>("room_created", json!({ "room_id": id }))));
-        push_room_update(h.rooms.get(&id).unwrap(), &mut outbox);
+        push_seat_token(&h.rooms[&id], who, &mut outbox);
+        push_room_update(&h.rooms[&id], &mut outbox);
         push_lobby_update(&h, &mut outbox);
     }
     flush(state, outbox);
@@ -328,13 +408,13 @@ pub async fn join_room<K: RoomKind>(
                     return;
                 }
                 let seat = room.players.len();
-                room.players.push(who);
-                room.names
-                    .push(nick.unwrap_or_else(|| format!("玩家{}", seat + 1)));
+                let name = nick.unwrap_or_else(|| format!("玩家{}", seat + 1));
+                room.players.push(Player::new(name, who));
             }
         }
         h.conn_room.insert(who, room_id);
-        push_room_update(h.rooms.get(&room_id).unwrap(), &mut outbox);
+        push_seat_token(&h.rooms[&room_id], who, &mut outbox);
+        push_room_update(&h.rooms[&room_id], &mut outbox);
         push_lobby_update(&h, &mut outbox);
     }
     flush(state, outbox);
@@ -354,9 +434,19 @@ pub async fn handle_disconnect<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, 
     {
         let mut h = hub.lock().await;
         h.lobby.remove(&who);
-        remove_from_room(&mut h, who, &mut outbox);
+        if !K::RESUMABLE {
+            remove_from_room(&mut h, who, &mut outbox);
+        }
     }
     flush(state, outbox);
+    if K::RESUMABLE {
+        hold_seat(hub, state, who).await;
+    }
+}
+
+/// 房間滿額時先清掉「所有人都斷線」的房：座位保留讓沒人的房多活幾分鐘，不能因此擋住別人開房。
+fn evict_abandoned<K: RoomKind>(h: &mut RoomHubInner<K>) {
+    h.rooms.retain(|_, r| r.online().next().is_some());
 }
 
 /// host 開局：`start_check` → `setup` 建對局狀態 → 轉 Playing → `on_started` 推開局訊息 → 大廳更新。
@@ -395,15 +485,16 @@ pub async fn start_game<K: RoomKind>(
 
 // ---- 房內狀態工具 ----
 
+/// 這條連線的 (room_id, seat)，不分等待中或對局中。
+fn seat_in_hub<K: RoomKind>(h: &RoomHubInner<K>, who: SocketAddr) -> Option<(u64, usize)> {
+    let &room_id = h.conn_room.get(&who)?;
+    Some((room_id, h.rooms.get(&room_id)?.seat_of(who)?))
+}
+
 /// 取得 (room_id, seat)，限對局中的房。
 pub fn playing_seat<K: RoomKind>(h: &RoomHubInner<K>, who: SocketAddr) -> Option<(u64, usize)> {
-    let &room_id = h.conn_room.get(&who)?;
-    let room = h.rooms.get(&room_id)?;
-    if !matches!(room.state, RoomState::Playing(_)) {
-        return None;
-    }
-    let seat = room.seat_of(who)?;
-    Some((room_id, seat))
+    let (room_id, seat) = seat_in_hub(h, who)?;
+    matches!(h.rooms[&room_id].state, RoomState::Playing(_)).then_some((room_id, seat))
 }
 
 /// host 開局前置檢查，通過回 room_id。
@@ -415,7 +506,7 @@ pub fn start_check<K: RoomKind>(h: &RoomHubInner<K>, who: SocketAddr) -> Result<
     let Some(room) = h.rooms.get(&room_id) else {
         return Err("not_in_room");
     };
-    if room.host != who {
+    if room.seat_of(who) != Some(HOST_SEAT) {
         return Err("not_host");
     }
     if !room.can_start() {
@@ -431,7 +522,7 @@ pub fn dissolve_room<K: RoomKind>(
     outbox: &mut Vec<(SocketAddr, String)>,
 ) {
     if let Some(room) = h.rooms.remove(&room_id) {
-        for p in room.players {
+        for (_, p) in room.online() {
             h.conn_room.remove(&p);
         }
         push_lobby_update(h, outbox);
@@ -444,40 +535,186 @@ pub fn remove_from_room<K: RoomKind>(
     who: SocketAddr,
     outbox: &mut Vec<(SocketAddr, String)>,
 ) {
-    let Some(&room_id) = h.conn_room.get(&who) else {
-        return;
-    };
-    let Some(room) = h.rooms.get(&room_id) else {
+    if let Some((room_id, seat)) = seat_in_hub(h, who) {
+        remove_seat(h, room_id, seat, outbox);
+    }
+}
+
+/// 移除一個座位（主動離開，或斷線保留逾時）。
+fn remove_seat<K: RoomKind>(
+    h: &mut RoomHubInner<K>,
+    room_id: u64,
+    seat: usize,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) {
+    let Some(room) = h.rooms.get_mut(&room_id) else {
         return;
     };
     let playing = matches!(room.state, RoomState::Playing(_));
-    let is_host = room.host == who;
 
-    if playing || is_host {
+    if playing || seat == HOST_SEAT {
         // 中止整局 / host 解散 → 通知其餘並解散
         let reason = if playing { "aborted" } else { "host_left" };
-        let players = room.players.clone();
         let m = msg::<K>("room_closed", json!({ "reason": reason }));
-        for &p in &players {
-            if p != who {
-                outbox.push((p, m.clone()));
-            }
+        for (_, p) in room.online().filter(|&(s, _)| s != seat) {
+            outbox.push((p, m.clone()));
         }
-        h.rooms.remove(&room_id);
-        for p in players {
-            h.conn_room.remove(&p);
-        }
-        push_lobby_update(h, outbox);
+        dissolve_room(h, room_id, outbox);
     } else {
-        // 等待中的非 host 玩家離開：移除座位
-        let room = h.rooms.get_mut(&room_id).unwrap();
-        if let Some(idx) = room.seat_of(who) {
-            room.players.remove(idx);
-            room.names.remove(idx);
+        // 等待中的非 host 玩家離開：移除座位（後面的人往前遞補，座位號會變）
+        let left = room.players.remove(seat);
+        if let Conn::Online(addr) = left.conn {
+            h.conn_room.remove(&addr);
         }
-        h.conn_room.remove(&who);
-        let room = h.rooms.get(&room_id).unwrap();
-        push_room_update(room, outbox);
+        push_room_update(&h.rooms[&room_id], outbox);
         push_lobby_update(h, outbox);
     }
 }
+
+// ---- 斷線保留座位與接回（`K::RESUMABLE`）----
+
+/// 連線斷了：座位標成離線並通知其他人。回傳逾時檢查要用的資料，`None` = 不在房內。
+fn detach<K: RoomKind>(
+    h: &mut RoomHubInner<K>,
+    who: SocketAddr,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) -> Option<Hold> {
+    let (room_id, seat) = seat_in_hub(h, who)?;
+    h.conn_room.remove(&who);
+    let room = h.rooms.get_mut(&room_id)?;
+    let since = Instant::now();
+    room.players[seat].conn = Conn::Offline(since);
+    let grace = match room.state {
+        RoomState::Waiting => WAITING_GRACE,
+        RoomState::Playing(_) => PLAYING_GRACE,
+    };
+    let token = room.players[seat].token.clone();
+    push_presence(room, outbox);
+    Some(Hold {
+        room_id,
+        token,
+        since,
+        grace,
+    })
+}
+
+/// 保留時間到了還沒回來就移除座位。用 token＋斷線時刻認人：
+/// 這段期間座位號可能遞補過，也可能回來後又斷一次（那次有自己的計時）。
+fn expire<K: RoomKind>(
+    h: &mut RoomHubInner<K>,
+    hold: &Hold,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) {
+    let seat = h.rooms.get(&hold.room_id).and_then(|r| {
+        r.players
+            .iter()
+            .position(|p| p.token == hold.token && p.conn == Conn::Offline(hold.since))
+    });
+    if let Some(seat) = seat {
+        remove_seat(h, hold.room_id, seat, outbox);
+    }
+}
+
+struct Hold {
+    room_id: u64,
+    token: String,
+    since: Instant,
+    grace: Duration,
+}
+
+/// 前端切離遊戲頁也走這裡（`detach_room`）：共用的 socket 還開著，但人已經看不到對局。
+async fn hold_seat<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, who: SocketAddr) {
+    let mut outbox = Vec::new();
+    let hold = {
+        let mut h = hub.lock().await;
+        detach(&mut h, who, &mut outbox)
+    };
+    flush(state, outbox);
+    let Some(hold) = hold else {
+        return;
+    };
+    let (hub, state) = (hub.clone(), state.clone());
+    tokio::spawn(async move {
+        tokio::time::sleep(hold.grace).await;
+        let mut outbox = Vec::new();
+        expire(&mut *hub.lock().await, &hold, &mut outbox);
+        flush(&state, outbox);
+    });
+}
+
+/// 用座位憑證接回原座位。原連線還掛著（手機換網路，server 要等 Pong 逾時才知道）就直接頂掉；
+/// 同一條連線重送等於重新索取目前畫面，不驚動其他人。
+fn resume<K: RoomKind>(
+    h: &mut RoomHubInner<K>,
+    who: SocketAddr,
+    token: &str,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) -> Result<(), &'static str> {
+    let (room_id, seat) = h
+        .rooms
+        .values()
+        .find_map(|r| Some((r.id, r.players.iter().position(|p| p.token == token)?)))
+        .ok_or("resume_failed")?;
+    let current = seat_in_hub(h, who);
+    if current.is_some_and(|c| c != (room_id, seat)) {
+        return Err("already_committed");
+    }
+    if current.is_none() {
+        let room = h.rooms.get_mut(&room_id).ok_or("resume_failed")?;
+        let old = std::mem::replace(&mut room.players[seat].conn, Conn::Online(who));
+        h.conn_room.insert(who, room_id);
+        if let Conn::Online(addr) = old {
+            h.conn_room.remove(&addr);
+            outbox.push((
+                addr,
+                msg::<K>("room_closed", json!({ "reason": "taken_over" })),
+            ));
+        }
+    }
+    let room = &h.rooms[&room_id];
+    // room_update 只補給回來的人；其他人由 push_presence 通知
+    outbox.push((who, room_update_for(room, seat)));
+    K::push_resume(room, seat, who, outbox);
+    if current.is_none() {
+        push_presence(room, outbox);
+    } else {
+        outbox.push((who, presence_msg(room)));
+    }
+    Ok(())
+}
+
+async fn resume_room<K: RoomKind>(
+    hub: &RoomHub<K>,
+    state: &AppState,
+    who: SocketAddr,
+    data: Option<&Value>,
+) {
+    let token = data
+        .and_then(|d| d.get("token"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let mut outbox = Vec::new();
+    let result = resume(&mut *hub.lock().await, who, token, &mut outbox);
+    if let Err(e) = result {
+        err1::<K>(state, who, e);
+    }
+    flush(state, outbox);
+}
+
+fn presence_msg<K: RoomKind>(room: &Room<K>) -> String {
+    let offline: Vec<usize> = (0..room.players.len())
+        .filter(|&s| room.addr_of(s).is_none())
+        .collect();
+    msg::<K>("presence", json!({ "offline": offline }))
+}
+
+/// 有人斷線或回來：等待中會影響 `can_start`，所以連 `room_update` 一起送。
+fn push_presence<K: RoomKind>(room: &Room<K>, outbox: &mut Vec<(SocketAddr, String)>) {
+    if matches!(room.state, RoomState::Waiting) {
+        push_room_update(room, outbox);
+    }
+    broadcast_to_room(room, presence_msg(room), outbox);
+}
+
+#[cfg(test)]
+mod tests;

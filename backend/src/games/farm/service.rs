@@ -191,7 +191,7 @@ fn broadcast_state(room: &Room, outbox: &mut Vec<(SocketAddr, String)>) {
     if let RoomState::Playing(gs) = &room.state {
         let base = state_payload(gs);
         // 逐人注入 your_seat
-        for (seat, &p) in room.players.iter().enumerate() {
+        for (seat, p) in room.online() {
             let mut v = base.clone();
             v["your_seat"] = json!(seat);
             outbox.push((p, msg("state", v)));

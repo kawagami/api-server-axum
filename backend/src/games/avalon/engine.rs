@@ -129,11 +129,9 @@ pub fn team_vote(
     if s.votes.iter().any(|v| v.is_none()) {
         return Ok(None);
     }
-    let votes: Vec<(usize, bool)> = s.votes.iter().map(|v| v.unwrap()).enumerate().collect();
-    let approvals = votes.iter().filter(|(_, a)| *a).count();
-    let approved = approvals * 2 > s.n; // 嚴格多數（平手＝否決）
+    let tally = tally_votes(&s.votes).ok_or("wrong_phase")?;
 
-    if approved {
+    if tally.approved {
         s.rejects = 0;
         s.cards = vec![None; s.n];
         s.phase = Phase::Quest;
@@ -148,7 +146,36 @@ pub fn team_vote(
             s.phase = Phase::TeamBuilding;
         }
     }
-    Ok(Some(VoteTally { votes, approved }))
+    Ok(Some(tally))
+}
+
+/// 全員投完才有結果；嚴格多數才通過（平手＝否決）。
+fn tally_votes(votes: &[Option<bool>]) -> Option<VoteTally> {
+    let votes: Vec<(usize, bool)> = votes
+        .iter()
+        .enumerate()
+        .map(|(seat, v)| v.map(|v| (seat, v)))
+        .collect::<Option<_>>()?;
+    let approvals = votes.iter().filter(|(_, a)| *a).count();
+    let approved = approvals * 2 > votes.len();
+    Some(VoteTally { votes, approved })
+}
+
+/// 最近一次投完的組隊投票（票留到下次提名才清）。投票進行中回 `None`，不洩漏誰投了什麼。
+pub fn last_vote(s: &AvalonState) -> Option<VoteTally> {
+    if s.phase == Phase::TeamVote {
+        return None;
+    }
+    tally_votes(&s.votes)
+}
+
+/// 這個座位在目前階段是否已經投票／出牌（給斷線接回的人還原畫面）。
+pub fn has_acted(s: &AvalonState, seat: usize) -> bool {
+    match s.phase {
+        Phase::TeamVote => s.votes[seat].is_some(),
+        Phase::Quest => s.cards[seat].is_some(),
+        _ => false,
+    }
 }
 
 /// 任務暗投。好人不得投失敗。回傳 None 表尚未投完；Some 表任務結算。

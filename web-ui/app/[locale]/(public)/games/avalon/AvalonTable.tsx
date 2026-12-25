@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useTranslations } from 'use-intl';
-import { Crown, Shield, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Crown, Shield, ThumbsDown, ThumbsUp, WifiOff } from 'lucide-react';
 import { WoodDefs } from '../_shared/BoardWood';
 import type { AvalonPhase, PlayerInfo, VoteResultData } from './avalon-types';
 
@@ -11,7 +11,7 @@ const TABLE_PX = 400; // 桌面 svg 的 viewBox 邊長（木紋濾鏡的頻率�
 
 export function AvalonTable({
     players, mySeat, leader, team, picked, target, votes, phase, round, results, sizes, failsRequired, rejects,
-    mode, seatName, onSeat,
+    mode, offline, seatName, onSeat,
 }: {
     players: PlayerInfo[];
     mySeat: number;
@@ -27,6 +27,7 @@ export function AvalonTable({
     failsRequired: number[];
     rejects: number;
     mode: SeatMode;
+    offline: number[];   // 斷線中的座位
     seatName: (seat: number) => string;
     onSeat: (seat: number) => void;
 }) {
@@ -95,11 +96,13 @@ export function AvalonTable({
                 const isPicked = picked.includes(p.seat);
                 const isTarget = target === p.seat;
                 const vote = votes?.votes.find(v => v.seat === p.seat);
+                const away = offline.includes(p.seat);
                 const selectable = mode === 'team' || (mode === 'assassin' && !me);
                 const name = seatName(p.seat);
                 const label = [
                     name, me ? `（${t('youTag')}）` : '',
                     isLeader ? ` ${t('seatLeader')}` : '', inTeam || isPicked ? ` ${t('seatInTeam')}` : '',
+                    away ? ` ${t('seatOffline')}` : '',
                     vote ? ` ${vote.approve ? t('approve') : t('reject')}` : '',
                 ].join('');
                 return (
@@ -118,6 +121,11 @@ export function AvalonTable({
                             {isLeader && <Crown className="absolute -top-3.5 left-1/2 h-5 w-5 -translate-x-1/2 fill-amber-400 text-amber-700 dark:text-amber-400" />}
                             {(inTeam || isPicked) && (
                                 <Shield className={`absolute -bottom-1.5 -left-1.5 h-5 w-5 fill-primary-500 text-primary-800 ${isPicked && !inTeam ? 'opacity-60' : ''}`} />
+                            )}
+                            {away && (
+                                <span className="absolute -top-2 -right-2.5 flex size-6 items-center justify-center rounded-full border-2 border-white bg-amber-600 text-white shadow dark:border-neutral-900">
+                                    <WifiOff className="h-3 w-3" />
+                                </span>
                             )}
                             {/* 投票牌：結果出來時全部同時翻開 */}
                             {vote && (

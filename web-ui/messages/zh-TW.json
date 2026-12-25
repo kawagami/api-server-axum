@@ -331,6 +331,7 @@
   },
   "GameLobby": {
     "howToPlay": "怎麼玩",
+    "offline": "斷線中",
     "close": "關閉",
     "connecting": "連線中…",
     "quickMatch": "快速配對",
@@ -537,6 +538,14 @@
     "chatEmpty": "還沒有訊息",
     "chatPlaceholder": "輸入訊息…",
     "chatSend": "送出訊息",
+    "reconnecting": "連線中斷，正在接回…",
+    "offlineWaiting": "{names} 斷線了，對局先等一下（最多 5 分鐘）",
+    "seatOffline": "斷線中",
+    "waitOffline": "等斷線的人回來才能開始",
+    "leaveConfirm": "再按一次，結束整局",
+    "returnToRoom": "回到剛才的房間",
+    "closed_taken_over": "已在另一個分頁接著玩",
+    "err_resume_failed": "剛才的房間已經結束",
     "youAre": "你是",
     "sideGood": "好人",
     "sideEvil": "壞人",
@@ -606,7 +615,7 @@
     "reason_evil_five_rejects": "連續五次否決，壞人勝",
     "reason_evil_assassinate": "刺客猜中梅林，壞人逆轉",
     "closed_host_left": "房主離開，房間已解散",
-    "closed_aborted": "有人離線，對局中止",
+    "closed_aborted": "有人離開或斷線太久，對局結束",
     "err_generic": "操作失敗，請再試一次",
     "err_already_committed": "你已在其他房間中",
     "err_bad_room_id": "房號無效",
@@ -631,8 +640,7 @@
     "err_bad_player_count": "人數不符",
     "err_too_many_rooms": "目前房間數已達上限，請稍後再試",
     "err_rate_limited": "操作太頻繁，部分指令已被忽略",
-    "err_feature_disabled": "此站台目前未開放對戰遊戲",
-    "closed_disconnected": "連線中斷，已退出房間（對局無法接續）"
+    "err_feature_disabled": "此站台目前未開放對戰遊戲"
   },
   "Farm": {
     "title": "農場經營",
