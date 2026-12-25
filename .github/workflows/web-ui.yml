@@ -1,0 +1,49 @@
+name: web-ui-ci
+
+# web-ui/ 原始碼的檢查（型別、lint、慣例、單元測試）。由 web-server.yml 呼叫，沒過就不部署。
+on:
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-ui
+    steps:
+      -
+        name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      -
+        name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      -
+        name: Enable corepack (pnpm 版本由 package.json packageManager 釘住)
+        run: corepack enable
+      -
+        name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('web-ui/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      -
+        name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      -
+        name: Type check
+        run: pnpm exec tsc --noEmit
+      -
+        # 專案慣例（公開頁導航、禁 alert 等）在 eslint.config.mjs；warning 不擋，error 擋
+        name: Lint
+        run: pnpm lint
+      -
+        # ESLint 管不到的慣例（Tailwind class、打後端的入口等），見腳本檔頭
+        name: Conventions
+        run: scripts/check-conventions.sh
+      -
+        # vitest：純邏輯模組（libs/、遊戲與 FGO 引擎等），不含元件測試；瀏覽器 e2e（pnpm e2e）不在 CI 跑
+        name: Unit tests
+        run: pnpm test

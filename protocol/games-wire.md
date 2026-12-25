@@ -3,10 +3,10 @@
 > **本檔是前後端唯一的協定來源，進版控。** 2026-09-25 由原本只存在本機、不進版控的 `docs/old/` 四份文件整合而來
 > （`chess-wire-protocol.md` + 西洋棋/圍棋、阿瓦隆、農場三份前端交付說明）。各章節內容照搬原文，
 > 只改了三處已確認過時的敘述（遊戲清單、legacy echo、「本檔讀不到」），並拿掉已全數完成的「前端 TODO」清單。
-> 2026-11-07 再對照程式碼更正：`bad_coord` / `NotYourTurn` 的歸屬（見附錄）、阿瓦隆 `good_three_quests` 實際不會送出、原文的「對象 `blog-next`」改指 monorepo `frontend/`。
+> 2026-11-07 再對照程式碼更正：`bad_coord` / `NotYourTurn` 的歸屬（見附錄）、阿瓦隆 `good_three_quests` 實際不會送出、原文的「對象 `blog-next`」改指 monorepo `web-ui/`。
 >
 > 後端實作：`backend/src/games/common/`（共用框架）+ `backend/src/games/<game>/`；分派入口 `backend/src/services/ws/socket.rs::dispatch_game`。
-> 前端實作：`frontend/app/[locale]/(public)/games/_shared/`（2 人框架）與各遊戲目錄。
+> 前端實作：`web-ui/app/[locale]/(public)/games/_shared/`（2 人框架）與各遊戲目錄。
 > **改協定＝同一個 commit 改兩邊 + 改本檔。**
 
 ## 目前狀態（2026-09-25 對照程式碼核對）
@@ -264,7 +264,7 @@ WS close → server 偵測：
 ## 二、西洋棋 + 圍棋
 
 > 日期：2026-06-19
-> 對象：前端（原 `blog-next` repo，現為 monorepo `frontend/`）
+> 對象：前端（原 `blog-next` repo，現為 monorepo `web-ui/`）
 > 摘要：後端新增兩款遊戲，都接在既有共用對戰框架上。**大廳 / 桌位 / 配對 / 計時 / 斷線 / game_over 流程與象棋完全相同**，差別只在 `game` id、座標系、move 內容、顏色標籤、reason。本檔只列差異；通用流程見第一章。
 
 ---
@@ -364,7 +364,7 @@ WS close → server 偵測：
 ## 三、阿瓦隆 Avalon
 
 > 日期：2026-06-19
-> 對象：前端（原 `blog-next` repo，現為 monorepo `frontend/`）
+> 對象：前端（原 `blog-next` repo，現為 monorepo `web-ui/`）
 > 摘要：社交推理 N 人遊戲。**與既有 2 人對戰框架完全不同**：N 人房、私有角色、階段機、投票、內建聊天。共用同一條 `/ws` 與信封 `{ game, type, data }`（`game = "avalon"`），但**不用** chess/go 那套大廳/桌位/Fischer 計時流程。本檔是 avalon 完整協定。
 
 ### ⚠️ 開工前先記三件事
@@ -519,7 +519,7 @@ game_over     : 揭露全角色
 ## 四、農場經營 Farm（家庭版 worker-placement）
 
 > 日期：2026-06-19
-> 對象：前端（原 `blog-next` repo，現為 monorepo `frontend/`）
+> 對象：前端（原 `blog-next` repo，現為 monorepo `web-ui/`）
 > 摘要：2–4 人、**完全資訊**的 worker-placement 經營遊戲（原創機制，非任何商業桌遊的素材/文案）。沿用 `/ws` 與信封 `{ game:"farm", type, data }`。大廳/房流程與阿瓦隆相同；**對局每次動作後 server 廣播完整盤面**（無私有狀態）。本檔是 farm 完整協定。
 
 ### 開工前（必讀）

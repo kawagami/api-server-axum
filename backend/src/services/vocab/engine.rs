@@ -98,7 +98,7 @@ fn pick_kind_with(roll: f64, answered: i32, alt: Option<QuestionKind>) -> Questi
 
 // ---------- 速度加成 ----------
 
-/// 前端答後回饋停留秒數(**與 frontend `vocab/config.ts` 的 FEEDBACK_MS_* 對齊**)。
+/// 前端答後回饋停留秒數(**與 web-ui `vocab/config.ts` 的 FEEDBACK_MS_* 對齊**)。
 /// 下一題在伺服器產生時玩家還看不到,`issued_at` 要往後推這段才是「題目出現」的時間
 pub const FEEDBACK_SECS_CORRECT: f64 = 1.0;
 pub const FEEDBACK_SECS_WRONG: f64 = 2.2;

@@ -354,13 +354,13 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 
 ## 前端型別由 ts-rs 產生
 
-`cargo test` 時 ts-rs 把標了 `ts_rs::TS` 的 struct 寫成 `frontend/types/generated/*.ts`（進版控，前端 build 不需要 Rust），前端在 `types/{resource}.ts` 取別名後使用。只想重產就跑 `cargo test export_bindings`。後端 CI 會清空重產再比對，沒一起 commit 就紅燈。**產物不要手改**。
+`cargo test` 時 ts-rs 把標了 `ts_rs::TS` 的 struct 寫成 `web-ui/types/generated/*.ts`（進版控，前端 build 不需要 Rust），前端在 `types/{resource}.ts` 取別名後使用。只想重產就跑 `cargo test export_bindings`。後端 CI 會清空重產再比對，沒一起 commit 就紅燈。**產物不要手改**。
 
 - 標註一律包在 `cfg_attr(test, …)`，ts-rs 只是 dev-dependency，不進正式 binary。設定在 `backend/.cargo/config.toml`（輸出目錄、`i64` 輸出成 `number`）。
 - 前端會用到的回應／body：derive 下面加 `#[cfg_attr(test, derive(ts_rs::TS), ts(export))]`。只被 `flatten` 的不加 `ts(export)`。Rust 的 `///` 會變成前端的 JSDoc，欄位說明寫在後端就好。
 - ⚠️ **`skip_serializing_if = "Option::is_none"` 的欄位一定要加 `#[cfg_attr(test, ts(optional))]`**：漏了不會報錯，但會產出 `T | null`，而實際是整欄不存在（`undefined`）。
 - body（只有 `Deserialize`）有 `Option` 欄位時用 `ts(export, optional_fields = nullable)`，前端才能省略不送。
-- **固定值的 `text` 欄位用 enum、固定形狀的 `jsonb` 用具名型別**，不要用 `String` / `Value` 再手寫 `ts(type = "…")`：`#[derive(sqlx::Type)]` + `#[sqlx(type_name = "text", rename_all = …)]`（`varchar` 欄位要寫 `"varchar"`），jsonb 用 `#[sqlx(json)]`／可空用 `#[sqlx(json(nullable))]`。⚠️ 代價是讀到不認得的值整支查詢 500，所以**新增列舉值先上程式、再寫資料**；rollback 前先確認 DB 沒有新值。`frontend/e2e/admin-typed-columns.e2e.ts` 逐欄從真 PG 讀一次。手寫 `ts(type)` 只剩 `Log.fields` 與 `SettingView.value`（內容本來就任意）。
+- **固定值的 `text` 欄位用 enum、固定形狀的 `jsonb` 用具名型別**，不要用 `String` / `Value` 再手寫 `ts(type = "…")`：`#[derive(sqlx::Type)]` + `#[sqlx(type_name = "text", rename_all = …)]`（`varchar` 欄位要寫 `"varchar"`），jsonb 用 `#[sqlx(json)]`／可空用 `#[sqlx(json(nullable))]`。⚠️ 代價是讀到不認得的值整支查詢 500，所以**新增列舉值先上程式、再寫資料**；rollback 前先確認 DB 沒有新值。`web-ui/e2e/admin-typed-columns.e2e.ts` 逐欄從真 PG 讀一次。手寫 `ts(type)` 只剩 `Log.fields` 與 `SettingView.value`（內容本來就任意）。
 - 刪除或改名 struct 後，本機舊的產物不會自己消失，要手動刪（CI 會抓到）。
 - **不涵蓋**：哪支端點回哪個型別（仍由前端 `api/*.ts` 指定）、WS 信封與遊戲協定（權威在 `protocol/`）、`json!` 直接組的 payload、`GET /settings/public`（前端刻意宣告成 `unknown`）。
 
@@ -412,7 +412,7 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
 
 ## 本機端到端驗證（拋棄式環境）
 
-`cargo test` 只有純函式測試（加上 `repositories/redis.rs` 需要真 Redis 的測試，CI 有 valkey）；「這支端點真的擋住了嗎」得起真服務。前後端整條路徑的回歸優先跑 `frontend/` 的 `pnpm e2e`（一鍵起全套拋棄式環境，見前端 ARCHITECTURE「工具鏈」）；只驗後端單一端點時手動起：
+`cargo test` 只有純函式測試（加上 `repositories/redis.rs` 需要真 Redis 的測試，CI 有 valkey）；「這支端點真的擋住了嗎」得起真服務。前後端整條路徑的回歸優先跑 `web-ui/` 的 `pnpm e2e`（一鍵起全套拋棄式環境，見前端 ARCHITECTURE「工具鏈」）；只驗後端單一端點時手動起：
 
 ```bash
 # WSL 上 55432 可能落在 Windows 保留 port 範圍，換一個（如 15432）並同步 DATABASE_URL
@@ -606,9 +606,9 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
   2. 約兩成查詢（36 / 178）用 `format!` 組 `{XXX_FILTER}` / `{COLUMNS}` 常數，巨集只吃字面字串，要檢查就得把常數攤平成多份 —— 正好違反「count 與 list 共用同一個 FILTER 常數」那條規則；
   3. 代價是 140 支查詢大改 + 每次改 SQL 都要起 PG 跑 `cargo sqlx prepare` + CI 加 PG、Dockerfile 開 `SQLX_OFFLINE`。
   剩下的真實風險是「改 migration 弄壞沒動到的查詢」，由下面那條規則擋。
-- **改了 migration（尤其欄位改名 / 改型別 / 改 NULL 約束）要跑 `pnpm e2e`**（`frontend/`）：它起真後端跑完全部 migration、灌 seed、用 Playwright 實際點頁面，e2e 涵蓋到的功能背後的 SQL 都在真 schema 上執行過，就是回歸檢查。改欄位名前也先 `grep -rn '欄位名' src/repositories` 一遍。**e2e 沒涵蓋的**（單字闖關、torrent、遊戲、標案、日誌 / 指標 / 稽核、後台會員 / 管理員、排程 job）要自己打一次對應端點。
+- **改了 migration（尤其欄位改名 / 改型別 / 改 NULL 約束）要跑 `pnpm e2e`**（`web-ui/`）：它起真後端跑完全部 migration、灌 seed、用 Playwright 實際點頁面，e2e 涵蓋到的功能背後的 SQL 都在真 schema 上執行過，就是回歸檢查。改欄位名前也先 `grep -rn '欄位名' src/repositories` 一遍。**e2e 沒涵蓋的**（單字闖關、torrent、遊戲、標案、日誌 / 指標 / 稽核、後台會員 / 管理員、排程 job）要自己打一次對應端點。
 
-- **公開無 JWT 的 `tools` 是刻意的**，Redis 限流（20 req/60s per IP）。排班（`/roster`）2026-12 已改成前端計算、端點刪除（見 `frontend/ARCHITECTURE.md`「排班」）
+- **公開無 JWT 的 `tools` 是刻意的**，Redis 限流（20 req/60s per IP）。排班（`/roster`）2026-12 已改成前端計算、端點刪除（見 `web-ui/ARCHITECTURE.md`「排班」）
 - `AppStateInner` 封裝零違反；sync 鎖跨 `.await` 零違反（clippy 守著）；Redis TTL 不會漏（`cache_set` 的 `ttl_secs` 是必填參數）；handler 內零 inline SQL；job 註冊四處全對；migration up/down 全成對。
 - `blog_comments::count_by_blog` 只有單一等值條件，**刻意不抽 FILTER 常數**（抽了更難讀）。
 - avalon / farm 私有的 `msg` / `err1` 是一行委派 `room::msg::<K>` 的 turbofish 縮寫，不是重複邏輯；2 人框架 `illegal_move` 的兩處 inline 型別不是 `error`，不併。

@@ -3,7 +3,7 @@
 > **本檔是前後端唯一的協定來源，進版控。改協定＝同一個 commit 改兩邊 + 改本檔。**
 >
 > 後端實作：`backend/src/services/ws/transfer.rs`（分派入口 `services/ws/socket.rs::process_message`）。
-> 前端實作：`frontend/app/admin/(main)/transfer/`（`useFileTransfer.ts` 狀態機、`transfer-model.ts` 型別與 DataChannel 格式）。
+> 前端實作：`web-ui/app/admin/(main)/transfer/`（`useFileTransfer.ts` 狀態機、`transfer-model.ts` 型別與 DataChannel 格式）。
 
 後台「檔案直傳」頁（`/admin/transfer`）讓同一個 admin 帳號的兩台裝置（手機 ↔ PC）互傳檔案。
 **檔案走瀏覽器之間的 WebRTC DataChannel，不經後端**；後端只負責轉發建立連線用的 SDP。

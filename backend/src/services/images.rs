@@ -51,7 +51,7 @@ const MAX_CONCURRENT_IMAGE_JOBS: usize = 1;
 static IMAGE_JOBS: std::sync::LazyLock<Arc<Semaphore>> =
     std::sync::LazyLock::new(|| Arc::new(Semaphore::new(MAX_CONCURRENT_IMAGE_JOBS)));
 
-/// 模糊預覽小圖的長邊 px。前端會放大 + 高斯模糊（`frontend/runtime/image.tsx`）；
+/// 模糊預覽小圖的長邊 px。前端會放大 + 高斯模糊（`web-ui/runtime/image.tsx`）；
 /// 16px 的 WebP 約 100–200 bytes，base64 後隨 blog 內文 JSON 一起下發仍可忽略。
 const BLUR_MAX_EDGE: u32 = 16;
 /// 模糊預覽小圖的 WebP 品質；反正要被模糊，壓低省 bytes。

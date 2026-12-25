@@ -1,0 +1,11 @@
+# 只送用得到的兩個目錄
+*
+!web-ui
+!web-server
+**/node_modules
+**/.env*
+**/*.md
+web-ui/e2e
+web-ui/tsconfig.tsbuildinfo
+web-server/target
+web-server/static/web

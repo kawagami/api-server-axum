@@ -1,5 +1,5 @@
 # ts-rs（cargo test 時產生前端型別）的設定，見 ARCHITECTURE「前端型別由 ts-rs 產生」
 [env]
-TS_RS_EXPORT_DIR = { value = "../frontend/types/generated", relative = true }
+TS_RS_EXPORT_DIR = { value = "../web-ui/types/generated", relative = true }
 # 預設是 bigint，但 JSON.parse 出來的是 number
 TS_RS_LARGE_INT = "number"

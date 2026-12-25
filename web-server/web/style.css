@@ -1,0 +1,15 @@
+@import '../../web-ui/app/globals.css';
+@source '../../web-ui/app';
+@source '../../web-ui/components';
+@source '../../web-ui/hooks';
+@source '../../web-ui/libs';
+@source '../../web-ui/runtime';
+@source '../src';
+
+/* 程式碼上色（highlight.rs），GitHub Dark 配色 */
+.hl { color: #c9d1d9; }
+.hl .hl-c { color: #8b949e; }
+.hl .hl-k { color: #ff7b72; }
+.hl .hl-s { color: #a5d6ff; }
+.hl .hl-n { color: #79c0ff; }
+.hl .hl-f { color: #d2a8ff; }

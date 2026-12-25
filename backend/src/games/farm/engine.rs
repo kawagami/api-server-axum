@@ -9,7 +9,7 @@
 //! - **行動揭示**用可調資料表 `ROUND_ACTIONS`，非官方精確排程。
 //! - 農場容量固定 15 格（房 + 田 + 牧場格 + 無圈畜舍 ≤ 15）。
 //!
-//! ⚠️ 前端 `frontend/.../games/farm/farm-rules.ts` 鏡射了花費、收穫餵食/煮食換算（只做預覽與擋按鈕），
+//! ⚠️ 前端 `web-ui/.../games/farm/farm-rules.ts` 鏡射了花費、收穫餵食/煮食換算（只做預覽與擋按鈕），
 //! 改 `apply_action` / `harvest` 的數字要一起改那支。
 
 pub const FARM_TILES: u8 = 15;

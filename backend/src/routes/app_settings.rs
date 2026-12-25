@@ -32,7 +32,7 @@ pub fn public() -> Router<AppState> {
 }
 
 /// 全站訪客拿到的是同一份白名單設定，沒有任何 per-user 差異，故可掛公開快取標頭。
-/// 後台改主題後最久 60 秒才會在這一層更新（rust-frontend 也快取 60 秒，但後台寫入時會清掉）。
+/// 後台改主題後最久 60 秒才會在這一層更新（web-server 也快取 60 秒，但後台寫入時會清掉）。
 async fn public_settings(State(state): State<AppState>) -> impl IntoResponse {
     (
         super::public_cache(),

@@ -78,5 +78,5 @@ webauthn-rs = { version = "0.6", features = ["danger-allow-state-serialisation",
 webauthn-rs-proto = "0.6"
 
 [dev-dependencies]
-# API 型別 → frontend/types/generated（見 ARCHITECTURE「前端型別由 ts-rs 產生」）。只在 cfg(test) 用，不進正式 binary
+# API 型別 → web-ui/types/generated（見 ARCHITECTURE「前端型別由 ts-rs 產生」）。只在 cfg(test) 用，不進正式 binary
 ts-rs = { version = "12", features = ["chrono-impl", "uuid-impl", "serde-json-impl"] }

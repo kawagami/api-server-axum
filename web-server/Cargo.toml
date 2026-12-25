@@ -1,0 +1,23 @@
+[package]
+name = "web-server"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query", "json"] }
+# 單核主機、頁面運算短：單執行緒 runtime 就夠，省下每條 worker 的 stack 與 malloc arena
+tokio = { version = "1", features = ["rt", "net", "macros", "signal", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+maud = { version = "0.28", features = ["axum"] }
+include_dir = "0.7"
+libc = "0.2"
+base64 = "0.23"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp"] }
+# image 只會輸出無失真 webp（比原圖還大），有失真的要用 libwebp
+webp = { version = "0.3.1", default-features = false }
+comrak = { version = "1", default-features = false }
+regex = "1"
