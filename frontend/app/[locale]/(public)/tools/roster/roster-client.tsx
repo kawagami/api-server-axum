@@ -116,6 +116,24 @@ export default function RosterClient() {
         }
     }, [save]);
 
+    // 同時開兩個分頁：另一頁存檔時這頁跟著換成新的，否則這頁下次存檔會把那邊剛填的蓋掉。
+    // 復原紀錄是這頁的舊表，退回去一樣會蓋掉，所以清空。內容相同的寫入不觸發 storage，兩頁不會互相觸發下去
+    useEffect(() => {
+        const onStorage = (e: StorageEvent) => {
+            if (e.key !== SAVE_KEY || !e.newValue) return;
+            try {
+                const other = parseSave(JSON.parse(e.newValue), defaultLeaves(t));
+                if (!other) return;
+                setSave(other);
+                setUndo([]);
+            } catch {
+                // 讀不懂就維持這頁的內容
+            }
+        };
+        window.addEventListener("storage", onStorage);
+        return () => window.removeEventListener("storage", onStorage);
+    }, [t]);
+
     const month = save?.month ?? "2000-01";
     const sheet = save?.sheets[month];
     const days = monthDays(month);

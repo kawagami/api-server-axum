@@ -26,6 +26,17 @@ export function escapeHtml(value: string): string {
         .replace(/'/g, "&#39;");
 }
 
+/** 顯示寬度：全形字 1、半形字 0.5（單位是「一個中文字」） */
+export function textWidth(value: string): number {
+    return [...value].reduce((sum, c) => sum + (c.charCodeAt(0) < 0x2e80 ? 0.5 : 1), 0);
+}
+
+/** 日期欄約 7mm，放得下 18pt。字多的代碼要縮小：被切掉的話「白班A」「白班B」印出來會一樣。1.7 字以內用原本大小 */
+function fitStyle(value: string): string {
+    const width = textWidth(value);
+    return width > 1.7 ? ` style="font-size:${Math.min(9, Math.floor(180 / width) / 10)}pt"` : "";
+}
+
 const STYLE = `
 @page { size: A4 landscape; margin: 8mm; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -34,6 +45,7 @@ h1 { font-size: 16pt; margin: 0 0 3mm; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5pt; }
 th, td { border: 1px solid #555; text-align: center; padding: 1mm 0; overflow: hidden; white-space: nowrap; }
 th.name, td.name { width: 22mm; text-align: left; padding-left: 1.5mm; }
+td.name { white-space: normal; overflow-wrap: anywhere; }
 .holiday { background: #e5e5e5; }
 .weekday { display: block; font-size: 7.5pt; font-weight: normal; }
 .total { background: #f3f3f3; font-weight: bold; }
@@ -49,12 +61,12 @@ export function buildPrintHtml(data: PrintData): string {
     const head = data.columns
         .map(c => `<th class="${c.holiday ? "holiday" : ""}">${e(c.day)}<span class="weekday">${e(c.weekday)}</span></th>`)
         .join("");
-    const totalHead = data.totalHeaders.map(h => `<th class="total">${e(h)}</th>`).join("");
+    const totalHead = data.totalHeaders.map(h => `<th class="total"${fitStyle(h)}>${e(h)}</th>`).join("");
     const body = data.rows
         .map(
             row =>
                 `<tr><td class="name">${e(row.name)}</td>${row.cells
-                    .map((cell, d) => `<td class="${data.columns[d]?.holiday ? "holiday" : ""}">${e(cell)}</td>`)
+                    .map((cell, d) => `<td class="${data.columns[d]?.holiday ? "holiday" : ""}"${fitStyle(cell)}>${e(cell)}</td>`)
                     .join("")}${row.totals.map(t => `<td class="total">${e(t)}</td>`).join("")}</tr>`,
         )
         .join("");

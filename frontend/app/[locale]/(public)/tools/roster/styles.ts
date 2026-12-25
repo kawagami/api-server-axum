@@ -22,3 +22,6 @@ export const SECONDARY_BTN = `${BTN} ${MD} ${SECONDARY}`;
 export const ARMED_BTN = `${BTN} ${MD} ${ARMED}`;
 export const SMALL_SECONDARY_BTN = `${BTN} ${SM} ${SECONDARY}`;
 export const SMALL_ARMED_BTN = `${BTN} ${SM} ${ARMED}`;
+
+/** 班表格子寬 32px，放得下兩個中文字；三個字的代碼縮小成一行，不縮會折成兩行疊到下一列 */
+export const LONG_CODE = "text-[10px] whitespace-nowrap";

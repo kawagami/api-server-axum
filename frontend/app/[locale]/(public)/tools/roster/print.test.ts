@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPrintHtml, escapeHtml } from "./print";
+import { buildPrintHtml, escapeHtml, textWidth } from "./print";
 
 describe("buildPrintHtml", () => {
     it("姓名、標題都會跳脫，不會變成 HTML", () => {
@@ -33,5 +33,22 @@ describe("buildPrintHtml", () => {
         expect(html).toContain('<td class="holiday">休</td>');
         expect(html).toContain('<td class="">D</td>');
         expect((html.match(/class="total"/g) ?? []).length).toBe(4);
+    });
+
+    it("字多的代碼縮小，不會被欄寬切掉", () => {
+        expect(["D", "休", "Off", "白班A"].map(textWidth)).toEqual([0.5, 1, 1.5, 2.5]);
+        const cells = ["休", "Off", "白班", "白班A"];
+        const html = buildPrintHtml({
+            lang: "zh-TW",
+            title: "",
+            staffHeader: "",
+            columns: cells.map(day => ({ day, weekday: "", holiday: false })),
+            rows: [{ name: "王", cells, totals: [] }],
+            totalHeaders: ["白班A"],
+            footer: [],
+            legend: "",
+        });
+        expect(html).toContain('<td class="">休</td><td class="">Off</td><td class="" style="font-size:9pt">白班</td><td class="" style="font-size:7.2pt">白班A</td>');
+        expect(html).toContain('<th class="total" style="font-size:7.2pt">白班A</th>');
     });
 });

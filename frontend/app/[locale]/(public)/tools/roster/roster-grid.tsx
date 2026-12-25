@@ -5,7 +5,8 @@ import ScrollFade from "@/components/scroll-fade";
 import { cn } from "@/libs/cn";
 import type { Problem } from "./engine";
 import { cellsOf, locksOf, monthDate, OFF_ID, type RosterSave, type Sheet } from "./model";
-import { HINT } from "./styles";
+import { textWidth } from "./print";
+import { HINT, LONG_CODE } from "./styles";
 
 /**
  * 班表本體：上方是「筆」（先選班別，再點格子），下方是一列一人、一欄一天的表。
@@ -188,6 +189,7 @@ export default function RosterGrid({
                                                         "flex h-9 w-8 items-center justify-center hover:bg-primary-100 dark:hover:bg-primary-900/40 transition-colors",
                                                         value === OFF_ID && "text-neutral-600 dark:text-neutral-400",
                                                         flagged && "text-orange-700 dark:text-orange-300",
+                                                        textWidth(codeOf(value)) > 2 && LONG_CODE,
                                                         locks[d] && "font-bold underline decoration-2 underline-offset-4",
                                                     )}
                                                 >

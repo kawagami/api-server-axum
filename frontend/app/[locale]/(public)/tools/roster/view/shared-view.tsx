@@ -7,9 +7,9 @@ import ScrollFade from "@/components/scroll-fade";
 import Toast, { useToast } from "@/components/toast";
 import { cn } from "@/libs/cn";
 import { monthDate } from "../model";
-import { buildPrintHtml, printHtml } from "../print";
+import { buildPrintHtml, printHtml, textWidth } from "../print";
 import { decodeShared, toPrintData, type SharedRoster } from "../share";
-import { CARD, PRIMARY_BTN, SECONDARY_BTN } from "../styles";
+import { CARD, LONG_CODE, PRIMARY_BTN, SECONDARY_BTN } from "../styles";
 
 type State = { status: "loading" } | { status: "invalid" } | { status: "ok"; data: SharedRoster };
 
@@ -155,7 +155,7 @@ export default function SharedView() {
                                                 view.columns[d].holiday && holidayBg,
                                             )}
                                         >
-                                            <div className={cn(CELL, "h-9")}>{cell}</div>
+                                            <div className={cn(CELL, "h-9", textWidth(cell) > 2 && LONG_CODE)}>{cell}</div>
                                         </td>
                                     ))}
                                     {row.totals.map((total, i) => (

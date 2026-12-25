@@ -193,3 +193,23 @@ test("排班：姓名清空到一半重新整理不掉資料；刪班別後復�
     await page.getByRole("button", { name: "復原" }).click();
     await expect(cell).toHaveAccessibleName(/：未排$/);
 });
+
+test("排班：同時開兩個分頁，後動的那頁不會蓋掉另一頁剛填的", async ({ page, context }) => {
+    await page.goto("/zh-TW/tools/roster");
+    await page.getByLabel(/^人員（0 位）/).fill("甲，乙");
+    await page.getByRole("button", { name: "加入", exact: true }).click();
+    const cell = (p: typeof page) => p.getByRole("button", { name: /^甲 \d+\/3：/ });
+    await expect(cell(page)).toBeVisible();
+
+    const other = await context.newPage();
+    await other.goto("/zh-TW/tools/roster");
+    await expect(cell(other)).toHaveAccessibleName(/：未排$/);
+
+    await page.getByRole("button", { name: /^特\s+特休/ }).click();
+    await cell(page).click();
+    await expect(cell(other)).toHaveAccessibleName(/：特休$/);
+
+    await other.getByRole("button", { name: "下個月" }).click();
+    await other.getByRole("button", { name: "上個月" }).click();
+    await expect(cell(page)).toHaveAccessibleName(/：特休$/);
+});
