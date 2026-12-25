@@ -331,6 +331,7 @@ libs/                 # 工具函式庫
   - **寫入成功後要到前台確認立刻反映**（`admin-blogs.e2e.ts`）：先開前台把 rust-frontend 的快取暖起來再改。漏了清快取時 DB 是對的、前台要等過期（文章 5 分鐘、列表 1 分鐘）才變，什麼錯都不報
   - **點擊回饋在 `click-feedback.e2e.ts`**：用 fixtures 的 `holdRequests()` 把請求扣住，斷言等待期間看得出按了哪一顆。這類問題本機與快網路看不到、功能測試也全綠；新增會等伺服器的按鈕時照這個寫法補
   - **圖片上傳在 `admin-images.e2e.ts`**：改 `libs/client-image.ts` / `upload-limits.ts` / `upload-image.ts` 或後端 `services/images.rs` 後必跑。守的是 2026-11-29 事故的兩段（壓縮失敗要回報而不是默默送原檔、一張斷線不能停掉整批），以及「後端存的就是瀏覽器編碼的那一份」（沒有第二次有損壓縮）、壞圖／超限不重試、存檔後 `unused` ↔ `active`。檔案落在 `e2e/.artifacts/uploads`，可直接比對；上傳後的網址仍是 `media.kawa.homes`，測試要攔掉，別真的打正式站
+  - **測試直接寫資料庫或後端的部落格資料後，要呼叫 `clearBlogCache()`**（`fixtures.ts`）：繞過 rust-frontend 的寫入不會清它的快取，結果會隨著跑哪幾支而變
   - **認證流程在 `auth.e2e.ts`**：未登入導頁帶 `?redirect=`（含 query）、`//evil`／外站／登入頁本身的 redirect 都落回 `/admin`、密碼錯誤、後台 token 50 分鐘續期（`page.clock.install()` 後 `runFor("50:00")`，裝 clock 要在登入前）、會員只剩 refresh_token 時續期、上一頁不吃快取裡的舊轉址（無限互跳）。**改 `rust-frontend/src/{admin,member}.rs` 後必跑這支**
   - `workers: 1`：各 spec 共用一個 DB 且會拔權限、撤 session。斷言寫「相對變化」（筆數 −1），別依賴其他 spec 的副作用
   - Docker Desktop（WSL）下容器埠別挑 49152 以上：Windows 側常被 Hyper-V 保留，`docker run -p` 會被拒

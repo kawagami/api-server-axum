@@ -1,4 +1,4 @@
-import { BLOG_A, PASSWORD, expect, resetRateLimit, sql, test } from "./fixtures";
+import { BLOG_A, PASSWORD, clearBlogCache, expect, resetRateLimit, sql, test } from "./fixtures";
 import type { APIRequestContext } from "@playwright/test";
 
 // 文章翻譯：整條鏈走真的後端 PUT（scripts/kawa-post 用的就是這支）→ 前台依語系顯示 / fallback / SEO。
@@ -17,6 +17,7 @@ async function put(request: APIRequestContext, data: object, id = ID) {
         data,
         headers: { Authorization: `Bearer ${access_token}` },
     });
+    await clearBlogCache();
     return res.status();
 }
 
@@ -34,9 +35,10 @@ test.beforeAll(async ({ playwright }) => {
     await request.dispose();
 });
 
-test.afterAll(() => {
+test.afterAll(async () => {
     sql(`delete from blogs where id in ('${ID}', '${ID_EN}')`);
     sql(`delete from images where url = '${IMG_EN}'`);
+    await clearBlogCache();
 });
 
 const NOTICE = { ja: "中国語の原文を表示しています", en: "Showing the original in Chinese" };

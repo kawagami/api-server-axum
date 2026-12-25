@@ -110,6 +110,17 @@ export async function submitAdminLogin(page: Page, name: AdminName) {
     await page.waitForURL(leftLogin);
 }
 
+/**
+ * 清掉 rust-frontend 的部落格快取（標籤、列表 60 秒，文章 5 分鐘）。直接寫資料庫或後端之後要呼叫，
+ * 不然前台可能還是舊的，結果會隨著跑哪幾支測試而變。經過前端的寫入會自己清（`rust-frontend/src/admin.rs` 的 `proxy`），
+ * 被後端拒絕的也算，所以送一個假登入的寫入就好，不會改到資料
+ */
+export async function clearBlogCache() {
+    const base = env("E2E_BASE_URL");
+    const res = await fetch(`${base}/api/backend/admin/blogs/clear-cache`, { method: "DELETE", headers: { Origin: base, Cookie: "session=invalid" } });
+    expect(res.status, "要送到後端才會清快取").toBe(401);
+}
+
 /** 清掉某類限流計數（`rate_limit:<scope>:<ip>`，scope 見後端 middleware/rate_limit.rs） */
 export function resetRateLimit(scope: string) {
     delKeys(`rate_limit:${scope}:*`);

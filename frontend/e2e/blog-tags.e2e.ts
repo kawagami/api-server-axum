@@ -1,4 +1,4 @@
-import { PASSWORD, expect, loginAdmin, resetRateLimit, sql, test, withAdminPermissions, type AdminName } from "./fixtures";
+import { PASSWORD, clearBlogCache, expect, loginAdmin, resetRateLimit, sql, test, withAdminPermissions, type AdminName } from "./fixtures";
 import type { APIRequestContext } from "@playwright/test";
 
 // 標籤多語系：文章只記代號，名稱依頁面語系顯示；寫入用名稱找標籤，沒有的自動建立。
@@ -10,8 +10,11 @@ async function api(request: APIRequestContext, name: AdminName) {
     resetRateLimit("auth");
     const login = await request.post(`${API}/admin/auth`, { data: { name, password: PASSWORD } });
     const headers = { Authorization: `Bearer ${(await login.json()).access_token}` };
-    return async (method: "POST" | "PUT" | "DELETE", path: string, data?: object) =>
-        (await request.fetch(`${API}/admin/blogs${path}`, { method, data, headers })).status();
+    return async (method: "POST" | "PUT" | "DELETE", path: string, data?: object) => {
+        const res = await request.fetch(`${API}/admin/blogs${path}`, { method, data, headers });
+        await clearBlogCache();
+        return res.status();
+    };
 }
 
 const putPost = (tags: string[]) => ({ markdown: "# 標籤測試\n\n內文", tags });
@@ -26,9 +29,10 @@ test.beforeAll(async ({ playwright }) => {
     await request.dispose();
 });
 
-test.afterAll(() => {
+test.afterAll(async () => {
     sql(`delete from blogs where id = '${ID}'`);
     sql("delete from tags where slug not in ('test', 'cpp')");
+    await clearBlogCache();
 });
 
 test("前台依語系顯示標籤名稱，沒翻譯的顯示中文", async ({ page }) => {
@@ -137,6 +141,7 @@ test("側欄標籤超過 15 個先收合，展開才全列", async ({ page }) =>
     sql(`with t as (insert into tags (slug) select 'many-' || lpad(n::text, 2, '0') from generate_series(1, 20) n returning id, slug),
               l as (insert into tag_labels select id, 'zh-TW', slug from t)
          insert into blog_tags select '${ID}', id, 100 + row_number() over (order by slug) from t`);
+    await clearBlogCache();
     // 選中的排在後面也看得到
     await page.goto("/zh-TW/blogs?tag=many-20");
     const sidebar = page.locator("aside");
