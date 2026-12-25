@@ -28,10 +28,12 @@ function RoleFace({ role, knownHint, compact = false }: { role: AvalonRole; know
         <div className={`flex h-full w-full flex-col items-center justify-center rounded-xl border-2 text-center text-white ${compact ? 'gap-1 overflow-hidden p-2' : 'gap-2 p-5'} ${evil
             ? 'border-red-300/60 bg-linear-to-b from-red-700 to-red-950'
             : 'border-primary-300/60 bg-linear-to-b from-primary-600 to-primary-900'}`}>
-            <Icon className={compact ? 'h-8 w-8' : 'h-16 w-16'} strokeWidth={1.5} />
-            <p className={`font-bold ${compact ? 'text-lg' : 'text-2xl'}`}>{t(`role_${role}`)}</p>
+            {!compact && <Icon className="h-16 w-16" strokeWidth={1.5} />}
+            <p className={`font-bold ${compact ? 'flex items-center gap-1 text-base leading-tight' : 'text-2xl'}`}>
+                {compact && <Icon className="h-4 w-4 flex-none" />}{t(`role_${role}`)}
+            </p>
             <p className="text-xs opacity-80">{evil ? t('sideEvil') : t('sideGood')}</p>
-            <p className={`opacity-90 ${compact ? 'text-xs' : 'text-sm'}`}>{knownHint}</p>
+            <p className={`opacity-90 ${compact ? 'text-xs leading-tight' : 'text-sm'}`}>{knownHint}</p>
         </div>
     );
 }

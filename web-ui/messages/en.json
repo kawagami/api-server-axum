@@ -536,6 +536,7 @@
     "waitingHost": "Waiting for host to start…",
     "chatEmpty": "No messages yet",
     "chatPlaceholder": "Type a message…",
+    "chatSend": "Send message",
     "youAre": "You are",
     "sideGood": "Good",
     "sideEvil": "Evil",

@@ -536,6 +536,7 @@
     "waitingHost": "ホストの開始を待っています…",
     "chatEmpty": "まだメッセージはありません",
     "chatPlaceholder": "メッセージを入力…",
+    "chatSend": "メッセージを送信",
     "youAre": "あなたは",
     "sideGood": "善",
     "sideEvil": "悪",

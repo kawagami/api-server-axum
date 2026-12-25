@@ -21,8 +21,22 @@ for (const { game, lobby, needPlayers } of [
         await expect(page.locator("main li", { hasText: "測試員" })).toBeVisible();
         if (game === "avalon") await expect(page.getByText("莫德雷", { exact: true })).toBeVisible();
 
+        if (game === "avalon") {
+            await page.getByLabel("輸入訊息").fill("上一房的話");
+            await page.getByRole("button", { name: "送出訊息" }).click();
+            await expect(page.getByText("上一房的話")).toBeVisible();
+        }
+
         await leave.click();
         await expect(create).toBeVisible();
+
+        // 換一間房，不能還看得到上一房的聊天
+        if (game === "avalon") {
+            await create.click();
+            await expect(page.getByText("還沒有訊息")).toBeVisible();
+            await leave.click();
+            await expect(create).toBeVisible();
+        }
     });
 }
 

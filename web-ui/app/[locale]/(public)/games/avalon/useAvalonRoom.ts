@@ -75,6 +75,7 @@ export function useAvalonRoom(): UseAvalonRoom {
     // 房內狀態全清（room_closed / 重連 / 回大廳共用）
     const resetRoom = useCallback(() => {
         setRoom(null); setRole(null); setGamePhase(null); setGameOver(null); setIAmHost(false);
+        setChat([]); // 不清的話，換到下一間房還看得到上一房的聊天
         mySeatRef.current = null; lastPhaseRef.current = null;
     }, []);
 

@@ -3,6 +3,8 @@
 @plugin '@tailwindcss/typography';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* 桌機版面：夠寬也夠高。手機橫放寬度過得了 md，但高度只有 390 左右，不能套鎖高的版面 */
+@custom-variant desk (@media (width >= 48rem) and (height >= 700px));
 
 /* 瀏覽器自己畫的東西（捲軸、下拉選單、日期欄、勾選框）只看 color-scheme、不看 .dark；沒寫的話深色模式下捲軸是白的 */
 .dark {

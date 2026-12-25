@@ -59,11 +59,15 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
 
     if (!role || !myRole) return null;
 
-    const knownNames = role.known.map(seatName).join('、');
+    // 小角色卡放不下長暱稱：帶座位號、名字截短（對得到桌上的座位就好）
+    const shortName = (s: number) => {
+        const chars = [...seatName(s)];
+        return `${s + 1}\u00a0${chars.length > 5 ? `${chars.slice(0, 5).join('')}…` : chars.join('')}`;
+    };
     // 開了莫德雷／奧伯倫時，名單少一個人是規則不是 bug，要講：梅林看不到莫德雷、壞人彼此看不到奧伯倫
     const options = room.room?.options;
     const except = (r: 'mordred' | 'oberon') => t('knownExcept', { role: t(`role_${r}`) });
-    const knownHint = myRole === 'merlin' ? t('known_merlin', { names: knownNames }) + (options?.mordred ? except('mordred') : '')
+    const hintFor = (knownNames: string) => myRole === 'merlin' ? t('known_merlin', { names: knownNames }) + (options?.mordred ? except('mordred') : '')
         : myRole === 'percival' ? t('known_percival', { names: knownNames })
             : EVIL_ROLES.has(myRole) && myRole !== 'oberon'
                 ? t('known_evil', { names: knownNames || t('knownNoneInline') }) + (options?.oberon ? except('oberon') : '')
@@ -93,11 +97,11 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
             : t(`banner_${phase}`);
 
     return (
-        // 桌機：整塊鎖一個視窗高、左欄自己捲、聊天固定在右。手機不鎖高度改整頁捲 ——
+        // 桌機（desk：夠寬也夠高）：整塊鎖一個視窗高、左欄自己捲、聊天固定在右。手機（含橫放）不鎖高度改整頁捲 ——
         // 鎖高時左欄只剩約 470px（聊天另佔 224px），桌子就佔滿，投票鈕得在小框裡捲才看得到
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-2 py-3 sm:px-3 md:h-[calc(100svh-120px)] md:flex-row">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-2 py-3 sm:px-3 desk:h-[calc(100svh-120px)] desk:flex-row">
             {/* 左：對局 */}
-            <div className="flex flex-1 flex-col gap-3 md:min-h-0 md:overflow-y-auto">
+            <div className="flex flex-1 flex-col gap-3 desk:min-h-0 desk:overflow-y-auto">
                 <div className="flex items-center justify-between">
                     <p className="text-sm text-neutral-600 dark:text-neutral-300">
                         {gamePhase && phase !== 'game_over' && <>{t('questN', { n: gamePhase.round + 1 })} · {t('leaderIs', { name: seatName(gamePhase.leader) })}</>}
@@ -128,7 +132,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
 
                 {/* 角色卡與行動區一律並排：手機上疊起來的話，桌子下方先是一整張卡，行動鈕被擠出畫面 */}
                 <div className="flex gap-3">
-                    <RolePeek role={myRole} knownHint={knownHint} />
+                    <RolePeek role={myRole} knownHint={hintFor(role.known.map(shortName).join('、'))} />
                     <div className="flex flex-1 flex-col gap-3">
                         <ActionPanel room={room} picked={picked} target={target} onPropose={() => actions.proposeTeam(picked)} seatName={seatName} />
                         {(voteResult || questResult) && (
@@ -144,11 +148,11 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
             </div>
 
             {/* 右：聊天 */}
-            <div className="flex h-72 flex-col md:h-auto md:w-72 lg:w-80">
+            <div className="flex h-72 flex-col desk:h-auto desk:w-72 lg:desk:w-80">
                 <AvalonChat chat={chat} onSend={actions.sendChat} />
             </div>
 
-            {introDone !== role && <RoleIntro role={myRole} knownHint={knownHint} onDone={() => setIntroDone(role)} />}
+            {introDone !== role && <RoleIntro role={myRole} knownHint={hintFor(role.known.map(seatName).join('、'))} onDone={() => setIntroDone(role)} />}
 
             {revealing && questResult && (
                 <AvalonQuestReveal key={questResult.round} round={questResult.round} size={role.sizes[questResult.round] ?? 0}
@@ -187,7 +191,7 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                 <div className="flex flex-col gap-2">
                     <p className="text-sm font-medium">{t('pickOnTable', { n: picked.length, size: gamePhase.quest_size })}</p>
                     <button onClick={onPropose} disabled={picked.length !== gamePhase.quest_size}
-                        className="self-start rounded-lg bg-primary-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-800 disabled:opacity-40">
+                        className="self-start rounded-lg bg-primary-700 px-4 min-h-11 text-sm font-medium text-white transition-colors hover:bg-primary-800 disabled:opacity-40">
                         {t('proposeTeam')}（{picked.length}/{gamePhase.quest_size}）
                     </button>
                 </div>
@@ -197,11 +201,11 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                 <div className="flex flex-col gap-2">
                     <p className="text-sm">{t('voteOnTeam')}：{team.map(seatName).join('、')}</p>
                     {voted ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('votedWait')}</p> : (
-                        <div className="flex gap-2">
-                            <button onClick={() => actions.teamVote(true)} className="flex items-center gap-1.5 rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800">
+                        <div className="flex gap-3">
+                            <button onClick={() => actions.teamVote(true)} className="flex items-center gap-1.5 rounded-lg bg-green-700 px-4 min-h-11 text-sm font-medium text-white hover:bg-green-800">
                                 <ThumbsUp className="h-4 w-4" />{t('approve')}
                             </button>
-                            <button onClick={() => actions.teamVote(false)} className="flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
+                            <button onClick={() => actions.teamVote(false)} className="flex items-center gap-1.5 rounded-lg bg-red-600 px-4 min-h-11 text-sm font-medium text-white hover:bg-red-700">
                                 <ThumbsDown className="h-4 w-4" />{t('reject')}
                             </button>
                         </div>
@@ -214,9 +218,9 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                     <p className="text-sm">{t('questTeam')}：{team.map(seatName).join('、')}</p>
                     {!onTeam ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('notOnQuest')}</p>
                         : cardPlayed ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('cardPlayedWait')}</p> : (
-                            <div className="flex gap-2">
-                                <button onClick={() => actions.questCard(true)} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800">{t('questSuccess')}</button>
-                                {!isGood && <button onClick={() => actions.questCard(false)} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">{t('questFail')}</button>}
+                            <div className="flex gap-3">
+                                <button onClick={() => actions.questCard(true)} className="rounded-lg bg-green-700 px-4 min-h-11 text-sm font-medium text-white hover:bg-green-800">{t('questSuccess')}</button>
+                                {!isGood && <button onClick={() => actions.questCard(false)} className="rounded-lg bg-red-600 px-4 min-h-11 text-sm font-medium text-white hover:bg-red-700">{t('questFail')}</button>}
                             </div>
                         )}
                 </div>
@@ -228,7 +232,7 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                         {t('assassinPrompt')} · {target !== null ? seatName(target) : t('assassinPickOnTable')}
                     </p>
                     <button onClick={() => target !== null && actions.assassinate(target)} disabled={target === null}
-                        className="flex items-center gap-1.5 self-start rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-40">
+                        className="flex items-center gap-1.5 self-start rounded-lg bg-red-600 px-4 min-h-11 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-40">
                         <Swords className="h-4 w-4" />{t('confirmAssassinate')}
                     </button>
                 </div>
