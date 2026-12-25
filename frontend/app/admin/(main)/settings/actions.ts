@@ -4,9 +4,8 @@ import { adminApi, path } from "@/libs/backend";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { Setting, SettingValue } from "@/types";
 
-// 以下寫入都由 client 元件直接呼叫，回結果而不 throw：後端對非法值回 422 並帶原因
-// （「site_theme 必須是 …」「webauthn_rp_id 必須是 origin 的網域」），throw 出去在
-// production 會被剝成通用訊息（見 libs/api-error.ts 的 ActionFailure）。
+// 回結果而不 throw（見 libs/api-error.ts 的 ActionFailure）：後端對非法值回 422 並帶原因
+// （「site_theme 必須是 …」「webauthn_rp_id 必須是 origin 的網域」），要顯示給使用者。
 
 export async function updateSetting(key: string, value: SettingValue): Promise<ActionResult<Setting>> {
     return runAction(async () => {

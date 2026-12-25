@@ -206,7 +206,7 @@ curl -sI 'https://kawa.homes/image/1920/<media 上的檔名>'
 - 帶 `Authorization` 或任何 `Cookie` → 完全繞過（`proxy_cache_bypass` 與 `proxy_no_cache` 都要下，少一個就漏一邊）。
 - 帶 `?q=` → 繞過，免得任意關鍵字把 LRU 沖掉。
 - **絕不在 server 層開**：這個 vhost 多數是動態端點，server 層開等於預設全可快取，新端點忘了帶 `Cache-Control` 就被靜默共用。
-- 不會被 `updateTag('blogs')` 失效：後台存檔後 nginx / 瀏覽器最久等 60 秒。
+- 後台存檔只會清 rust-frontend 的快取，清不到這一層：直接打公開 API 的人最久等 60 秒。
 - 只吃得到重複的匿名 GET（換 `?q=`、換 `Origin` 就 miss），擋的是流量放大與正常尖峰，不是針對性攻擊。
 
 驗證（失效時是靜默的，只會一直 MISS）：

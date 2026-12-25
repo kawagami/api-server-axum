@@ -26,13 +26,13 @@ pub fn new(state: AppState) -> Router<AppState> {
     )
 }
 
-/// GET /settings/public — 無認證，訪客 SSR 用；只回白名單設定
+/// GET /settings/public — 無認證，前台每一頁用；只回白名單設定
 pub fn public() -> Router<AppState> {
     Router::new().route("/public", get(public_settings))
 }
 
 /// 全站訪客拿到的是同一份白名單設定，沒有任何 per-user 差異，故可掛公開快取標頭。
-/// 後台改主題後最久 60 秒才會在這一層更新（前端另有 `api/settings.ts` 的 revalidate 60）。
+/// 後台改主題後最久 60 秒才會在這一層更新（rust-frontend 也快取 60 秒，但後台寫入時會清掉）。
 async fn public_settings(State(state): State<AppState>) -> impl IntoResponse {
     (
         super::public_cache(),

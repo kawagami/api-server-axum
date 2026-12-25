@@ -6,7 +6,7 @@ import type { ContentLocale } from "./ContentLocale";
  * 公開列表的一列（`GET /blogs`）。
  *
  * **不含 `markdown`，改帶 `excerpt`** —— 列表卡片只需要一段摘要，送全文的話一頁 10 篇
- * （sitemap 200 篇）的全文都會進 SSR payload。
+ * （sitemap 200 篇）的全文都要從資料庫撈出來再傳一次。
  * 摘要規則見 `services::blogs::make_excerpt`。單篇內文走 `BlogDetail`（全文 + 圖片版位）。
  */
 export type PublicBlogListItem = { id: string, 

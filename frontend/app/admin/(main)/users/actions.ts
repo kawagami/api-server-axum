@@ -3,9 +3,8 @@ import { adminApi, path } from "@/libs/backend";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { User } from "@/types";
 
-// 兩支都由 client 元件直接呼叫，所以回結果而不 throw：
-// throw 的話 production 會把 status 與後端訊息剝掉（見 libs/api-error.ts 的 ActionFailure），
-// 使用者只看得到通用錯誤，不知道是重名、密碼不合規則還是缺 role:assign。
+// 回結果而不 throw（見 libs/api-error.ts 的 ActionFailure）：畫面要顯示後端給的原因，
+// 使用者才知道是重名、密碼不合規則還是缺 role:assign。
 
 export async function createUser(input: {
     name: string;

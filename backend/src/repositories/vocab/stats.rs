@@ -13,7 +13,7 @@ const MISTAKE_FILTER: &str = "s.member_id = $1 AND w.language = $2 AND s.wrong_c
 
 /// 錯題本一頁:答錯過(wrong_count > 0)的字,排序由 query 指定
 ///
-/// 一定要分頁 —— 錯題本隨學習無界成長,全撈會讓 SSR payload 跟著使用者的學習量膨脹。
+/// 一定要分頁 —— 錯題本隨學習無界成長,全撈會讓回應大小跟著使用者的學習量膨脹。
 pub async fn mistakes(
     pool: &Pool<Postgres>,
     member_id: i64,

@@ -4,7 +4,7 @@
  * 後台列表的一列。
  *
  * **刻意不含 `markdown`** —— 清單只顯示標題、tags 與時間，但 `DbBlog` 帶全文，
- * 一頁 50 篇就等於把那 50 篇的完整內容塞進 SSR payload（1 核 1G 的 VPS 上很有感）。
+ * 一頁 50 篇就等於把那 50 篇的完整內容送給瀏覽器（1 核 1G 的 VPS 上很有感）。
  */
 export type AdminBlogListItem = { id: string, 
 /**

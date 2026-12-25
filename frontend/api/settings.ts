@@ -10,7 +10,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     }
 }
 
-/** 後台設定頁的完整清單（含非公開 key）；寫入在 `app/admin/(main)/settings/actions.ts`（只有該頁的 client 元件用） */
+/** 後台設定頁的完整清單（含非公開 key）；寫入在 `app/admin/(main)/settings/actions.ts`（只有該頁用） */
 export async function getSettings(): Promise<SettingsResponse> {
     return adminApi.get("/admin/settings");
 }

@@ -2,7 +2,7 @@ import Image from '@/runtime/image';
 import type { ImagePlaceholder } from '@/types';
 
 /**
- * markdown 內文的 `<img>`（server / client component 皆可用）。
+ * markdown 內文的 `<img>`（後台預覽用）。
  *
  * 站內圖有後端下發的版位資訊時：用原圖真實寬高預留版位（免 CLS），並以 `placeholder="blur"`
  * 在原圖載入前顯示模糊小圖。`sizes` 必帶 —— 沒有它 runtime/image 會依 `width` 出 1x/2x srcset，

@@ -1,10 +1,9 @@
 /**
  * 後台時間顯示的單一來源。
  *
- * 為什麼要收斂：後台的 server component 跑在容器裡（沒設 TZ，等於 UTC），
- * 直接 `new Date(x).toLocaleString()` 會少 8 小時；client component 又會跟著
- * 瀏覽器時區與 locale 跑，同一份資料在不同頁長得不一樣。這裡把 locale 與時區
- * 都釘死（後台不走 i18n，一律繁中 + 台北時間），server / client 兩邊結果一致。
+ * 為什麼要收斂：直接 `new Date(x).toLocaleString()` 會跟著瀏覽器的時區與 locale 跑，
+ * 換一台電腦看同一份資料就長得不一樣。這裡把 locale 與時區都釘死
+ * （後台不走 i18n，一律繁中 + 台北時間）。
  */
 
 import { plainSpaces } from "./intl-spaces";

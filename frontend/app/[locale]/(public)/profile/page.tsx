@@ -91,7 +91,7 @@ export default async function ProfilePage() {
                 </div>
 
                 <div className="flex flex-col gap-2 text-sm text-neutral-500 dark:text-neutral-400 border-t border-neutral-100 dark:border-neutral-700 pt-4">
-                    {/* timeZone 必填：server component 跑在容器裡（UTC），少了會與 client 差一天 */}
+                    {/* 固定用台北時間：跟著瀏覽器時區的話，人在國外會差一天 */}
                     <span>{t("joinedAt")}{formatSiteDate(member.created_at, locale, { year: "numeric", month: "long", day: "numeric" })}</span>
                 </div>
 

@@ -21,7 +21,6 @@ export type BackendFeatureKey = (typeof BACKEND_FEATURES)[number]["key"];
 /**
  * 解析後端 enabled_features 設定值（`"all"` 或後端已 parse 好的陣列）。
  * `null` = 全開（值為 "all"、缺值或壞值 —— 後端 PATCH 已嚴格驗證，fail-open 不擋站）。
- * 回傳陣列而非 Set：要跨 server → client component 邊界（Header props）。
  */
 export function resolveEnabledFeatures(setting: unknown): string[] | null {
     if (!Array.isArray(setting)) return null;

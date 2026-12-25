@@ -3,9 +3,9 @@ import { adminApi, path } from "@/libs/backend";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { Role } from "@/types";
 
-// 全部由 client 元件直接呼叫，回結果而不 throw（理由同 users/actions.ts）：
+// 回結果而不 throw（理由同 users/actions.ts）：
 // 權限放大防護（授出超過自己的權限、指派 super_admin、改自己的角色）回的 403
-// 帶著原因，throw 出去在 production 就只剩通用錯誤。
+// 帶著原因，要顯示給使用者。
 
 export async function createRole(formData: FormData): Promise<ActionResult<Role>> {
     return runAction(async () => {

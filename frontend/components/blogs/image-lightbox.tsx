@@ -28,8 +28,8 @@ function readItem(el: HTMLElement): ZoomItem {
 const SWIPE_PX = 50;
 
 /**
- * 文章內文的點圖放大。內文圖片由 `MarkdownImage`（server component）包成
- * `<button data-zoom-src …>`，這裡在外層容器用事件委派接點擊 —— 不必把整篇 markdown 搬成 client component。
+ * 文章內文的點圖放大。內文圖片由 `rust-frontend/src/markdown.rs` 包成
+ * `<button data-zoom-src …>`，這裡在外層容器用事件委派接點擊 —— 文章內容不必由 React 產生。
  * 圖片清單在點開當下從 DOM 收集，順序＝內文順序。
  *
  * 操作：← → 換張、Esc 關閉（useDialog）、手機左右滑、點黑底關閉。

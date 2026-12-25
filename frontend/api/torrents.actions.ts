@@ -2,7 +2,7 @@ import * as torrents from "@/api/torrents";
 import { runAction, type ActionResult } from "@/libs/api-error";
 import type { TorrentDownloadLink } from "@/types";
 
-// 寫入由 client 元件直接呼叫：回 ActionResult 不 throw —— 畫面要依後端的 status（409 / 422 / 507 等）分流
+// 寫入回 ActionResult 不 throw —— 畫面要依後端的 status（409 / 422 / 507 等）分流
 
 export async function postTorrent(magnetUri: string): Promise<ActionResult> {
     return runAction(() => torrents.postTorrent(magnetUri));
