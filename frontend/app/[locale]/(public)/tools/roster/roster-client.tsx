@@ -12,10 +12,12 @@ import {
     autoOffTarget,
     buildProblem,
     clearUnlocked,
+    dropUnknownValues,
     emptyCount,
     emptySave,
     emptySheet,
     gridOf,
+    hasBlankField,
     issueCells,
     lockThrough,
     monthDate,
@@ -106,7 +108,7 @@ export default function RosterClient() {
     }, [t]);
 
     useEffect(() => {
-        if (!save) return;
+        if (!save || hasBlankField(save)) return;
         try {
             localStorage.setItem(SAVE_KEY, JSON.stringify(save));
         } catch {
@@ -138,7 +140,7 @@ export default function RosterClient() {
         setUndo(list => list.slice(0, -1));
         update(s => {
             const sheets = { ...s.sheets };
-            if (last.sheet) sheets[last.month] = last.sheet;
+            if (last.sheet) sheets[last.month] = dropUnknownValues(s, last.sheet);
             else delete sheets[last.month];
             return { ...s, month: last.month, sheets };
         });

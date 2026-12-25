@@ -1871,6 +1871,7 @@
     "allGood": "どの勤務も人数が足りていて、ルール違反もありません。",
     "issuesHeading": "このシフト表には注意点が {count} 件あります",
     "issueShort": "{date} {shift}が {missing} 人不足（必要 {need} 人、{have} 人のみ）",
+    "issueDenied": "{name}：{date} は{shift}ですが、設定では入れない勤務です",
     "issueTransition": "{name}：{date} 前日{from}・当日{to}（続けて入れてはいけない勤務）",
     "issueStreak": "{name}：{date} から {length} 日連続勤務",
     "issueStreakCarried": "{name}：前月末の {carried} 日を含め、{date} まで {length} 日連続勤務",

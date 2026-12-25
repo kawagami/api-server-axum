@@ -253,6 +253,15 @@ export function dropCellValue(sheets: Record<string, Sheet>, id: string): Record
     return out;
 }
 
+/** 把班別、假別都已經刪掉的格子清成空格（復原會拿回刪除之前的表） */
+export function dropUnknownValues(save: RosterSave, sheet: Sheet): Sheet {
+    const known = new Set<string | null>([null, OFF_ID, ...save.shifts.map(s => s.id), ...save.leaves.map(l => l.id)]);
+    const unknown = new Set(Object.values(sheet.cells).flat().filter(v => !known.has(v)));
+    let sheets: Record<string, Sheet> = { sheet };
+    for (const id of unknown) sheets = dropCellValue(sheets, id!);
+    return sheets.sheet;
+}
+
 /** 清掉自動排的格子，只留使用者自己填的 */
 export function clearUnlocked(sheet: Sheet, staffIds: string[], days: number): Sheet {
     const cells: Sheet["cells"] = { ...sheet.cells };
@@ -354,7 +363,9 @@ export function emptyCount(grid: (number | null)[][]): number {
 export function issueCells(issues: Issue[]): Set<string> {
     const set = new Set<string>();
     for (const issue of issues) {
-        if (issue.kind === "transition") {
+        if (issue.kind === "denied") {
+            set.add(`${issue.person}-${issue.day}`);
+        } else if (issue.kind === "transition") {
             if (issue.day > 0) set.add(`${issue.person}-${issue.day - 1}`);
             set.add(`${issue.person}-${issue.day}`);
         } else if (issue.kind === "streak") {
@@ -366,6 +377,11 @@ export function issueCells(issues: Issue[]): Set<string> {
 }
 
 // ---------- 讀檔 ----------
+
+/** 姓名或代碼正清空到一半（離開欄位才補預設值）。這時存下去，`parseSave` 會整份不收 */
+export function hasBlankField(save: RosterSave): boolean {
+    return save.staff.some(p => !p.name) || save.shifts.some(s => !s.code) || save.leaves.some(l => !l.code);
+}
 
 function int(value: unknown, min: number, max: number): number | null {
     return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : null;

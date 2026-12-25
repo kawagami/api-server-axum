@@ -165,3 +165,31 @@ test("排班：分享連結打開是同一份班表，換語系還在，壞連�
     await viewer.reload();
     await expect(viewer.getByText("這個連結不完整或已經損壞")).toBeVisible();
 });
+
+test("排班：姓名清空到一半重新整理不掉資料；刪班別後復原不留「?」；關掉可上的班會提醒", async ({ page }) => {
+    await page.goto("/zh-TW/tools/roster");
+    await page.getByLabel(/^人員（0 位）/).fill("甲，乙，丙");
+    await page.getByRole("button", { name: "加入", exact: true }).click();
+    await page.getByRole("button", { name: /^N\s+大夜/ }).click();
+    const cell = page.getByRole("button", { name: /^甲 \d+\/2：/ });
+    await cell.click();
+
+    await page.getByLabel("姓名", { exact: true }).first().fill("");
+    await page.reload();
+    await expect(cell).toHaveAccessibleName(/：大夜$/);
+    await expect(page.getByText("之前的存檔無法讀取")).toHaveCount(0);
+
+    await page.getByText("1. 人員與規則").click();
+    const canNight = page.getByRole("group", { name: "甲 可上的班" }).getByRole("button", { name: "N", exact: true });
+    await canNight.click();
+    await expect(page.getByText(/^甲：\d+\/2 排了大夜，但設定是不能上這個班$/)).toBeVisible();
+    await canNight.click();
+
+    // 再填一格讓復原有東西可退，退回去的表裡還有大夜
+    await page.getByRole("button", { name: /^甲 \d+\/3：/ }).click();
+    const remove = page.getByRole("row").filter({ has: page.getByLabel("大夜 平日人數") }).getByRole("button");
+    await remove.click();
+    await remove.click();
+    await page.getByRole("button", { name: "復原" }).click();
+    await expect(cell).toHaveAccessibleName(/：未排$/);
+});

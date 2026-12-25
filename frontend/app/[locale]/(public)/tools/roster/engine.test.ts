@@ -191,6 +191,16 @@ describe("checkRoster", () => {
         ]);
     });
 
+    it("排了設定不能上的班", () => {
+        const p = small();
+        p.allowed[0] = [true, true, false];
+        const grid = [
+            [N, OFF, D, D, D, OFF, D],
+            [D, D, OFF, OFF, OFF, D, OFF],
+        ];
+        expect(checkRoster(p, grid).filter(i => i.kind === "denied")).toEqual([{ kind: "denied", person: 0, day: 0, shift: 2 }]);
+    });
+
     it("還沒排完的格子不報人力與應休", () => {
         const p = small();
         const grid = [

@@ -9,9 +9,11 @@ import {
     buildProblem,
     clearUnlocked,
     dropCellValue,
+    dropUnknownValues,
     emptySave,
     emptySheet,
     gridOf,
+    hasBlankField,
     isHoliday,
     issueCells,
     lockThrough,
@@ -126,6 +128,17 @@ describe("格子", () => {
         expect(out["2027-01"].locks.p0.slice(0, 2)).toEqual([false, true]);
         expect(out["2027-02"]).toEqual(emptySheet());
     });
+
+    it("復原回刪班別之前的表：已經沒有的班別清成空格並解鎖，其他不動", () => {
+        const save = withStaff(1);
+        save.shifts = save.shifts.filter(s => s.id !== "N");
+        let sheet = paintCell(emptySheet(), "p0", 0, 31, "N");
+        sheet = paintCell(sheet, "p0", 1, 31, "sick");
+        const out = dropUnknownValues(save, sheet);
+        expect(out.cells.p0.slice(0, 2)).toEqual([null, "sick"]);
+        expect(out.locks.p0.slice(0, 2)).toEqual([false, true]);
+        expect(dropUnknownValues(withStaff(1), sheet)).toEqual(sheet);
+    });
 });
 
 describe("假別", () => {
@@ -199,6 +212,20 @@ describe("鎖住前幾天", () => {
 });
 
 describe("parseSave", () => {
+    it("姓名或代碼空白的存檔讀不回來，所以 hasBlankField 擋著不存", () => {
+        const full = withStaff(2);
+        expect(hasBlankField(full)).toBe(false);
+        const blanks = [
+            { ...full, staff: full.staff.map((p, i) => (i ? p : { ...p, name: "" })) },
+            { ...full, shifts: full.shifts.map((s, i) => (i ? s : { ...s, code: "" })) },
+            { ...full, leaves: full.leaves.map((l, i) => (i ? l : { ...l, code: "" })) },
+        ];
+        for (const save of blanks) {
+            expect(parseSave(save, [])).toBeNull();
+            expect(hasBlankField(save)).toBe(true);
+        }
+    });
+
     it("存檔來回不變", () => {
         const save = withStaff(3);
         save.sheets[save.month] = paintCell(emptySheet(), "p0", 2, 31, OFF_ID);

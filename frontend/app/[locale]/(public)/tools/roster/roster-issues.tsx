@@ -38,6 +38,8 @@ export default function RosterIssues({
                     need: issue.need,
                     have: issue.have,
                 });
+            case "denied":
+                return t("issueDenied", { name: names[issue.person], date: dateLabel(issue.day), shift: shiftLabel(issue.shift) });
             case "transition":
                 return t("issueTransition", {
                     name: names[issue.person],

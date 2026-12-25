@@ -1871,6 +1871,7 @@
     "allGood": "Every shift is fully staffed and no rules are broken.",
     "issuesHeading": "{count} things to check in this roster",
     "issueShort": "{date} {shift}: {missing} short ({need} needed, only {have})",
+    "issueDenied": "{name}: {shift} on {date}, but they are set as unable to work it",
     "issueTransition": "{name}: {from} then {to} on {date} (not allowed)",
     "issueStreak": "{name}: {length} days in a row from {date}",
     "issueStreakCarried": "{name}: {length} days in a row through {date}, counting {carried} at the end of last month",

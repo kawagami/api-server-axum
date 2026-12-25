@@ -1871,6 +1871,7 @@
     "allGood": "每班人數都夠，也沒有違反任何規則。",
     "issuesHeading": "這份班表有 {count} 個地方要注意",
     "issueShort": "{date} {shift}少 {missing} 人（需要 {need} 人，只排到 {have} 人）",
+    "issueDenied": "{name}：{date} 排了{shift}，但設定是不能上這個班",
     "issueTransition": "{name}：{date} 前一天{from}、當天{to}（不可接的班）",
     "issueStreak": "{name}：從 {date} 起連續上班 {length} 天",
     "issueStreakCarried": "{name}：接上個月底 {carried} 天，到 {date} 連續上班 {length} 天",

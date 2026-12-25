@@ -46,6 +46,7 @@ export interface Problem {
 
 export type Issue =
     | { kind: "short"; day: number; shift: number; need: number; have: number }
+    | { kind: "denied"; person: number; day: number; shift: number }
     | { kind: "transition"; person: number; day: number; from: number; to: number }
     /** `carried` = 其中有幾天是上個月底的（只有從 1 日開始的那段才有） */
     | { kind: "streak"; person: number; day: number; length: number; carried?: number }
@@ -420,6 +421,7 @@ export function checkRoster(p: Problem, grid: readonly (readonly (number | null)
         for (let d = 0; d < days; d++) {
             const v = row[d];
             const prev = d > 0 ? row[d - 1] : p.prevLast[person];
+            if (v !== null && v > 0 && !p.allowed[person][v - 1]) issues.push({ kind: "denied", person, day: d, shift: v - 1 });
             if (prev !== null && prev > 0 && v !== null && v > 0 && p.forbidden[prev - 1][v - 1]) {
                 issues.push({ kind: "transition", person, day: d, from: prev - 1, to: v - 1 });
             }
