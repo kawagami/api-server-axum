@@ -178,7 +178,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 ### 文章與 Markdown
 
 - 排版用 `@tailwindcss/typography`（`prose prose-stone dark:prose-invert`）。**前台部落格的 HTML（列表、作者頁、文章）由 `rust-frontend/src/page.rs`、`markdown.rs` 產生**，React 只接手搜尋、標籤、分頁、留言、燈箱（`rust-frontend/web/blog.tsx`）。後台編輯器預覽是 `ReactMarkdown` + `remark-gfm` + `rehype-highlight`（`highlight.js` 的 `github-dark`）+ `rehype-slug`，**Markdown 規則要改兩邊**。⚠️ `highlight.js` 必須列**直接依賴**，否則 pnpm 嚴格 node_modules 下 css import 解析不到、build 失敗
-- **渲染收尾**（後台預覽是 `rehypeBlogTidy`，前台是 `markdown.rs` 的同一套規則）：第一個之後的 h1 降成 h2；alt 是 `image` 之類沒資訊的圖片改成「文章標題 序號」。右側目錄拿掉標題本身那個 h1。行內程式碼的反引號用 `prose-code:before:content-none` 關掉（兩處容器都要加）
+- **渲染收尾**（後台預覽是 `rehypeBlogTidy`，前台是 `markdown.rs` 的同一套規則）：第一個之後的 h1 降成 h2；alt 是 `image` 之類沒資訊的圖片改成「文章標題 序號」。註腳 `[^1]` 兩邊都支援，摘要（後端 `make_excerpt`、前台 `excerpt`）會拿掉。右側目錄拿掉標題本身那個 h1。行內程式碼的反引號用 `prose-code:before:content-none` 關掉（兩處容器都要加）
 - **日期列**：只顯示到日（台北）；後面是閱讀時間（中日文 400 字／分、英文 200 字／分）或相簿文的照片張數
 - **導覽**：`< lg` 沒有右側目錄欄，在 h1 後面放收合的 `<details>` 目錄（只有一個小節不放）。底部有前後篇（後端 `prev` / `next`，`rel="prev|next"`）與「回文章列表」
 - **點圖放大 `components/blogs/image-lightbox.tsx`**：文章裡的圖是 `<button data-zoom-*>`，`ImageLightbox` 用**事件委派**接點擊、點開當下從 DOM 收集整篇的圖，所以文章內容不必由 React 產生。大圖 `sizes="100vw"`、先鋪 blur 預覽

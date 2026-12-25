@@ -36,6 +36,7 @@ re!(FENCE, r"(?s)```.*?```");
 re!(INLINE_CODE, r"`[^`]*`");
 re!(IMAGE, r"!\[[^\]]*\]\([^)]*\)");
 re!(IMAGE_URL, r"!\[[^\]]*\]\(([^)\s]+)");
+re!(FOOTNOTE, r"(?m)^\[\^[^\]\s]+\]:.*$|\[\^[^\]\s]+\]");
 re!(LINK, r"\[([^\]]*)\]\([^)]*\)");
 re!(HEADING_MARK, r"(?m)^#{1,6}\s+");
 re!(QUOTE_MARK, r"(?m)^\s*>+\s?");
@@ -54,6 +55,7 @@ pub fn excerpt(md: &str) -> String {
     const MAX: usize = 155;
     let s = FENCE.replace_all(md, " ");
     let s = INLINE_CODE.replace_all(&s, " ");
+    let s = FOOTNOTE.replace_all(&s, "");
     let s = IMAGE.replace_all(&s, " ");
     let s = LINK.replace_all(&s, "$1");
     let s = HEADING_MARK.replace_all(&s, "");
@@ -182,6 +184,7 @@ pub fn render(
     options.extension.strikethrough = true;
     options.extension.autolink = true;
     options.extension.tasklist = true;
+    options.extension.footnotes = true;
     // 內文的 HTML 標籤當文字顯示（react-markdown 的預設行為）；`unsafe` 維持關閉，危險連結會被清空
     options.render.escape = true;
     let root = parse_document(&arena, md, &options);
@@ -258,7 +261,9 @@ pub fn render(
         out.push_str(&toc_html);
     }
     format_html_with_plugins(root, &options, &mut out, &plugins).expect("寫入 String 不會失敗");
-    Rendered { html: out, toc: headings }
+    // 註腳的返回箭頭指定用文字樣式，否則有些系統會畫成彩色表情符號
+    let html = out.replace("↩</a>", "↩\u{fe0e}</a>");
+    Rendered { html, toc: headings }
 }
 
 pub fn raw(html: String) -> Html {
@@ -310,7 +315,24 @@ mod tests {
     }
 
     #[test]
+    fn footnotes_link_both_ways() {
+        let r = render_plain("# t\n\n內文[^1]，再提[^a]。\n\n[^1]: 第一個註腳\n[^a]: 第二個");
+        for want in [
+            "href=\"#fn-1\"",
+            "id=\"fn-1\"",
+            "href=\"#fnref-1\"",
+            "id=\"fn-a\"",
+            "class=\"footnotes\"",
+            "第二個",
+        ] {
+            assert!(r.html.contains(want), "缺 {want}: {}", r.html);
+        }
+        assert!(!r.html.contains("[^"), "{}", r.html);
+    }
+
+    #[test]
     fn excerpt_and_reading_time() {
+        assert_eq!(excerpt("內文[^1]。\n\n[^1]: 註腳 https://e.com"), "內文。");
         assert_eq!(
             excerpt("# 標題\n\n- **粗** [連結](https://e.com) ![x](y)\n> 引用"),
             "標題 粗 連結 引用"

@@ -50,7 +50,7 @@ fn md_image_re() -> &'static Regex {
 static MD_FENCE_RE: OnceLock<Regex> = OnceLock::new();
 static MD_HEADING_RE: OnceLock<Regex> = OnceLock::new();
 static MD_HEADING_TRAILER_RE: OnceLock<Regex> = OnceLock::new();
-static PLAIN_TEXT_RES: OnceLock<[(Regex, &'static str); 7]> = OnceLock::new();
+static PLAIN_TEXT_RES: OnceLock<[(Regex, &'static str); 8]> = OnceLock::new();
 
 /// fenced code block（含前後的 ```）
 fn md_fence_re() -> &'static Regex {
@@ -60,7 +60,7 @@ fn md_fence_re() -> &'static Regex {
 /// 列表卡片摘要的長度上限（**字元數**）
 const EXCERPT_MAX_CHARS: usize = 120;
 
-/// markdown 粗略轉純文字：移除 code block、圖片、連結網址、行首標題/引用/清單符號、
+/// markdown 粗略轉純文字：移除 code block、圖片、註腳、連結網址、行首標題/引用/清單符號、
 /// 粗斜體標記、表格分隔線，連續空白壓成一個。不追求完美渲染，只求卡片上可讀。
 ///
 /// 規則順序有意義：code block 要先剝，否則裡面的 `#` / `*` 會被後面幾條誤處理。
@@ -70,6 +70,7 @@ fn markdown_to_plain_text(markdown: &str) -> String {
         [
             (re(r"```[\s\S]*?```"), " "),
             (re(r"!\[[^\]]*\]\([^)]*\)"), " "),
+            (re(r"(?m)^\[\^[^\]\s]+\]:.*$|\[\^[^\]\s]+\]"), ""),
             (re(r"\[([^\]]*)\]\([^)]*\)"), "$1"),
             (re(r"(?m)^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+"), ""),
             (re(r"[*_`~]+"), ""),
@@ -597,6 +598,14 @@ mod tests {
     fn excerpt_strips_markdown_and_headings() {
         let md = "# 標題\n\n**粗體**與[連結](https://x.y)\n\n![圖](a.png)\n\n```rs\n# 不是標題\n```\n- 清單";
         assert_eq!(make_excerpt(md), "粗體與連結 清單");
+    }
+
+    #[test]
+    fn excerpt_drops_footnotes() {
+        assert_eq!(
+            make_excerpt("# 標題\n\n內文[^1]，結尾。\n\n[^1]: 註腳內容"),
+            "內文，結尾。"
+        );
     }
 
     /// 小節標題不進摘要，否則會變成「起因：網站怎麼有點慢 本站的主機…」

@@ -158,7 +158,7 @@ pub fn article(b: &Blog, id: &str, locale: Locale, tags: &[Tag], is_member: bool
                             (locale.tf(ns, "notTranslated", &[("language", locale.name_of(content_locale))]))
                         }
                     }
-                    article lang=(b.locale) class="prose prose-stone dark:prose-invert prose-code:before:content-none prose-code:after:content-none max-w-prose [&_:is(h1,h2,h3,h4,h5,h6)]:scroll-mt-16.5" {
+                    article lang=(b.locale) class="prose prose-stone dark:prose-invert prose-code:before:content-none prose-code:after:content-none max-w-prose [&_:is(h1,h2,h3,h4,h5,h6)]:scroll-mt-16.5 [&_.footnotes]:mt-12 [&_.footnotes]:border-t [&_.footnotes]:border-neutral-200 dark:[&_.footnotes]:border-neutral-700 [&_.footnotes]:text-sm" {
                         div class="not-prose mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-neutral-500 dark:text-neutral-400" {
                             @if let Some(d) = created { time datetime=(b.created_at) { (format_day(d, locale)) } }
                             @if let Some(d) = updated { span { (locale.t(ns, "updated")) " " time datetime=(b.updated_at) { (format_day(d, locale)) } } }
