@@ -127,7 +127,7 @@ for (const { path, probe } of [
     { path: "/zh-TW", probe: "section[data-count] > a" },
     { path: "/zh-TW/vocab", probe: "main .grid button" },
 ]) {
-    test(`${path}：程式載入前後，版面位置一樣`, async ({ page }) => {
+    test(`${path}：程式載入前後，版面位置一樣，也不會再淡入一次`, async ({ page }) => {
         let load!: () => void;
         const gate = new Promise<void>((resolve) => (load = resolve));
         await page.route("**/assets/*.js", async (route) => {
@@ -144,9 +144,23 @@ for (const { path, probe } of [
         const before = await boxes();
         // 預先產生的節點被 React 整塊換掉，標記消失就是接手了
         await page.locator(probe).first().evaluate((e) => e.setAttribute("data-static", ""));
+        const fades = (ms: number) => page.evaluate((ms) => new Promise<boolean>((done) => {
+            const until = performance.now() + ms;
+            const tick = () => {
+                if (document.getAnimations().some((a) => (a as CSSAnimation).animationName === "fadeIn")) done(true);
+                else if (performance.now() > until) done(false);
+                else requestAnimationFrame(tick);
+            };
+            tick();
+        }), ms);
+        const faded = fades(2000);
         load();
         await expect(page.locator("[data-static]")).toHaveCount(0);
-        await page.waitForTimeout(500);
+        expect(await faded, "剛打開的頁面不淡入").toBe(false);
         expect(await boxes()).toEqual(before);
+
+        const moving = fades(3000);
+        await page.evaluate(() => document.querySelector<HTMLElement>('header a[href="/zh-TW/about"]')!.click());
+        expect(await moving, "站內換頁照樣淡入").toBe(true);
     });
 }
