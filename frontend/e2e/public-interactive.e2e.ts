@@ -104,3 +104,20 @@ test("更新紀錄先列 10 筆，按了才展開其餘", async ({ page }) => {
     await expect(items).toHaveCount(12);
     await expect(page.getByRole("link", { name: "sha10" })).toBeFocused();
 });
+
+// 列表的搜尋列是先清空再換成元件，捲得太早會被瀏覽器多補一個搜尋列的高度
+test("從文章按上一頁，文章列表停在原來的位置", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 200 });
+    await page.goto("/zh-TW/blogs");
+    await page.waitForTimeout(500);
+    const y = () => page.evaluate(() => Math.round(window.scrollY));
+    await page.evaluate(() => window.scrollTo({ top: 120, behavior: "instant" }));
+    await page.waitForTimeout(300);
+    expect(await y()).toBe(120);
+    await page.locator(`a[href="/zh-TW/blogs/${BLOG_A}"]`).first().evaluate((a: HTMLElement) => a.click());
+    await expect(page.getByRole("heading", { level: 1, name: "測試文章" })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await y()).toBe(120);
+});

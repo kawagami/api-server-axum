@@ -246,7 +246,7 @@ function Screen({ nav, children }: { nav: Nav; children: ReactNode }) {
         config.shown(view);
         if (view.href.split("#")[0] !== hrefOf(window.location)) {
             if (nav.commit === "push") {
-                window.history.replaceState({ ...window.history.state, y: window.scrollY }, "");
+                window.history.replaceState({ ...window.history.state, y: lastY }, "");
                 window.history.pushState(null, "", view.href);
             } else window.history.replaceState(null, "", view.href);
         }
@@ -258,10 +258,14 @@ function Screen({ nav, children }: { nav: Nav; children: ReactNode }) {
         const y = scrollNext;
         scrollNext = null;
         document.getElementById("admin-main")?.scrollTo(0, 0);
-        const anchor = window.location.hash && document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
-        if (anchor && !y) anchor.scrollIntoView({ behavior: "instant" });
-        else jumpTo(y);
-        saveScroll();
+        // 部落格頁會在自己的 layout effect 裡先清空、再補回搜尋列等區塊；等它補完（同一輪、畫面還沒更新）才捲，
+        // 不然瀏覽器會為了補回來的高度多捲一段
+        queueMicrotask(() => {
+            const anchor = window.location.hash && document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+            if (anchor && !y) anchor.scrollIntoView({ behavior: "instant" });
+            else jumpTo(y);
+            saveScroll();
+        });
     }, [nav, view]);
     return (
         <ViewContext value={view}>
@@ -275,10 +279,17 @@ let scrollNext: number | null = null;
 /** 換頁要瞬間到位。`globals.css` 的平滑捲動只給頁內錨點用，不然新頁會先出現在舊位置、再滑到頂 */
 const jumpTo = (y: number) => window.scrollTo({ top: y, behavior: "instant" });
 
+/**
+ * 最近一次捲動停在哪。離開一頁時要用這個，不能現場讀 `window.scrollY`：
+ * 那時新頁已經換上一部分，頁面暫時變短的話，讀到的位置會被壓小
+ */
+let lastY = 0;
+
 /** 把捲動位置記在目前這筆瀏覽紀錄。換頁還沒完成時畫面是舊頁、網址已經是新的，不能記 */
 function saveScroll() {
     if (current?.href.split("#")[0] !== hrefOf(window.location)) return;
-    window.history.replaceState({ ...window.history.state, y: window.scrollY }, "");
+    lastY = window.scrollY;
+    window.history.replaceState({ ...window.history.state, y: lastY }, "");
 }
 
 /** 開網站後的第一頁。畫面要等它好了才交給 React，伺服器送來的內容才不會閃掉 */
@@ -308,6 +319,7 @@ export function Router({ first, children }: { first: View; children: ReactNode }
         // 重新整理仍由瀏覽器還原，所以離開前要交還
         let saving: number | undefined;
         const onScroll = () => {
+            lastY = window.scrollY;
             clearTimeout(saving);
             saving = window.setTimeout(saveScroll, 150);
         };

@@ -154,7 +154,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 
 - body 背景 `bg-gradient-to-b from-primary-50 to-neutral-100`（dark: `from-primary-950 to-neutral-900`），`min-h-svh`（內容比視窗矮時漸層才不會在底部重新開始）。背景粒子在 `components/theme-background.tsx`（每個主題一種，`prefers-reduced-motion` 關閉）。粒子容器 `position: fixed; z-index: -1`：**不要改回 0**，有定位的 z-index 0 會蓋在沒定位的內容上
 - **捲動模型（單一來源）**：捲動一律由 **body** 負責，header 是 `sticky top-0`。頁面**不要**自己開 `h-[calc(100svh-…)] overflow-auto` 的內捲區（header 會捲走、子層 `sticky` 失效）；`(public)/layout.tsx` 的 `<main>` **不能**有 `overflow-hidden`。例外只有遊戲：大廳與房間是固定高度；farm 對局畫面走 body 捲動；阿瓦隆對局畫面只在 `md` 以上鎖高度（手機鎖高時投票鈕要在小框裡捲）
-- **換頁的捲動由 `runtime/router.tsx` 自己管**：`globals.css` 的平滑捲動只給頁內錨點，換頁一律 `behavior: "instant"`，而且在 layout effect 裡做（晚一拍新頁會在舊位置閃一格）。位置記在每筆瀏覽紀錄的 `history.state.y`，上一頁／下一頁自己還原；`history.scrollRestoration` 是 `manual`（交給瀏覽器的話，新頁還沒到就先動到舊頁），`pagehide` 時改回 `auto` 讓重新整理還原
+- **換頁的捲動由 `runtime/router.tsx` 自己管**：`globals.css` 的平滑捲動只給頁內錨點，換頁一律 `behavior: "instant"`，而且在 layout effect 排的 microtask 裡做（再晚新頁會在舊位置閃一格；再早部落格的搜尋列還沒補回，會多捲一段）。位置記在每筆瀏覽紀錄的 `history.state.y`，上一頁／下一頁自己還原；`history.scrollRestoration` 是 `manual`（交給瀏覽器的話，新頁還沒到就先動到舊頁），`pagehide` 時改回 `auto` 讓重新整理還原
 - **文章預先載入**（`rust-frontend/web/blog.tsx` 的 `prefetchOnHover`）：滑鼠停在文章連結 80ms 就先抓那頁 HTML，10 秒內點下去直接用、只用一次。只做滑鼠、只做文章頁；觸控與省流量模式不抓
   - 錨點偏移由 `html { scroll-padding-top }` 統一處理，側欄 sticky 用 `top-16.5`
   - **header 相關尺寸一律走 `--spacing` 刻度（rem），不要混 px**：header `min-h-12.5`、手機選單 `top-12.5`、側欄 `top-16.5`、`<main>` 的 `min-h-[calc(100svh-(--spacing(25)))]`。使用者調大瀏覽器字級時才會一起縮放、不錯開
