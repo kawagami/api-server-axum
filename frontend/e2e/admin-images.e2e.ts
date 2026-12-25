@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
-import { BLOG_A, expect, loginAdmin, sql, test } from "./fixtures";
+import { BLOG_A, expect, isAction, loginAdmin, sql, test } from "./fixtures";
 
 // 圖片上傳整條路：瀏覽器壓縮（libs/client-image.ts）→ 逐張送 Server Action → 後端驗證落地（services/images.rs）。
 // 2026-11-29 事故：手機壓縮失敗默默改送原檔、行動網路傳大檔斷線，而且一張失敗後面整批停。
@@ -35,12 +35,12 @@ const uploaded = (): Row[] =>
     JSON.parse(sql(`select coalesce(json_agg(i order by i.id), '[]') from
         (select id, storage_key, url, status, width, height, size_bytes from images where id > ${sinceId}) i`));
 
-/** 數上傳請求，`fail(n)` 為 true 時讓第 n 個（從 1 起算）斷線。上傳是唯一帶 FormData（multipart）的 Server Action */
+/** 數上傳請求，`fail(n)` 為 true 時讓第 n 個（從 1 起算）斷線。上傳是唯一帶 FormData（multipart）的操作 */
 async function interceptUploads(page: Page, fail: (n: number) => boolean = () => false) {
     const seen = { count: 0 };
     await page.route("**/*", (route) => {
-        const headers = route.request().headers();
-        if (!headers["next-action"] || !headers["content-type"]?.startsWith("multipart/form-data")) return route.fallback();
+        const req = route.request();
+        if (!isAction(req) || !req.headers()["content-type"]?.startsWith("multipart/form-data")) return route.fallback();
         seen.count++;
         return fail(seen.count) ? route.abort("internetdisconnected") : route.fallback();
     });

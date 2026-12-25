@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, loginAdmin, loginMember, test } from "./fixtures";
+import { adminEndpoint, RUST, expect, loginAdmin, loginMember, test } from "./fixtures";
 
 // 冒煙：所有不帶動態參數的頁面逐頁開一次 —— server 端打後端（server-only 資料層）丟錯會落到 error boundary，
 // client 端 throw / hydration 失敗由 fixtures 的 pageerror 檢查接。路由直接從 app/ 掃，新頁面自動納入。
@@ -29,12 +29,14 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ERROR_MARKERS = new RegExp(["頁面載入失敗", "Application error", ...LOCALES.map(errorTitle)].map(escape).join("|"));
 
 async function visit(page: Page, url: string) {
-    // 缺翻譯時 next-intl 印 console.error（client 元件在瀏覽器、server 元件在 next.log，後者由 run.sh 檢查）
+    // 缺翻譯時 next-intl 印 console.error（client 元件在瀏覽器、server 元件在 web.log，後者由 run.sh 檢查）
     const missing: string[] = [];
     page.on("console", (m) => {
         if (m.type() === "error" && m.text().includes("MISSING_MESSAGE")) missing.push(m.text());
     });
     const res = await page.goto(url);
+    // rust-frontend 的資料由瀏覽器抓，要等抓完才看得到有沒有錯。一直停不下來 = 重複抓個不停（輪詢都隔好幾秒，不會誤判）
+    if (RUST) await page.waitForLoadState("networkidle", { timeout: 15_000 });
     expect(res?.status(), `${url} HTTP 狀態`).toBeLessThan(400);
     await expect(page.locator("body")).not.toContainText(ERROR_MARKERS);
     expect(missing, `${url} 缺翻譯`).toEqual([]);
@@ -56,10 +58,11 @@ test.describe("後台頁面", () => {
     }
 
     test("後台 Route Handler（GET）", async ({ page }) => {
-        const handlers = routes("api/admin", "route.ts");
+        // 沒帶關鍵字的搜尋由 api/torrents.ts 直接回空清單，rust-frontend 沒有 Route Handler 可打
+        const handlers = routes("api/admin", "route.ts").filter((url) => !RUST || !url.endsWith("/torrents/search"));
         expect(handlers.length).toBeGreaterThan(0);
         for (const url of handlers) {
-            const res = await page.request.get(url);
+            const res = await page.request.get(adminEndpoint(url.replace("/api/admin/", "")));
             expect(res.status(), `${url} HTTP 狀態`).toBe(200);
             await res.json();
         }

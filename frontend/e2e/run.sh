@@ -3,6 +3,7 @@
 # 用法（在 frontend/）：
 #   pnpm e2e                       全部跑
 #   pnpm e2e --grep 權限           其餘參數原樣交給 `playwright test`
+#   E2E_RUST=1 pnpm e2e            測 rust-frontend（完全不起 Next.js）
 #   E2E_SKIP_BUILD=1 pnpm e2e      沿用現有 .next（只改測試、沒改 app 時省 build 時間）
 # 第一次用先跑 e2e/install-browser.sh。說明見 ARCHITECTURE.md「E2E 測試」。
 #
@@ -105,17 +106,32 @@ export API_PUBLIC_URL=$API_URL
 export WS_URL=ws://127.0.0.1:$BACKEND_PORT
 export JWT_SECRET=$E2E_JWT_SECRET
 export NEXT_TELEMETRY_DISABLED=1
-rm -rf "$FRONTEND/.next/cache/fetch-cache"
-if [ -z "${E2E_SKIP_BUILD:-}" ]; then
-    # 在後端起好、seed 灌完之後才 build：預渲染的頁面吃的是這份測試資料，不會烤進打不到後端的空殼
-    echo "▸ next build（log: $ART/build.log）"
-    pnpm exec next build >"$ART/build.log" 2>&1 || { echo "✗ next build 失敗，見 $ART/build.log" >&2; exit 1; }
-fi
 
-echo "▸ 起 next start（log: $ART/next.log）"
-setsid pnpm exec next start -p "$WEB_PORT" >"$ART/next.log" 2>&1 &
-WEB_PID=$!
-wait_for "next start" 60 "$WEB_PID" curl -s -o /dev/null -m 2 "$E2E_BASE_URL/"
+start_rust() {
+    local rust=$FRONTEND/../rust-frontend
+    echo "▸ 建置並起 rust-frontend（log: $ART/rust-build.log、$ART/web.log）"
+    { "$rust/build-web.sh" && cargo build --release --manifest-path "$rust/Cargo.toml"; } >"$ART/rust-build.log" 2>&1 \
+        || { echo "✗ rust-frontend 建置失敗，見 $ART/rust-build.log" >&2; exit 1; }
+    LISTEN=127.0.0.1:$WEB_PORT setsid "$rust/target/release/rust-frontend" >"$ART/web.log" 2>&1 &
+    WEB_PID=$!
+    wait_for "rust-frontend" 10 "$WEB_PID" curl -sf -m 2 "http://localhost:$WEB_PORT/health"
+}
+
+start_next() {
+    rm -rf "$FRONTEND/.next/cache/fetch-cache"
+    if [ -z "${E2E_SKIP_BUILD:-}" ]; then
+        # 在後端起好、seed 灌完之後才 build：預渲染的頁面吃的是這份測試資料，不會烤進打不到後端的空殼
+        echo "▸ next build（log: $ART/build.log）"
+        pnpm exec next build >"$ART/build.log" 2>&1 || { echo "✗ next build 失敗，見 $ART/build.log" >&2; exit 1; }
+    fi
+
+    echo "▸ 起 next start（log: $ART/web.log）"
+    setsid pnpm exec next start -p "$WEB_PORT" >"$ART/web.log" 2>&1 &
+    WEB_PID=$!
+    wait_for "next start" 60 "$WEB_PID" curl -s -o /dev/null -m 2 "$E2E_BASE_URL/"
+}
+
+if [ -n "${E2E_RUST:-}" ]; then start_rust; else start_next; fi
 
 # install-browser.sh 在缺系統 lib 的機器（無 sudo 的 WSL）會把 lib 解到 e2e/.deps；只給瀏覽器用，不影響上面的程序
 LIBROOT=$FRONTEND/e2e/.deps/libroot/usr/lib/x86_64-linux-gnu
@@ -129,9 +145,11 @@ status=0
 pnpm exec playwright test -c "${E2E_CONFIG:-e2e/playwright.config.ts}" "$@" || status=$?
 
 # MISSING_MESSAGE：server 元件缺翻譯時 next-intl 只印 log、畫面照樣出得來（client 元件的由 smoke.e2e.ts 從瀏覽器 console 抓）
-if grep -qiE "⨯|unhandled|MISSING_MESSAGE" "$ART/next.log"; then
-    echo "⚠ next.log 有伺服器端錯誤：" >&2
-    grep -iE "⨯|unhandled|MISSING_MESSAGE" "$ART/next.log" | head -20 >&2
+# rust-frontend 的對應：缺翻譯印 missing message
+SERVER_ERRORS="⨯|unhandled|MISSING_MESSAGE|missing message|panicked"
+if grep -qiE "$SERVER_ERRORS" "$ART/web.log"; then
+    echo "⚠ web.log 有伺服器端錯誤：" >&2
+    grep -iE "$SERVER_ERRORS" "$ART/web.log" | head -20 >&2
     [ "$status" -eq 0 ] && status=1
 fi
 exit "$status"

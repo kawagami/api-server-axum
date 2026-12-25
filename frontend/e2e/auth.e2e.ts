@@ -1,9 +1,11 @@
-import type { Request } from "@playwright/test";
 import {
+    RUST,
     adminId,
     expect,
     giveMemberRefreshTokenOnly,
     holdRequests,
+    isAction,
+    isPageLoad,
     loginAdmin,
     loginMember,
     memberRefreshTtls,
@@ -47,8 +49,8 @@ test.describe("後台登入", () => {
     // 登入 API 回來之後還有「查 passkey」與「換頁」兩段等待，按鈕若先恢復成「登入」，看起來就像沒按到
     test("登入成功到換頁完成之間：按下的按鈕一直是進行中", async ({ page }) => {
         resetRateLimit("auth");
-        const passkeyCheck = await holdRequests(page, (r) => r.method() === "POST" && !!r.headers()["next-action"]);
-        const navigation = await holdRequests(page, (r) => !!r.headers()["rsc"] && new URL(r.url()).pathname === "/admin");
+        const passkeyCheck = await holdRequests(page, isAction);
+        const navigation = await holdRequests(page, (r) => isPageLoad(r, "/admin"));
         await page.goto("/admin/login");
         await page.fill("#name", "tester");
         await page.fill("#password", PASSWORD);
@@ -71,7 +73,7 @@ test.describe("後台登入", () => {
     test("不問 passkey 直接換頁時：登入按鈕撐到換頁完成", async ({ page }) => {
         resetRateLimit("auth");
         await page.addInitScript(() => localStorage.setItem("passkey_prompt_dismissed_at", String(Date.now())));
-        const navigation = await holdRequests(page, (r) => !!r.headers()["rsc"] && new URL(r.url()).pathname === "/admin");
+        const navigation = await holdRequests(page, (r) => isPageLoad(r, "/admin"));
         await page.goto("/admin/login");
         await page.fill("#name", "tester");
         await page.fill("#password", PASSWORD);
@@ -88,6 +90,12 @@ test.describe("後台登入", () => {
         const context = await browser.newContext({ javaScriptEnabled: false });
         const page = await context.newPage();
         await page.goto("/admin/login?redirect=%2Fadmin%2Fblogs");
+        if (RUST) {
+            // 登入表單由 JS 畫出來：沒有 JS 時只說明需要 JS
+            expect(await page.locator("noscript").innerText()).toContain("JavaScript");
+            await expect(page.locator("form")).toHaveCount(0);
+            return context.close();
+        }
         await page.fill("#name", "tester");
         await page.fill("#password", PASSWORD);
         const submitted = page.waitForResponse((r) => r.request().isNavigationRequest());
@@ -105,8 +113,6 @@ test.describe("後台登入", () => {
 });
 
 test.describe("登出", () => {
-    const isAction = (r: Request) => r.method() === "POST" && !!r.headers()["next-action"];
-
     for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 800 }]) {
         test(`後台（寬 ${viewport.width}）：按下就顯示登出中，撐到登入頁出現`, async ({ page, context }) => {
             await page.setViewportSize(viewport);

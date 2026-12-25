@@ -41,3 +41,25 @@ test("聯絡表單：只填空白不會送出，顯示提示", async ({ page }) 
     await expect(page.getByText("請輸入留言內容")).toBeVisible();
     expect(count("messages")).toBe(before);
 });
+
+test("聯絡表單：網路慢、JS 還沒載完就打字，字不會消失、也送得出去", async ({ page }) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\.js(\?|$)/, async (route) => {
+        // 只擋主程式；head 裡同步載入的 theme.js 擋住的話整頁都出不來
+        if (!route.request().url().includes("/theme.js")) await gate;
+        await route.fallback();
+    });
+    await page.goto("/zh-TW/contact", { waitUntil: "commit" });
+    const content = page.locator("#content");
+    await content.pressSequentially("JS 載完前打的字");
+    release();
+    await expect.poll(() => content.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps$")))).toBe(true);
+    await expect(content).toHaveValue("JS 載完前打的字");
+    await expect(content).toBeFocused();
+
+    resetRateLimit("messages");
+    await page.getByRole("button", { name: "送出留言" }).click();
+    await expect(page.getByText("留言已送出，謝謝你！")).toBeVisible();
+    expect(sql("select count(*) from messages where content = 'JS 載完前打的字'")).toBe("1");
+});

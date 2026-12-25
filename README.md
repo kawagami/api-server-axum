@@ -12,6 +12,7 @@
 .
 ├── backend/            # Rust / Axum API 伺服器
 ├── frontend/           # Next.js 前台 + 後台
+├── rust-frontend/      # 取代 Next.js 伺服器的 Rust 版前端(沿用 frontend/ 的 React 原始碼;還沒上線)
 ├── deploy/             # VPS 部署編排(compose / nginx / certbot / B2 異地備份),詳見 deploy/README.md
 ├── protocol/           # 跨前後端協定文件(games-wire.md:對戰遊戲 WS 協定、transfer-wire.md:檔案直傳 signaling,皆為權威)
 ├── scripts/            # 維運 / 資料匯入腳本(kawa-logs 查 production log、kawa-post 發部落格文章(含翻譯、隱藏草稿)、單字題庫匯入)
@@ -20,6 +21,7 @@
     └── workflows/
         ├── backend.yml   # 後端 CI:paths 過濾 backend/**、context ./backend
         ├── frontend.yml  # 前端 CI:paths 過濾 frontend/**、context ./frontend
+        ├── rust-frontend.yml # Rust 版前端 CI:paths 含 rust-frontend/** 與 frontend/**;只測試、推 image,不部署
         ├── deploy.yml    # 編排 CI:paths 過濾 deploy/**,PR 驗 nginx -t;push 驗證後 rsync 到 VPS 並套用
         └── _deploy.yml   # 三條共用的 VPS 部署(workflow_call):驗證 / pull / up -d / 冒煙檢查
 ```
@@ -72,7 +74,7 @@ deploy/ ──CI rsync──▶ VPS ~/kawa-deploy(compose + nginx + certbot)
 
 **前置需求**
 
-- Rust 1.100.0(由 `backend/rust-toolchain.toml` 釘住,rustup 進 `backend/` 會自動切換;升版要同步 `backend/Dockerfile` 與 `.github/workflows/backend.yml`)
+- Rust 1.100.0(由 `backend/rust-toolchain.toml` 釘住,rustup 進 `backend/` 會自動切換;升版要同步 `backend/Dockerfile` 與 `.github/workflows/backend.yml`,`rust-frontend/` 同樣三處)
 - Node 24;pnpm 版本由 `package.json` 的 `packageManager` 釘住,`corepack enable` 即可
 - 後端需先有 **PostgreSQL** 與 **Redis/Valkey** 可連(連不上 Redis 會直接 panic)
 - **migration 於後端啟動時自動執行**(`sqlx::migrate!`),不需手動跑
@@ -87,11 +89,11 @@ cd frontend && pnpm install && pnpm dev
 
 各自需要的環境變數見 `backend/.env.example` 與 `frontend/.env.example`。
 
-測試:後端 `cargo test`(Redis 整合測試連 `REDIS_URL`,未設預設 `127.0.0.1:6379`,連不上自動跳過);前端 `pnpm test`(vitest)、`pnpm e2e`(Playwright,自起 PG / Valkey / 後端,需 Docker + cargo)。細節見 `frontend/README.md`。
+測試:後端 `cargo test`(Redis 整合測試連 `REDIS_URL`,未設預設 `127.0.0.1:6379`,連不上自動跳過);前端 `pnpm test`(vitest)、`pnpm e2e`(Playwright,自起 PG / Valkey / 後端,需 Docker + cargo;`E2E_RUST=1` 改測 rust-frontend)。細節見 `frontend/README.md`。
 
 ## CI / 部署
 
-- **Path-based CI**:改 `backend/**` 只觸發 `backend.yml`、改 `frontend/**` 只觸發 `frontend.yml`、改 `deploy/**` 只觸發 `deploy.yml`(同步編排設定,不重 build image),互不重複執行。改 workflow 檔本身也會觸發該條(改共用的 `_deploy.yml` 只觸發 `deploy.yml`)。
+- **Path-based CI**:改 `backend/**` 只觸發 `backend.yml`、改 `frontend/**` 觸發 `frontend.yml` 與 `rust-frontend.yml`(後者用同一份原始碼 build,只推 image 不部署)、改 `deploy/**` 只觸發 `deploy.yml`(同步編排設定,不重 build image),互不重複執行。改 workflow 檔本身也會觸發該條(改共用的 `_deploy.yml` 只觸發 `deploy.yml`)。
 - **PR 只跑驗證**:前後端 PR 只跑 `test`、`deploy.yml` 的 PR 只跑 `nginx -t`(自簽憑證);不推 image、不碰 VPS。Dependabot PR 靠這段驗證。
 - 前後端 workflow 拆成 `test`(後端 layering 檢查 + `cargo fmt --check` + clippy + cargo test + 前端型別產物比對、前端 tsc --noEmit + eslint + 慣例檢查腳本 + vitest 單元測試;Playwright E2E 只在本機跑、不進 CI)、`build`(build → 前端先起 container 跑冒煙測試、沒過不 push → push image)與 `deploy`(SSH VPS)三段。**`build` 刻意不掛 `needs: test`,與 test 並行**(build 是全新 runner、用不到 test 的產物,並行省掉整個 test 的時間);閘門掛在 `deploy: needs: [test, build]` —— **test 不過不會部署,但 image 仍會被推上 Docker Hub**,所以 `:latest` 有可能指向沒過測試的 commit,手動 `docker pull :latest` 前要留意。三條的 `deploy` 共用 `concurrency: vps-deploy`,**build 並行、部署序列化**,避免同時動 VPS 撞車。
 - 三條 workflow 的部署都呼叫 `_deploy.yml`(同一份 SSH 腳本):`deploy.yml` push 時先在 VPS staging 驗 `docker compose config`、拉好 compose 釘版的第三方 image、`nginx -t`→ 都過才 rsync 覆蓋 `~/kawa-deploy` → `docker compose up -d` → reload nginx;backend / frontend 則 pull 新 image → `up -d`。最後都在 VPS 上打真實 URL 冒煙檢查,通過才 prune 舊 image。細節見 `deploy/README.md`。

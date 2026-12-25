@@ -1,0 +1,78 @@
+{
+    "extends": "../../frontend/tsconfig.json",
+    "compilerOptions": {
+        "incremental": false,
+        "plugins": [],
+        "types": [
+            "react",
+            "react-dom",
+            "node"
+        ],
+        "typeRoots": [
+            "../../frontend/node_modules/@types"
+        ],
+        "paths": {
+            "next/link": [
+                "./shims/link.ts"
+            ],
+            "next/image": [
+                "./shims/image.tsx"
+            ],
+            "next/navigation": [
+                "./shims/navigation.tsx"
+            ],
+            "next/cache": [
+                "./shims/server.ts"
+            ],
+            "next/headers": [
+                "./shims/server.ts"
+            ],
+            "next-intl/server": [
+                "./shims/intl.ts"
+            ],
+            "server-only": [
+                "./shims/empty.ts"
+            ],
+            "client-only": [
+                "./shims/empty.ts"
+            ],
+            "jose": [
+                "./shims/jose.ts"
+            ],
+            "@/i18n/navigation": [
+                "./shims/i18n-navigation.tsx"
+            ],
+            "@/libs/backend": [
+                "./shims/backend.ts"
+            ],
+            "@/libs/admin-queries": [
+                "./shims/admin-queries.ts"
+            ],
+            "@/api/github": [
+                "./shims/github.ts"
+            ],
+            "@/api/images.actions": [
+                "./shims/images-actions.ts"
+            ],
+            "@/actions/auth": [
+                "./shims/logout.ts"
+            ],
+            "@/app/admin/login/actions": [
+                "./shims/logout.ts"
+            ],
+            "@/*": [
+                "../../frontend/*"
+            ],
+            "*": [
+                "../../frontend/node_modules/@types/*",
+                "../../frontend/node_modules/*"
+            ]
+        }
+    },
+    "include": [
+        "*.ts",
+        "*.tsx",
+        "shims/*"
+    ],
+    "exclude": []
+}

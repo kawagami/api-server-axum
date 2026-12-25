@@ -151,9 +151,10 @@ key 是 `$binary_remote_addr`，真實性靠 `conf.d/00-cloudflare-realip.conf` 
 
 | zone | 速率 | 掛在哪 |
 |---|---|---|
-| `general` | 30r/s | 所有 location |
+| `general` | 30r/s | 所有 location（`/assets/` 除外） |
 | `auth` | 10r/m | `api` 的 `/admin/auth`、`/oauth/`；`kawa.homes` 的 `= /api/auth/login`、`/api/auth/passkey/login/` |
-| `search` | 20r/m | `api` 的 `/blogs`、`kawa.homes` 的 `/` |
+| `assets` | 60r/s | `kawa.homes` 的 `/assets/`（rust-frontend 的打包檔，開一頁抓 60～80 個；跟 `general` 共用會害後面的 API 請求 429） |
+| `search` | 20r/m | `api` 的 `/blogs`、`kawa.homes` 的 `/` 與 `/api/backend/blogs` |
 
 - `auth` 逐一列「猜憑證」的端點，**不要**改成 `location /api/auth/`：`/api/auth/refresh` 與 `/api/auth/ws-ticket` 會被定期呼叫，套 10r/m 會壞。
 - `search` 的 key 是 `map $arg_q`：沒有 `q=` 時 key 為空，limit_req 不計數，所以只對帶 `q=` 的請求生效。
@@ -168,6 +169,8 @@ key 是 `$binary_remote_addr`，真實性靠 `conf.d/00-cloudflare-realip.conf` 
 - `location /admin`：後台篩選列把 `q` 寫進網址，server action 又 POST 到目前網址，翻頁 / 輪詢會被當搜尋。
   **結尾不可加斜線**：`/admin/` 會被 nginx 301 加斜線、Next 308 去斜線，無限轉址（只測子頁會漏掉）。
   未登入的請求在 `proxy.ts` 就被擋，不會變成繞過搜尋限流的門。
+- `location /api/backend/`（rust-frontend 專用）：瀏覽器抓資料的入口，後台篩選與會員錯題搜尋都帶 `q`。
+  `/api/backend/blogs` 例外、照掛 search：它打得到公開的文章搜尋，放寬等於開後門。
 
 前端日後新增帶 `q=` 卻不是搜尋的路徑，照這個模式再開一個 location —— 否則症狀是靜默的 429。
 拉出來的 location 別自帶 `add_header` / `proxy_set_header`（會整組覆蓋 server 層那些）。

@@ -1,5 +1,5 @@
 import type { CDPSession, Page } from "@playwright/test";
-import { expect, holdRequests, loginAdmin, PASSWORD, resetRateLimit, sql, test } from "./fixtures";
+import { expect, holdRequests, isPageLoad, loginAdmin, PASSWORD, resetRateLimit, sql, test } from "./fixtures";
 
 // Passkey 全流程：用 Chromium 的虛擬驗證器（CDP WebAuthn）代替指紋 / 臉部辨識，後端照樣真的驗簽章。
 // 只測得到「我們的程式」：真裝置的系統視窗、autofill 選單、跨裝置同步不在範圍內。
@@ -20,10 +20,16 @@ async function plugAuthenticator(cdp: CDPSession): Promise<string> {
 }
 
 const holdAdminNavigation = (page: Page) =>
-    holdRequests(page, (r) => !!r.headers()["rsc"] && new URL(r.url()).pathname === "/admin");
+    holdRequests(page, (r) => isPageLoad(r, "/admin"));
 
 /** 等 React 把「太早恢復」畫出來的時間，之後才斷言還在進行中 */
 const settle = (page: Page) => page.waitForTimeout(300);
+
+/** 先離開後台再清：後台首頁還在抓資料的話，拿到 401 會自己跳去登入頁，跟測試的換頁互撞 */
+async function leaveAndClearCookies(page: Page) {
+    await page.goto("/robots.txt");
+    await page.context().clearCookies();
+}
 
 const passkeyCount = () => sql("select count(*) from user_passkeys");
 
@@ -76,7 +82,7 @@ test("Passkey：建立、按鈕登入、帳號欄自動填入登入，按鈕都�
         const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId });
         expect(credentials).toHaveLength(1);
         await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
-        await context.clearCookies();
+        await leaveAndClearCookies(page);
 
         // 沒有驗證器時瀏覽器回報不支援 autofill，頁面不會發挑戰，沒有請求可等；等載完（含 hydration）即可
         await page.goto("/admin/login", { waitUntil: "networkidle" });
@@ -97,7 +103,7 @@ test("Passkey：建立、按鈕登入、帳號欄自動填入登入，按鈕都�
     });
 
     await test.step("帳號欄自動填入", async () => {
-        await context.clearCookies();
+        await leaveAndClearCookies(page);
         const verify = await holdRequests(page, (r) => r.url().endsWith("/passkey/login/finish"));
         const navigation = await holdAdminNavigation(page);
         await page.goto("/admin/login");

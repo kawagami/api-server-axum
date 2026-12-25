@@ -1,0 +1,12 @@
+# 只送用得到的兩個目錄
+*
+!frontend
+!rust-frontend
+**/node_modules
+**/.env*
+**/*.md
+frontend/.next
+frontend/e2e
+frontend/tsconfig.tsbuildinfo
+rust-frontend/target
+rust-frontend/static/web

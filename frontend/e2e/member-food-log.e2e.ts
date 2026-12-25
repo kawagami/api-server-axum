@@ -1,4 +1,4 @@
-import { count, expect, holdRequests, loginMember, sql, test } from "./fixtures";
+import { count, expect, holdRequests, isAction, loginMember, sql, test } from "./fixtures";
 
 // 會員飲食紀錄：前台破壞性操作是「按兩次」確認；寫入沒送達要顯示 i18n 錯誤
 
@@ -9,7 +9,7 @@ test("編輯：等伺服器時表單不收、儲存鈕一直是進行中，存�
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("金額").fill("1234");
     const save = dialog.locator('button[type="submit"]');
-    const action = await holdRequests(page, (r) => r.method() === "POST" && !!r.headers()["next-action"]);
+    const action = await holdRequests(page, isAction);
     await save.click();
     await action.reached;
     await page.waitForTimeout(300);
@@ -32,6 +32,7 @@ test("刪除：沒送達時那筆自動回來並顯示錯誤，重送成功 DB �
         await dialog.getByRole("button", { name: "再按一次刪除" }).click();
     };
 
+    await expect(entry).toBeVisible(); // 先等清單載完，不然擋掉的是載入
     actions.drop();
     await remove();
     await expect(page.getByText("儲存失敗")).toBeVisible();

@@ -154,6 +154,32 @@ export function memberRefreshTtls(): Map<string, number> {
 /** 1×1 透明 PNG */
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 
+/** 跑的是 rust-frontend（`E2E_RUST=1`）而不是 Next.js */
+export const RUST = !!process.env.E2E_RUST;
+
+/** 後台／會員頁的操作：Next.js 的 Server Action，或 rust-frontend 的對應端點（兩邊都包含讀取） */
+export function isAction(req: Request): boolean {
+    if (!RUST) return req.method() === "POST" && !!req.headers()["next-action"];
+    const { pathname } = new URL(req.url());
+    return pathname.startsWith("/api/backend/") || pathname === "/api/auth/logout";
+}
+
+/**
+ * 換到某頁（或重抓目前這頁）的請求，含預抓。rust-frontend 換頁抓的是那頁的程式與資料，看不出是哪一頁，
+ * 所以要在前一頁載完之後才開始扣；後台首頁例外，一定會先問「我是誰」，登入頁不會問
+ */
+export function isPageLoad(req: Request, target: string): boolean {
+    const { pathname } = new URL(req.url());
+    if (!RUST) return !!req.headers()["rsc"] && pathname === target;
+    if (req.method() !== "GET") return false;
+    if (target === "/admin") return pathname === "/api/backend/admin/auth/me";
+    return pathname === target || pathname.startsWith("/api/backend/") || /^\/assets\/.*\.js$/.test(pathname);
+}
+
+/** 後台讀取端點：Next.js 的 Route Handler，或 rust-frontend 直接轉給後端 */
+export const adminEndpoint = (path: string) =>
+    RUST ? `/api/backend/admin/${path.replace("audit-logs", "audit_logs")}` : `/api/admin/${path}`;
+
 /** 把符合條件的請求扣住不放（檢查等待期間的畫面用）：`reached` 在第一個請求到達時完成，`release()` 全部放行 */
 export async function holdRequests(page: Page, match: (req: Request) => boolean) {
     let release!: () => void;
@@ -172,15 +198,16 @@ export async function holdRequests(page: Page, match: (req: Request) => boolean)
 
 // ── fixtures ────────────────────────────────────────────────────────────────
 type Fixtures = {
-    /** `actions.drop()` 之後所有 Server Action 請求都會被攔掉（模擬沒送達），`actions.restore()` 恢復 */
+    /** `actions.drop()` 之後所有操作請求（`isAction`）都會被攔掉（模擬沒送達），`actions.restore()` 恢復 */
     actions: { drop(): void; restore(): void };
 };
 
 export const test = base.extend<Fixtures>({
     // 每個測試結束時檢查頁面沒有未捕捉例外（client 端 throw、hydration 失敗都會落在這）
     page: async ({ page }, provide) => {
-        // 圖片最佳化一律回 1×1：seed 的圖片網址不存在，放行的話 next 會去抓外部網址、404 記進 next.log 被 run.sh 判失敗
-        await page.route("**/_next/image**", (route) => route.fulfill({ contentType: "image/png", body: PIXEL }));
+        // 圖片最佳化一律回 1×1：seed 的圖片網址不存在，放行的話 next 會去抓外部網址、404 記進 web.log 被 run.sh 判失敗
+        await page.route(RUST ? /\/image\/\d+\/|\/\/media\.kawa\.homes\// : "**/_next/image**", (route) =>
+            route.fulfill({ contentType: "image/png", body: PIXEL }));
         const errors: string[] = [];
         page.on("pageerror", (e) => errors.push(e.message));
         await provide(page);
@@ -189,8 +216,7 @@ export const test = base.extend<Fixtures>({
     actions: async ({ page }, provide) => {
         let dropping = false;
         await page.route("**/*", (route) => {
-            const req = route.request();
-            if (dropping && req.method() === "POST" && req.headers()["next-action"]) {
+            if (dropping && isAction(route.request())) {
                 return route.abort("internetdisconnected");
             }
             return route.fallback();

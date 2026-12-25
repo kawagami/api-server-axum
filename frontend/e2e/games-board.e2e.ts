@@ -38,5 +38,6 @@ test("西洋棋：手機上棋盤不蓋住認輸鈕", async ({ page, context }) 
 
     await mover.getByRole("button", { name: "認輸" }).click();
     await mover.getByRole("button", { name: "再按一次認輸" }).click();
-    await expect(other.getByText("你贏了")).toBeVisible();
+    const opponent = mover === page ? other : page; // 先後手是隨機的
+    await expect(opponent.getByText("你贏了")).toBeVisible();
 });
