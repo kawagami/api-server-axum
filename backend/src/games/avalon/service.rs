@@ -100,14 +100,20 @@ pub(super) fn push_resume(
     let RoomState::Playing(st) = &room.state else {
         return;
     };
+    for m in seat_view(room, st, seat) {
+        outbox.push((who, m));
+    }
+}
+
+/// 某個座位目前看到的對局（私有角色＋階段）。
+fn seat_view(room: &Room, st: &AvalonState, seat: usize) -> [String; 2] {
     let mut role = role_payload(room, st, seat);
     role["resume"] = json!({
         "last_vote": engine::last_vote(st).map(|t| vote_payload(&t)),
     });
-    outbox.push((who, msg("role_assigned", role)));
     let mut phase = phase_payload(st);
     phase["acted"] = json!(engine::has_acted(st, seat));
-    outbox.push((who, msg("phase_changed", phase)));
+    [msg("role_assigned", role), msg("phase_changed", phase)]
 }
 
 fn vote_payload(tally: &engine::VoteTally) -> Value {
@@ -291,7 +297,7 @@ async fn assassinate(hub: &AvalonHub, state: &AppState, who: SocketAddr, data: O
             err1(state, who, e);
             return;
         }
-        push_transition(&mut h, room_id, &mut outbox); // phase 已 GameOver → 推 game_over + 解散
+        push_transition(&mut h, room_id, &mut outbox); // phase 已 GameOver → 推 game_over + 回等待房
     }
     room::flush(state, outbox);
 }
@@ -326,7 +332,7 @@ fn broadcast_phase(room: &Room, outbox: &mut Vec<(SocketAddr, String)>) {
     }
 }
 
-/// 動作後依 phase 推 phase_changed，或 GameOver → 推 game_over（含全角色揭露）並解散房。
+/// 動作後依 phase 推 phase_changed，或 GameOver → 推 game_over（含全角色揭露）並回到等待房。
 fn push_transition(h: &mut AvalonHubInner, room_id: u64, outbox: &mut Vec<(SocketAddr, String)>) {
     let room = h.rooms.get(&room_id).unwrap();
     let RoomState::Playing(st) = &room.state else {
@@ -348,8 +354,14 @@ fn push_transition(h: &mut AvalonHubInner, room_id: u64, outbox: &mut Vec<(Socke
             "game_over",
             json!({ "winner": winner, "reason": st.reason, "roles": roles_reveal }),
         );
-        room::broadcast_to_room(room, m, outbox);
-        room::dissolve_room(h, room_id, outbox);
+        let results = (0..room.players.len())
+            .map(|seat| {
+                let mut view = seat_view(room, st, seat).to_vec();
+                view.push(m.clone());
+                view
+            })
+            .collect();
+        room::finish_game(h, room_id, results, outbox);
     } else {
         broadcast_phase(room, outbox);
     }

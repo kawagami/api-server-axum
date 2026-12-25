@@ -416,7 +416,8 @@ game_over     : 揭露全角色
 | `leave_room` | – | 離開房（host 離開 → 解散房；**對局中 → 整局中止**） |
 | `detach_room` | – | 切離遊戲頁但不是要離開：座位標成離線並保留，等同斷線（socket 與全站共用，不會自己斷） |
 | `resume_room` | `{ token }` | 用 `seat_token` 接回原座位；同一條連線重送 = 重新索取目前畫面 |
-| `start_game` | – | **僅 host**，5–10 人且**全員在線**時開局 |
+| `play_again` | – | 看完結局、回到等待房（只影響 `viewing_result` 標示） |
+| `start_game` | – | **僅 host**，5–10 人且**全員在線**時開局；還在看上一局結局的人直接進新局 |
 | `chat` | `{ text }` | 房內聊天（≤500 字） |
 
 > 欄位分明：**`room_name`=房名、`nickname`=玩家暱稱**（兩者不再共用 `name`）。暱稱留空 → 後端預設「玩家N」（N=座位+1，host=玩家1）。host 與一般玩家都可設暱稱。
@@ -438,14 +439,14 @@ game_over     : 揭露全角色
 | `room_created` | `{ room_id }` | host | |
 | **`seat_token`** | `{ token }` | **逐人私有** | 建房／加入時送一次，接回後沿用。等同自己的私有角色，**不可顯示或轉送** |
 | `presence` | `{ offline:[seat,...] }` | 全房 | 有人斷線或接回；接回的人自己也會收到 |
-| `room_update` | `{ room_id, name, host_seat, players:[{seat,name,online}], options, can_start, min_players, your_seat }` | 房內（逐人） | 有人進出/可否開局。`min_players` = 這組特殊角色能開局的最少人數，`can_start` 已把它算進去 |
+| `room_update` | `{ room_id, name, host_seat, players:[{seat,name,online,viewing_result}], options, can_start, min_players, your_seat }` | 房內（逐人） | 有人進出/可否開局。`min_players` = 這組特殊角色能開局的最少人數，`can_start` 已把它算進去 |
 | `room_closed` | `{ reason }` | 房內其餘成員 | host 離開 / 對局中止 / 座位被自己的另一條連線接手（`host_left`/`aborted`/`taken_over`） |
 | **`role_assigned`** | `{ your_seat, your_role, known:[seat,...], n, sizes:[5], fails_required:[5], players:[{seat,name}] }` | **逐人私有** | 開局時，各人不同。`fails_required[i]` = 第 i 輪需幾張失敗票任務才失敗（7 人以上第 4 輪為 2，其餘 1），整局固定，前端只用來顯示 |
 | `phase_changed` | `{ phase, leader, round, quest_size, results:[bool], rejects, team:[seat,...] }` | 全房 | 階段轉換 |
 | `team_proposed` | `{ team:[seat,...], leader }` | 全房 | 隊長提名了 |
 | `vote_result` | `{ votes:[{seat,approve}], approved }` | 全房 | 組隊投票**公開**結果 |
 | `quest_result` | `{ round, fails, success }` | 全房 | 任務結果（`fails`=失敗票數，**不公開誰投的**） |
-| `game_over` | `{ winner: "good"\|"evil"\|null, reason, roles:[{seat,role}] }` | 全房 | 揭露全角色 |
+| `game_over` | `{ winner: "good"\|"evil"\|null, reason, roles:[{seat,role}] }` | 全房 | 揭露全角色。**房間不解散**：緊接著一則 `room_update`，原班人馬回到等待中，可以再 `start_game` |
 | `chat` | `{ seat, name, text }` | 全房 | |
 | `error` | `{ reason }` | 觸發者 | |
 
@@ -518,7 +519,7 @@ game_over     : 揭露全角色
 - 房內：座位保留並標成離線（`presence`），**對局中 5 分鐘、等待中 2 分鐘**。逾時才移除：對局中 → 中止整局（`aborted`）；等待中 → 移除座位（host → 解散房 `host_left`）。
 - 接回：送 `resume_room{token}`，依序收到 `room_update` →（對局中）`role_assigned` → `phase_changed` → `presence`。補送的兩則多帶欄位：`role_assigned.resume.last_vote`（上一次投完的投票，同 `vote_result`；投票進行中或還沒投過 = null）、`phase_changed.acted`（這個階段自己是否已投票／出牌）。
 - 舊連線還沒被判定斷線（server 最長約 90 秒才發現）也接得回：新連線直接頂掉它，舊的收 `room_closed{taken_over}`。
-- 聊天紀錄不補送；離線期間結束的對局接不回，收 `resume_failed`。server 重啟＝全部房間消失。
+- 聊天紀錄不補送；房間已不存在收 `resume_failed`。離線期間對局結束：接回時補送 `role_assigned` → `phase_changed`（`phase: game_over`）→ `game_over`，直到他送 `play_again` 或房主開新局。server 重啟＝全部房間消失。
 
 ---
 

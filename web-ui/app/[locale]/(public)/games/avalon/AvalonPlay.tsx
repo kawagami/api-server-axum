@@ -173,7 +173,8 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
             )}
 
             {gameOver && !revealing && (
-                <AvalonGameOver gameOver={gameOver} isGood={isGood} mySeat={mySeat} seatName={seatName} onBack={actions.backToLobby} />
+                <AvalonGameOver gameOver={gameOver} isGood={isGood} mySeat={mySeat} seatName={seatName} onBack={actions.backToLobby}
+                    onAgain={room.room ? actions.playAgain : undefined} />
             )}
         </div>
     );

@@ -331,6 +331,7 @@
   },
   "GameLobby": {
     "howToPlay": "怎麼玩",
+    "viewingResult": "看結果中",
     "offline": "斷線中",
     "close": "關閉",
     "connecting": "連線中…",
@@ -538,6 +539,7 @@
     "chatEmpty": "還沒有訊息",
     "chatPlaceholder": "輸入訊息…",
     "chatSend": "送出訊息",
+    "playAgain": "再來一局",
     "reconnecting": "連線中斷，正在接回…",
     "offlineWaiting": "{names} 斷線了，對局先等一下（最多 5 分鐘）",
     "seatOffline": "斷線中",

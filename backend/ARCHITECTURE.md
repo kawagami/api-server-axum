@@ -275,7 +275,7 @@ Server-authoritative，匿名可玩。回合制 2 人：象棋 chess / 五子棋
 - **合法步提示 `hints`**：只推給當前輪到的一方（`match_found` 與每次 `move_made` 之後同批送）。**不是權威**（判定只有 `try_move`），但必須由 server 出，否則前端得複刻棋規。圍棋只送禁著點（可下點前端看得出來）；五子棋不實作；暗棋在複本上試走（規則仍只有引擎一份）。
 - **新增 2 人遊戲**：engine（+ 測試）→ `game.rs` `impl GameEngine` → `games/mod.rs` → **只動 `registry.rs`**（`AnyHub` variant、`handle` / `disconnect` / `snapshot` / `spawn_watcher` 各一臂、`new()` 註冊）→ 更新 wire 協定。
 - **N 人遊戲（avalon / farm）** 走 `common/room.rs` 的泛型房框架：`RoomKind` trait + `RoomHubInner<K>` / `Room<K>`，大廳、房間、座位、斷線、`start_game`、`broadcast_to_room` 共用。各遊戲留 `engine.rs` + `hub.rs`（impl RoomKind）+ `service.rs`（遊戲專屬指令）。avalon 有私有角色推送；farm 完全資訊、全盤廣播，所以 `SEAT_IN_ROOM_UPDATE = true`（要判 `myTurn` 又沒有私有訊息可夾帶 seat；avalon 也開，接回等待房的人要靠它認出自己是不是房主）。
-- **N 人房斷線接回**：`RoomKind::RESUMABLE`（目前只有 avalon）開啟後，斷線只把座位標成 `Conn::Offline`、保留 5 分鐘（等待中 2 分鐘），逾時由每次斷線各自 spawn 的計時移除。憑證 `seat_token` 是每座位一個 UUID，**等同該座位的私有角色，不可進廣播**。離線座位**刻意不留 `SocketAddr`**：反向代理後的 port 會重複使用，留著的話私有角色可能送給之後拿到同一個 port 的陌生人。房間滿額時先清「全員離線」的房。其他遊戲要支援：開 `RESUMABLE` ＋實作 `push_resume`。
+- **N 人房斷線接回**：`RoomKind::RESUMABLE`（目前只有 avalon）開啟後，斷線只把座位標成 `Conn::Offline`、保留 5 分鐘（等待中 2 分鐘），逾時由每次斷線各自 spawn 的計時移除。憑證 `seat_token` 是每座位一個 UUID，**等同該座位的私有角色，不可進廣播**。離線座位**刻意不留 `SocketAddr`**：反向代理後的 port 會重複使用，留著的話私有角色可能送給之後拿到同一個 port 的陌生人。房間滿額時先清「全員離線」的房。對局結束走 `finish_game` 回到等待房（farm 仍是 `dissolve_room`），結局以「每人自己的訊息」存在 `Player.result`，不留對局狀態 —— 等待房座位會遞補，舊狀態的座位號對不上。其他遊戲要支援：開 `RESUMABLE` ＋實作 `push_resume`。
 
 ## 身份識別：user vs member
 

@@ -178,3 +178,55 @@ fn abandoned_rooms_give_way_when_full() {
     evict_abandoned(&mut h);
     assert!(h.rooms.is_empty());
 }
+
+/// 5 人都看到結局後的房：結局訊息以座位區分，方便認人。
+fn finished() -> (Hub, Outbox) {
+    let mut h = hub(true);
+    let results = (0..5).map(|s| vec![format!("role{s}"), format!("over{s}")]);
+    let mut out = Outbox::new();
+    finish_game(&mut h, 7, results.collect(), &mut out);
+    (h, out)
+}
+
+fn raw(outbox: &Outbox, who: SocketAddr) -> Vec<&str> {
+    outbox
+        .iter()
+        .filter(|(a, m)| *a == who && !m.starts_with('{'))
+        .map(|(_, m)| m.as_str())
+        .collect()
+}
+
+#[test]
+fn finished_game_returns_to_a_startable_room() {
+    let (mut h, out) = finished();
+    assert_eq!(raw(&out, addr(2)), ["over1"]);
+    assert!(h.rooms[&7].can_start());
+
+    mark_back(&mut h, addr(2), &mut Outbox::new());
+    let snap = room_snapshot(&h.rooms[&7]);
+    assert_eq!(snap["players"][1]["viewing_result"], false);
+    assert_eq!(snap["players"][2]["viewing_result"], true);
+}
+
+#[test]
+fn result_survives_disconnect_and_seat_shift() {
+    let (mut h, _) = finished();
+    let token = h.rooms[&7].players[3].token.clone();
+    detach(&mut h, addr(4), &mut Outbox::new()).unwrap();
+    remove_from_room(&mut h, addr(2), &mut Outbox::new());
+
+    let mut out = Outbox::new();
+    resume(&mut h, addr(40), &token, &mut out).unwrap();
+    assert_eq!(
+        raw(&out, addr(40)),
+        ["role3", "over3"],
+        "要看到自己的，不是遞補後那個座位的"
+    );
+    assert!(raw(&out, addr(1)).is_empty());
+
+    // 按過「再來一局」就不再補看
+    mark_back(&mut h, addr(40), &mut Outbox::new());
+    let mut out = Outbox::new();
+    resume(&mut h, addr(40), &token, &mut out).unwrap();
+    assert!(raw(&out, addr(40)).is_empty());
+}

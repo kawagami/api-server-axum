@@ -113,6 +113,9 @@ pub struct Player {
     pub conn: Conn,
     /// 接回座位的憑證，只給本人。阿瓦隆靠它拿回私有角色，**不可放進任何廣播**。
     token: String,
+    /// 上一局的結局（要送給**他本人**的訊息，含自己的角色）。有值 = 還沒按「再來一局」。
+    /// 存成訊息而不是留著對局狀態：回到等待房後座位會遞補，舊狀態的座位號就對不上了。
+    result: Option<Vec<String>>,
 }
 
 impl Player {
@@ -121,6 +124,7 @@ impl Player {
             name,
             conn: Conn::Online(addr),
             token: Uuid::new_v4().to_string(),
+            result: None,
         }
     }
 }
@@ -243,7 +247,8 @@ pub fn room_snapshot<K: RoomKind>(room: &Room<K>) -> Value {
         .iter()
         .enumerate()
         .map(|(seat, p)| {
-            json!({ "seat": seat, "name": p.name, "online": room.addr_of(seat).is_some() })
+            json!({ "seat": seat, "name": p.name, "online": room.addr_of(seat).is_some(),
+                    "viewing_result": p.result.is_some() })
         })
         .collect();
     let mut v = json!({
@@ -304,6 +309,7 @@ pub async fn handle_common<K: RoomKind>(
         "join_room" => join_room(hub, state, who, data).await,
         "leave_room" => leave_room(hub, state, who).await,
         "resume_room" if K::RESUMABLE => resume_room(hub, state, who, data).await,
+        "play_again" if K::RESUMABLE => play_again(hub, state, who).await,
         "detach_room" if K::RESUMABLE => hold_seat(hub, state, who).await,
         _ => return false,
     }
@@ -477,6 +483,10 @@ pub async fn start_game<K: RoomKind>(
             }
         };
         room.state = RoomState::Playing(playing);
+        // 還在看上一局結果的人也直接進新局：等每個人都按的話，有人走開就卡死全房
+        for p in &mut room.players {
+            p.result = None;
+        }
         on_started(room, &mut outbox);
         push_lobby_update(&h, &mut outbox);
     }
@@ -513,6 +523,51 @@ pub fn start_check<K: RoomKind>(h: &RoomHubInner<K>, who: SocketAddr) -> Result<
         return Err("cannot_start");
     }
     Ok(room_id)
+}
+
+/// 對局結束但不解散：原班人馬回到等待房，可以再開一局。
+/// `results[seat]` 是該座位接回時要補看的結局，最後一則（`game_over`）現在就送。
+pub fn finish_game<K: RoomKind>(
+    h: &mut RoomHubInner<K>,
+    room_id: u64,
+    results: Vec<Vec<String>>,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) {
+    let Some(room) = h.rooms.get_mut(&room_id) else {
+        return;
+    };
+    room.state = RoomState::Waiting;
+    for (seat, result) in results.into_iter().enumerate() {
+        if let (Some(addr), Some(m)) = (room.addr_of(seat), result.last()) {
+            outbox.push((addr, m.clone()));
+        }
+        room.players[seat].result = Some(result);
+    }
+    push_room_update(room, outbox);
+    push_lobby_update(h, outbox);
+}
+
+/// 看完結局、回到等待房。
+async fn play_again<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, who: SocketAddr) {
+    let mut outbox = Vec::new();
+    mark_back(&mut *hub.lock().await, who, &mut outbox);
+    flush(state, outbox);
+}
+
+fn mark_back<K: RoomKind>(
+    h: &mut RoomHubInner<K>,
+    who: SocketAddr,
+    outbox: &mut Vec<(SocketAddr, String)>,
+) {
+    let Some((room_id, seat)) = seat_in_hub(h, who) else {
+        return;
+    };
+    let Some(room) = h.rooms.get_mut(&room_id) else {
+        return;
+    };
+    if room.players[seat].result.take().is_some() {
+        push_room_update(room, outbox);
+    }
 }
 
 /// 對局結束解散房：移除房與所有連線對應，推大廳更新。
@@ -675,6 +730,9 @@ fn resume<K: RoomKind>(
     // room_update 只補給回來的人；其他人由 push_presence 通知
     outbox.push((who, room_update_for(room, seat)));
     K::push_resume(room, seat, who, outbox);
+    for m in room.players[seat].result.iter().flatten() {
+        outbox.push((who, m.clone()));
+    }
     if current.is_none() {
         push_presence(room, outbox);
     } else {

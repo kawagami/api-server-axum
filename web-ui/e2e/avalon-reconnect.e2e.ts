@@ -1,14 +1,17 @@
 import { expect, test } from "./fixtures";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Page } from "@playwright/test";
 
 const URL = "/zh-TW/games/avalon";
 const btn = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
+/** 座位按鈕的朗讀文字也含「否決」（投票結果），要完全比對 */
+const veto = (page: Page) => page.getByRole("button", { name: "否決", exact: true });
 const offline = (page: Page) => page.getByText("斷線了，對局先等一下");
 
 /** 模擬手機鎖屏：把這一頁的 WebSocket 全部關掉 */
 const drop = (page: Page) => page.evaluate(() => (window as unknown as { sockets: WebSocket[] }).sockets.forEach((s) => s.close()));
 
-test("阿瓦隆：斷線、重新整理、切走再回來都接得回原座位；主動離開才結束整局", async ({ browser }) => {
+/** 開一間 5 人房，全員都在等待房裡 */
+async function openRoom(browser: Browser, name: string) {
     const contexts: BrowserContext[] = [];
     const pages: Page[] = [];
     const open = async (context: BrowserContext) => {
@@ -30,22 +33,37 @@ test("阿瓦隆：斷線、重新整理、切走再回來都接得回原座位�
         pages.push(await open(context));
         await pages[i].getByLabel("暱稱").fill(`P${i + 1}`);
         if (i === 0) {
-            await pages[i].getByLabel("房名").fill("重連測試");
+            await pages[i].getByLabel("房名").fill(name);
             await btn(pages[i], "建立房間").click();
         } else {
-            await pages[i].locator("li", { hasText: "重連測試" }).getByRole("button").click();
+            await pages[i].locator("li", { hasText: name }).getByRole("button").click();
         }
         await expect(btn(pages[i], "離開")).toBeVisible();
     }
-    const [host, b, c] = pages;
+    return { contexts, pages, open };
+}
 
-    // 等待房：房主重新整理，房間還在、他還是房主
-    await host.reload();
-    await btn(host, "開始遊戲").click();
+/** 房主開局，每個人翻牌記住身分 */
+async function start(pages: Page[]) {
+    await btn(pages[0], "開始遊戲").click();
     for (const page of pages) {
         await btn(page, "點擊翻開").click();
         await btn(page, "我記住了").click();
     }
+}
+
+async function leaderOf(pages: Page[]) {
+    for (const page of pages) if (await btn(page, /提名隊伍/).count()) return page;
+    throw new Error("找不到隊長");
+}
+
+test("阿瓦隆：斷線、重新整理、切走再回來都接得回原座位；主動離開才結束整局", async ({ browser }) => {
+    const { contexts, pages, open } = await openRoom(browser, "重連測試");
+    const [host, b, c] = pages;
+
+    // 等待房：房主重新整理，房間還在、他還是房主
+    await host.reload();
+    await start(pages);
     const role = async (page: Page) => {
         const card = btn(page, "按住查看身分");
         await card.dispatchEvent("pointerdown");
@@ -62,10 +80,9 @@ test("阿瓦隆：斷線、重新整理、切走再回來都接得回原座位�
     expect(await role(b)).toBe(before);
 
     // 投過票才斷線：回來仍是「已投票」，不會要他再投
-    let leader = 0;
-    for (const [i, page] of pages.entries()) if (await btn(page, /提名隊伍/).count()) leader = i;
-    for (let i = 0; i < 2; i++) await pages[leader].locator("button.group").nth(i).click();
-    await btn(pages[leader], /提名隊伍/).click();
+    const leader = await leaderOf(pages);
+    for (let i = 0; i < 2; i++) await leader.locator("button.group").nth(i).click();
+    await btn(leader, /提名隊伍/).click();
     await btn(b, "贊成").click();
     await drop(b);
     await expect(b.getByText("正在接回")).toBeVisible();
@@ -95,6 +112,57 @@ test("阿瓦隆：斷線、重新整理、切走再回來都接得回原座位�
     await host.reload();
     await expect(btn(host, "建立房間")).toBeVisible();
     await expect(btn(host, "回到剛才的房間")).toHaveCount(0);
+
+    for (const context of contexts) await context.close();
+});
+
+test("阿瓦隆：打完留在原房間再來一局；斷線的人回來看得到結局；房主先走結局還在", async ({ browser }) => {
+    const { contexts, pages } = await openRoom(browser, "再來一局測試");
+    const [host, b, c, d, e] = pages;
+    await b.getByLabel("輸入訊息").fill("上一局的話");
+    await btn(b, "送出訊息").click();
+    /** 連續否決 5 次，壞人直接獲勝：最快打完一局的方式 */
+    const lose = async (last: (page: Page) => Promise<unknown> = async () => {}) => {
+        for (let round = 0; round < 5; round++) {
+            const leader = await leaderOf(pages);
+            for (let i = 0; i < 2; i++) await leader.locator("button.group").nth(i).click();
+            await btn(leader, /提名隊伍/).click();
+            for (const page of [b, c, d, e, host]) {
+                await veto(page).click();
+                if (page !== host) await expect(page.getByText("已投票，等待其他人")).toBeVisible();
+                if (round === 4) await last(page);
+            }
+            if (round < 4) await expect(host.getByText("隊伍被否決")).toBeVisible();
+            await expect(veto(host)).toHaveCount(0);
+        }
+        await expect(host.getByText("連續五次否決")).toBeVisible();
+    };
+
+    await start(pages);
+    // e 投完最後一票就離開頁面，結局是在他離線時出來的
+    await lose(async (page) => { if (page === e) await e.goto("about:blank"); });
+    await e.goto(URL);
+    await expect(e.getByText("連續五次否決")).toBeVisible();
+
+    // 房主先回等待房：名單標出還在看結果的人，聊天還在
+    await btn(host, "再來一局").click();
+    await expect(host.getByText("看結果中")).toHaveCount(4);
+    await expect(host.getByText("上一局的話")).toBeVisible();
+    for (const page of [b, c]) await btn(page, "再來一局").click();
+    await expect(host.getByText("看結果中")).toHaveCount(2);
+
+    // 不必等 d、e 按，開新局全員都進去
+    await start(pages);
+    await lose();
+
+    // 房主先走：其他人的結局還在，只是不能再來一局
+    await btn(host, "返回大廳").click();
+    await expect(b.getByText("房主離開，房間已解散")).toBeVisible();
+    await expect(b.getByText("連續五次否決")).toBeVisible();
+    await expect(btn(b, "再來一局")).toHaveCount(0);
+    await btn(b, "返回大廳").click();
+    await expect(btn(b, "建立房間")).toBeVisible();
+    await expect(btn(b, "回到剛才的房間")).toHaveCount(0);
 
     for (const context of contexts) await context.close();
 });

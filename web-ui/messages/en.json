@@ -331,6 +331,7 @@
   },
   "GameLobby": {
     "howToPlay": "How to play",
+    "viewingResult": "Viewing results",
     "offline": "Offline",
     "close": "Close",
     "connecting": "Connecting…",
@@ -538,6 +539,7 @@
     "chatEmpty": "No messages yet",
     "chatPlaceholder": "Type a message…",
     "chatSend": "Send message",
+    "playAgain": "Play again",
     "reconnecting": "Connection lost. Reconnecting…",
     "offlineWaiting": "{names} lost connection. The game will wait up to 5 minutes.",
     "seatOffline": "offline",

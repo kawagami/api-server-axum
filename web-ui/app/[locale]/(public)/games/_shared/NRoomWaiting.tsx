@@ -50,6 +50,7 @@ export function NRoomWaiting({
                         <li key={p.seat} className={`flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-800 ${p.online === false ? 'opacity-60' : ''}`}>
                             {p.seat === room.host_seat && <Crown className="h-4 w-4 flex-none text-amber-700 dark:text-amber-400" />}
                             <span className="truncate text-neutral-700 dark:text-neutral-200">{p.name || t('playerN', { n: p.seat + 1 })}</span>
+                            {p.online !== false && p.viewing_result && <span className="ml-auto flex-none text-xs text-neutral-500 dark:text-neutral-400">{tl('viewingResult')}</span>}
                             {p.online === false && <WifiOff aria-label={tl('offline')} className="ml-auto h-4 w-4 flex-none text-amber-700 dark:text-amber-400" />}
                         </li>
                     ))}

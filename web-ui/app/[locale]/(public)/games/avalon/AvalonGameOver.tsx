@@ -1,17 +1,19 @@
 import { useEffect, useEffectEvent } from 'react';
 import { useTranslations } from 'use-intl';
-import { RotateCcw } from 'lucide-react';
+import { LogOut, RotateCcw } from 'lucide-react';
 import { sound } from '../_shared/sound';
 import { ROLE_ICON } from './AvalonRoleCard';
 import { EVIL_ROLES, type GameOverData } from './avalon-types';
 
-/// 結局遮罩（不可關閉、只能回大廳，所以不走 Modal）。出現時依自己陣營播勝利／失敗音效，角色逐列揭露
-export function AvalonGameOver({ gameOver, isGood, mySeat, seatName, onBack }: {
+/// 結局遮罩（不可關閉，只能再來一局或回大廳，所以不走 Modal）。出現時依自己陣營播勝利／失敗音效，角色逐列揭露
+export function AvalonGameOver({ gameOver, isGood, mySeat, seatName, onBack, onAgain }: {
     gameOver: GameOverData;
     isGood: boolean;
     mySeat: number;
     seatName: (seat: number) => string;
     onBack: () => void;
+    /** 房間已經解散（房主走了）就不給 */
+    onAgain?: () => void;
 }) {
     const t = useTranslations('Avalon');
     const won = gameOver.winner !== null && (gameOver.winner === 'good') === isGood;
@@ -54,10 +56,18 @@ export function AvalonGameOver({ gameOver, isGood, mySeat, seatName, onBack }: {
                         );
                     })}
                 </ul>
-                <div className="p-4 pt-0">
-                    <button onClick={onBack} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary-700 px-4 py-2 font-medium text-white transition-colors hover:bg-primary-800">
-                        <RotateCcw className="h-4 w-4" />{t('backToLobby')}
-                    </button>
+                <div className="flex flex-col gap-2 p-4 pt-0">
+                    {!onAgain && <p role="status" className="text-center text-sm text-neutral-500 dark:text-neutral-400">{t('closed_host_left')}</p>}
+                    <div className="flex gap-3">
+                        <button onClick={onBack} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-neutral-300 px-3 font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                            <LogOut className="h-4 w-4" />{t('backToLobby')}
+                        </button>
+                        {onAgain && (
+                            <button onClick={onAgain} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-primary-700 px-3 font-medium text-white transition-colors hover:bg-primary-800">
+                                <RotateCcw className="h-4 w-4" />{t('playAgain')}
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>

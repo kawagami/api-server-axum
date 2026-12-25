@@ -2,8 +2,8 @@
 // 2 人對戰框架的型別在 wire.ts，兩套房間生命週期不同，不混用。
 
 export interface RoomSummary { id: number; name: string; players: number; max: number; status: string; }
-/** `online` 只有 `room_update` 帶；斷線保留座位的遊戲（阿瓦隆）才會是 false */
-export interface PlayerInfo { seat: number; name: string; online?: boolean; }
+/** `online` / `viewing_result`（還在看上一局結局）只有 `room_update` 帶；目前只有阿瓦隆會有 false / true */
+export interface PlayerInfo { seat: number; name: string; online?: boolean; viewing_result?: boolean; }
 export interface RoomListData { rooms: RoomSummary[]; }
 export interface RoomCreatedData { room_id: number; }
 export interface RoomClosedData { reason: string; }

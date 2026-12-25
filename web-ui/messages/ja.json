@@ -331,6 +331,7 @@
   },
   "GameLobby": {
     "howToPlay": "遊び方",
+    "viewingResult": "結果を確認中",
     "offline": "切断中",
     "close": "閉じる",
     "connecting": "接続中…",
@@ -538,6 +539,7 @@
     "chatEmpty": "まだメッセージはありません",
     "chatPlaceholder": "メッセージを入力…",
     "chatSend": "メッセージを送信",
+    "playAgain": "もう一局",
     "reconnecting": "接続が切れました。再接続中…",
     "offlineWaiting": "{names} の接続が切れました。最大 5 分間待ちます",
     "seatOffline": "切断中",

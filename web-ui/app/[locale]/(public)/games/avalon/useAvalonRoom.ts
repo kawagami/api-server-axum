@@ -57,6 +57,7 @@ export interface UseAvalonRoom {
         questCard: (success: boolean) => void;
         assassinate: (target: number) => void;
         backToLobby: () => void;
+        playAgain: () => void;
         returnToRoom: () => void;
     };
 }
@@ -145,10 +146,13 @@ export function useAvalonRoom(): UseAvalonRoom {
                     if (tokenRef.current) saveToken(tokenRef.current); // 從大廳按「回到房間」接回的，這個分頁也要記住
                 }
                 setRoom(update);
+                mySeatRef.current = update.your_seat; // 回到等待房後有人離開，座位會遞補
                 setUiPhase(p => (p === 'playing' ? p : 'room'));
             },
             room_closed: d => {
                 const { reason } = d as RoomClosedData;
+                // 結局還在看，房主就走了：結果留著，只是不能再來一局（room 為 null）
+                if (gameOver && reason !== 'taken_over') { dropToken(); setRoom(null); return; }
                 setNotice(`closed_${reason}`);
                 // 被自己的另一個分頁接手：憑證還有效，只是不歸這個分頁
                 dropToken(reason === 'taken_over');
@@ -161,7 +165,8 @@ export function useAvalonRoom(): UseAvalonRoom {
                 setRole(r);
                 mySeatRef.current = r.your_seat;
                 setProposedTeam(null); setVoteResult(r.resume?.last_vote ?? null); setQuestResult(null);
-                setGameOver(null); setVoted(false); setCardPlayed(false);
+                if (!r.resume) setGameOver(null); // 接回時由下一則 phase_changed 決定：重設會讓結局音效與動畫重播
+                setVoted(false); setCardPlayed(false);
                 setUiPhase('playing');
             },
             phase_changed: d => {
@@ -170,6 +175,7 @@ export function useAvalonRoom(): UseAvalonRoom {
                 if (p.phase === 'assassinate' && lastPhaseRef.current !== 'assassinate' && p.acted === undefined) sound.assassinPhase();
                 lastPhaseRef.current = p.phase;
                 setGamePhase(p);
+                if (p.phase !== 'game_over') setGameOver(null);
                 setVoted(!!p.acted && p.phase === 'team_vote'); setCardPlayed(!!p.acted && p.phase === 'quest');
             },
             team_proposed: d => {
@@ -178,7 +184,7 @@ export function useAvalonRoom(): UseAvalonRoom {
             },
             vote_result: d => { sound.voteReveal(); setVoteResult(d as VoteResultData); },
             quest_result: d => setQuestResult(d as QuestResultData),
-            game_over: d => { setGameOver(d as GameOverData); dropToken(); },
+            game_over: d => setGameOver(d as GameOverData),
             chat: d => {
                 const c = d as ChatData;
                 if (c.seat !== mySeatRef.current) sound.chat();
@@ -252,6 +258,13 @@ export function useAvalonRoom(): UseAvalonRoom {
             send('join_lobby', undefined, GAME);
             setUiPhase('connecting');
         }, [send, setNotice, resetRoom, dropToken]),
+        // 看完結局回到同一間等待房（聊天留著，大家接著講）
+        playAgain: useCallback(() => {
+            send('play_again', undefined, GAME);
+            setRole(null); setGamePhase(null); setGameOver(null);
+            lastPhaseRef.current = null;
+            setUiPhase('room');
+        }, [send]),
         returnToRoom: useCallback(() => {
             const token = loadSavedToken();
             setNotice(null);
