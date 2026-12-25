@@ -32,3 +32,12 @@ for f in $files; do
     [ "$(status "$f")" = 200 ] || fail "$f 拿不到"
 done
 echo "✓ 聯絡頁的 $(wc -l <<<"$files") 個檔案都在"
+
+# Rust 寫的 HTML 用到的樣式要在 CSS 裡；打包時沒掃到 rust-frontend/src 不會報錯，只會缺樣式
+css=$(curl -s -m 10 "$BASE$(grep -m1 '\.css$' <<<"$files")")
+classes=$(curl -s -m 10 "$BASE/zh-TW/contact" | grep -oE '<body[^>]*>' | grep -oE ' class="[^"]+"' | cut -d'"' -f2)
+[ -n "$classes" ] || fail "找不到 body 的 class"
+for c in $classes; do
+    grep -qF ".${c//:/\\:}" <<<"$css" || fail "CSS 缺少 $c"
+done
+echo "✓ body 的樣式都在 CSS 裡"

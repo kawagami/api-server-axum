@@ -10,6 +10,8 @@ RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
 COPY rust-frontend/build-web.sh /app/rust-frontend/
 COPY rust-frontend/web/ /app/rust-frontend/web/
+# Tailwind 要掃 Rust 產生的 HTML 用了哪些 class（web/style.css 的 @source），少了不會報錯，只會缺樣式
+COPY rust-frontend/src/ /app/rust-frontend/src/
 RUN /app/rust-frontend/build-web.sh
 
 # 版本與 rust-toolchain.toml、.github/workflows/rust-frontend.yml 三處同步
