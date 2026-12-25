@@ -110,6 +110,19 @@ json-file 預設沒有上限。compose 用三個 anchor 依產量分級：
 - test 與 build 並行、deploy 才 `needs: [test, build]`：**測試沒過不部署，但 image 照樣推上 Docker Hub**，
   `:latest` 可能指向沒過測試的 commit。手動 pull `:latest` 前先看 CI。回滾用 `:<sha>` tag。
 
+### 退回前端
+
+改 `deploy/docker-compose.yml` 的 `frontend.image`，commit 後 push，CI 會拉該 image 並重啟前端。還原那個 commit 就回到目前版本。
+
+| 退回到 | image |
+|---|---|
+| 某一版 Rust 前端 | `kawagami77/rust-frontend:<commit sha>` |
+| Next.js 最後一版（2026-12-25） | `kawagami77/my-next-blog:850650908b9913dbad8a5e846e482f504f9c0dda` |
+
+- repo 裡已經沒有 Next.js 的程式碼，那個 image 不能再改、只能整個拿來用；Docker Hub 上的這個 tag **不要刪**。
+- 它跟當時的後端 API 相容，之後後端 API 有不相容的改動就不能退回了。env 仍在 `kawa.env`（`JWT_SECRET`、`API_URL` 等），不用另外設。
+- 退回期間 push `frontend/**` 或 `rust-frontend/**` 會照常建新 image，但不會換掉 compose 指定的版本。
+
 ### 換 image 不必 reload nginx（upstream `resolve`）
 
 `conf.d/02-proxy.conf` 的 upstream 用 `zone` + `server backend:3000 resolve`，搭配 `resolver 127.0.0.11 valid=5s`：
@@ -159,20 +172,20 @@ key 是 `$binary_remote_addr`，真實性靠 `conf.d/00-cloudflare-realip.conf` 
 - `auth` 逐一列「猜憑證」的端點，**不要**改成 `location /api/auth/`：`/api/auth/refresh` 與 `/api/auth/ws-ticket` 會被定期呼叫，套 10r/m 會壞。
 - `search` 的 key 是 `map $arg_q`：沒有 `q=` 時 key 為空，limit_req 不計數，所以只對帶 `q=` 的請求生效。
   搜尋的 count 半邊無法靠 LIMIT 提早結束，常見詞一次 ≈ 60ms PG CPU，general 的 30r/s 放進來就是單核吃滿。
-- `search` **兩個 vhost 都要掛**：blog 搜尋頁是 SSR，由 Next 走內網打 backend、不經 api vhost。同一 IP 共用額度是刻意的。
+- `search` **兩個 vhost 都要掛**：blog 搜尋頁的 HTML 由 rust-frontend 走內網打 backend、不經 api vhost。同一 IP 共用額度是刻意的。
 
 #### ⚠ map 只看 `q=`、不看路徑 —— 不是搜尋的 `q=` 要開獨立 location
 
 已拉出、只掛 `general` 的（`conf.d/kawa.homes.conf`）：
 
-- `location /_next/`：`/_next/image?…&q=75` 的 `q` 是畫質，掛到 search 就是圖多的頁面 429 破圖。
-- `location /admin`：後台篩選列把 `q` 寫進網址，server action 又 POST 到目前網址，翻頁 / 輪詢會被當搜尋。
-  **結尾不可加斜線**：`/admin/` 會被 nginx 301 加斜線、Next 308 去斜線，無限轉址（只測子頁會漏掉）。
-  未登入的請求在 `proxy.ts` 就被擋，不會變成繞過搜尋限流的門。
-- `location /api/backend/`（rust-frontend 專用）：瀏覽器抓資料的入口，後台篩選與會員錯題搜尋都帶 `q`。
+- `location /admin`：後台篩選列把 `q` 寫進網址，開頁 / 重新整理會被當搜尋。
+  **結尾不可加斜線**：`/admin/` 會被 nginx 301 加斜線、前端再轉回去，無限轉址（只測子頁會漏掉）。
+  未登入的請求在 rust-frontend 就被擋，不會變成繞過搜尋限流的門。
+- `location /api/backend/`：瀏覽器抓資料的入口，後台篩選與會員錯題搜尋都帶 `q`。
   `/api/backend/blogs` 例外、照掛 search：它打得到公開的文章搜尋，放寬等於開後門。
 
 前端日後新增帶 `q=` 卻不是搜尋的路徑，照這個模式再開一個 location —— 否則症狀是靜默的 429。
+`location /_next/` 只給上面「退回前端」的舊 image 用，確定不退回就刪。
 拉出來的 location 別自帶 `add_header` / `proxy_set_header`（會整組覆蓋 server 層那些）。
 
 驗證：
@@ -180,13 +193,13 @@ key 是 `$binary_remote_addr`，真實性靠 `conf.d/00-cloudflare-realip.conf` 
 ```bash
 # 一般列表 x15 → 全 200；搜尋 x12 → 6 個 200 後轉 429（burst 5 + 1 個 rate token）
 # 圖：連打 10 次應全 200
-curl -sI 'https://kawa.homes/_next/image?url=…&w=1920&q=75'
+curl -sI 'https://kawa.homes/image/1920/<media 上的檔名>'
 ```
 
 ### 公開 API 快取（`api_cache`）
 
-只開在 `api.kawa.homes` 的 `location /blogs`（zone 與 map 在 `conf.d/02-proxy.conf`）。前端 SSR 讀 blog 走內網、
-有 Next Data Cache；這層擋的是「拿 origin IP 直接洪水打公開 API」，那時 PG 沒有任何緩衝。
+只開在 `api.kawa.homes` 的 `location /blogs`（zone 與 map 在 `conf.d/02-proxy.conf`）。網站讀 blog 走內網、
+有 rust-frontend 的記憶體快取；這層擋的是「拿 origin IP 直接洪水打公開 API」，那時 PG 沒有任何緩衝。
 
 - **能不能快取由 backend 決定**：沒有 `proxy_cache_valid 200`，只有帶 `Cache-Control`（`routes.rs` 的 `public_cache()`，`s-maxage=60`）
   的回應會被存，不必在 nginx 維護排除清單。

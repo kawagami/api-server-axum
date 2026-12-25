@@ -16,8 +16,8 @@
 #    兩者相減才知道網路佔多少。origin 通常只佔個位數百分比。
 # 3. code 一定要是 200、size 要合理。看到 code=301 size=0 就是打到 nginx 的轉址
 #    而不是應用程式（踩過：用 http://127.0.0.1 會命中 port 80 的 return 301）。
-# 4. 圖片最佳化：不同 w 的回傳 size 必須不同。全部一樣 = sharp 掛了，
-#    Next 的 image-optimizer 對失敗是靜默 fallback 回原圖，不會報錯。
+# 4. 圖片最佳化：不同 w 的回傳 size 必須不同。全部一樣或 code 不是 200 = 縮圖壞了
+#    （rust-frontend/src/image.rs）。
 #
 set -uo pipefail
 
@@ -124,7 +124,7 @@ done
 echo
 echo "── 快取狀態（靜態資源與圖片應為 HIT）"
 JS=$(curl -s --max-time 25 "https://$FRONT_HOST/zh-TW" 2>/dev/null \
-     | grep -oE '/_next/static/[A-Za-z0-9/_.-]+\.js' | head -1)
+     | grep -oE '/assets/[A-Za-z0-9/_.-]+\.js' | head -1)
 if [ -n "$JS" ]; then
     # 先暖一次：CF 快取是 per-colo 的，節點剛換或資產剛部署時第一發必然 MISS，
     # 那不代表快取沒開。要看的是第二發。
@@ -149,19 +149,17 @@ if [ -z "$IMG" ]; then
 else
     ORIG=$(curl -s -o /dev/null -w '%{size_download}' --max-time 30 "$IMG")
     echo "  原圖 $ORIG bytes"
-    ENC=$(printf '%s' "$IMG" | sed 's|:|%3A|g; s|/|%2F|g')
     PREV=""; SAME=1
-    for W in 64 256 1200; do
+    for W in 128 640 1920; do
         S=$(curl -s -o /dev/null -w '%{size_download}' --max-time 40 \
             -H 'Accept: image/avif,image/webp,image/*' \
-            "https://$FRONT_HOST/_next/image?url=$ENC&w=$W&q=75")
+            "https://$FRONT_HOST/image/$W/${IMG#"https://$MEDIA_HOST/"}")
         printf "    w=%-5s %s bytes\n" "$W" "$S"
         [ -n "$PREV" ] && [ "$S" != "$PREV" ] && SAME=0
         PREV="$S"
     done
     if [ "$SAME" = "1" ]; then
-        echo "    ⚠ 各寬度 size 相同 —— sharp 很可能載入失敗，Next 正在靜默回傳原圖"
-        echo "      檢查：standalone 產出裡有沒有 @img/sharp-libvips-*/lib/libvips-cpp.so.*"
+        echo "    ⚠ 各寬度 size 相同 —— 縮圖端點壞了，看 docker logs frontend"
     else
         echo "    ✓ size 隨寬度變化，最佳化正常"
     fi

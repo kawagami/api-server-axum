@@ -187,7 +187,7 @@ services:
   frontend:
     <<: [*logging-normal, *hardening]
     image: kawagami77/rust-frontend:latest
-    # 平常只用幾十 MB，縮圖時短暫升高（rust-frontend/src/image.rs）；沿用 Next.js 時期的上限，量過再收
+    # 平常只用幾十 MB，縮圖時短暫升高（rust-frontend/src/image.rs）；上限抓得寬，量過再收
     mem_limit: 320m
     container_name: frontend
     restart: unless-stopped
