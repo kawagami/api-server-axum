@@ -657,6 +657,8 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             </div>
             {me ? <LevelCard me={me} t={t} /> : <GuestBanner loginHref={loginHref} t={t} />}
             {!isMember && guest && guest.runs > 0 && <GuestStatsCard stats={guest} t={t} />}
+            {/* 預先產生的 HTML 還沒有資料：先佔住每日挑戰卡的高度，資料到了下面的按鈕才不會往下跳 */}
+            {import.meta.env.SSR && <div className="h-23.5 shrink-0 animate-pulse rounded-xl bg-white shadow-sm dark:bg-neutral-800" />}
             {daily && (
                 <DailyCard daily={daily} record={dailyRecord} played={dailyPlayed} busy={busy} starting={starting === "daily"}
                     shareText={shareText} onStart={() => start("daily")} t={t} />

@@ -11,6 +11,8 @@ use axum::extract::State;
 use axum::http::{header, HeaderMap, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Redirect, Response};
 use maud::{html, Html};
+use serde_json::Value;
+use std::collections::HashSet;
 use std::fmt::Write;
 
 const HEAD_END: &str = "<!--head-->";
@@ -62,6 +64,44 @@ pub fn hide_disabled_links(settings: &Settings) -> Option<String> {
         }
     }
     (!css.is_empty()).then_some(css)
+}
+
+/// 首頁的功能卡片。打包時產生的 HTML 列著全部，這裡依後台設定挑出要顯示的、排好順序，
+/// 不然網路慢時會先看到全部、React 接手後才變少。規則同 `frontend/libs/home-features.ts` 的 `resolveHomeFeatures`
+fn home_cards(html: &str, settings: &Settings) -> Option<String> {
+    let (before, rest) = html.split_once("<section data-count=\"")?;
+    let (section, after) = rest.split_once("</section>")?;
+    let (open, cards) = section.split_once('>')?;
+    let attrs = open.split_once('"')?.1;
+    let field = |card: &str, name: &str| Some(card.split_once(&format!("{name}=\""))?.1.split_once('"')?.0.to_string());
+    let all: Vec<_> = cards
+        .split_inclusive("</a>")
+        .filter_map(|card| Some((field(card, "data-card")?, field(card, "data-feature"), card)))
+        .collect();
+    let mut wanted: Vec<&str> = match settings.0["home_features"].as_array() {
+        Some(keys) => keys.iter().filter_map(Value::as_str).collect(),
+        None => all.iter().map(|(key, ..)| key.as_str()).collect(),
+    };
+    let mut seen = HashSet::new();
+    wanted.retain(|key| seen.insert(*key));
+    let enabled = settings.enabled_features();
+    let shown: Vec<&str> = wanted
+        .iter()
+        .filter_map(|key| all.iter().find(|(k, ..)| k == key))
+        .filter(|(_, feature, _)| match (feature, &enabled) {
+            (Some(f), Some(on)) => on.contains(&f.as_str()),
+            _ => true,
+        })
+        .map(|(.., card)| *card)
+        .collect();
+    if shown.is_empty() {
+        return Some(format!("{before}{after}"));
+    }
+    Some(format!(
+        "{before}<section data-count=\"{}\"{attrs}>{}</section>{after}",
+        shown.len(),
+        shown.concat()
+    ))
 }
 
 /// 網址的語系與其餘路徑（首頁是空字串）
@@ -267,7 +307,10 @@ pub async fn public(State(app): Shared, method: Method, uri: Uri, headers: Heade
     } else {
         String::new()
     };
-    let body = body.replace(SLOT, &latest);
+    let mut body = body.replace(SLOT, &latest);
+    if rest.is_empty() {
+        body = home_cards(&body, &app.settings().await).unwrap_or(body);
+    }
     let content = Content {
         head: raw(head),
         body: &body,
@@ -397,6 +440,32 @@ mod tests {
         let css = hide_disabled_links(&only(&["roster"])).unwrap();
         assert!(css.contains("a[href^=\"/ja/games/\"]") && !css.contains("a[href=\"/ja/tools/roster\"]"));
         assert_eq!(hide_disabled_links(&Settings(json!({}))), None);
+    }
+
+    #[test]
+    fn home_cards_follow_settings() {
+        let html = file("pages/zh-TW/index.html").unwrap();
+        let show = |settings: Value| {
+            let out = home_cards(html, &Settings(settings)).expect("首頁找不到卡片區");
+            let count = out
+                .split_once("data-count=\"")
+                .map(|(_, r)| r.split('"').next().unwrap().to_string());
+            let keys: Vec<_> = out
+                .split("data-card=\"")
+                .skip(1)
+                .map(|r| r.split('"').next().unwrap().to_string())
+                .collect();
+            assert_eq!(count.unwrap_or("0".into()), keys.len().to_string());
+            keys.join(",")
+        };
+        assert_eq!(show(json!({})), "blog,vocab,games,tools,about");
+        assert_eq!(show(json!({ "home_features": "壞掉的值" })), "blog,vocab,games,tools,about");
+        assert_eq!(show(json!({ "home_features": ["tools", "blog", "tools", "nope"] })), "tools,blog");
+        assert_eq!(
+            show(json!({ "home_features": ["blog", "about", "games"], "enabled_features": ["games"] })),
+            "about,games"
+        );
+        assert_eq!(show(json!({ "home_features": [] })), "");
     }
 
     #[test]

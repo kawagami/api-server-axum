@@ -8,15 +8,11 @@ import { getPublicSettings } from "@/api/settings";
 import { resolveHomeFeatures } from "@/libs/home-features";
 import { resolveEnabledFeatures, isFeatureEnabled } from "@/libs/enabled-features";
 
-// 卡片網格欄數跟著卡片數走：instance 關掉功能後只剩 1~2 張時不要被拉成超寬卡片，
+// 卡片網格欄數跟著卡片數（data-count）走：instance 關掉功能後只剩 1~2 張時不要被拉成超寬卡片，
 // 剛好 4 張時桌機排一列（與下方文章區同寬）、窄螢幕 2x2，不走 3+1 的孤兒列。
-// 手機兩張以上就排兩欄（卡片在手機只留 icon＋標題）
-function gridClass(count: number): string {
-    if (count <= 1) return "grid-cols-1 max-w-sm mx-auto";
-    if (count === 2) return "grid-cols-2 max-w-3xl mx-auto";
-    if (count === 4) return "grid-cols-2 lg:grid-cols-4";
-    return "grid-cols-2 lg:grid-cols-3";
-}
+// 手機兩張以上就排兩欄（卡片在手機只留 icon＋標題）。
+// 用 CSS 判斷：打包時產生的 HTML 列著全部卡片，伺服器依設定挑完只要改數字（rust-frontend/src/pages.rs 的 `home_cards`）
+const GRID = "grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-3 data-[count=1]:grid-cols-1 data-[count=1]:max-w-sm data-[count=1]:mx-auto data-[count=2]:grid-cols-2 data-[count=2]:max-w-3xl data-[count=2]:mx-auto data-[count=4]:lg:grid-cols-4";
 
 export default async function ProjectIntro() {
     const [t, settings] = await Promise.all([
@@ -39,8 +35,8 @@ export default async function ProjectIntro() {
 
             {/* 功能卡片 */}
             {features.length > 0 && (
-                <section className={`grid gap-3 sm:gap-4 ${gridClass(features.length)}`}>
-                    {features.map(({ key, href, icon }) => (
+                <section data-count={features.length} className={GRID}>
+                    {features.map(({ key, href, icon, feature }) => (
                         <FeatureCard
                             key={key}
                             href={href}
@@ -48,6 +44,7 @@ export default async function ProjectIntro() {
                             title={t(`features.${key}.title`)}
                             desc={t(`features.${key}.desc`)}
                             compactOnMobile
+                            card={{ key, feature }}
                         />
                     ))}
                 </section>

@@ -172,6 +172,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
   - 管理 UI 是專頁 `/admin/platform`（`enabled-features-picker.tsx`；`webauthn-settings.tsx` 管 `webauthn_rp_id` / `webauthn_rp_origin` —— 配對規則的**權威在後端**，兩個 key 走 `PATCH /admin/settings` 批次端點一次寫入，前端同一份檢查只是即時回饋）。nav 標 `permission: "platform:read"`，商家管理員看不到
   - 與 `home_features` 職責不同：前者 = 站有沒有這功能（影響 API 404），後者 = 首頁展示與排序（純展示）
 - **首頁**（`project-intro.tsx` / `latest-posts.tsx`）：卡片清單走 `libs/home-features.ts` 的 `HOME_FEATURES` registry（icon/href/後台中文 label 單一來源），顯示與排序由後端 `home_features` 控制（`resolveHomeFeatures`：未知 key 忽略、缺值/壞值 fallback 全顯示、空陣列＝全隱藏），admin settings 頁 `home-features-picker.tsx` 管理。新增首頁卡片＝registry 加一行 + `Home.features.{key}` 三語系
+  - 打包時產生的首頁 HTML 列著全部卡片，`rust-frontend/src/pages.rs` 的 `home_cards` 送出前依 `home_features`／`enabled_features` 挑卡片、排序、改 `data-count`（欄數由 CSS 看它決定），慢網路才不會先看到全部再變少。挑選規則與 `resolveHomeFeatures` 要一致
   - 卡片共用 `components/feature-card.tsx`；手機排兩欄只留 icon＋標題（`compactOnMobile`）。欄數由 `gridClass(count)` 決定（1 張置中、2 張兩欄、4 張桌機一列／窄螢幕 2×2、其餘三欄），避免關功能後出現孤兒列
   - 「最新文章」抓 4 篇（只有平板兩欄顯示第 4 篇），受 `blog` 功能開關控制、包在 `<Suspense>` 內讓 hero 先出來、後端掛掉 catch 成空陣列後整段不渲染；有封面的放 72px 方形縮圖
 - **前台 metadata / SEO**：各頁 `metadata.title` 只填自己的短名（自動補「｜Kawa's Homes」；首頁例外用 `title: { absolute }`）。canonical + hreflang 一律用 `libs/seo.ts` 的 `localeAlternates(locale, path)`，**不要手寫 `alternates: { canonical }`**（少了 `languages` 三語系會被當重複內容；`cargo test` 會檢查每頁都有）。部落格的標籤由 `rust-frontend/src/page.rs` 產生：只有真的有翻譯的語系才宣告 hreflang，其餘語系顯示的是原文、canonical 指回原文那一頁（`locales` 的第一個；sitemap 同規則）。sitemap、robots、分享圖也都在 rust-frontend

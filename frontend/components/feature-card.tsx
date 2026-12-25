@@ -11,12 +11,16 @@ interface FeatureCardProps {
      * 首頁 5、6 張卡全寬直排會超過一屏，最新文章會被擠到第二、三屏
      */
     compactOnMobile?: boolean;
+    /** 首頁卡片的 key 與功能開關：伺服器送出 HTML 前依設定挑卡片用（rust-frontend/src/pages.rs 的 `home_cards`） */
+    card?: { key: string; feature?: string };
 }
 
 // 首頁 / 工具 / 遊戲 index 頁共用的功能卡片
-export default function FeatureCard({ href, icon: Icon, title, desc, compactOnMobile = false }: FeatureCardProps) {
+export default function FeatureCard({ href, icon: Icon, title, desc, compactOnMobile = false, card }: FeatureCardProps) {
     return (
         <Link
+            data-card={card?.key}
+            data-feature={card?.feature}
             href={href}
             className={`group flex flex-col bg-white dark:bg-neutral-800 shadow-md rounded-xl hover:shadow-lg transition-shadow duration-300 ${
                 compactOnMobile ? "p-4 sm:p-5" : "p-5"

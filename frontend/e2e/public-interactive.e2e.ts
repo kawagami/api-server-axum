@@ -121,3 +121,32 @@ test("從文章按上一頁，文章列表停在原來的位置", async ({ page 
     await page.waitForTimeout(500);
     expect(await y()).toBe(120);
 });
+
+// 網路慢時會先看到伺服器送來的 HTML，React 接手後版面不能跳
+for (const { path, probe } of [
+    { path: "/zh-TW", probe: "section[data-count] > a" },
+    { path: "/zh-TW/vocab", probe: "main .grid button" },
+]) {
+    test(`${path}：程式載入前後，版面位置一樣`, async ({ page }) => {
+        let load!: () => void;
+        const gate = new Promise<void>((resolve) => (load = resolve));
+        await page.route("**/assets/*.js", async (route) => {
+            await gate;
+            await route.fallback();
+        });
+        const boxes = () => page.locator(probe).evaluateAll((els) => els.map((e) => {
+            const r = e.getBoundingClientRect();
+            return [e.textContent, r.x, r.y, r.width].join();
+        }));
+        await page.goto(path, { waitUntil: "commit" });
+        await expect(page.locator(probe).first()).toBeVisible();
+        await page.waitForTimeout(500); // 樣式表到齊
+        const before = await boxes();
+        // 預先產生的節點被 React 整塊換掉，標記消失就是接手了
+        await page.locator(probe).first().evaluate((e) => e.setAttribute("data-static", ""));
+        load();
+        await expect(page.locator("[data-static]")).toHaveCount(0);
+        await page.waitForTimeout(500);
+        expect(await boxes()).toEqual(before);
+    });
+}
