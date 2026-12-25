@@ -322,7 +322,17 @@ libs/                 # 工具函式庫
 - **Lint**（`eslint.config.mjs`，ESLint 固定 v9，react 與 jsx-a11y 的 plugin 尚不支援 v10；error 擋、warning 不擋）。專案慣例由 lint 守：公開頁（`app/[locale]/**` 與 `components/` 頂層）禁直接用 `@/runtime/router` 的 `Link` / `useRouter` / `usePathname` 與 `@/runtime/interrupt` 的 `redirect`；全站禁 `alert()` 與不帶參數的 `new Date(x).toLocale*String()`。`libs/token-refresh.ts` 等處刻意整頁導回 `/admin/login`（session 已失效，要整頁重載清掉狀態），別改成 `router.push`
 - **ESLint 管不到的在 `scripts/check-conventions.sh`**：每條的理由寫在腳本與本檔對應章節；要破例就改腳本並寫明原因，不要繞過
 - **單元測試**：`pnpm test`（vitest）。**只測純邏輯模組**，不做元件測試、沒有 jsdom。測試檔 colocate 成 `*.test.ts`
-- **E2E**：`pnpm e2e`（Playwright，`e2e/`，2026-12-13 起）。**只在本機跑、不進 CI**（要起 PG / Valkey / 後端，CI 成本不划算）；改到 API 層、認證、錯誤處理、`web-server/` 時跑。
+- **E2E**：`pnpm e2e`（Playwright，`e2e/`，2026-12-13 起）。**只在本機跑、不進 CI**（要起 PG / Valkey / 後端，CI 成本不划算）。
+  - **什麼時候跑多少**：
+    | 改了 | 跑 |
+    |---|---|
+    | 單一功能（排班、數獨、圖片上傳…） | 開發中只跑那一支：`pnpm e2e roster`（檔名含 roster 的），約 40 秒 |
+    | 新增頁面、改翻譯或版面 | `pnpm e2e smoke`（逐頁打開） |
+    | 共用的部分：API 層、認證、錯誤處理、路由器、外框、`web-server/`、升級 react／vite | push 前跑全部 |
+    | 只改文件、註解、lint 工具 | 不用跑 |
+
+    判斷不了就跑全部。
+  - **分兩批跑**：`smoke.e2e.ts` 只看頁面，4 個同時跑；其餘共用一個資料庫、會拔權限和撤銷 session，一個一個跑。所以 **smoke 裡不能放會改資料的測試**，其他檔案也不要開平行。前一批失敗後一批照跑，失敗的 trace 分別在 `e2e/.artifacts/test-results/{pages,flows}/`
   - `e2e/run.sh` 一手包辦：一次性 PG / Valkey 容器（`kawa-e2e-*`，**映像檔版本從 `deploy/docker-compose.yml` 讀**，與 production 同一份來源，升級自動跟上；valkey 的 `redis-cli` 是 `valkey-cli` 的連結，fixtures 照用）→ `cargo run` 後端（啟動時跑 migration）→ 灌 `e2e/seed.sql` → 建置並起 `web-server`（release，同 production）→ `playwright test` → 全部收掉。埠 15432 / 16379 / 18057 / 13100 與本機開發不衝突；JWT_SECRET 用測試專用值經 process env 蓋過 .env 檔。其餘參數原樣交給 playwright（`pnpm e2e --grep 權限`）。產物（log、trace、HTML 報告）在 `e2e/.artifacts/`
   - **第一次先跑 `e2e/install-browser.sh`**（升 `@playwright/test` 後也要重跑）。Playwright 1.5x 起不認 Ubuntu 20.04，腳本在 20.04 借 `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu22.04-x64` 下載（chromium 執行檔各版同一份，只有下載時要覆寫）；缺的系統 lib 沒有 sudo 就 `apt-get download` 解到 `e2e/.deps`，run.sh 自動帶 `LD_LIBRARY_PATH`
   - **看中日文排版要自己給字型**：WSL 沒有 CJK 字型，截圖是方框、寬度也不準（日文溢出量不出來）。寫一份 include `/etc/fonts/fonts.conf` 再加 `<dir>/mnt/c/Windows/Fonts</dir>` 的 fontconfig，跑之前 `export FONTCONFIG_FILE=…`（`pnpm shots` 會自己產生 `e2e/.deps/fonts.conf`，可直接拿來用）

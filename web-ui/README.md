@@ -89,6 +89,7 @@ pnpm dev          # http://localhost:3000，跑 web-server 的開發伺服器（
 pnpm lint         # ESLint（flat config）
 pnpm test         # vitest（純邏輯模組的單元測試）
 pnpm e2e          # Playwright E2E（只在本機跑；自起 PG/Valkey/後端（版本同 production），需 Docker + cargo，第一次先跑 e2e/install-browser.sh）
+pnpm e2e roster   # 只跑檔名含 roster 的；什麼時候跑多少見 ARCHITECTURE「E2E」
 pnpm shots <名稱> # 部落格截圖（e2e/shots/<名稱>.shots.ts → ../docs/blog-drafts/<名稱>/）（預設拍本機；SHOTS_BASE_URL=https://kawa.homes 是備用）
 ```
 

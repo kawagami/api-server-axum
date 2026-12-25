@@ -5,6 +5,7 @@ import { expect, loginAdmin, loginMember, test } from "./fixtures";
 
 // 冒煙：所有不帶動態參數的頁面逐頁開一次 —— 載入資料丟錯會落到錯誤畫面，
 // 沒接住的例外由 fixtures 的 pageerror 檢查接。路由直接從 app/ 掃，新頁面自動納入。
+// ⚠ 這支會同時跑好幾個（playwright.config.ts 的 pages），只能看頁面，不能改資料；會改的寫到別支。
 const APP = path.join(__dirname, "..", "app");
 
 /** 列出 dir 底下 page.tsx 對應的網址；略過動態段（[locale] 除外，由呼叫端代入）與 route group */
@@ -48,7 +49,7 @@ async function visit(page: Page, url: string) {
 }
 
 test.describe("後台頁面", () => {
-    const authFile = path.join(__dirname, ".artifacts", "admin-state.json");
+    const authFile = path.join(__dirname, ".artifacts", `admin-state-${process.env.TEST_PARALLEL_INDEX}.json`);
     test.beforeAll(async ({ browser }) => {
         // browser.newContext 也會套 test.use 的選項：storageState 要明講空的，不然它去讀這裡還沒寫出來的檔
         const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });

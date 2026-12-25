@@ -2,6 +2,7 @@
 # 本機 E2E 一鍵跑：一次性 PG / Valkey 容器（版本同 production） → 後端（cargo run）→ 灌 seed → 建置並起 web-server → playwright test → 全部收掉。
 # 用法（在 web-ui/）：
 #   pnpm e2e                       全部跑
+#   pnpm e2e roster                只跑檔名含 roster 的
 #   pnpm e2e --grep 權限           其餘參數原樣交給 `playwright test`
 # 第一次用先跑 e2e/install-browser.sh。說明見 ARCHITECTURE.md「E2E 測試」。
 #
@@ -30,6 +31,10 @@ for port in $PG_PORT $REDIS_PORT $BACKEND_PORT $WEB_PORT; do
         exit 1
     fi
 done
+
+# 條件打錯、一個測試都沒選到：先擋下來，不要等環境起完才知道
+CONFIG=${E2E_CONFIG:-e2e/playwright.config.ts}   # e2e/shots.sh 借這整套環境跑截圖（e2e/shots.config.ts）
+pnpm exec playwright test -c "$CONFIG" --list "$@" >/dev/null || { echo "✗ 沒有符合的測試：$*" >&2; exit 1; }
 
 BACKEND_PID=""
 WEB_PID=""
@@ -117,8 +122,14 @@ fi
 
 echo "▸ playwright test"
 status=0
-# E2E_CONFIG：e2e/shots.sh 借這整套環境跑截圖（e2e/shots.config.ts）
-pnpm exec playwright test -c "${E2E_CONFIG:-e2e/playwright.config.ts}" "$@" || status=$?
+if [ -n "${E2E_CONFIG:-}" ]; then
+    pnpm exec playwright test -c "$CONFIG" "$@" || status=$?
+else
+    # 逐頁檢查先跑（可以同時跑好幾個），會改資料的再一個一個跑；前一批失敗，後一批照跑
+    for part in pages flows; do
+        E2E_PART=$part pnpm exec playwright test -c "$CONFIG" --pass-with-no-tests "$@" || status=$?
+    done
+fi
 
 # 伺服器端缺翻譯只印 log、畫面照樣出得來（瀏覽器端的由 smoke.e2e.ts 從 console 抓）
 SERVER_ERRORS="missing message|panicked"
