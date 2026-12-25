@@ -66,9 +66,6 @@
   "Login": {
     "title": "ログイン",
     "googleLogin": "Google でログイン",
-    "githubLogin": "GitHub でログイン",
-    "lineLogin": "LINE でログイン",
-    "comingSoon": "（近日公開）",
     "errorDefault": "ログインに失敗しました。もう一度お試しください",
     "errorOauthFailed": "ログインに失敗しました。もう一度お試しください",
     "errorOauthDenied": "認証がキャンセルされました",
@@ -76,7 +73,7 @@
     "metaDescription": "OAuth アカウントで会員機能にログインします。"
   },
   "NotFound": {
-    "title": "404 - ページが見つかりません",
+    "title": "ページが見つかりません",
     "backHome": "ホームへ",
     "description": "この URL に対応するページはありません。削除されたか、URL が間違っている可能性があります。"
   },
@@ -312,6 +309,7 @@
     "empty": "現在更新履歴を取得できません。また後でご覧ください。",
     "breaking": "破壊的変更",
     "footnote": "新機能・修正・パフォーマンス・リファクタリング・セキュリティ関連の変更のみ表示します。バージョン更新やドキュメント整理などは表示しません。1時間ごとに更新されます。",
+    "showMore": "さらに {count} 件を表示",
     "viewAll": "すべての commit 履歴を見る",
     "types": {
       "feat": "新機能",

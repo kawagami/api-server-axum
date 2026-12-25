@@ -1,5 +1,5 @@
 import { startTransition, useActionState, useCallback, useEffect, useRef, useState, useTransition } from 'react';
-import { useRouter, useSearchParams } from '@/runtime/router';
+import { leavePage, useSearchParams } from '@/runtime/router';
 import { KeyRound } from 'lucide-react';
 import {
     browserSupportsWebAuthn,
@@ -83,7 +83,6 @@ function passkeyErrorMessage(status: number | undefined): string {
 }
 
 export default function Login() {
-    const router = useRouter();
     const searchParams = useSearchParams();
     // open-redirect 防護：只收站內路徑（規則見 libs/safe-redirect.ts，rust-frontend/src/member.rs 有同一套）
     const redirectUrl = safeRedirectPath(searchParams.get('redirect'), '/admin');
@@ -99,7 +98,8 @@ export default function Login() {
     const passwordRef = useRef<HTMLInputElement>(null);
     const upgradeHeadingRef = useRef<HTMLHeadingElement>(null);
 
-    // 換頁要等後台外框抓完資料，慢網路下有好幾秒。用 transition 包住 push，
+    // 整頁載入後台：WebSocket 的身分在開網站時就決定，站內換頁會一直是未登入的連線（檔案直傳會被拒絕）。
+    // 慢網路下要好幾秒，用 transition 包住，
     // 按鈕才會一直轉圈到新頁面出現；否則登入 API 一回來就恢復成「登入」，看起來像沒按到
     const [navigating, startNavigation] = useTransition();
     const [loginVia, setLoginVia] = useState<LoginVia | null>(null);
@@ -108,8 +108,8 @@ export default function Login() {
     const completeLogin = useCallback((via: LoginVia) => {
         startTokenRefresh();
         setLoginVia(via);
-        startNavigation(() => router.push(redirectUrl));
-    }, [router, redirectUrl]);
+        startNavigation(() => leavePage(redirectUrl));
+    }, [redirectUrl]);
 
     // Conditional UI：掛載即備妥挑戰，使用者點帳號欄 autofill 選 passkey 即完成登入。
     // 挑戰過期（finish 410）→ 重新掛一輪讓下次選取有效。

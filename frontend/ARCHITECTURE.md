@@ -63,6 +63,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 - Admin JWT 存在 `session` cookie；member OAuth token 存在 `access_token`（1 小時）+ `refresh_token`（30 天），效期與旗標的唯一設定來源是 `rust-frontend/src/member.rs`（admin 的是 `src/admin.rs`）
 - **會員 token 自動續期在 `rust-frontend/src/member.rs`**：`access_token` 沒了或離過期 < 60 秒、且有未過期的 `refresh_token` 時，先打後端 `POST /oauth/refresh` 換新的一組，寫回 Set-Cookie，**這一次請求就用新 token**。續期失敗不刪 `refresh_token`（後端每次輪換 jti、舊的只留 60 秒寬限，更晚到的請求會失敗，刪了會蓋掉先到者剛寫的新 token）。伺服器只讀 token 內容決定畫面，不驗簽章，真假由後端驗。測試：`pnpm e2e --grep refresh_token`
 - **Admin passkey 登入（WebAuthn）**：密碼登入的可選升級（密碼永遠保留）。登入頁（`app/admin/login/page.tsx`）三入口 —— Conditional UI（name 欄 `autoComplete="username webauthn"`，掛載即發起 discoverable 挑戰，autofill 選 passkey 即登入）、「使用 Passkey 登入」按鈕（modal 模式）、密碼登入成功後的升級提示卡（無 passkey 且未略過時顯示；略過寫 `localStorage.passkey_prompt_dismissed_at`，30 天內不再問）。登入前挑戰走同源的 `/api/auth/passkey/login/{begin,finish}`（`rust-frontend/src/admin.rs`，finish 成功寫 session cookie，比照 login）；登入後的註冊/列表/刪除走 `api/auth.ts`。管理頁 `/admin/passkeys`
+- **後台登入成功後要整頁載入（`leavePage`），不能 `router.push`**：`WsProvider` 的身分取自開網站當下的 cookie，站內換頁會留著未登入的 WebSocket，檔案直傳等要管理員身分的功能會被拒絕
   - ceremony 用 `@simplewebauthn/browser`，`optionsJSON` 一律傳後端回傳物件的 **`.publicKey` 內層**；`AbortError` / `NotAllowedError` 是取消不是錯誤（StrictMode double-effect 也會觸發）要吞掉
   - **login/finish 失敗分兩種狀態碼**：410 = 挑戰過期（5 分鐘）或已用過，Conditional UI 靜默重掛一輪、按鈕路徑顯示「驗證逾時，請再試一次」；401 = 簽章不過 / passkey 已在後台刪除，一律顯示錯誤（當成過期重試的話，裝置上還留著已刪 passkey 的人選了之後畫面毫無反應）。`src/admin.rs` 的 `login_failure` 要原樣透傳 410。401 文案要提示「已刪除就改用密碼」，不能叫人「再試一次」
   - begin 失敗（多半是限流）時使用者還沒動作，autofill 不跳錯；begin 的錯誤物件也要帶 status，否則限流只會顯示籠統的「登入失敗」
@@ -153,6 +154,8 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 
 - body 背景 `bg-gradient-to-b from-primary-50 to-neutral-100`（dark: `from-primary-950 to-neutral-900`），`min-h-svh`（內容比視窗矮時漸層才不會在底部重新開始）。背景粒子在 `components/theme-background.tsx`（每個主題一種，`prefers-reduced-motion` 關閉）。粒子容器 `position: fixed; z-index: -1`：**不要改回 0**，有定位的 z-index 0 會蓋在沒定位的內容上
 - **捲動模型（單一來源）**：捲動一律由 **body** 負責，header 是 `sticky top-0`。頁面**不要**自己開 `h-[calc(100svh-…)] overflow-auto` 的內捲區（header 會捲走、子層 `sticky` 失效）；`(public)/layout.tsx` 的 `<main>` **不能**有 `overflow-hidden`。例外只有遊戲：大廳與房間是固定高度；farm 對局畫面走 body 捲動；阿瓦隆對局畫面只在 `md` 以上鎖高度（手機鎖高時投票鈕要在小框裡捲）
+- **換頁的捲動由 `runtime/router.tsx` 自己管**：`globals.css` 的平滑捲動只給頁內錨點，換頁一律 `behavior: "instant"`，而且在 layout effect 裡做（晚一拍新頁會在舊位置閃一格）。位置記在每筆瀏覽紀錄的 `history.state.y`，上一頁／下一頁自己還原；`history.scrollRestoration` 是 `manual`（交給瀏覽器的話，新頁還沒到就先動到舊頁），`pagehide` 時改回 `auto` 讓重新整理還原
+- **文章預先載入**（`rust-frontend/web/blog.tsx` 的 `prefetchOnHover`）：滑鼠停在文章連結 80ms 就先抓那頁 HTML，10 秒內點下去直接用、只用一次。只做滑鼠、只做文章頁；觸控與省流量模式不抓
   - 錨點偏移由 `html { scroll-padding-top }` 統一處理，側欄 sticky 用 `top-16.5`
   - **header 相關尺寸一律走 `--spacing` 刻度（rem），不要混 px**：header `min-h-12.5`、手機選單 `top-12.5`、側欄 `top-16.5`、`<main>` 的 `min-h-[calc(100svh-(--spacing(25)))]`。使用者調大瀏覽器字級時才會一起縮放、不錯開
 - **header 斷點是 lg（1024）不是 md**：md 就展開桌面導覽時，日文、英文版在 768～1024 整排超出畫面。lg～xl 連結 `px-2.5`、xl 起 `px-4`。改導覽項目或文案後要用三語系量 1024 寬的 `scrollWidth`
@@ -173,7 +176,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
   - 「最新文章」抓 4 篇（只有平板兩欄顯示第 4 篇），受 `blog` 功能開關控制、包在 `<Suspense>` 內讓 hero 先出來、後端掛掉 catch 成空陣列後整段不渲染；有封面的放 72px 方形縮圖
 - **前台 metadata / SEO**：各頁 `metadata.title` 只填自己的短名（自動補「｜Kawa's Homes」；首頁例外用 `title: { absolute }`）。canonical + hreflang 一律用 `libs/seo.ts` 的 `localeAlternates(locale, path)`，**不要手寫 `alternates: { canonical }`**（少了 `languages` 三語系會被當重複內容；`cargo test` 會檢查每頁都有）。部落格的標籤由 `rust-frontend/src/page.rs` 產生：只有真的有翻譯的語系才宣告 hreflang，其餘語系顯示的是原文、canonical 指回原文那一頁（`locales` 的第一個；sitemap 同規則）。sitemap、robots、分享圖也都在 rust-frontend
   - **頁面自己寫 `openGraph` 一定要帶 `images: DEFAULT_OG_IMAGES`**：metadata 是淺合併，子頁定義 `openGraph` 會把預設圖整個蓋掉。文章頁 `title` 只放文章標題，站名交給 template
-- **`/changelog` 直接讀 GitHub commits**（`rust-frontend/src/changelog.rs`，快取 1 小時），刻意不經後端。要搬到後端的時機是「instance 變多」、「repo 轉私有需要 token」或「想在後台人工編修」。顯示規則在 `libs/changelog.ts`（`CHANGELOG_TYPES` = feat / fix / perf / refactor / security，`scope === "deps"` 也濾；抓 100 筆濾完上限 40）。commit message 是繁中，三語系都看到繁中 —— 刻意接受。type chip 用 primary + lucide icon 區分，不用語意色
+- **`/changelog` 直接讀 GitHub commits**（`rust-frontend/src/changelog.rs`，快取 1 小時），刻意不經後端。要搬到後端的時機是「instance 變多」、「repo 轉私有需要 token」或「想在後台人工編修」。顯示規則在 `libs/changelog.ts`（`CHANGELOG_TYPES` = feat / fix / perf / refactor / security，`scope === "deps"` 也濾；抓 100 筆濾完上限 40，頁面先列 10 筆、按「顯示其餘」才展開）。commit message 是繁中，三語系都看到繁中 —— 刻意接受。type chip 用 primary + lucide icon 區分，不用語意色
 
 ### 文章與 Markdown
 

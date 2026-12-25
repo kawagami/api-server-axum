@@ -162,14 +162,33 @@ export function isAction(req: Request): boolean {
 
 /**
  * 換到某頁（或重抓目前這頁）的請求。換頁抓的是那頁的程式與資料，看不出是哪一頁，
- * 所以要在前一頁載完之後才開始扣；後台首頁例外，一定會先問「我是誰」，登入頁不會問
+ * 所以要在前一頁載完之後才開始扣；後台首頁例外：站內換頁一定會先問「我是誰」，登入後則是整頁載入
  */
 export function isPageLoad(req: Request, target: string): boolean {
     const { pathname } = new URL(req.url());
     if (req.method() !== "GET") return false;
-    if (target === "/admin") return pathname === "/api/backend/admin/auth/me";
+    if (target === "/admin") return pathname === target || pathname === "/api/backend/admin/auth/me";
     return pathname === target || pathname.startsWith("/api/backend/") || /^\/assets\/.*\.js$/.test(pathname);
 }
+
+/**
+ * 記下畫面上「進行中」的按鈕，`last()` 是離開前最後看到的（格式 `type:文字`）。
+ * 整頁載入的請求被扣住時，Playwright 對頁面的操作（含 waitForTimeout）全部會停住，
+ * 所以由頁面自己寫進 sessionStorage，放行到新頁之後再讀
+ */
+export async function recordBusy(page: Page) {
+    await page.evaluate(() => {
+        const save = () => sessionStorage.setItem("e2e-busy", JSON.stringify(
+            [...document.querySelectorAll<HTMLButtonElement>('button[aria-busy="true"]')].map((b) => `${b.type}:${b.textContent?.trim()}`),
+        ));
+        save();
+        setInterval(save, 30);
+    });
+    return { last: () => page.evaluate((): string[] => JSON.parse(sessionStorage.getItem("e2e-busy") ?? "[]")) };
+}
+
+/** 等 React 把「太早恢復」畫出來的時間。不能用 `page.waitForTimeout`，理由同 `recordBusy` */
+export const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 /** 把符合條件的請求扣住不放（檢查等待期間的畫面用）：`reached` 在第一個請求到達時完成，`release()` 全部放行 */
 export async function holdRequests(page: Page, match: (req: Request) => boolean) {

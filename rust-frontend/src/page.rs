@@ -350,7 +350,7 @@ fn search_bar(f: &Filter, locale: Locale) -> Html {
     let box_class = "rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 py-2 text-sm";
     let oldest = f.sort.is_some();
     let html = html! {
-        form action=(list_path(locale, f.author.as_deref())) class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center" {
+        form action=(list_path(locale, f.author.as_deref())) class="flex items-center gap-2" {
             @if let Some(t) = &f.tag { input type="hidden" name="tag" value=(t); }
             input type="search" name="q" maxlength="100" value=(f.q.as_deref().unwrap_or_default()) placeholder=(label) aria-label=(label)
                 class={ (box_class) " flex-1 min-w-0 pl-9 pr-9 text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-400" };

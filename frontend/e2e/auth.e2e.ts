@@ -10,7 +10,9 @@ import {
     memberRefreshTtls,
     PASSWORD,
     redis,
+    recordBusy,
     resetRateLimit,
+    settle,
     submitAdminLogin,
     test,
 } from "./fixtures";
@@ -59,14 +61,17 @@ test.describe("後台登入", () => {
         await passkeyCheck.reached;
         await page.waitForTimeout(300); // 等 React 把登入 API 的結果畫完，才看得到「太早恢復」
         await expect(submit).toHaveAttribute("aria-busy", "true");
+        const busy = await recordBusy(page);
         passkeyCheck.release();
 
-        await page.getByText("略過（30 天內不再詢問）").click();
+        // 按下就離開頁面，click 要等新頁到才算完成：先放行再等它
+        const skipped = page.getByText("略過（30 天內不再詢問）").click();
         await navigation.reached;
-        await page.waitForTimeout(300);
-        await expect(page.getByRole("button", { name: "進入後台中…" })).toHaveAttribute("aria-busy", "true");
+        await settle();
         navigation.release();
+        await skipped;
         await expect(page).toHaveURL(/\/admin$/);
+        expect(await busy.last()).toEqual(["button:進入後台中…"]);
     });
 
     test("不問 passkey 直接換頁時：登入按鈕撐到換頁完成", async ({ page }) => {
@@ -77,12 +82,13 @@ test.describe("後台登入", () => {
         await page.fill("#name", "tester");
         await page.fill("#password", PASSWORD);
         const submit = page.locator('button[type="submit"]');
+        const busy = await recordBusy(page);
         await submit.click();
         await navigation.reached;
-        await page.waitForTimeout(300);
-        await expect(submit).toHaveAttribute("aria-busy", "true");
+        await settle();
         navigation.release();
         await expect(page).toHaveURL(/\/admin$/);
+        expect(await busy.last()).toEqual(["submit:登入中…"]);
     });
 
     test("JS 還沒載完就送出：密碼不會出現在網址", async ({ browser }) => {
@@ -237,4 +243,13 @@ test.describe("會員", () => {
             await context.close();
         }
     });
+});
+
+// WebSocket 的身分在開網站時決定：登入後若只是站內換頁，連線一直是未登入的，檔案直傳會被拒絕
+test("登入後不必重新整理，檔案直傳就認得管理員", async ({ page }) => {
+    await loginAdmin(page, "tester");
+    await page.evaluate(() => document.querySelector<HTMLElement>('a[href="/admin/transfer"]')!.click());
+    await expect(page.getByText("目前沒有其他裝置")).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.getByText("目前不是以管理員身分連線")).toHaveCount(0);
 });

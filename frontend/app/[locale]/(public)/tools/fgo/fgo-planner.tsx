@@ -237,7 +237,8 @@ export default function FgoPlanner() {
 
     if (!data.tables) {
         return (
-            <div className="flex items-center justify-center gap-2 py-16 text-sm text-neutral-500 dark:text-neutral-400">
+            // 佔滿一個畫面高：資料到了之後，下面的說明與頁尾才不會在眼前被往下推
+            <div className="flex min-h-svh items-start justify-center gap-2 py-16 text-sm text-neutral-500 dark:text-neutral-400">
                 <Loader2 className="animate-spin text-primary-700 dark:text-primary-400" />
                 {t("loading")}
                 {/* 分享連結解析失敗的提示可能在資料載完前就出現 */}

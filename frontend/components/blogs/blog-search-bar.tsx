@@ -62,7 +62,7 @@ export default function BlogSearchBar({ q, sort }: Props) {
     }
 
     return (
-        <div className={`flex flex-col sm:flex-row gap-2 items-stretch sm:items-center ${isPending ? 'opacity-50 pointer-events-none' : ''}`}>
+        <div className={`flex items-center gap-2 ${isPending ? 'opacity-50 pointer-events-none' : ''}`}>
             <form onSubmit={submitSearch} className="relative flex-1 min-w-0">
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" />
                 {/* maxLength 對齊後端 services::blogs::MAX_SEARCH_LEN（100 字）——

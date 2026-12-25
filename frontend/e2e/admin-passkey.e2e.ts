@@ -1,5 +1,5 @@
 import type { CDPSession, Page } from "@playwright/test";
-import { expect, holdRequests, isPageLoad, loginAdmin, PASSWORD, resetRateLimit, sql, test } from "./fixtures";
+import { expect, holdRequests, isPageLoad, loginAdmin, PASSWORD, recordBusy, resetRateLimit, settle, sql, test } from "./fixtures";
 
 // Passkey 全流程：用 Chromium 的虛擬驗證器（CDP WebAuthn）代替指紋 / 臉部辨識，後端照樣真的驗簽章。
 // 只測得到「我們的程式」：真裝置的系統視窗、autofill 選單、跨裝置同步不在範圍內。
@@ -21,9 +21,6 @@ async function plugAuthenticator(cdp: CDPSession): Promise<string> {
 
 const holdAdminNavigation = (page: Page) =>
     holdRequests(page, (r) => isPageLoad(r, "/admin"));
-
-/** 等 React 把「太早恢復」畫出來的時間，之後才斷言還在進行中 */
-const settle = (page: Page) => page.waitForTimeout(300);
 
 /** 先離開後台再清：後台首頁還在抓資料的話，拿到 401 會自己跳去登入頁，跟測試的換頁互撞 */
 async function leaveAndClearCookies(page: Page) {
@@ -68,13 +65,14 @@ test("Passkey：建立、按鈕登入、帳號欄自動填入登入，按鈕都�
 
         authenticatorId = await plugAuthenticator(cdp);
         const navigation = await holdAdminNavigation(page);
+        const busy = await recordBusy(page);
         await page.getByRole("button", { name: "建立 Passkey" }).click();
         await navigation.reached;
-        await settle(page);
-        await expect(page.getByRole("button", { name: "進入後台中…" })).toHaveAttribute("aria-busy", "true");
+        await settle();
         expect(passkeyCount()).toBe("1");
         navigation.release();
         await expect(page).toHaveURL(/\/admin$/);
+        expect(await busy.last()).toEqual(["button:進入後台中…"]);
     });
 
     // 虛擬驗證器會自動完成 autofill 那條路（真瀏覽器要使用者點選）：測按鈕前先拔掉，頁面掛好再插回
@@ -88,18 +86,18 @@ test("Passkey：建立、按鈕登入、帳號欄自動填入登入，按鈕都�
         await page.goto("/admin/login", { waitUntil: "networkidle" });
         authenticatorId = await plugAuthenticator(cdp);
         await cdp.send("WebAuthn.addCredential", { authenticatorId, credential: credentials[0] });
-        await settle(page);
+        await settle();
         await expect(page, "插回驗證器不該自己登入，否則沒測到按鈕").toHaveURL(/\/admin\/login$/);
 
         const navigation = await holdAdminNavigation(page);
+        const busy = await recordBusy(page);
         await page.getByRole("button", { name: "使用 Passkey 登入" }).click();
         await navigation.reached;
-        await settle(page);
+        await settle();
         // 密碼那顆不能跟著轉：只有使用者按的那顆是進行中
-        await expect(page.locator('button[aria-busy="true"]')).toHaveText("登入中…");
-        await expect(page.locator('button[type="submit"]')).not.toHaveAttribute("aria-busy");
         navigation.release();
         await expect(page).toHaveURL(/\/admin$/);
+        expect(await busy.last()).toEqual(["button:登入中…"]);
     });
 
     await test.step("帳號欄自動填入", async () => {
@@ -109,11 +107,12 @@ test("Passkey：建立、按鈕登入、帳號欄自動填入登入，按鈕都�
         await page.goto("/admin/login");
         await verify.reached;
         await expect(page.getByRole("button", { name: "驗證中…" })).toHaveAttribute("aria-busy", "true");
+        const busy = await recordBusy(page);
         verify.release();
         await navigation.reached;
-        await settle(page);
-        await expect(page.locator('button[aria-busy="true"]')).toHaveText("登入中…");
+        await settle();
         navigation.release();
         await expect(page).toHaveURL(/\/admin$/);
+        expect(await busy.last()).toEqual(["button:登入中…"]);
     });
 });

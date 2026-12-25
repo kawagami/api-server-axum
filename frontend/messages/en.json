@@ -66,9 +66,6 @@
   "Login": {
     "title": "Login",
     "googleLogin": "Login with Google",
-    "githubLogin": "Login with GitHub",
-    "lineLogin": "Login with LINE",
-    "comingSoon": "(Coming soon)",
     "errorDefault": "Login failed, please try again",
     "errorOauthFailed": "Login failed, please try again",
     "errorOauthDenied": "Authorization cancelled",
@@ -76,7 +73,7 @@
     "metaDescription": "Sign in with an OAuth account to use member features."
   },
   "NotFound": {
-    "title": "404 - Page Not Found",
+    "title": "Page Not Found",
     "backHome": "Back to Home",
     "description": "There is no page at this address — it may have been removed or mistyped."
   },
@@ -312,6 +309,7 @@
     "empty": "Changelog is unavailable right now. Please check back later.",
     "breaking": "Breaking",
     "footnote": "Only features, fixes, performance, refactors and security changes are listed; dependency bumps and docs housekeeping are hidden. Refreshed hourly.",
+    "showMore": "Show {count} more",
     "viewAll": "View full commit history",
     "types": {
       "feat": "Feature",

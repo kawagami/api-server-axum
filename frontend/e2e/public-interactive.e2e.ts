@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { BLOG_A, expect, test } from "./fixtures";
 
 // 前台打後端的互動：N 人房走 WebSocket 協定（protocol/games-wire.md）。排班已改純前端，見 public-roster.e2e.ts
 for (const { game, lobby, needPlayers } of [
@@ -25,3 +25,82 @@ for (const { game, lobby, needPlayers } of [
         await expect(create).toBeVisible();
     });
 }
+
+// 全站開了平滑捲動，換頁沒避開的話，新頁會先出現在舊位置再滑到頂
+test("換頁瞬間到頂；上一頁、下一頁回到各自離開時的位置", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 300 });
+    await page.goto("/zh-TW/tools");
+    await page.waitForTimeout(500);
+    const y = () => page.evaluate(() => Math.round(window.scrollY));
+    const scroll = async (top: number) => {
+        await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), top);
+        await page.waitForTimeout(300); // 停下來才會記
+        return y();
+    };
+    /** 換到新頁的那一刻起，每一格的捲動位置（舊頁還在畫面上的不算） */
+    const watch = (path: string) => page.evaluate((path) => {
+        const seen: number[] = [];
+        (window as unknown as { seen: number[] }).seen = seen;
+        const before = document.querySelector("h1")?.textContent;
+        const tick = () => {
+            if (location.pathname === path && document.querySelector("h1")?.textContent !== before) seen.push(Math.round(scrollY));
+            if (seen.length < 15) requestAnimationFrame(tick);
+        };
+        tick();
+    }, path);
+    const seen = async () => {
+        await page.waitForFunction(() => (window as unknown as { seen: number[] }).seen.length === 15);
+        return page.evaluate(() => [...new Set((window as unknown as { seen: number[] }).seen)]);
+    };
+
+    const tools = await scroll(200);
+    expect(tools).toBeGreaterThan(100);
+    await watch("/zh-TW/about");
+    await page.evaluate(() => document.querySelector<HTMLElement>('header a[href="/zh-TW/about"]')!.click());
+    expect(await seen()).toEqual([0]);
+
+    const about = await scroll(150);
+    await watch("/zh-TW/tools");
+    await page.goBack();
+    expect(await seen()).toEqual([tools]);
+    await watch("/zh-TW/about");
+    await page.goForward();
+    expect(await seen()).toEqual([about]);
+
+    await page.reload();
+    await expect.poll(y).toBe(about);
+});
+
+test("滑鼠停在文章連結上就先抓，點下去不再抓一次；只是經過不抓", async ({ page }) => {
+    const path = `/zh-TW/blogs/${BLOG_A}`;
+    let fetched = 0;
+    page.on("request", (r) => { if (new URL(r.url()).pathname === path) fetched++; });
+    await page.goto("/zh-TW/blogs");
+    await page.waitForTimeout(500);
+    const link = page.locator(`a[href="${path}"]`).first();
+    const box = (await link.boundingBox())!;
+
+    await page.mouse.move(box.x + 5, box.y + 5);
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(200);
+    expect(fetched).toBe(0);
+
+    await link.hover();
+    await expect.poll(() => fetched).toBe(1);
+    await link.click();
+    await expect(page.getByRole("heading", { level: 1, name: "測試文章" })).toBeVisible();
+    expect(fetched).toBe(1);
+});
+
+test("更新紀錄先列 10 筆，按了才展開其餘", async ({ page }) => {
+    const entries = Array.from({ length: 12 }, (_, i) => ({
+        sha: `sha${i}`, url: `https://example.com/${i}`, date: "2026-12-01T00:00:00Z", type: "fix", subject: `第 ${i} 筆`, breaking: false,
+    }));
+    await page.route("**/api/changelog", (route) => route.fulfill({ json: entries }));
+    await page.goto("/zh-TW/changelog");
+    const items = page.locator("main li");
+    await expect(items).toHaveCount(10);
+    await page.getByRole("button", { name: "顯示其餘 2 筆" }).click();
+    await expect(items).toHaveCount(12);
+    await expect(page.getByRole("link", { name: "sha10" })).toBeFocused();
+});

@@ -1,6 +1,6 @@
 // 站內路由器：換頁、重抓、連結。頁面怎麼載入由 rust-frontend/web/main.tsx 給（`loadFirst` 的設定）
 import {
-    createContext, Fragment, startTransition, Suspense, use, useCallback, useContext, useEffect, useInsertionEffect, useMemo, useState,
+    createContext, Fragment, startTransition, Suspense, use, useCallback, useContext, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useState,
     type AnchorHTMLAttributes, type ReactNode,
 } from "react";
 import { boot } from "./boot";
@@ -252,14 +252,16 @@ function Screen({ nav, children }: { nav: Nav; children: ReactNode }) {
         }
         if (changed) scrollNext = nav.scrollTo ?? 0;
     }, [nav, view]);
-    useEffect(() => {
+    // 要在新頁畫到螢幕上之前捲好，不然會在舊位置閃一格
+    useLayoutEffect(() => {
         if (scrollNext === null) return;
         const y = scrollNext;
         scrollNext = null;
         document.getElementById("admin-main")?.scrollTo(0, 0);
         const anchor = window.location.hash && document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
-        if (anchor && !y) anchor.scrollIntoView();
-        else window.scrollTo(0, y);
+        if (anchor && !y) anchor.scrollIntoView({ behavior: "instant" });
+        else jumpTo(y);
+        saveScroll();
     }, [nav, view]);
     return (
         <ViewContext value={view}>
@@ -269,6 +271,15 @@ function Screen({ nav, children }: { nav: Nav; children: ReactNode }) {
     );
 }
 let scrollNext: number | null = null;
+
+/** 換頁要瞬間到位。`globals.css` 的平滑捲動只給頁內錨點用，不然新頁會先出現在舊位置、再滑到頂 */
+const jumpTo = (y: number) => window.scrollTo({ top: y, behavior: "instant" });
+
+/** 把捲動位置記在目前這筆瀏覽紀錄。換頁還沒完成時畫面是舊頁、網址已經是新的，不能記 */
+function saveScroll() {
+    if (current?.href.split("#")[0] !== hrefOf(window.location)) return;
+    window.history.replaceState({ ...window.history.state, y: window.scrollY }, "");
+}
 
 /** 開網站後的第一頁。畫面要等它好了才交給 React，伺服器送來的內容才不會閃掉 */
 export function loadFirst(next: RouterConfig): Promise<View> {
@@ -284,16 +295,37 @@ export function Router({ first, children }: { first: View; children: ReactNode }
         if (early) startTransition(() => set(early!));
         const onPop = (e: PopStateEvent) => {
             const url = toUrl(window.location.href);
-            if (current && current.href.split("#")[0] === hrefOf(url)) return; // 只差錨點
-            go(load(url), "replace", (e.state as { y?: number } | null)?.y);
+            const y = (e.state as { y?: number } | null)?.y;
+            clearTimeout(saving);
+            if (current && current.href.split("#")[0] === hrefOf(url)) {
+                // 只差錨點。沒有位置的是剛點下錨點連結，瀏覽器自己會捲
+                if (y !== undefined) jumpTo(y);
+                return;
+            }
+            go(load(url), "replace", y);
         };
+        // 上一頁／下一頁的位置自己還原：交給瀏覽器的話，新頁還沒到就先動到舊頁的捲軸。
+        // 重新整理仍由瀏覽器還原，所以離開前要交還
+        let saving: number | undefined;
+        const onScroll = () => {
+            clearTimeout(saving);
+            saving = window.setTimeout(saveScroll, 150);
+        };
+        const onHide = () => { window.history.scrollRestoration = "auto"; };
+        window.history.scrollRestoration = "manual";
+        saveScroll();
         // 從「上一頁」快取整頁還原：畫面可能停在按鈕轉圈，重載
         const onShow = (e: PageTransitionEvent) => { if (e.persisted) window.location.reload(); };
         window.addEventListener("popstate", onPop);
         window.addEventListener("pageshow", onShow);
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("pagehide", onHide);
         return () => {
             window.removeEventListener("popstate", onPop);
             window.removeEventListener("pageshow", onShow);
+            window.removeEventListener("scroll", onScroll);
+            window.removeEventListener("pagehide", onHide);
+            clearTimeout(saving);
         };
     }, []);
     return <Suspense fallback={null}><Screen nav={nav}>{children}</Screen></Suspense>;

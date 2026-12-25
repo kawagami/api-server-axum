@@ -66,9 +66,6 @@
   "Login": {
     "title": "登入",
     "googleLogin": "Google 登入",
-    "githubLogin": "GitHub 登入",
-    "lineLogin": "LINE 登入",
-    "comingSoon": "（即將推出）",
     "errorDefault": "登入失敗，請重試",
     "errorOauthFailed": "登入失敗，請重試",
     "errorOauthDenied": "已取消授權",
@@ -76,7 +73,7 @@
     "metaDescription": "使用 OAuth 帳號登入會員功能。"
   },
   "NotFound": {
-    "title": "404 - 頁面不存在",
+    "title": "頁面不存在",
     "backHome": "回首頁",
     "description": "這個網址沒有對應的頁面，可能已經移除或打錯了。"
   },
@@ -312,6 +309,7 @@
     "empty": "暫時拿不到更新紀錄，晚點再回來看看。",
     "breaking": "重大變更",
     "footnote": "只列出功能、修正、效能、重構與安全性相關的變更；升版與文件整理等雜項不顯示。每小時更新一次。",
+    "showMore": "顯示其餘 {count} 筆",
     "viewAll": "看完整 commit 紀錄",
     "types": {
       "feat": "新功能",

@@ -59,19 +59,6 @@ function LoginContent() {
                 >
                     {t('googleLogin')}
                 </PublicPendingButton>
-                <button
-                    disabled
-                    className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-neutral-200 bg-neutral-100 text-neutral-400 dark:bg-neutral-800 dark:text-neutral-500 dark:border-neutral-700 cursor-not-allowed"
-                >
-                    {/* 括號放在翻譯裡：中日文用全形、英文用半形 */}
-                    {t('githubLogin')} <span className="text-xs">{t('comingSoon')}</span>
-                </button>
-                <button
-                    disabled
-                    className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-neutral-200 bg-neutral-100 text-neutral-400 dark:bg-neutral-800 dark:text-neutral-500 dark:border-neutral-700 cursor-not-allowed"
-                >
-                    {t('lineLogin')} <span className="text-xs">{t('comingSoon')}</span>
-                </button>
             </div>
         </PageShell>
     )

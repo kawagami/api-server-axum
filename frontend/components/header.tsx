@@ -215,7 +215,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                                 aria-label={t('openToolsMenu')}
                                 aria-expanded={isResourcesOpen}
                                 onClick={toggleOnly(resourcesMenu)}
-                                className="rounded-sm"
+                                className="-m-1.5 rounded-sm p-1.5"
                             >
                                 <ChevronDown size={14} className={`transition-transform duration-200 motion-reduce:transition-none ${isResourcesOpen ? 'rotate-180' : ''}`} />
                             </button>
@@ -240,7 +240,7 @@ export default function Header({ member, colorMode, defaultIsDark, enabledFeatur
                                 aria-label={t('openGamesMenu')}
                                 aria-expanded={isGamesOpen}
                                 onClick={toggleOnly(gamesMenu)}
-                                className="rounded-sm"
+                                className="-m-1.5 rounded-sm p-1.5"
                             >
                                 <ChevronDown size={14} className={`transition-transform duration-200 motion-reduce:transition-none ${isGamesOpen ? 'rotate-180' : ''}`} />
                             </button>
