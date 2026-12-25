@@ -140,6 +140,7 @@ export default function VisitorStatsView({
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 今日數字來自 Redis 即時 HLL（會隨時間增長、約 ±0.8% 誤差）；昨日以前為資料庫落地值。
                 「近 {days} 天不重複」為跨日去重，必定 ≤ 每日數字相加。
+                已排除自報身分的爬蟲；2026-12-26 以前的數字仍包含爬蟲。
             </p>
         </div>
     );

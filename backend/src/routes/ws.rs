@@ -105,8 +105,8 @@ async fn ws_handler(
         }
     }
 
-    // 每日不重複到訪統計：以 WS 握手為採集點（天然濾掉不跑 JS 的 bot），
-    // 去重元素 = ip|ua。best-effort，不阻塞連線。
+    // 每日不重複到訪統計：以 WS 握手為採集點（天然濾掉不跑 JS 的 bot，
+    // 會跑的由 `record_visit` 依 UA 排除），去重元素 = ip|ua。best-effort，不阻塞連線。
     {
         let visit_state = state.clone();
         let ip = real_ip.clone();

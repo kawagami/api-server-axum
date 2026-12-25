@@ -460,6 +460,7 @@ docker rm -f verify-pg verify-valkey   # 用完
 ## 不重複到訪統計（visitor stats）
 
 - **採集點 = WS 握手成功**（前台頁載入即連 WS，天然濾掉不跑 JS 的 bot），去重元素 `ip|ua`。best-effort，不阻塞連線。
+- **會跑 JS 的爬蟲依 UA 排除**（`utils::user_agent::is_bot`，只影響統計、不擋連線）：Meta 的 `meta-webindexer` 會連 WS 又一直換 IP，2026-12-25 一天就把約 30 個真人灌成 175。偽裝成一般瀏覽器的分不出來；規則要避開手機品牌 Cubot。加上之前的歷史數字仍含爬蟲。
 - **計數走 Redis HyperLogLog**：`visitors:<台北日>`，首寫設 40 天 TTL，Redis 不存原始 IP/UA。日界以台北時間為準。
 - `AggregateVisitors`（UTC 16:05 = 台北 00:05）把前一台北日 upsert 進 `daily_visitor_stats`。這個 job 不會回頭補，當下失敗那天就永久空洞，所以有重試（HLL key 還在，upsert 重試安全）。
 - `GET /admin/stats/visitors?days=30`（`stat:read`）：`today`（即時）+ `last_n_days_unique`（多 key 跨日去重）+ `history`。

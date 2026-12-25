@@ -20,7 +20,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 - 政府採購網標案追蹤（依關鍵字每日抓取，新公告 email 通知）
 - 站內留言板
 - 觀測（應用日誌落地 `logs` 表、每分鐘系統指標 `system_metrics`、操作稽核 `admin_audit_logs`）
-- 每日不重複到訪統計（WS 握手採集、Redis HyperLogLog 計數、每日落地 `daily_visitor_stats`）
+- 每日不重複到訪統計（WS 握手採集、排除自報身分的爬蟲、Redis HyperLogLog 計數、每日落地 `daily_visitor_stats`）
 - 排程 job（cron）
 - 線上對戰遊戲（象棋 / 五子棋 / 暗棋 / 西洋棋 / 圍棋 / 阿瓦隆 / 農場經營，server-authoritative，匿名，大廳自選桌 + 快速配對，複用 `/ws`；泛型框架 + Fischer 計時；阿瓦隆＝N 人社交推理、農場經營＝N 人 worker-placement）
 

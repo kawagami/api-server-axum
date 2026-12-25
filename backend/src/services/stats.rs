@@ -112,5 +112,8 @@ pub async fn aggregate_day(state: &AppState, day: NaiveDate) -> Result<(), AppEr
 ///
 /// 採集點在 WS 而不是 HTTP：前台頁載入即連 WS，天然濾掉不跑 JS 的 bot/爬蟲。
 pub async fn record_visit(state: &AppState, ip: &str, user_agent: &str) {
+    if crate::utils::user_agent::is_bot(user_agent) {
+        return;
+    }
     visitors::record_visit(state.get_redis_pool(), ip, user_agent).await;
 }
