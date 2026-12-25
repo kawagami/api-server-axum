@@ -5,6 +5,8 @@ type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
     placeholder?: "blur" | "empty";
     blurDataURL?: string;
     unoptimized?: boolean;
+    /** 填滿外框（外框要自己 `relative`），不必給寬高 */
+    fill?: boolean;
 };
 
 /** 與 src/image.rs 的 WIDTHS、MEDIA 一致 */
@@ -12,13 +14,15 @@ const WIDTHS = [128, 256, 640, 1080, 1920];
 const MEDIA = "https://media.kawa.homes/";
 
 /** `next/image` 的瀏覽器版：縮圖由 Rust 伺服器產生，載入前顯示模糊底圖 */
-export default function Image({ src, width, placeholder, blurDataURL, unoptimized, style, ...rest }: Props) {
+export default function Image({ src, width, placeholder, blurDataURL, unoptimized, fill, style, ...rest }: Props) {
     const blur = placeholder === "blur" && blurDataURL
         ? { backgroundImage: `url("${blurDataURL}")`, backgroundSize: "cover" }
         : undefined;
-    const smaller = unoptimized || !src.startsWith(MEDIA) ? [] : WIDTHS.filter((w) => w < Number(width));
+    const box = fill ? { position: "absolute", inset: 0, width: "100%", height: "100%" } as const : undefined;
+    // 填滿時不知道原圖多寬，每種尺寸都列；要的比原圖大時伺服器會轉去原圖
+    const smaller = unoptimized || !src.startsWith(MEDIA) ? [] : WIDTHS.filter((w) => fill || w < Number(width));
     const srcSet = smaller.length
-        ? [...smaller.map((w) => `/image/${w}/${src.slice(MEDIA.length)} ${w}w`), `${src} ${width}w`].join(", ")
+        ? [...smaller.map((w) => `/image/${w}/${src.slice(MEDIA.length)} ${w}w`), ...(fill ? [] : [`${src} ${width}w`])].join(", ")
         : undefined;
-    return <img loading="lazy" decoding="async" {...rest} srcSet={srcSet} src={src} width={width} style={{ ...blur, ...style }} />;
+    return <img loading="lazy" decoding="async" {...rest} srcSet={srcSet} src={src} width={width} style={{ ...blur, ...box, ...style }} />;
 }

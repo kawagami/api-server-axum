@@ -1,7 +1,7 @@
 # rust-frontend
 
 用 Rust 取代 `frontend/` 的 Next.js 伺服器：公開頁、部落格、會員頁、後台全部由這一支程式送出，執行時不需要 Node。
-2026-12-25 起 production 跑的就是這支（image `kawagami77/rust-frontend`）。Next.js 只剩本地開發用。
+2026-12-25 起 production 跑的就是這支（image `kawagami77/rust-frontend`）。本地開發也是它；Next.js 只留作退回用。
 
 React 元件沒有重寫，直接用 `frontend/` 裡的原始碼，所以 `frontend/app`、`components`、`api`、`messages` 仍是唯一來源，改那邊兩版一起變。
 
@@ -29,7 +29,21 @@ React 元件沒有重寫，直接用 `frontend/` 裡的原始碼，所以 `front
 
 `page.tsx` 新增、改名會自動納入路由，不用登記。部落格例外：`src/page.rs` 是照 `frontend/components/blogs/` 另寫的，改一邊要看另一邊。
 
-## 執行
+## 開發
+
+`cd ../frontend && pnpm dev`（就是這裡的 `./dev.sh`）→ http://localhost:3000。backend 網址讀 `frontend/.env.local`。
+
+| 改了 | 結果 |
+|---|---|
+| 元件、樣式 | 立刻更新，欄位裡打到一半的字還在 |
+| `page.tsx`、`layout.tsx`、`web/main.tsx` | 整頁重載 |
+| 新增、刪除頁面 | 自動加進路由 |
+| `src/`、`frontend/messages/` | 重編 Rust 再重載，約 1～5 秒；編譯失敗時舊的照跑 |
+
+`/assets/` 由 Vite 即時編譯，其餘請求都轉給本機的 Rust 程式（埠 8091），所以登入、轉址、API 轉送都是正式站那一套（`web/dev.mjs`）。
+剛開頁那一瞬間的 HTML 與 `<head>` 是上次 `build-web.sh` 的內容，React 接手後才是最新的；要檢查 SEO 標籤得重新打包。
+
+## 執行正式版
 
 ```bash
 ./build-web.sh                                       # 先在 frontend/ 裝好套件；改了 frontend/ 或 web/ 就要重跑

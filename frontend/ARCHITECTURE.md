@@ -6,7 +6,7 @@
 
 > ⚠️ **2026-12-25 起 production 不跑 Next.js，改由 `rust-frontend/` 送出**（同一份 React 原始碼）。讀本檔時要分兩種：
 > - **元件、樣式、互動、遊戲與工具的規則**：兩邊都適用。
-> - **Next.js 伺服器的行為**（`proxy.ts`、Server Component / Server Action、Data Cache 與 `updateTag`、`next/image`、Route Handler、standalone）：只適用本地 `next dev` 與退回 Next.js 版時；production 的對應做法見 `rust-frontend/README.md`。
+> - **Next.js 伺服器的行為**（`proxy.ts`、Server Component / Server Action、Data Cache 與 `updateTag`、`next/image`、Route Handler、standalone）：只適用 `pnpm dev:next` 與退回 Next.js 版時；production 的對應做法見 `rust-frontend/README.md`。
 >
 > 改完要用 `E2E_RUST=1 pnpm e2e` 測 production 那一版。
 

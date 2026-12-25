@@ -54,7 +54,7 @@ const global = {
 };
 
 const config = [
-    { ignores: ['.next/**', 'node_modules/**', 'public/**'] },
+    { ignores: ['.next/**', 'node_modules/**', 'public/**', 'e2e/.artifacts/**'] },
     ...coreWebVitals,
     global,
     publicNavigation,

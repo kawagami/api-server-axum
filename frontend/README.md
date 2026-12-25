@@ -89,7 +89,7 @@ proxy.ts      # 路由保護（Next 16 起 middleware 改名），見「技術�
 
 ```bash
 pnpm install
-pnpm dev          # http://localhost:3000
+pnpm dev          # http://localhost:3000，跑 rust-frontend 的開發伺服器（要有 cargo）；舊的 Next.js 用 pnpm dev:next
 pnpm lint         # ESLint（flat config）
 pnpm test         # vitest（純邏輯模組的單元測試）
 pnpm e2e          # Playwright E2E（只在本機跑；自起 PG/Valkey/後端（版本同 production），需 Docker + cargo，第一次先跑 e2e/install-browser.sh）

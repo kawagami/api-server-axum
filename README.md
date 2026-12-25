@@ -11,7 +11,7 @@
 ```
 .
 ├── backend/            # Rust / Axum API 伺服器
-├── frontend/           # 前台 + 後台的 React 原始碼;本地開發用 Next.js 跑
+├── frontend/           # 前台 + 後台的 React 原始碼
 ├── rust-frontend/      # production 的前端伺服器(Rust);把 frontend/ 的 React 打包進單一執行檔
 ├── deploy/             # VPS 部署編排(compose / nginx / certbot / B2 異地備份),詳見 deploy/README.md
 ├── protocol/           # 跨前後端協定文件(games-wire.md:對戰遊戲 WS 協定、transfer-wire.md:檔案直傳 signaling,皆為權威)
@@ -32,7 +32,7 @@
 
 | | 後端 `backend/` | 前端 `frontend/` |
 |---|---|---|
-| 語言 / 框架 | Rust 2021 · Axum 0.8 · Tokio | React 19 · Rust / Axum 伺服器(`rust-frontend/`)· 本地開發用 Next.js 16 |
+| 語言 / 框架 | Rust 2021 · Axum 0.8 · Tokio | React 19 · Rust / Axum 伺服器(`rust-frontend/`)· Vite |
 | 資料 | PostgreSQL 18(sqlx)· Redis/Valkey(bb8) | — |
 | 其他 | JWT 認證 · passkey(webauthn-rs)· tokio-cron 排程 · WebSocket · librqbit · 圖片轉 WebP(image + libwebp)· 寄信(lettre) | Tailwind CSS v4 · next-intl(zh-TW/ja/en)· JWT(jose)· passkey(@simplewebauthn) |
 | 套件管理 | cargo | pnpm |
@@ -83,7 +83,7 @@ deploy/ ──CI rsync──▶ VPS ~/kawa-deploy(compose + nginx + certbot)
 # 後端(讀 backend/.env)
 cd backend && cargo run
 
-# 前端(讀 frontend/.env.local)
+# 前端(讀 frontend/.env.local;開發伺服器在 rust-frontend/,需要 cargo)
 cd frontend && pnpm install && pnpm dev
 ```
 

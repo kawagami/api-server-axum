@@ -1,8 +1,9 @@
 // 前後台 React 打包（瀏覽器用）與預先產生 HTML 的程式（`--ssr`，見 prerender.tsx）。
-// 套件全部用 frontend/node_modules 的，這裡不另外裝；用 build-web.sh 執行
+// `vite` 不帶 build 是開發伺服器，見 dev.mjs。套件全部用 frontend/node_modules 的，這裡不另外裝；用 build-web.sh 執行
 import { createRequire } from "node:module";
 import { readdirSync } from "node:fs";
 import path from "node:path";
+import { devServer } from "./dev.mjs";
 
 const here = import.meta.dirname;
 const frontend = path.resolve(here, "../../frontend");
@@ -15,8 +16,8 @@ const NOT_ROUTES = ["[locale]/(public)/blogs", "admin/(main)/[...missing]"];
 
 const FRAMES = ["admin", "admin/(main)", "[locale]", "[locale]/(public)"];
 
-/** 掃 frontend/app 的 page.tsx 產生路由表，新頁面不用另外登記 */
-function routes() {
+/** 掃 frontend/app 的 page.tsx，新頁面不用另外登記 */
+function scan() {
     const app = path.join(frontend, "app");
     const files = new Set(readdirSync(app, { recursive: true, encoding: "utf8" }).map((f) => f.split(path.sep).join("/")));
     const pages = [...files].filter((f) => /(^|\/)page\.tsx$/.test(f)).map((f) => path.posix.dirname(f))
@@ -33,12 +34,14 @@ function routes() {
         const loading = near("loading.tsx");
         // 由內到外；最外面幾層是外框，在 site.tsx 直接引用
         const layouts = up.filter((d) => !FRAMES.includes(d) && files.has(`${d}/layout.tsx`)).map((d) => load(d, "layout.tsx"));
-        return `{ pattern: /^\\/${pattern}\\/?$/, params: ${JSON.stringify(params)}, path: ${JSON.stringify("/" + url.join("/"))}, page: ${load(dir, "page.tsx")}, layouts: [${layouts}], loading: ${loading ? load(loading, "loading.tsx") : "null"} }`;
+        const code = `{ pattern: /^\\/${pattern}\\/?$/, params: ${JSON.stringify(params)}, path: ${JSON.stringify("/" + url.join("/"))}, page: ${load(dir, "page.tsx")}, layouts: [${layouts}], loading: ${loading ? load(loading, "loading.tsx") : "null"} }`;
+        return { code, pattern: new RegExp(`^\\/${pattern}\\/?$`) };
     };
     // 固定網址排在有參數的前面
     const sorted = pages.sort((a, b) => (a.match(/\[/g) ?? []).length - (b.match(/\[/g) ?? []).length || a.localeCompare(b));
-    return `export default [\n${sorted.map(entry).join(",\n")}\n];`;
+    return sorted.map(entry);
 }
+const routes = () => `export default [\n${scan().map((r) => r.code).join(",\n")}\n];`;
 
 const alias = {
     "next/link": shim("link.ts"),
@@ -59,19 +62,27 @@ const alias = {
     "@/app/admin/login/actions": shim("logout.ts"),
 };
 
-export default ({ isSsrBuild }) => ({
+export default async ({ command, isSsrBuild }) => ({
     root: here,
+    cacheDir: path.resolve(here, "../target/vite"),
     base: "/assets/",
     publicDir: false,
+    server: { port: 3000, strictPort: true },
     css: { postcss: { plugins: [tailwind({ base: here })] } },
-    define: { "process.env.NODE_ENV": '"production"', "process.env.JWT_SECRET": '""', "process.env.WS_URL": '""', "process.env.API_URL": '""', "process.env.GITHUB_REPO": "undefined", "process.env.API_PUBLIC_URL": "globalThis.apiPublicUrl" },
-    plugins: [{
+    define: { "process.env.NODE_ENV": command === "serve" ? '"development"' : '"production"', "process.env.JWT_SECRET": '""', "process.env.WS_URL": '""', "process.env.API_URL": '""', "process.env.GITHUB_REPO": "undefined", "process.env.API_PUBLIC_URL": "globalThis.apiPublicUrl" },
+    plugins: [...(command === "serve" ? [
+        devServer((url) => scan().some((r) => r.pattern.test(url))),
+        // main.tsx 只能跑一次，改到它（含 page.tsx 這種不只匯出元件的檔案）就整頁重載
+        (await import(require.resolve("@vitejs/plugin-react"))).default({ exclude: [/\/node_modules\//, path.join(here, "main.tsx")] }),
+    ] : []), {
         // 本目錄的檔案找不到 node_modules，套件改從 frontend 找
         name: "frontend-packages",
         enforce: "pre",
         resolveId(id, importer) {
             if (id === "virtual:routes") return "\0routes";
-            if (id === "react/jsx-runtime" && importer !== shim("jsx-runtime.ts")) return shim("jsx-runtime.ts");
+            for (const name of ["jsx-runtime", "jsx-dev-runtime"]) {
+                if (id === `react/${name}` && importer !== shim(`${name}.ts`)) return shim(`${name}.ts`);
+            }
             if (/^[a-z@][^:]*$/i.test(id) && !id.startsWith("@/") && (importer?.startsWith(here) || importer === "\0routes")) {
                 return this.resolve(id, path.join(frontend, "package.json"), { skipSelf: true });
             }
