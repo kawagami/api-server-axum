@@ -23,7 +23,7 @@
     "@tailwindcss/typography": "^0.5.20",
     "github-slugger": "^2.0.0",
     "highlight.js": "^11.13.0",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
@@ -49,7 +49,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
-    "vite": "^8.4.0",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }

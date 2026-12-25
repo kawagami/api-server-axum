@@ -50,7 +50,7 @@ test.afterEach(() => {
 test("Passkey：建立、按鈕登入、帳號欄自動填入登入，按鈕都撐到換頁完成", async ({ page, context }) => {
     await loginAdmin(page, "tester");
     await setRpOrigin(page);
-    await context.clearCookies();
+    await leaveAndClearCookies(page);
     resetRateLimit("auth");
     resetRateLimit("webauthn");
 
