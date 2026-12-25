@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 import { NRoomWaiting } from '../_shared/NRoomWaiting';
 import { AvalonChat } from './AvalonChat';
+import { AvalonInvite } from './AvalonInvite';
 import { AvalonReconnecting } from './AvalonReconnecting';
 import type { ChatEntry, RoomUpdateData } from './avalon-types';
 
@@ -34,10 +35,11 @@ export function AvalonRoom({
             className="h-[calc(100svh-120px)] min-h-fit gap-3 py-4"
             badges={<>
                 {!connected && <AvalonReconnecting />}
-                <div className="flex gap-2 text-xs">
+                <AvalonInvite invite={room.invite} roomName={room.name} />
+                {(room.options?.mordred || room.options?.oberon) && <div className="flex gap-2 text-xs">
                     {room.options?.mordred && <span className={BADGE}>{t('optMordred')}</span>}
                     {room.options?.oberon && <span className={BADGE}>{t('optOberon')}</span>}
-                </div>
+                </div>}
             </>}
             // 絕對定位：訊息再多也不會把上面的 min-h-fit 撐高，由聊天框自己捲
             footer={<div className="relative min-h-36 flex-1"><div className="absolute inset-0 flex flex-col"><AvalonChat chat={chat} onSend={onChat} /></div></div>}

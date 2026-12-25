@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWsConnected, useWsContext } from '@/libs/ws-context';
 import { useRoomBase } from '../_shared/useRoomBase';
 import { sound } from '../_shared/sound';
-import { clearToken, loadSavedToken, loadTabToken, saveToken } from './seat-token';
+import { clearToken, loadSavedInvite, loadSavedToken, loadTabToken, saveInvite, saveToken } from './seat-token';
 import {
     GAME,
     type RoomSummary, type RoomListData, type RoomUpdateData, type RoomClosedData,
@@ -45,10 +45,12 @@ export interface UseAvalonRoom {
     offline: number[];              // 斷線中的座位
     connected: boolean;             // 自己是否連著（且已接回座位）
     canReturn: boolean;             // 大廳：這台裝置有一個還沒結束的座位可以接回
+    invite: string | null;          // 從邀請連結進來、還沒加入的那間房
     iAmHost: boolean;               // 看 room_update 的 your_seat：重新整理接回後才還認得
     actions: {
         createRoom: (roomName: string, nickname: string, options: RoomOptions) => void;
         joinRoom: (roomId: number, nickname: string) => void;
+        joinInvite: (nickname: string) => void;
         leaveRoom: () => void;
         startGame: () => void;
         sendChat: (text: string) => void;
@@ -82,6 +84,7 @@ export function useAvalonRoom(): UseAvalonRoom {
     const [offline, setOffline] = useState<number[]>([]);
     const [resuming, setResuming] = useState(false);
     const [canReturn, setCanReturn] = useState(false);
+    const [invite, setInvite] = useState<string | null>(null);
 
     // 自己的座位憑證；有值 = 正在房內或對局中
     const tokenRef = useRef<string | null>(null);
@@ -146,6 +149,8 @@ export function useAvalonRoom(): UseAvalonRoom {
                     if (tokenRef.current) saveToken(tokenRef.current); // 從大廳按「回到房間」接回的，這個分頁也要記住
                 }
                 setRoom(update);
+                saveInvite(tokenRef.current, update.invite);
+                setInvite(null);
                 mySeatRef.current = update.your_seat; // 回到等待房後有人離開，座位會遞補
                 setUiPhase(p => (p === 'playing' ? p : 'room'));
             },
@@ -198,13 +203,21 @@ export function useAvalonRoom(): UseAvalonRoom {
             resetRoom(); setUiPhase('connecting');
         },
         onEnter: () => {
-            const token = loadTabToken();
+            const code = new URLSearchParams(window.location.search).get('room');
+            if (code) {
+                setInvite(code);
+                // 用過就從網址拿掉：之後重新整理不該又被邀請一次
+                window.history.replaceState(window.history.state, '', window.location.pathname);
+            }
+            const token = loadTabToken() ?? (code && code === loadSavedInvite() ? loadSavedToken() : null);
             if (token) resume(token);
             else setCanReturn(!!loadSavedToken());
         },
         onError: reason => {
+            if (reason === 'room_not_found') setInvite(null);
             if (!resumingRef.current) return;
             resumeSettled();
+            if (invite) setNotice(null); // 舊座位接不回沒關係，畫面上有邀請可以按
             dropToken();
             resetRoom();
             setUiPhase('lobby');
@@ -243,6 +256,10 @@ export function useAvalonRoom(): UseAvalonRoom {
             setNotice(null);
             send('join_room', nickname ? { room_id: roomId, nickname } : { room_id: roomId }, GAME);
         }, [send, setNotice]),
+        joinInvite: useCallback((nickname: string) => {
+            setNotice(null);
+            send('join_room', nickname ? { invite, nickname } : { invite }, GAME);
+        }, [send, setNotice, invite]),
         leaveRoom: useCallback(() => { send('leave_room', undefined, GAME); }, [send]),
         startGame: useCallback(() => send('start_game', undefined, GAME), [send]),
         sendChat: useCallback((text: string) => send('chat', { text }, GAME), [send]),
@@ -261,6 +278,8 @@ export function useAvalonRoom(): UseAvalonRoom {
         // 看完結局回到同一間等待房（聊天留著，大家接著講）
         playAgain: useCallback(() => {
             send('play_again', undefined, GAME);
+            // 自己先標成回來了，不然要等一趟網路，自己那格會閃一下「看結果中」
+            setRoom(r => r && { ...r, players: r.players.map(p => p.seat === r.your_seat ? { ...p, viewing_result: false } : p) });
             setRole(null); setGamePhase(null); setGameOver(null);
             lastPhaseRef.current = null;
             setUiPhase('room');
@@ -277,6 +296,6 @@ export function useAvalonRoom(): UseAvalonRoom {
         uiPhase, rooms, room, role, gamePhase, proposedTeam, voteResult, questResult,
         gameOver, chat, notice, voted, cardPlayed, actions,
         iAmHost: !!room && room.your_seat === room.host_seat,
-        offline, canReturn, connected: wsConnected && !resuming,
+        offline, canReturn, invite, connected: wsConnected && !resuming,
     };
 }

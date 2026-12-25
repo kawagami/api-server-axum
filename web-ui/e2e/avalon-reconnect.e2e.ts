@@ -166,3 +166,43 @@ test("阿瓦隆：打完留在原房間再來一局；斷線的人回來看得�
 
     for (const context of contexts) await context.close();
 });
+
+test("阿瓦隆：邀請連結填暱稱就加入；自己點回原座位；房間沒了會說明", async ({ browser }) => {
+    const context = async () => browser.newContext({ locale: "zh-TW", permissions: ["clipboard-read", "clipboard-write"] });
+    const mine = await context();
+    const host = await mine.newPage();
+    await host.goto(URL);
+    await host.getByLabel("暱稱").fill("房主");
+    await btn(host, "建立房間").click();
+    await btn(host, "邀請朋友").click();
+    await expect(btn(host, "已複製邀請連結")).toBeVisible();
+    const link = await host.evaluate(() => navigator.clipboard.readText());
+    expect(link).toMatch(/\/zh-TW\/games\/avalon\?room=[0-9a-f]{10}$/);
+
+    const theirs = await context();
+    const friend = await theirs.newPage();
+    await friend.goto(link);
+    await expect(friend.getByText("朋友邀請你一起玩")).toBeVisible();
+    expect(new globalThis.URL(friend.url()).search).toBe("");
+    await friend.getByLabel("暱稱").fill("朋友");
+    await btn(friend, "加入朋友的房間").click();
+    await expect(host.locator("main li")).toHaveText(["房主", "朋友"]);
+
+    // 房主在新分頁點自己的連結：回到原座位，不會變成第三個人
+    const again = await mine.newPage();
+    await again.goto(link);
+    await expect(btn(again, "離開")).toBeVisible();
+    await expect(again.locator("main li")).toHaveText(["房主", "朋友"]);
+    await expect(host.getByText("已在另一個分頁接著玩")).toBeVisible();
+
+    // 房間解散後的舊連結
+    await btn(again, "離開").click();
+    await expect(friend.getByText("房主離開，房間已解散")).toBeVisible();
+    await friend.goto(link);
+    await btn(friend, "加入朋友的房間").click();
+    await expect(friend.getByText("房間不存在")).toBeVisible();
+    await expect(btn(friend, "加入朋友的房間")).toHaveCount(0);
+
+    await mine.close();
+    await theirs.close();
+});

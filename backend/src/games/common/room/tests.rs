@@ -28,6 +28,7 @@ fn hub(playing: bool) -> Hub {
         Room {
             id: 7,
             name: "r".into(),
+            invite: new_invite(),
             players,
             options: Options::default(),
             state,
@@ -229,4 +230,14 @@ fn result_survives_disconnect_and_seat_shift() {
     let mut out = Outbox::new();
     resume(&mut h, addr(40), &token, &mut out).unwrap();
     assert!(raw(&out, addr(40)).is_empty());
+}
+
+#[test]
+fn invite_finds_only_its_own_room() {
+    let h = hub(false);
+    let find = |v: Value| find_room(&h, Some(&v));
+    assert_eq!(find(json!({ "invite": h.rooms[&7].invite })), Ok(7));
+    assert_eq!(find(json!({ "invite": "7" })), Err("room_not_found"));
+    assert_eq!(find(json!({ "room_id": 7 })), Ok(7));
+    assert_eq!(find(json!({})), Err("bad_room_id"));
 }

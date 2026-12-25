@@ -11,7 +11,7 @@ export interface ErrorData { reason: string; }
 
 /** `room_update` 的共用欄位；各遊戲再 extends 自己的欄位 */
 export interface NRoomUpdate {
-    room_id: number; name: string; host_seat: number; players: PlayerInfo[];
+    room_id: number; name: string; invite: string; host_seat: number; players: PlayerInfo[];
     /// 人數門檻（含遊戲選項造成的額外門檻）由後端算好，前端照用
     can_start: boolean; min_players: number;
 }

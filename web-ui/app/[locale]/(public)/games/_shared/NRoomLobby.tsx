@@ -13,7 +13,7 @@ import type { RoomSummary } from './n-room-wire';
  * `createOptions` 給了就改成上下排的建房框，選項夾在房名與建立鈕之間（阿瓦隆的特殊角色）。
  */
 export function NRoomLobby({
-    namespace, connecting, rooms, notice, onCreate, onJoin, createOptions, banner,
+    namespace, connecting, rooms, notice, onCreate, onJoin, createOptions, banner, invite,
 }: {
     namespace: 'Avalon' | 'Farm';
     connecting: boolean;
@@ -24,6 +24,8 @@ export function NRoomLobby({
     createOptions?: ReactNode;
     /** 暱稱欄上方（阿瓦隆的「回到剛才的房間」） */
     banner?: ReactNode;
+    /** 從邀請連結進來：填完暱稱按一次就加入，不必在列表找房 */
+    invite?: { title: string; action: string; onJoin: (nickname: string) => void };
 }) {
     const t = useTranslations(namespace);
     const [nickname, setNickname] = useState(loadNickname);
@@ -41,6 +43,7 @@ export function NRoomLobby({
     }
 
     const create = () => { saveNickname(nickname.trim()); onCreate(roomName.trim(), nickname.trim()); };
+    const joinInvite = invite && (() => { saveNickname(nickname.trim()); invite.onJoin(nickname.trim()); });
     const roomNameInput = (
         <input
             value={roomName} onChange={e => setRoomName(e.target.value)} maxLength={40}
@@ -65,15 +68,24 @@ export function NRoomLobby({
 
             {notice && <GameNotice>{t(notice)}</GameNotice>}
             {banner}
+            {invite && <p className="text-center font-medium text-neutral-800 dark:text-neutral-100">{invite.title}</p>}
 
             <label className="flex flex-col gap-1 text-sm">
                 <span className="font-medium text-neutral-600 dark:text-neutral-300">{t('nickname')}</span>
                 <input
                     value={nickname} onChange={e => setNickname(e.target.value)} maxLength={20}
+                    onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) joinInvite?.(); }}
                     placeholder={t('nicknamePlaceholder')}
                     className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-neutral-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
                 />
             </label>
+
+            {invite && (
+                <button type="button" onClick={joinInvite}
+                    className="flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary-700 px-4 font-medium text-white transition-colors hover:bg-primary-800">
+                    <LogIn className="h-5 w-5" />{invite.action}
+                </button>
+            )}
 
             {createOptions ? (
                 <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 p-3 dark:border-neutral-700">

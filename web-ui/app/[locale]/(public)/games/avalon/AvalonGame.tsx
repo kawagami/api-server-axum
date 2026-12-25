@@ -13,6 +13,7 @@ export default function AvalonGame() {
                 rooms={room.rooms}
                 notice={room.notice}
                 onReturn={room.canReturn ? room.actions.returnToRoom : undefined}
+                onJoinInvite={room.invite ? room.actions.joinInvite : undefined}
                 onCreate={room.actions.createRoom}
                 onJoin={room.actions.joinRoom}
             />

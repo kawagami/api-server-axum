@@ -5,14 +5,23 @@
 // 只在大廳顯示「回到剛才的房間」讓人自己按 —— 自動接會搶走另一個分頁正在玩的座位。
 
 const KEY = 'games:avalon-seat';
+// localStorage 那個座位是哪一間房（邀請碼）：點到自己房間的邀請連結時直接回座，不要多佔一個位子
+const INVITE_KEY = 'games:avalon-seat-invite';
 
-function read(store: 'sessionStorage' | 'localStorage'): string | null {
+function read(store: 'sessionStorage' | 'localStorage', key = KEY): string | null {
     if (typeof window === 'undefined') return null;
-    try { return window[store].getItem(KEY); } catch { return null; }
+    try { return window[store].getItem(key); } catch { return null; }
 }
 
 export const loadTabToken = () => read('sessionStorage');
 export const loadSavedToken = () => read('localStorage');
+export const loadSavedInvite = () => read('localStorage', INVITE_KEY);
+
+/** 收到 room_update 才知道邀請碼；localStorage 已經是別的分頁的座位就不動 */
+export function saveInvite(token: string | null, invite: string): void {
+    if (token === null || loadSavedToken() !== token) return;
+    try { window.localStorage.setItem(INVITE_KEY, invite); } catch { /* 同下 */ }
+}
 
 export function saveToken(token: string): void {
     try {
@@ -25,6 +34,9 @@ export function saveToken(token: string): void {
 export function clearToken(token: string | null, { keepSaved = false } = {}): void {
     try {
         window.sessionStorage.removeItem(KEY);
-        if (!keepSaved && (token === null || loadSavedToken() === token)) window.localStorage.removeItem(KEY);
+        if (!keepSaved && (token === null || loadSavedToken() === token)) {
+            window.localStorage.removeItem(KEY);
+            window.localStorage.removeItem(INVITE_KEY);
+        }
     } catch { /* 同上 */ }
 }

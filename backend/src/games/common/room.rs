@@ -102,6 +102,8 @@ impl<K: RoomKind> RoomHubInner<K> {
 pub struct Room<K: RoomKind> {
     pub id: u64,
     pub name: String,
+    /// 邀請連結用的代碼。不用 `id`：server 重啟後 id 從 0 重來，舊連結會把人帶進別人的房。
+    pub invite: String,
     /// 座位順序＝加入順序；對局開始後固定。index = seat。
     pub players: Vec<Player>,
     pub options: K::Options,
@@ -254,6 +256,7 @@ pub fn room_snapshot<K: RoomKind>(room: &Room<K>) -> Value {
     let mut v = json!({
         "room_id": room.id,
         "name": room.name,
+        "invite": room.invite,
         "host_seat": HOST_SEAT,
         "players": players,
         "can_start": room.can_start(),
@@ -367,6 +370,7 @@ pub async fn create_room<K: RoomKind>(
             Room {
                 id,
                 name,
+                invite: new_invite(),
                 players: vec![Player::new(pname, who)],
                 options,
                 state: RoomState::Waiting,
@@ -379,6 +383,24 @@ pub async fn create_room<K: RoomKind>(
         push_lobby_update(&h, &mut outbox);
     }
     flush(state, outbox);
+}
+
+fn new_invite() -> String {
+    Uuid::new_v4().simple().to_string()[..10].to_string()
+}
+
+/// `join_room` 的目標：大廳列表帶 `room_id`，邀請連結帶 `invite`。
+fn find_room<K: RoomKind>(h: &RoomHubInner<K>, data: Option<&Value>) -> Result<u64, &'static str> {
+    let get = |key: &str| data.and_then(|d| d.get(key));
+    if let Some(invite) = get("invite").and_then(|v| v.as_str()) {
+        return h
+            .rooms
+            .values()
+            .find(|r| r.invite == invite)
+            .map(|r| r.id)
+            .ok_or("room_not_found");
+    }
+    get("room_id").and_then(|v| v.as_u64()).ok_or("bad_room_id")
 }
 
 pub async fn join_room<K: RoomKind>(
@@ -394,9 +416,12 @@ pub async fn join_room<K: RoomKind>(
             err1::<K>(state, who, "already_committed");
             return;
         }
-        let Some(room_id) = data.and_then(|d| d.get("room_id")).and_then(|v| v.as_u64()) else {
-            err1::<K>(state, who, "bad_room_id");
-            return;
+        let room_id = match find_room(&h, data) {
+            Ok(id) => id,
+            Err(e) => {
+                err1::<K>(state, who, e);
+                return;
+            }
         };
         let nick = nickname(data);
         match h.rooms.get_mut(&room_id) {

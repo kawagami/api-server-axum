@@ -5,7 +5,7 @@ import { NRoomLobby } from '../_shared/NRoomLobby';
 import { minPlayersFor, type RoomSummary, type RoomOptions } from './avalon-types';
 
 export function AvalonLobby({
-    onCreate, onReturn, ...props
+    onCreate, onReturn, onJoinInvite, ...props
 }: {
     connecting: boolean;
     rooms: RoomSummary[];
@@ -14,6 +14,8 @@ export function AvalonLobby({
     onJoin: (roomId: number, nickname: string) => void;
     /** 這台裝置有還沒結束的座位（新開的分頁）才給 */
     onReturn?: () => void;
+    /** 從邀請連結進來才給 */
+    onJoinInvite?: (nickname: string) => void;
 }) {
     const t = useTranslations('Avalon');
     const [mordred, setMordred] = useState(false);
@@ -23,6 +25,7 @@ export function AvalonLobby({
         <NRoomLobby
             namespace="Avalon"
             {...props}
+            invite={onJoinInvite && { title: t('invited'), action: t('joinInvite'), onJoin: onJoinInvite }}
             banner={onReturn && (
                 <button type="button" onClick={onReturn}
                     className="flex items-center justify-center gap-2 rounded-lg border border-primary-600 px-4 py-3 font-medium text-primary-700 transition-colors hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-950">
