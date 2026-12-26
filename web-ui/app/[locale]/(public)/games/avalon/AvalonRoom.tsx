@@ -26,6 +26,7 @@ export function AvalonRoom({
             namespace="Avalon"
             room={room}
             iAmHost={iAmHost}
+            connected={connected}
             notice={notice}
             onStart={onStart}
             onLeave={onLeave}
@@ -42,7 +43,7 @@ export function AvalonRoom({
                 </div>}
             </>}
             // 絕對定位：訊息再多也不會把上面的 min-h-fit 撐高，由聊天框自己捲
-            footer={<div className="relative min-h-36 flex-1"><div className="absolute inset-0 flex flex-col"><AvalonChat chat={chat} onSend={onChat} /></div></div>}
+            footer={<div className="relative min-h-36 flex-1"><div className="absolute inset-0 flex flex-col"><AvalonChat chat={chat} connected={connected} onSend={onChat} /></div></div>}
         />
     );
 }

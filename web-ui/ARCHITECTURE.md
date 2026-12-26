@@ -385,7 +385,7 @@ libs/                 # 工具函式庫
 - **標題由後端從 markdown 解析**（`services/blogs.rs` 的 `extract_title`），`PUT` body 沒有標題欄（編輯器送 `{ markdown, tags }`）—— 讓 client 送等於讓它決定文章標題（會進列表卡片 / WS 廣播 / SEO title）。後端規則對齊 `libs/blog-markdown.ts` 的 `extractHeadings`
 - `PUT /admin/blogs/:id` 是 upsert，UUID 不存在時自動新建
 - **隱藏文章**（後台清單的眼睛按鈕，`setBlogHidden`）：前台、sitemap、公開 API 都當它不存在，規則在後端 ARCHITECTURE。⚠️ **後台編輯頁一律用 `getAdminBlog`，不能用公開的 `getBlog`**：隱藏的文章在公開端是 404，會被當成新文章開出空白編輯器，一存檔就蓋掉原文。標籤管理的篇數同理用 `getAdminBlogTagCounts`（含隱藏）。從後台隱藏會順手清掉 web-server 的文章快取，前台立刻 404
-- **快取在 web-server 的記憶體**（`src/api.rs`）：文章 5 分鐘，列表、標籤與公開設定 1 分鐘。經後台的寫入轉送成功後清掉對應的部分（`src/admin.rs`）；`scripts/kawa-post` 直接打後端、不會清，要等過期
+- **快取在 web-server 的記憶體**（`src/api.rs`）：文章 5 分鐘，列表、標籤與公開設定 1 分鐘。經後台的寫入轉送成功後清掉對應的部分（`src/admin.rs`）；`scripts/kawa-post` 直接打後端、不會清，要等過期。backend 出錯或卡住時用過期的舊資料頂著、5 秒內不重問；沒有舊資料就直接當失敗（設定、標籤、首頁最新文章最多等 2 秒，文章與列表 10 秒）。404 不用舊資料
 
 ### 圖片系統
 
@@ -554,7 +554,7 @@ libs/                 # 工具函式庫
 - **結束畫面**：勝負／原因之外有手數、耗時與最後 6 手記譜（`useGameRoom` 收各遊戲 `formatMove` 的短記譜）。記譜：象棋＝傳統記法（`chess-logic.ts` 的 `xiangqiNotation`，有測試）、暗棋＝`車↑`／`炮×馬`／`翻帥`、五子棋／圍棋＝`H8`、西洋棋＝`e2→e4`。`formatMove` 在 `onMoveMade` **之前**呼叫，讀 `boardRef` 拿走子前的局面 —— ⚠️ `boardRef` 必須在 `onMoveMade` 裡**同步**更新，不能用 effect（兩手在 render 前連續到達時第二手會拿到舊局面）
 - **暱稱記住**：`_shared/nickname.ts` 存 `localStorage['games:nickname']`；大廳一開始都是「連線中」畫面、輸入框要等 `room_list` 才渲染，所以在 `useState` lazy initializer 讀沒問題
 - **notice**：大廳、房間與對局畫面都用 `_shared/GameNotice` 顯示 error，否則任何錯誤都變成按了沒反應
-- **斷線重連（阿瓦隆）**：座位憑證存在 `avalon/seat-token.ts`，重連、重新整理、切頁回來都自動送 `resume_room` 接回；畫面留著，只加「正在接回」提示。`sessionStorage` 認這個分頁（自動接），`localStorage` 給新開的分頁（大廳顯示「回到剛才的房間」讓人自己按，**自動接會搶走另一個分頁的座位**）。從背景回來超過 5 秒會重新對一次狀態，4 秒沒回就 `reconnect()` —— 手機鎖屏後 socket 常已斷但瀏覽器以為還開著。`ws-context` 在回到前景／網路恢復時不等退避倒數、立刻重連。測試 `e2e/avalon-reconnect.e2e.ts`
+- **斷線重連（阿瓦隆）**：座位憑證存在 `avalon/seat-token.ts`，重連、重新整理、切頁回來都自動送 `resume_room` 接回；畫面留著，只加「正在接回」提示。`sessionStorage` 認這個分頁（自動接），`localStorage` 給新開的分頁（大廳顯示「回到剛才的房間」讓人自己按，**自動接會搶走另一個分頁的座位**）。從背景回來超過 5 秒會重新對一次狀態，4 秒沒回就 `reconnect()` —— 手機鎖屏後 socket 常已斷但瀏覽器以為還開著。`ws-context` 在回到前景／網路恢復時不等退避倒數、立刻重連。**等接回時只有 `isResumeRejected` 認的錯誤才算失敗**：斷線時按下的動作會比 `resume_room` 先送到而回 `not_in_game`，當成失敗會丟掉還有效的憑證；所以斷線時動作鈕與聊天送出也停用。測試 `seat-token.test.ts`、`e2e/avalon-reconnect.e2e.ts`
 - **斷線（農場）**：不支援接回（任一人斷線即中止），WS 自動重連後 `onReconnectReset` 回大廳，原本在房內 / 對局中就先設 notice `closed_disconnected` 講明原因。client 先察覺斷線時，server 要等 pong 逾時（最長約 90 秒）才清房
 - `useActionAlert`（`_shared/`，阿瓦隆與農場共用）：輪到自己時響一聲 + 震動，分頁在背景時標題閃爍。事件音效在 handler 裡播，**不要放進 setState updater**（StrictMode 會呼叫兩次）
 

@@ -63,7 +63,7 @@ cd ../web-ui && pnpm e2e                           # 整套 E2E
 ## 取捨
 
 - 關掉 JavaScript 時不能登入後台，會員頁與 `/changelog` 看不到內容；部落格照樣能看、能搜尋、能翻頁。
-- 縮圖由 `/image/{寬}/{路徑}` 產生，只收 `media.kawa.homes` 的圖；做不出來就轉去原圖。
+- 縮圖由 `/image/{寬}/{路徑}` 產生，只收 `media.kawa.homes` 的圖；做不出來就轉去原圖。一次只做一張（解開大圖要上百 MB），名額跟著背景工作走，訪客中途離開也要做完才換下一張。
 - 程式碼上色自己寫（`src/highlight.rs`）：`syntect` 載入語法後常駐多 33 MB。
 
 ## 部署

@@ -1,4 +1,5 @@
 //! 向 backend 拿公開資料。快取：文章 5 分、列表與設定 1 分。
+//! backend 出錯或卡住時用過期的舊資料頂著，並隔幾秒才重問，不讓每一頁都等到逾時。
 
 use axum::http::HeaderMap;
 use chrono::{Datelike, Utc};
@@ -13,6 +14,12 @@ pub const PER_PAGE: u32 = 10;
 pub const SITEMAP_PER_PAGE: u32 = 200;
 /// 快取筆數上限：網址參數是訪客給的，沒有上限會被撐爆記憶體
 const MAX_ENTRIES: usize = 200;
+/// 失敗後隔幾秒才重問
+const RETRY: u64 = 5;
+/// 頁面主體（文章、列表）最多等多久
+const FULL: Duration = Duration::from_secs(10);
+/// 沒有也能出頁的（設定、標籤名稱、首頁最新文章）不值得讓人久等
+const QUICK: Duration = Duration::from_secs(2);
 
 #[derive(Deserialize)]
 pub struct ImagePlaceholder {
@@ -125,7 +132,8 @@ pub enum Error {
 
 struct Entry {
     until: Instant,
-    body: Arc<[u8]>,
+    /// `None` = 剛失敗過，手上也沒有舊資料
+    body: Option<Arc<[u8]>>,
 }
 
 pub struct Api {
@@ -139,6 +147,19 @@ struct Cache {
     entries: HashMap<String, Entry>,
     /// 每次清快取加一：清之前就發出去的請求，回來時不能把舊資料寫回快取
     generation: u64,
+}
+
+impl Cache {
+    fn put(&mut self, key: String, generation: u64, ttl: u64, body: Option<Arc<[u8]>>) {
+        let now = Instant::now();
+        if self.entries.len() >= MAX_ENTRIES {
+            self.entries.retain(|k, e| e.until > now || *k == key);
+        }
+        if self.generation == generation && (self.entries.len() < MAX_ENTRIES || self.entries.contains_key(&key)) {
+            let until = now + Duration::from_secs(ttl);
+            self.entries.insert(key, Entry { until, body });
+        }
+    }
 }
 
 /// 轉給 backend 的請求。呼叫端已決定要不要帶 token
@@ -183,7 +204,7 @@ impl Api {
     pub fn new(base: String) -> Self {
         let http = reqwest::Client::builder()
             .user_agent("web-server/0.1")
-            .timeout(Duration::from_secs(10))
+            .timeout(FULL)
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .expect("建立 HTTP client 失敗");
@@ -194,21 +215,59 @@ impl Api {
         }
     }
 
-    async fn get<T: DeserializeOwned>(&self, path: &str, query: &[(&str, &str)], ttl: u64) -> Result<T, Error> {
+    async fn get<T: DeserializeOwned>(&self, path: &str, query: &[(&str, &str)], ttl: u64, timeout: Duration) -> Result<T, Error> {
         let bad = |e: String| Error::Upstream(format!("GET {path}: {e}"));
         let key = format!("{path}?{query:?}");
-        let (generation, hit) = {
+        let (generation, hit, has_old) = {
             let cache = self.cache.lock().unwrap();
-            let hit = cache.entries.get(&key).filter(|e| e.until > Instant::now()).map(|e| e.body.clone());
-            (cache.generation, hit)
+            let entry = cache.entries.get(&key);
+            let hit = entry.filter(|e| e.until > Instant::now()).map(|e| e.body.clone());
+            (cache.generation, hit, entry.is_some_and(|e| e.body.is_some()))
         };
-        if let Some(body) = hit {
-            return serde_json::from_slice(&body).map_err(|e| bad(e.to_string()));
+        match hit {
+            Some(Some(body)) => return serde_json::from_slice(&body).map_err(|e| bad(e.to_string())),
+            Some(None) => return Err(bad("剛失敗過，先不重問".into())),
+            None => {}
         }
+        // 手上有舊資料可以頂著，就不必久等
+        let timeout = if has_old { timeout.min(QUICK) } else { timeout };
+        let fetched = match self.fetch(path, query, timeout).await {
+            Ok(body) => serde_json::from_slice(&body)
+                .map(|value| (value, body))
+                .map_err(|e| bad(e.to_string())),
+            Err(e) => Err(e),
+        };
+        let mut cache = self.cache.lock().unwrap();
+        match fetched {
+            Ok((value, body)) => {
+                cache.put(key, generation, ttl, Some(Arc::from(&body[..])));
+                Ok(value)
+            }
+            Err(Error::NotFound) => {
+                cache.entries.remove(&key);
+                Err(Error::NotFound)
+            }
+            Err(Error::Upstream(e)) => {
+                // 等的期間可能被 `forget` 清掉或被別人更新，所以重新拿一次
+                let old = cache.entries.get(&key).and_then(|e| e.body.clone());
+                let Some(body) = old else {
+                    cache.put(key, generation, RETRY, None);
+                    return Err(Error::Upstream(e));
+                };
+                cache.put(key, generation, RETRY, Some(body.clone()));
+                eprintln!("{e}（先用舊資料）");
+                serde_json::from_slice(&body).map_err(|e| bad(e.to_string()))
+            }
+        }
+    }
+
+    async fn fetch(&self, path: &str, query: &[(&str, &str)], timeout: Duration) -> Result<Vec<u8>, Error> {
+        let bad = |e: String| Error::Upstream(format!("GET {path}: {e}"));
         let res = self
             .http
             .get(format!("{}{path}", self.base))
             .query(query)
+            .timeout(timeout)
             .send()
             .await
             .map_err(|e| bad(e.to_string()))?;
@@ -218,27 +277,11 @@ impl Api {
         if !res.status().is_success() {
             return Err(bad(res.status().to_string()));
         }
-        let body = res.bytes().await.map_err(|e| bad(e.to_string()))?;
-        let value = serde_json::from_slice(&body).map_err(|e| bad(e.to_string()))?;
-        let now = Instant::now();
-        let mut cache = self.cache.lock().unwrap();
-        if cache.entries.len() >= MAX_ENTRIES {
-            cache.entries.retain(|_, e| e.until > now);
-        }
-        if cache.generation == generation && (cache.entries.len() < MAX_ENTRIES || cache.entries.contains_key(&key)) {
-            cache.entries.insert(
-                key,
-                Entry {
-                    until: now + Duration::from_secs(ttl),
-                    body: Arc::from(&body[..]),
-                },
-            );
-        }
-        Ok(value)
+        Ok(res.bytes().await.map_err(|e| bad(e.to_string()))?.to_vec())
     }
 
     pub async fn blog(&self, id: &str, locale: &str) -> Result<Blog, Error> {
-        self.get(&format!("/blogs/{id}"), &[("locale", locale)], 300).await
+        self.get(&format!("/blogs/{id}"), &[("locale", locale)], 300, FULL).await
     }
 
     pub async fn list(&self, locale: &str, f: &Filter) -> Result<List, Error> {
@@ -247,12 +290,12 @@ impl Api {
         for (k, v) in [("tag", &f.tag), ("q", &f.q), ("sort", &f.sort), ("author", &f.author)] {
             q.extend(v.as_deref().map(|v| (k, v)));
         }
-        self.get("/blogs", &q, 60).await
+        self.get("/blogs", &q, 60, FULL).await
     }
 
     pub async fn latest(&self, locale: &str) -> Result<List, Error> {
-        self.get("/blogs", &[("locale", locale), ("page", "1"), ("per_page", "4")], 60)
-            .await
+        let query = [("locale", locale), ("page", "1"), ("per_page", "4")];
+        self.get("/blogs", &query, 60, QUICK).await
     }
 
     pub async fn sitemap(&self, page: u32) -> Result<List, Error> {
@@ -260,22 +303,23 @@ impl Api {
             "/blogs",
             &[("page", &page.to_string()), ("per_page", &SITEMAP_PER_PAGE.to_string())],
             60,
+            FULL,
         )
         .await
     }
 
     /// 每頁都要用。後台改標籤會清掉（key 在 `/blogs` 底下）；直接打後端新增的標籤，名稱最多晚 1 分鐘才對
     pub async fn tags(&self) -> Result<Vec<Tag>, Error> {
-        self.get("/blogs/tags", &[], 60).await
+        self.get("/blogs/tags", &[], 60, QUICK).await
     }
 
     pub async fn tag_counts(&self, author: Option<&str>) -> Result<TagCounts, Error> {
         let query: Vec<_> = author.map(|a| ("author", a)).into_iter().collect();
-        self.get("/blogs/tags/counts", &query, 60).await
+        self.get("/blogs/tags/counts", &query, 60, FULL).await
     }
 
     pub async fn settings(&self) -> Result<Settings, Error> {
-        self.get("/settings/public", &[], 60).await.map(Settings)
+        self.get("/settings/public", &[], 60, QUICK).await.map(Settings)
     }
 
     /// 文章、標籤或設定被改過：前台要立刻看到新內容
@@ -307,5 +351,89 @@ impl Api {
             req = req.body(f.body);
         }
         Some(req.send().await)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::extract::State;
+    use axum::http::StatusCode;
+    use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering::SeqCst};
+
+    /// 假 backend：回指定的狀態碼並數被問了幾次；`HANG` = 收了連線不回應
+    #[derive(Default)]
+    struct Fake {
+        status: AtomicU16,
+        calls: AtomicUsize,
+    }
+    const HANG: u16 = 0;
+
+    async fn start(status: u16) -> (Arc<Fake>, Api) {
+        let fake = Arc::new(Fake::default());
+        fake.status.store(status, SeqCst);
+        let app = axum::Router::new()
+            .fallback(|State(f): State<Arc<Fake>>| async move {
+                f.calls.fetch_add(1, SeqCst);
+                let status = f.status.load(SeqCst);
+                if status == HANG {
+                    std::future::pending::<()>().await;
+                }
+                (StatusCode::from_u16(status).unwrap(), r#"{"site_theme":"ocean"}"#)
+            })
+            .with_state(fake.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let api = Api::new(format!("http://{}", listener.local_addr().unwrap()));
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        (fake, api)
+    }
+
+    fn expire(api: &Api) {
+        for e in api.cache.lock().unwrap().entries.values_mut() {
+            e.until = Instant::now();
+        }
+    }
+
+    async fn theme(api: &Api) -> Option<String> {
+        Some(api.settings().await.ok()?.active_theme().to_string())
+    }
+
+    #[tokio::test]
+    async fn old_data_covers_a_failing_backend() {
+        let (fake, api) = start(200).await;
+        assert_eq!(theme(&api).await.as_deref(), Some("ocean"));
+        fake.status.store(500, SeqCst);
+        expire(&api);
+        for _ in 0..3 {
+            assert_eq!(theme(&api).await.as_deref(), Some("ocean"));
+        }
+        assert_eq!(fake.calls.load(SeqCst), 2, "失敗後幾秒內不重問");
+
+        // 後台改過設定：舊的不能再拿出來
+        api.forget("/settings");
+        assert_eq!(theme(&api).await, None);
+
+        // 恢復後過了等待時間就拿得到
+        fake.status.store(200, SeqCst);
+        expire(&api);
+        assert_eq!(theme(&api).await.as_deref(), Some("ocean"));
+
+        // 已經不存在的東西不能用舊資料頂
+        fake.status.store(404, SeqCst);
+        expire(&api);
+        assert!(matches!(api.settings().await, Err(Error::NotFound)));
+        fake.status.store(500, SeqCst);
+        assert_eq!(theme(&api).await, None);
+    }
+
+    #[tokio::test]
+    async fn a_hanging_backend_costs_one_short_wait() {
+        let (fake, api) = start(HANG).await;
+        let begin = Instant::now();
+        for _ in 0..3 {
+            assert_eq!(theme(&api).await, None);
+        }
+        assert!(begin.elapsed() < QUICK * 2, "{:?}", begin.elapsed());
+        assert_eq!(fake.calls.load(SeqCst), 1);
     }
 }

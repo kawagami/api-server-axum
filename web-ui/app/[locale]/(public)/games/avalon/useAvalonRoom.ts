@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWsConnected, useWsContext } from '@/libs/ws-context';
 import { useRoomBase } from '../_shared/useRoomBase';
 import { sound } from '../_shared/sound';
-import { clearToken, loadSavedInvite, loadSavedToken, loadTabToken, saveInvite, saveToken } from './seat-token';
+import { clearToken, isResumeRejected, loadSavedInvite, loadSavedToken, loadTabToken, saveInvite, saveToken } from './seat-token';
 import {
     GAME,
     type RoomSummary, type RoomListData, type RoomUpdateData, type RoomClosedData,
@@ -215,7 +215,7 @@ export function useAvalonRoom(): UseAvalonRoom {
         },
         onError: reason => {
             if (reason === 'room_not_found') setInvite(null);
-            if (!resumingRef.current) return;
+            if (!resumingRef.current || !isResumeRejected(reason)) return;
             resumeSettled();
             if (invite) setNotice(null); // 舊座位接不回沒關係，畫面上有邀請可以按
             dropToken();

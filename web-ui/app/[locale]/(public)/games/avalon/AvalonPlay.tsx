@@ -162,7 +162,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
 
             {/* 右：聊天 */}
             <div className="flex h-72 flex-col desk:h-auto desk:w-72 lg:desk:w-80">
-                <AvalonChat chat={chat} onSend={actions.sendChat} />
+                <AvalonChat chat={chat} connected={connected} onSend={actions.sendChat} />
             </div>
 
             {introDone !== role && !role.resume && <RoleIntro role={myRole} knownHint={hintFor(role.known.map(seatName).join('、'))} onDone={() => setIntroDone(role)} />}
@@ -184,7 +184,7 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
     room: UseAvalonRoom; picked: number[]; target: number | null; onPropose: () => void; seatName: (s: number) => string;
 }) {
     const t = useTranslations('Avalon');
-    const { role, gamePhase, proposedTeam, voted, cardPlayed, actions } = room;
+    const { role, gamePhase, proposedTeam, voted, cardPlayed, connected, actions } = room;
 
     if (!role || !gamePhase) return null;
     const phase = gamePhase.phase;
@@ -204,7 +204,7 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
             {phase === 'team_building' && (isLeader ? (
                 <div className="flex flex-col gap-2">
                     <p className="text-sm font-medium">{t('pickOnTable', { n: picked.length, size: gamePhase.quest_size })}</p>
-                    <button onClick={onPropose} disabled={picked.length !== gamePhase.quest_size}
+                    <button onClick={onPropose} disabled={!connected || picked.length !== gamePhase.quest_size}
                         className="self-start rounded-lg bg-primary-700 px-4 min-h-11 text-sm font-medium text-white transition-colors hover:bg-primary-800 disabled:opacity-40">
                         {t('proposeTeam')}（{picked.length}/{gamePhase.quest_size}）
                     </button>
@@ -216,10 +216,10 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                     <p className="text-sm">{t('voteOnTeam')}：{team.map(seatName).join('、')}</p>
                     {voted ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('votedWait')}</p> : (
                         <div className="flex gap-3">
-                            <button onClick={() => actions.teamVote(true)} className="flex items-center gap-1.5 rounded-lg bg-green-700 px-4 min-h-11 text-sm font-medium text-white hover:bg-green-800">
+                            <button onClick={() => actions.teamVote(true)} disabled={!connected} className="disabled:opacity-40 flex items-center gap-1.5 rounded-lg bg-green-700 px-4 min-h-11 text-sm font-medium text-white hover:bg-green-800">
                                 <ThumbsUp className="h-4 w-4" />{t('approve')}
                             </button>
-                            <button onClick={() => actions.teamVote(false)} className="flex items-center gap-1.5 rounded-lg bg-red-600 px-4 min-h-11 text-sm font-medium text-white hover:bg-red-700">
+                            <button onClick={() => actions.teamVote(false)} disabled={!connected} className="disabled:opacity-40 flex items-center gap-1.5 rounded-lg bg-red-600 px-4 min-h-11 text-sm font-medium text-white hover:bg-red-700">
                                 <ThumbsDown className="h-4 w-4" />{t('reject')}
                             </button>
                         </div>
@@ -233,8 +233,8 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                     {!onTeam ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('notOnQuest')}</p>
                         : cardPlayed ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('cardPlayedWait')}</p> : (
                             <div className="flex gap-3">
-                                <button onClick={() => actions.questCard(true)} className="rounded-lg bg-green-700 px-4 min-h-11 text-sm font-medium text-white hover:bg-green-800">{t('questSuccess')}</button>
-                                {!isGood && <button onClick={() => actions.questCard(false)} className="rounded-lg bg-red-600 px-4 min-h-11 text-sm font-medium text-white hover:bg-red-700">{t('questFail')}</button>}
+                                <button onClick={() => actions.questCard(true)} disabled={!connected} className="disabled:opacity-40 rounded-lg bg-green-700 px-4 min-h-11 text-sm font-medium text-white hover:bg-green-800">{t('questSuccess')}</button>
+                                {!isGood && <button onClick={() => actions.questCard(false)} disabled={!connected} className="disabled:opacity-40 rounded-lg bg-red-600 px-4 min-h-11 text-sm font-medium text-white hover:bg-red-700">{t('questFail')}</button>}
                             </div>
                         )}
                 </div>
@@ -245,7 +245,7 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                     <p className="text-sm font-medium text-red-600 dark:text-red-400">
                         {t('assassinPrompt')} · {target !== null ? seatName(target) : t('assassinPickOnTable')}
                     </p>
-                    <button onClick={() => target !== null && actions.assassinate(target)} disabled={target === null}
+                    <button onClick={() => target !== null && actions.assassinate(target)} disabled={!connected || target === null}
                         className="flex items-center gap-1.5 self-start rounded-lg bg-red-600 px-4 min-h-11 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-40">
                         <Swords className="h-4 w-4" />{t('confirmAssassinate')}
                     </button>

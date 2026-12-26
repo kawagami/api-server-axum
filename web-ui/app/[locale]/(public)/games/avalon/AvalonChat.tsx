@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import { Send } from 'lucide-react';
 import type { ChatEntry } from './avalon-types';
 
-export function AvalonChat({ chat, onSend }: { chat: ChatEntry[]; onSend: (text: string) => void }) {
+export function AvalonChat({ chat, connected, onSend }: { chat: ChatEntry[]; connected: boolean; onSend: (text: string) => void }) {
     const t = useTranslations('Avalon');
     const [text, setText] = useState('');
     const listRef = useRef<HTMLDivElement>(null);
@@ -17,7 +17,7 @@ export function AvalonChat({ chat, onSend }: { chat: ChatEntry[]; onSend: (text:
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
         const v = text.trim();
-        if (!v) return;
+        if (!v || !connected) return; // 斷線時送出會石沉大海，字留在框裡
         onSend(v.slice(0, 500));
         setText('');
     };
@@ -43,7 +43,7 @@ export function AvalonChat({ chat, onSend }: { chat: ChatEntry[]; onSend: (text:
                     aria-label={t('chatPlaceholder')}
                     className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm text-neutral-800 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100"
                 />
-                <button type="submit" aria-label={t('chatSend')} className="flex flex-none items-center rounded-md bg-primary-700 px-3 text-white transition-colors hover:bg-primary-800">
+                <button type="submit" disabled={!connected} aria-label={t('chatSend')} className="disabled:opacity-40 flex flex-none items-center rounded-md bg-primary-700 px-3 text-white transition-colors hover:bg-primary-800">
                     <Send className="h-4 w-4" />
                 </button>
             </form>

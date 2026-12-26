@@ -30,6 +30,14 @@ export function saveToken(token: string): void {
     } catch { /* 私密模式等，只是不能接回 */ }
 }
 
+/**
+ * 這個錯誤是不是「座位接不回來」。後端的 error 不帶是回覆哪一則：斷線時按下的投票會在重連後
+ * 先送出、先收到 `not_in_game`，當成接回失敗就會把還有效的憑證丟掉。
+ */
+export function isResumeRejected(reason: string): boolean {
+    return ['resume_failed', 'already_committed', 'feature_disabled'].includes(reason);
+}
+
 /** 這個分頁不再持有座位。別的分頁存的是另一個座位時，不動 localStorage */
 export function clearToken(token: string | null, { keepSaved = false } = {}): void {
     try {
