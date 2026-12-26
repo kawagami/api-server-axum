@@ -18,7 +18,7 @@ React 元件的原始碼在 `web-ui/`，這裡負責打包、送出與登入。
 - 這一頁要用的檔案由 `src/shell.rs` 的 `Bundle` 從打包清單算好，一次寫在 `<head>`；少了它，慢網路要多等好幾趟才能操作。
 - 分頁開著時網站更新過，舊檔名會 404：換頁時改成整頁重新載入（`web-ui/runtime/router.tsx` 的 `isOutdated`）。
 - 資料一律走同源的 `/api/backend/*`，由 Rust 補上登入 token 轉給 backend。**token 只在 httpOnly cookie，不會到瀏覽器程式手上**；可轉送的路徑是白名單（`src/admin.rs` 的 `ADMIN_PATHS` 與 `who`），backend 新增後台端點時要加進去。
-- 沒有 `JWT_SECRET`：會員 token 只讀內容決定畫面，真假由 backend 驗。
+- 不讀 `JWT_SECRET`（與 backend 共用 `kawa.env`，所以容器環境裡有）：會員 token 只讀內容決定畫面，真假由 backend 驗。
 
 ## 目錄
 

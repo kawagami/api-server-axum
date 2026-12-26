@@ -40,7 +40,8 @@ x-logging-quiet: &logging-quiet   # 幾乎不寫
 #   只有整機 load +1.0 與異常大的 BLOCK I/O。排查無聲的資源異常先看 `docker stats` 的 MEM% 與 BLOCK I/O。
 # - 刻意不設 memswap_limit：cgroup v2 下每個容器可再用等量 swap，撞上限時先換出變慢、不會立刻被殺。
 #   代價是失控的容器會拖慢整機磁碟 I/O。
-# - 穩態用量（2026-11-06）：web-server 112M、database 98M、valkey 8M、nginx 7M、backend 7M、certbot 5M。
+# - 穩態用量（2026-11-06）：database 98M、valkey 8M、nginx 7M、backend 7M、certbot 5M。
+#   web-server 換成 Rust 版後約 32M（2026-12-25 剛重啟時量的，還不是長期值）。
 #   上限不需要收緊。
 x-hardening: &hardening
   security_opt:
@@ -52,7 +53,7 @@ x-hardening: &hardening
 # backend 是唯一兩邊都在的服務。
 #
 # 為什麼要拆：同一個網路時，web-server 連得到 database:5432 與 valkey:6379（valkey 沒有密碼）。
-# web-server 是直接面對訪客的元件，它的 env 裡本來就有 JWT_SECRET；一旦被打穿又能寫
+# web-server 是直接面對訪客的元件，env 裡又有 JWT_SECRET（共用 kawa.env，程式不讀）；一旦被打穿又能寫
 # valkey，就能自己塞 admin session（`user:login:{id}`）或改身分快取（`user:identity:{id}` 裡
 # 存著權限清單），等於拿下後台全權。web-server 只打 backend 的 API，不需要碰資料層。
 # certbot 不列 networks，留在 compose 的 default 網路，跟其他服務都不相通（它只需要對外連 CF API）。

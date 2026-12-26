@@ -97,7 +97,7 @@ export default function MetricsView({
     /** 有 audit:read 才啟用「拖曳選區間 → 看操作紀錄」 */
     canReadAudit: boolean;
 }) {
-    // 首屏由 server 依 URL 抓好，這裡只負責之後把範圍寫回 URL。
+    // 首屏由 page.tsx 依 URL 抓好，這裡只負責之後把範圍寫回 URL。
     // 拖曳選區不進 URL：它對應的是當下的時間桶，資料每分鐘往前滾；要分享就用面板的「在操作紀錄開啟」
     const { write } = useFilterUrl(URL_DEFAULTS);
     const [hours, setHours] = useState(initialHours);

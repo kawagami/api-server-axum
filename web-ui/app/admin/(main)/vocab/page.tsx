@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default async function VocabAdminPage() {
     await requirePermission("vocab:read");
     const canUpdate = (await getMyPermissions()).includes("vocab:update");
-    // VocabAdminClient 讀 useSearchParams（?language=&difficulty=…）當初始條件，需要 Suspense 邊界
+    // VocabAdminClient 讀 useSearchParams（?language=&difficulty=…）當初始條件
     return (
         <Suspense fallback={<ListTableSkeleton headers={SKELETON_HEADERS} rows={10} />}>
             <VocabAdminClient canUpdate={canUpdate} />

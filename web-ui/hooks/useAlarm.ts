@@ -16,9 +16,9 @@ const MINUTES_PER_DAY = 24 * 60;
 const DEFAULT_OFFSET_MIN = 60;
 
 export default function useAlarm() {
-    // 預設帶「現在」的時刻，但**不能**在 useState 初始值裡 new Date()：server 跑在 UTC、瀏覽器是當地時間，
-    // 兩邊算出的時刻不同就 hydration 失敗（React #418）。
-    // server snapshot 回 null → 第一次 hydration 兩邊一致（顯示空白），之後才換成瀏覽器的當地時間
+    // 預設帶「現在」的時刻，但**不能**在 useState 初始值裡 new Date()：HTML 是打包時產生的，
+    // 會把打包當下的時刻寫死在裡面。
+    // 第三個參數回 null → 預先產生的 HTML 顯示空白，瀏覽器接手後才填當地時間
     const now = useSyncExternalStore(minuteSubscribe, nowMinuteOfDay, () => null);
     const [picked, setPicked] = useState<{ hour?: number; minute?: number }>({});
     const fallback = now === null ? null : (now + DEFAULT_OFFSET_MIN) % MINUTES_PER_DAY;

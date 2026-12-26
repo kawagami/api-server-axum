@@ -27,7 +27,7 @@ pub async fn delete_own(state: &AppState, user_id: i64, id: i64) -> Result<(), A
     }
 }
 
-// 挑戰壽命：Conditional UI 掛在登入頁超過此時間才點 autofill 會失敗，前端 401 靜默重 begin 一次
+// 挑戰壽命：Conditional UI 掛在登入頁超過此時間才點 autofill 會失敗，回 410，前端靜默重 begin 一次
 const CHALLENGE_TTL_SECS: u64 = 300;
 
 fn reg_key(user_id: i64) -> String {

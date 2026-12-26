@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default async function GovTendersPage() {
     await requirePermission("gov_tender:read");
-    // GovTendersClient 讀 useSearchParams（?q=&keyword=&tender_type=）當初始條件，需要 Suspense 邊界
+    // GovTendersClient 讀 useSearchParams（?q=&keyword=&tender_type=）當初始條件
     return (
         <Suspense fallback={<ListTableSkeleton headers={SKELETON_HEADERS} rows={10} />}>
             <GovTendersClient />

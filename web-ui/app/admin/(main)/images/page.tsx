@@ -23,7 +23,7 @@ export default async function Images({ searchParams }: { searchParams: Promise<{
 
     return (
         <div className="w-full">
-            {/* ImageManager 用 useFilterUrl 把分類寫回 URL（內含 useSearchParams），照慣例包 Suspense 邊界 */}
+            {/* ImageManager 用 useFilterUrl 把分類寫回 URL（內含 useSearchParams） */}
             <Suspense>
                 <ImageManager
                     initialPage={firstPage}

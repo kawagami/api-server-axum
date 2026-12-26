@@ -25,7 +25,7 @@ export default function ChangelogList({ entries }: { entries: ChangelogEntry[] }
     const firstRevealed = expanded ? entries[INITIAL] : undefined;
 
     // commit 時間用 UTC 分組（與 groupByDay 切的 ISO 前 10 碼一致），顯示也用 UTC，
-    // 否則同一筆會因伺服器時區落在不同天。
+    // 否則標題日期會跟著訪客時區跑，與分組差一天。
     const dayFormat = new Intl.DateTimeFormat(locale, {
         year: "numeric",
         month: "long",

@@ -179,8 +179,7 @@ export default function TeamPresetsModal({
                                             onChange={(e) => setEditing({ id: team.id, name: e.target.value })}
                                             onKeyDown={(e) => {
                                                 // Esc 只取消改名，不要把整個對話框關掉。useDialog 聽的是 document，
-                                                // 而 App Router 的 React root 也掛在 document（同一節點、React 先註冊），
-                                                // 所以 stopPropagation 擋不住，要 stopImmediatePropagation
+                                                // React 的監聽掛在更裡層（#root），在這裡擋下原生事件就傳不到 document
                                                 if (e.key === "Escape") {
                                                     e.nativeEvent.stopImmediatePropagation();
                                                     setEditing(null);

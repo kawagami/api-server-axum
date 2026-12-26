@@ -54,7 +54,7 @@ const WS_TICKET_TTL_SECS: u64 = 30;
 // TTL（Valkey 9 的 hash field expiration）。「token 的 sid 欄位還在」是「這個 session 已登入且
 // 未被撤銷」的唯一判斷（`middleware::auth` 每個請求都查）。
 //
-// - 為什麼綁 sid：只認 user id 的話，拿得到 `JWT_SECRET` 的人（前端容器）能在管理員在線時
+// - 為什麼綁 sid：只認 user id 的話，拿得到 `JWT_SECRET` 的人（例如打穿 web-server 容器）能在管理員在線時
 //   自簽 token 通過。sid 只存在這裡，前端碰不到 valkey。理由詳見 `structs::auth::Claims::sid`。
 // - 為什麼是 hash 不是每個 session 一把 key：撤銷全部（改密碼 / 刪帳號）仍是一個 DEL，
 //   不必 SCAN 也不必另外維護索引。最後一個欄位過期時 valkey 自動刪掉整個 key。

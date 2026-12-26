@@ -14,7 +14,7 @@ export interface PasskeyRegistrationOptions {
     publicKey: PublicKeyCredentialCreationOptionsJSON;
 }
 
-/** 目前登入管理員的 email 與 permissions（super_admin 會回傳全部權限） */
+/** 目前登入管理員（id / name / permissions / is_super_admin）；super_admin 的 permissions 含全部權限 */
 export async function getMe(): Promise<AuthUser> {
     return adminApi.get("/admin/auth/me");
 }

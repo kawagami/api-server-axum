@@ -30,7 +30,7 @@ export default async function BlogsPage() {
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh-TW"));
 
     // 外層 padding 與寬度由 admin layout 給，這裡不要再包一層 padding / 底色。
-    // BlogsClient 讀 useSearchParams（?q=&tag=&sort=）當初始條件，需要 Suspense 邊界
+    // BlogsClient 讀 useSearchParams（?q=&tag=&sort=）當初始條件
     return (
         <Suspense fallback={<ListTableSkeleton headers={SKELETON_HEADERS} rows={10} />}>
             <BlogsClient

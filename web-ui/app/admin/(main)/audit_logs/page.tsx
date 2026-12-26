@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default async function AuditLogsPage() {
     await requirePermission("audit:read");
-    // AuditLogsClient 讀 useSearchParams（?from=&to=），需要 Suspense 邊界
+    // AuditLogsClient 讀 useSearchParams（?from=&to=）
     return (
         <Suspense fallback={<ListTableSkeleton headers={['時間', '操作者', '方法', '路徑', 'Query', '狀態']} rows={10} />}>
             <AuditLogsClient />

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default async function LogsPage() {
     await requirePermission("log:read");
-    // LogsClient 讀 useSearchParams（?level=&q=）當初始條件，需要 Suspense 邊界
+    // LogsClient 讀 useSearchParams（?level=&q=）當初始條件
     return (
         <Suspense fallback={<ListTableSkeleton headers={SKELETON_HEADERS} rows={10} />}>
             <LogsClient />

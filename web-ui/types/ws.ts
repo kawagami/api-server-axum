@@ -13,7 +13,7 @@ export interface WsNotification {
   data: unknown;
 }
 
-// user_joined / user_left 的 payload（後端 routes/ws.rs broadcast_to_admins，只推給已登入連線）。
+// user_joined / user_left 的 payload（後端 services/ws/socket.rs 的 broadcast_to_admins，只推給已登入連線）。
 // user_joined 帶滿 WsConnection 的所有欄位，admin 頁可直接據此插入新列；user_left 只帶識別欄位。
 export interface WsUserEventData {
   addr: string;

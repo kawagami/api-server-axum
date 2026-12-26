@@ -34,8 +34,7 @@ pub struct Torrent {
     pub completed_at: Option<DateTime<Utc>>,
 }
 
-/// 進行中任務的即時進度（不存 DB）。列表 / 詳情 API 的 `live` 與 WS `torrent_progress` 共用這個形狀
-/// —— 前端 `types/torrent.ts` 的 `TorrentLive` / `TorrentProgressEvent extends TorrentLive`。
+/// 進行中任務的即時進度（不存 DB）。列表 / 詳情 API 的 `live` 與 WS `torrent_progress` 共用這個形狀。
 #[derive(Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct TorrentLive {

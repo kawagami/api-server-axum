@@ -30,7 +30,7 @@ interface Props {
 
 // 列表分頁（新到舊），頂端張數 / 容量來自後端 summary，上傳 / 刪除後就地增減
 export default function ImageManager({ initialPage, initialFilter, initialSummary, compressConfig }: Props) {
-    // 首屏由 server 依 URL 抓好，這裡只負責之後把分類寫回 URL
+    // 首屏由 page.tsx 依 URL 抓好，這裡只負責之後把分類寫回 URL
     const { write } = useFilterUrl(URL_DEFAULTS);
     const [filter, setFilter] = useState<Filter>(initialFilter);
     const [summary, setSummary] = useState(initialSummary);

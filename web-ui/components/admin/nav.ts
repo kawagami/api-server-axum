@@ -82,7 +82,7 @@ export const adminNavGroups: AdminNavGroup[] = [
  * 依權限＋instance 功能開關過濾導航：保留無 permission 標記或權限符合、且功能未被關閉的項目；
  * 項目全被過濾掉的分組整組移除。super_admin 的 permissions 含全部權限 → 全見。
  * enabledFeatures 來自 resolveEnabledFeatures（null = 全開）。
- * 純函式，供 sidebar（client）與首頁 quick links（server）共用。
+ * 純函式，供 sidebar 與首頁 quick links 共用。
  */
 export function filterNavByPermissions(
     groups: AdminNavGroup[],

@@ -44,7 +44,7 @@ export default function RosterGrid({
     const locale = useLocale();
     const { days, holiday, need, offTarget } = problem;
 
-    // 月份是牆上日期，monthDate 用 UTC 建構，格式化也要 UTC（同 tools/roster/roster-table.tsx）
+    // 月份是牆上日期，monthDate 用 UTC 建構，格式化也要 UTC
     const columns = useMemo(() => {
         const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" });
         const fullFormat = new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric", timeZone: "UTC" });

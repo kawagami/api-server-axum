@@ -36,7 +36,7 @@ const STATS: Stat[] = [
     { label: "線上連線", href: "/admin/ws", icon: Radio, permission: "ws:read", field: "connections" },
 ];
 
-// 所有卡片共用同一個請求（React cache 依 request 去重）：後端一支 COUNT 回齊、只寫一筆稽核
+// 所有卡片共用同一個請求（libs/backend.ts 合併同時進行的相同 GET）：後端一支 COUNT 回齊、只寫一筆稽核
 const loadOverview = cache(getAdminOverview);
 
 // 數值列與提示列的高度（text-3xl 行高 = h-9、提示列 h-4）：骨架、成功、失敗三態共用，串流替換時卡片不跳
@@ -52,7 +52,7 @@ async function StatValue({ field }: { field: Stat["field"] }) {
     try {
         value = (await loadOverview())[field] ?? null;
     } catch (e) {
-        // adminApi 401 丟的是 轉址，吞掉就不會導回登入頁
+        // adminApi 401 丟的是轉址，吞掉就不會導回登入頁
         rethrowInterrupt(e);
     }
     return (
@@ -104,7 +104,7 @@ function deniedNotice(raw: string | string[] | undefined): string | null {
 
 export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ denied?: string | string[] }> }) {
     const notice = deniedNotice((await searchParams).denied);
-    // 兩者都有快取（getCurrentAdmin 走 React cache、layout 已打過；settings 60s cache），頁框立即出來
+    // 第一次打開時兩者都隨頁面帶下來（boot），頁框立即出來；之後換頁只會多打一次 /admin/auth/me
     const [permissions, publicSettings] = await Promise.all([
         getMyPermissions(),
         getPublicSettings(),

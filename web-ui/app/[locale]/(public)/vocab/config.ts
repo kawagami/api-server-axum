@@ -1,5 +1,5 @@
-// 單字闖關的純常數(server 的 load.ts 與 client 的 vocab-client.tsx 共用,
-// 所以這支不能 import 任何 只能在瀏覽器執行的模組)
+// 單字闖關的純常數(load.ts 與 vocab-client.tsx 共用;打包時預先產生 HTML 也會載入,
+// 所以這支不能 import 任何只能在瀏覽器執行的模組)
 
 /** 答後回饋停留毫秒;使用者按 Enter / 點畫面可提前跳過。
  *  答對短一點保持節奏,答錯留久一點讓人看清正解與讀音。
@@ -10,7 +10,7 @@ export const FEEDBACK_MS_WRONG = 2200;
 /** 限時模式可選時長(分鐘) */
 export const DURATIONS = [3, 5, 10] as const;
 
-/** 錯題本一次載入幾筆(後端上限 100) */
+/** 錯題本一次載入幾筆(後端上限 200) */
 export const MISTAKE_PAGE_SIZE = 20;
 
 /** 錯題本搜尋的 debounce 毫秒 */

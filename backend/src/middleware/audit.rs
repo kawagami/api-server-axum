@@ -76,7 +76,7 @@ pub async fn audit_log(State(state): State<AppState>, req: Request, next: Next) 
 ///
 /// - member 只記寫入：會員讀自己的資料是常態，全記等於用 180 天保留期的稽核表存瀏覽軌跡。
 /// - admin 不分讀寫 —— 那邊「誰查了會員個資」本身就是要稽核的事 —— **唯一例外是 `GET /admin/auth/me`**：
-///   後台每換一頁 proxy 與 layout 都會打它確認 session，不是使用者的操作；
+///   開後台（web-server）與每次換頁（瀏覽器）都會打它確認 session，不是使用者的操作；
 ///   記了會佔掉近半數稽核筆數，真正的操作被洗到翻不到。
 fn should_skip(actor_type: AuditActorType, method: &Method, path: &str) -> bool {
     let is_read = method == Method::GET || method == Method::HEAD;

@@ -36,8 +36,8 @@ export default function usePagedList<T>(
     const [total, setTotal] = useState(initial ? initial.total : 0);
     const [loaded, setLoaded] = useState(initial ? initial.items.length : 0);
     const [failed, setFailed] = useState(false);
-    // 還沒 load 過（沒有 initial、呼叫端在 effect 裡才抓）：server 畫出來的第一眼就要是「載入中」，
-    // 不然會先閃一下「沒有資料」，JS 載完才變成載入中
+    // 還沒 load 過（沒有 initial、呼叫端在 effect 裡才抓）：第一次畫出來就要是「載入中」，
+    // 不然會先閃一下「沒有資料」
     const [started, setStarted] = useState(!!initial);
     const [isLoading, startTransition] = useTransition();
     const isPending = isLoading || !started;

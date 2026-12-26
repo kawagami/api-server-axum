@@ -3,7 +3,7 @@ import { routing } from "@/i18n/routing";
 export const SITE_NAME = "Kawa's Homes";
 
 /**
- * 預設分享圖（`app/opengraph-image.tsx`）。頁面自己寫了 `openGraph` 就要帶上這個：
+ * 預設分享圖（檔案在 `web-server/static/`）。頁面自己寫了 `openGraph` 就要帶上這個：
  * metadata 是**淺合併**，子頁一定義 `openGraph` 整個物件就被換掉，根目錄的預設圖跟著消失。
  */
 export const DEFAULT_OG_IMAGES = ["/opengraph-image"];

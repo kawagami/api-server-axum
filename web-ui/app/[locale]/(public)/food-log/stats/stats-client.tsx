@@ -46,7 +46,7 @@ export default function StatsClient({ initial, initialDays }: Props) {
     }
 
     // 日期字串沒有時區：取台北正午格式化，避免任何時區換算跨日（同 day-card.tsx）
-    // 日期與星期分開格式化再組（一起格式化時 server 與瀏覽器 ICU 輸出不同，見 libs/intl-spaces.ts）
+    // 日期與星期分開格式化再組（一起格式化時各版 ICU 輸出不同，見 libs/intl-spaces.ts）
     const dayLabel = (d: Date) => dateWithWeekday(locale, d, { month: "numeric", day: "numeric" });
     const noon = (date: string) => new Date(`${date}T12:00:00+08:00`);
 

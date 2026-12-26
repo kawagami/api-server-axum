@@ -50,7 +50,7 @@ pub async fn authorize_member(
     let token_data = decode_jwt(token, &state.get_config().jwt_secret)?;
 
     // 角色不符 = 這張 token 在這裡不是有效憑證 → 401，不是 403。
-    // 403 只留給「已登入、但缺某項權限」：前端（`libs/createAuthRequest.ts`）靠這個區分
+    // 403 只留給「已登入、但缺某項權限」：前端（`web-ui/libs/backend.ts`）靠這個區分
     // 「導回登入頁」與「顯示權限不足」。
     if token_data.claims.role != "member" {
         return Err(AppError::AuthError(AuthError::Unauthorized));

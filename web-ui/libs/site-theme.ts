@@ -59,7 +59,7 @@ export function normalizeRotation(obj: unknown): ThemeRotation {
     return result;
 }
 
-/** 以 Asia/Taipei 算今天星期幾（0 = 週日 .. 6 = 週六），釘時區避免吃 server UTC 半夜換錯天 */
+/** 以 Asia/Taipei 算今天星期幾（0 = 週日 .. 6 = 週六），釘時區避免依訪客時區換錯天 */
 export function getTaipeiWeekday(): number {
     const short = new Intl.DateTimeFormat('en-US', {
         timeZone: 'Asia/Taipei',

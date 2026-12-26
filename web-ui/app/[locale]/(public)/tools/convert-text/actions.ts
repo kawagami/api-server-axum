@@ -25,7 +25,7 @@ export async function convertTextAction(prevState: ConvertTextState, formData: F
         return { status: 'error', messageKey: 'emptyInput', converted_text: keep };
     }
 
-    // 前端已擋一次（送出鈕會 disabled），這裡是第二道：formData 是使用者可構造的輸入，
+    // 前端已擋一次（送出鈕會 disabled），這裡是第二道：
     // 擋在這裡就省掉一趟對後端的請求與它的 tools rate limit 額度。
     if (utf8ByteLength(inputText) > CONVERT_TEXT_MAX_BYTES) {
         return { status: 'error', messageKey: 'tooLong', converted_text: keep };
@@ -37,7 +37,7 @@ export async function convertTextAction(prevState: ConvertTextState, formData: F
     } catch (e) {
         // 依狀態碼分流：422 = 超上限、429 = tools rate limit（每分鐘 20 發）。
         // 全部收斂成一句「請稍後再試」時，使用者對「貼太長」與「按太快」都拿不到可行動資訊；
-        // status 為 undefined（網路中斷 / publicApi 的 10s 逾時）才落到 failed。
+        // status 為 undefined（網路中斷 / libs/backend.ts 的逾時）才落到 failed。
         const status = apiErrorStatus(e);
         const messageKey: ConvertTextMessageKey =
             status === 422 ? 'tooLong' : status === 429 ? 'rateLimited' : 'failed';

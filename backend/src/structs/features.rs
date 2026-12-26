@@ -7,7 +7,7 @@ use std::collections::HashSet;
 pub enum Feature {
     Blog,
     Tools,
-    /// 排班（`/tools/roster`）是純前端功能，後端沒有路由；key 留著讓前端 nav 與 proxy 照開關過濾
+    /// 排班（`/tools/roster`）是純前端功能，後端沒有路由；key 留著讓前端導覽與 web-server 照開關過濾
     Roster,
     Games,
     Vocab,

@@ -14,7 +14,7 @@ const SKELETON_HEADERS = ["名稱", "分類", "大小", "做種", "發布時間"
 export default async function TorrentSearchPage() {
     await requirePermission("torrent:read");
     const canCreate = (await getMyPermissions()).includes("torrent:create");
-    // TorrentSearch 讀 useSearchParams（?q=&c=&f=）當初始條件，需要 Suspense 邊界
+    // TorrentSearch 讀 useSearchParams（?q=&c=&f=）當初始條件
     return (
         <Suspense fallback={<ListTableSkeleton headers={SKELETON_HEADERS} rows={10} />}>
             <TorrentSearch canCreate={canCreate} />

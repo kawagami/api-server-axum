@@ -76,7 +76,7 @@ compose 定義兩個網路，**backend 是唯一兩邊都在的服務**：
 
 certbot 不列 networks，留在 compose 的 default 網路，跟其他服務都不相通。
 
-- **為什麼拆**：web-server 持有 `JWT_SECRET`，若又連得到沒密碼的 valkey，被打穿時能自己塞 admin session 或改身分快取（含權限清單），等於拿下後台全權。web-server 只打 backend API，不需要資料層。
+- **為什麼拆**：web-server 直接面對訪客，且因為共用 `kawa.env`，容器環境裡有 `JWT_SECRET`（程式不讀）；若又連得到沒密碼的 valkey，被打穿時能自己塞 admin session 或改身分快取（含權限清單），等於拿下後台全權。web-server 只打 backend API，不需要資料層。
 - **新服務放哪層**：要連 DB / valkey 才進 `data`；要對外連線或被 nginx 代理才進 `edge`。
 - ⚠ 改任何服務的 `networks` 都會 recreate 它（valkey 資料在 `/srv/kawa/valkey`，recreate 不登出）。
 - 驗證：`docker exec web-server getent hosts valkey` 應該沒有輸出（名稱解析不到）；backend 的對外連線看 `scripts/kawa-logs logs -q "對外請求暫時性失敗"` 沒有暴增。
@@ -236,7 +236,7 @@ curl -sI https://api.kawa.homes/blogs -H 'Cookie: a=b' | grep -i x-cache-status 
 單跑一次的 colo 不具代表性，要多跑幾次再下結論。
 能改善的只有路由本身（Argo / 升級方案）；改 DNS-only 會曝露 origin 並失去 DDoS / WAF / 快取，不採用。
 
-基準（2026-11-06，kawa-deb Tokyo，HiNet 固網）：
+基準（2026-11-06，kawa-deb Tokyo，HiNet 固網；`/zh-TW` 當時還是 Next.js 版，換成 Rust 版後還沒重量）：
 
 | 量測點 | `/health` | `/zh-TW` |
 |---|---|---|

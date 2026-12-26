@@ -4,7 +4,7 @@ import PageTitle from "@/components/page-title";
 
 /**
  * locale 底下的 404（notFound() 與不存在的前台路徑都走這裡），有 Header / Footer 也有翻譯。
- * app/not-found.tsx 是 locale 之外（例如 /foo）的最後防線，那支拿不到語系 context。
+ * 沒有語系的網址（例如 /foo）由 web-server 先補上語系轉過來。
  */
 export default async function LocaleNotFound() {
     const t = await getTranslations("NotFound");

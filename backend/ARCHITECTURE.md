@@ -129,7 +129,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 
 每套部署可開關的功能（instance-per-merchant 的基礎）。
 
-- **key 權威 = `structs/features.rs` 的 `Feature` enum**（blog / tools / roster / games / vocab / torrents / gov_tenders / message / food_log / file_transfer；`roster` 是純前端功能、後端沒有路由，key 只給前端 nav 與 proxy 過濾）。核心永不受控：admin 基礎、members/oauth、ws 連線、logs/metrics、uploads。
+- **key 權威 = `structs/features.rs` 的 `Feature` enum**（blog / tools / roster / games / vocab / torrents / gov_tenders / message / food_log / file_transfer；`roster` 是純前端功能、後端沒有路由，key 只給前端導覽與 web-server 過濾）。核心永不受控：admin 基礎、members/oauth、ws 連線、logs/metrics、uploads。
 - 值：`all` = 全開（新功能自動開）；key 陣列 = 白名單（新功能預設關）。PATCH 嚴格驗證（未知 key、重複都 422）。
 - **平台保留 key**（`services/app_settings.rs::RESERVED_KEYS`：`enabled_features`、`webauthn_rp_id`、`webauthn_rp_origin`、`new_user_default_roles`）：沒有 `platform:read` 的人 GET 看不到、PATCH 要 `platform:update`。商家管理員拿 `setting:*` 管日常設定，碰不到這幾個 —— `new_user_default_roles` 列在這裡是因為能改它等於能指派角色。
 - 檢查是 sync set lookup：`state.get_settings().feature_enabled(Feature::X)`，熱更新即時生效。三個攔截點：
@@ -293,11 +293,11 @@ Server-authoritative，匿名可玩。回合制 2 人：象棋 chess / 五子棋
 
 兩套完全獨立，不共用 JWT、middleware、table。admin 的登入識別是 `users.name`（不是 email）。
 
-**admin token 必須帶 `sid` 且對得上 Redis 的欄位才算登入**：前端容器持有 `JWT_SECRET`（只用來驗，但 HS256 能驗就能簽），session 只認 user id 的話，前端被打穿的人能在管理員在線期間自簽 admin token。sid 只存在 valkey，前端在 compose 的 `edge` 網路碰不到。
+**admin token 必須帶 `sid` 且對得上 Redis 的欄位才算登入**：web-server 與 backend 共用 `kawa.env`，容器環境裡有 `JWT_SECRET`（程式不讀，但 HS256 拿到就能簽），session 只認 user id 的話，前端被打穿的人能在管理員在線期間自簽 admin token。sid 只存在 valkey，前端在 compose 的 `edge` 網路碰不到。
 - 沒有 `sid` 的 admin token 一律 401（不退回只看 user id）。
 - claim 刻意叫 `sid` 不叫 `jti`：refresh token 的必填欄位是 `jti`，admin token 帶 `jti` 就能被當成 refresh token 解開。access / refresh / admin 三種 token 互相冒用只靠必填欄位擋，`services/oauth.rs` 的測試守著，**不要給 `Claims.role` 或 `RefreshClaims.jti` 加 `#[serde(default)]`**。
 - **改任何 Redis key 的值型別（字串 ↔ hash / set…）一定要換 key 名**：production 的 valkey 有持久化，舊型別的 key 會留到 TTL 到期，沿用舊名 = 那段期間 WRONGTYPE 500。測試與 e2e 都是拋棄式 valkey，抓不到。
-- 會員 token 仍是無狀態（只驗簽章），前端被打穿可以冒充會員；要根治得換非對稱簽章（前端只拿公鑰），且要先把 `kawa.env` 拆成前後端各自一份。
+- 會員 token 仍是無狀態（只驗簽章），前端被打穿可以冒充會員；要根治就把 `kawa.env` 拆成前後端各自一份，`JWT_SECRET` 只給 backend（web-server 不驗簽章，不必換非對稱簽章；但退回 Next.js 舊 image 時仍要有它）。
 
 ### Admin passkey（WebAuthn）
 
@@ -341,7 +341,7 @@ guest / member / admin / super_admin 不可刪、不可改權限組（`repositor
 2. `structs/roles.rs` 的 `perms!` 對照表加一行 `YourVariant => "resource:action"`（enum、`as_str`、測試用 `ALL` 都由這張表產生）
 3. handler 用 `Perm::YourVariant`
 
-**`permissions` 表與 `Perm` 必須一一對應**：功能移除時，variant 與權限列（新 migration DELETE）一起刪，否則後台勾得到、勾了卻沒作用。測試 `perm_strings_match_seeded_permissions` 依序掃 migrations 算出表內剩下的權限、與 `Perm::ALL` 雙向比對（字串打錯 = 靜默 403、孤兒權限都會紅）。它只認 INSERT 的 `('res', 'act'` 元組與 DELETE 的元組 / `resource = '…' AND action = '…'` 兩種寫法，新 migration 照這兩種寫
+**`permissions` 表與 `Perm` 必須一一對應**：功能移除時，variant 與權限列（新 migration DELETE）一起刪，否則後台勾得到、勾了卻沒作用。測試 `perm_strings_match_seeded_permissions` 依序掃 migrations 算出表內剩下的權限、與 `Perm::ALL` 雙向比對（字串打錯 = 靜默 403、孤兒權限都會紅）。它只認 INSERT 的 `('res', 'act'` 元組與 DELETE 的元組 / `resource = '…' AND action = '…'` 兩種寫法，新 migration 照這兩種寫。
 
 ### 身分快取：一把 key 裝齊三件事
 
@@ -594,7 +594,7 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
 
 只列**還沒處理**的項目，做完就刪掉（過程寫在 commit message，不留在這裡）。
 
-- **遊戲共用框架零測試**：`games/common/room.rs` + `common/service.rs` 約 940 行，7 個遊戲共用，一個 bug = 7 個遊戲一起壞。IO 已用 `outbox: Vec<(SocketAddr, String)>` 隔開，測試不需要真 WS。
+- **兩人棋桌框架零測試**：`games/common/service.rs` 約 570 行，5 個棋類共用，一個 bug = 5 個遊戲一起壞。多人房的 `common/room.rs` 已有 `room/tests.rs`（斷線接回、再來一局、邀請碼），可照同樣做法補。IO 已用 `outbox: Vec<(SocketAddr, String)>` 隔開，測試不需要真 WS。
 - **其他測試空缺**：`services/vocab/engine.rs` 的 `resolve_duration_minutes`。
 - **`tokio-cron-scheduler` 可換成自寫排程，省 10 個獨占 crate**：6 個 job 的 cron 秒數全是 0、形狀只有三種（每分鐘 / 每小時 `:mm` / 每日 UTC `hh:mm`），next-fire 可以變成可單測的純函式。**沒做的理由**：失敗形式是「某個 job 靜默不跑」，單元測試證明不了準時觸發（要本機實跑 + 上線觀察一天）。搬時三件語意不能掉：`tokio::spawn(...).await` 接 panic、功能開關每次觸發時檢查、防重疊跳過時記 WARN。
 - `repositories/redis.rs` 的 `legacy_member_refresh_key`（舊格式 `member:refresh:{member_id}`，值是 jti）只為了不把改版前登入的會員登出；refresh token 效期 30 天，**改版上線滿 30 天後可整段刪掉**。
