@@ -111,7 +111,7 @@ export function NRoomLobby({
                         {rooms.map(r => {
                             const joinable = r.status === 'waiting' && r.players < r.max;
                             return (
-                                <li key={r.id} className="flex items-center justify-between rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 dark:border-neutral-700 dark:bg-neutral-800">
+                                <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 dark:border-neutral-700 dark:bg-neutral-800">
                                     <span className="flex items-center gap-2 truncate text-sm text-neutral-700 dark:text-neutral-200">
                                         <span className="truncate">{r.name}</span>
                                         <span className="flex flex-none items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">

@@ -9,7 +9,7 @@ import { ConfirmTwiceButton } from '../_shared/ConfirmTwice';
 import { AvalonGameOver } from './AvalonGameOver';
 import { AvalonQuestReveal } from './AvalonQuestReveal';
 import { RoleIntro, RolePeek } from './AvalonRoleCard';
-import { SCENE_ART, VOTE_ART } from './role-art';
+import { VOTE_ART } from './role-art';
 import { AvalonTable, type SeatMode } from './AvalonTable';
 import { EVIL_ROLES, GOOD_ROLES, type QuestResultData, type RoleAssignedData } from './avalon-types';
 import { useActionAlert } from '../_shared/useActionAlert';
@@ -103,18 +103,9 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
     return (
         // 桌機（desk：夠寬也夠高）：整塊鎖一個視窗高、左欄自己捲、聊天固定在右。手機（含橫放）不鎖高度改整頁捲 ——
         // 鎖高時左欄只剩約 470px（聊天另佔 224px），桌子就佔滿，投票鈕得在小框裡捲才看得到
-        // 場景是夜裡的大廳，淺色模式也固定用深色：掛 .dark 讓裡面的共用元件（聊天、彈窗、按鈕）一起變深
-        <div className="dark relative mx-auto flex w-full max-w-5xl flex-col gap-3 px-2 py-3 text-neutral-100 sm:px-3 desk:h-[calc(100svh-120px)] desk:flex-row">
-            {/* 背景：手機整頁很長，圖只鋪第一個畫面高再淡出，不拉成一整條。
-                ⚠️ 不要在外層加 isolate／z-index：結局遮罩會被關在裡面，蓋不住網站頂欄 */}
-            <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-neutral-950 sm:rounded-xl">
-                <div className="relative h-full max-h-svh">
-                    <Image src={SCENE_ART.hall} alt="" fill loading="eager" className="object-cover" />
-                    <div className="absolute inset-0 bg-linear-to-b from-black/40 via-black/30 to-neutral-950 desk:to-black/50" />
-                </div>
-            </div>
+        <div className="flex w-full flex-col gap-3 px-2 py-3 sm:px-3 desk:h-[calc(100svh-120px)] desk:flex-row">
             {/* 左：對局 */}
-            <div className="relative flex flex-1 flex-col gap-3 desk:min-h-0 desk:overflow-y-auto">
+            <div className="flex flex-1 flex-col gap-3 desk:min-h-0 desk:overflow-y-auto">
                 <div className="flex items-center justify-between">
                     <p className="text-sm text-neutral-100">
                         {gamePhase && phase !== 'game_over' && <>{t('questN', { n: gamePhase.round + 1 })} · {t('leaderIs', { name: seatName(gamePhase.leader) })}</>}
@@ -172,7 +163,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
             </div>
 
             {/* 右：聊天 */}
-            <div className="relative flex h-72 flex-col rounded-lg bg-black/65 desk:h-auto desk:w-72 lg:desk:w-80">
+            <div className="flex h-72 flex-col rounded-lg bg-black/65 desk:h-auto desk:w-72 lg:desk:w-80">
                 <AvalonChat chat={chat} connected={connected} onSend={actions.sendChat} />
             </div>
 
