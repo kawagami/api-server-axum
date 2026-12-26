@@ -22,11 +22,11 @@ async function openRoom(browser: Browser, name: string) {
     for (let i = 0; i < 5; i++) {
         const context = await browser.newContext({ locale: "zh-TW" });
         await context.addInitScript(() => {
-            const w = window as unknown as { sockets: WebSocket[] };
+            const w = window as unknown as { sockets: WebSocket[]; cut?: boolean };
             w.sockets = [];
             const Native = WebSocket;
             window.WebSocket = class extends Native {
-                constructor(url: string | URL) { super(url); w.sockets.push(this); }
+                constructor(url: string | URL) { super(w.cut ? "ws://127.0.0.1:9" : url); w.sockets.push(this); }
             };
         });
         contexts.push(context);
@@ -112,6 +112,57 @@ test("阿瓦隆：斷線、重新整理、切走再回來都接得回原座位�
     await host.reload();
     await expect(btn(host, "建立房間")).toBeVisible();
     await expect(btn(host, "回到剛才的房間")).toHaveCount(0);
+
+    for (const context of contexts) await context.close();
+});
+
+test("阿瓦隆：斷線期間不能動作；斷線瞬間按下的投票不會害座位弄丟，回來能繼續投", async ({ browser }) => {
+    const { contexts, pages } = await openRoom(browser, "斷線投票測試");
+    const [host, b] = pages;
+    await start(pages);
+    const leader = await leaderOf(pages);
+    for (let i = 0; i < 2; i++) await leader.locator("button.group").nth(i).click();
+    await btn(leader, /提名隊伍/).click();
+    await expect(btn(b, "贊成")).toBeEnabled();
+
+    // 斷線、畫面還沒反應過來就按下投票：這一票會在重連後比接回座位先送到，被後端拒絕
+    await b.evaluate(() => {
+        const w = window as unknown as { sockets: WebSocket[]; cut?: boolean };
+        w.cut = true; // 先不讓它連回來
+        w.sockets.forEach((s) => s.close());
+        [...document.querySelectorAll("button")].find((el) => el.textContent?.trim() === "贊成")!.click();
+    });
+    await expect(b.getByText("正在接回")).toBeVisible();
+    await expect(btn(b, "送出訊息")).toBeDisabled();
+    await expect(offline(host)).toContainText("P2");
+    // 另一個人單純斷線：投票鈕停用
+    await host.evaluate(() => {
+        const w = window as unknown as { sockets: WebSocket[]; cut?: boolean };
+        w.cut = true;
+        w.sockets.forEach((s) => s.close());
+    });
+    await expect(btn(host, "贊成")).toBeDisabled();
+    await expect(veto(host)).toBeDisabled();
+
+    for (const page of [b, host]) {
+        await page.evaluate(() => {
+            (window as unknown as { cut?: boolean }).cut = false;
+            window.dispatchEvent(new Event("online"));
+        });
+        await expect(page.getByText("正在接回")).toHaveCount(0);
+        await expect(btn(page, "贊成")).toBeEnabled();
+        await btn(page, "贊成").click();
+        await expect(page.getByText("已投票，等待其他人")).toBeVisible();
+    }
+    // 憑證要是在第一次接回時被丟掉，畫面看不出來，下一次斷線才回不來
+    await drop(b);
+    await expect(offline(host)).toContainText("P2");
+    await expect(offline(host)).toHaveCount(0);
+    await expect(b.getByText("已投票，等待其他人")).toBeVisible();
+
+    // 兩票都真的算數：其他人投完就進任務
+    for (const page of pages.slice(2)) await btn(page, "贊成").click();
+    await expect(host.getByText("隊伍通過")).toBeVisible();
 
     for (const context of contexts) await context.close();
 });
