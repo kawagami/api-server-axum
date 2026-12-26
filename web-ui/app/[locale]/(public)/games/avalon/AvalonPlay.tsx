@@ -217,12 +217,13 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                 <div className="flex flex-col gap-2">
                     <p className="text-sm">{t('voteOnTeam')}：{team.map(seatName).join('、')}</p>
                     {voted ? <p className="text-sm text-neutral-300">{t('votedWait')}</p> : (
-                        <div className="flex gap-3">
-                            <button onClick={() => actions.teamVote(true)} disabled={!connected} className="disabled:opacity-40 flex items-center gap-1.5 rounded-lg bg-green-700 px-4 min-h-11 text-sm font-medium text-white hover:bg-green-800">
-                                <Image src={VOTE_ART.approve} alt="" width={32} height={32} loading="eager" className="size-8 rounded-full" />{t('approve')}
+                        // 小手機放不下兩顆並排：代幣先縮小，還不夠（英文）就換行，字不能被擠成直排
+                        <div className="flex flex-wrap gap-2 min-[375px]:gap-3">
+                            <button onClick={() => actions.teamVote(true)} disabled={!connected} className="disabled:opacity-40 flex items-center gap-1 whitespace-nowrap rounded-lg bg-green-700 px-2 min-h-11 min-[375px]:gap-1.5 min-[375px]:px-4 text-sm font-medium text-white hover:bg-green-800">
+                                <Image src={VOTE_ART.approve} alt="" width={32} height={32} loading="eager" className="size-6 rounded-full min-[375px]:size-8" />{t('approve')}
                             </button>
-                            <button onClick={() => actions.teamVote(false)} disabled={!connected} className="disabled:opacity-40 flex items-center gap-1.5 rounded-lg bg-red-600 px-4 min-h-11 text-sm font-medium text-white hover:bg-red-700">
-                                <Image src={VOTE_ART.reject} alt="" width={32} height={32} loading="eager" className="size-8 rounded-full" />{t('reject')}
+                            <button onClick={() => actions.teamVote(false)} disabled={!connected} className="disabled:opacity-40 flex items-center gap-1 whitespace-nowrap rounded-lg bg-red-600 px-2 min-h-11 min-[375px]:gap-1.5 min-[375px]:px-4 text-sm font-medium text-white hover:bg-red-700">
+                                <Image src={VOTE_ART.reject} alt="" width={32} height={32} loading="eager" className="size-6 rounded-full min-[375px]:size-8" />{t('reject')}
                             </button>
                         </div>
                     )}
