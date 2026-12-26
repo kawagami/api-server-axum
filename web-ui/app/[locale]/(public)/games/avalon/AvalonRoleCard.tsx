@@ -1,39 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import {
-    EyeOff, Ghost, Moon, Shield, ShieldCheck, Skull, Swords, WandSparkles, Fingerprint,
-    type LucideIcon,
-} from 'lucide-react';
+import { Fingerprint } from 'lucide-react';
 import Modal from '@/components/modal';
+import Image from '@/runtime/image';
 import { sound } from '../_shared/sound';
 import { EVIL_ROLES, type AvalonRole } from './avalon-types';
+import { CARD_ART, ROLE_ART, SCENE_ART } from './role-art';
 
-export const ROLE_ICON: Record<AvalonRole, LucideIcon> = {
-    merlin: WandSparkles,
-    percival: ShieldCheck,
-    loyal_servant: Shield,
-    assassin: Swords,
-    morgana: Moon,
-    mordred: Ghost,
-    oberon: EyeOff,
-    minion: Skull,
-};
-
-/// 角色卡正面：好人走站台主色、壞人紅色
+/// 角色卡正面：立繪鋪滿，字壓在下方的暗色漸層上。好人金框、壞人紅框
 function RoleFace({ role, knownHint, compact = false }: { role: AvalonRole; knownHint: string; compact?: boolean }) {
     const t = useTranslations('Avalon');
     const evil = EVIL_ROLES.has(role);
-    const Icon = ROLE_ICON[role];
     return (
-        <div className={`flex h-full w-full flex-col items-center justify-center rounded-xl border-2 text-center text-white ${compact ? 'gap-1 overflow-hidden p-2' : 'gap-2 p-5'} ${evil
-            ? 'border-red-300/60 bg-linear-to-b from-red-700 to-red-950'
-            : 'border-primary-300/60 bg-linear-to-b from-primary-600 to-primary-900'}`}>
-            {!compact && <Icon className="h-16 w-16" strokeWidth={1.5} />}
-            <p className={`font-bold ${compact ? 'flex items-center gap-1 text-base leading-tight' : 'text-2xl'}`}>
-                {compact && <Icon className="h-4 w-4 flex-none" />}{t(`role_${role}`)}
-            </p>
-            <p className="text-xs opacity-80">{evil ? t('sideEvil') : t('sideGood')}</p>
-            <p className={`opacity-90 ${compact ? 'text-xs leading-tight' : 'text-sm'}`}>{knownHint}</p>
+        <div className={`relative flex h-full w-full flex-col justify-end overflow-hidden rounded-xl border-2 bg-neutral-950 text-center text-white shadow-lg ${evil
+            ? 'border-red-700 shadow-red-950/50' : 'border-amber-400/80 shadow-amber-950/40'}`}>
+            <Image src={ROLE_ART[role].portrait} alt="" fill loading="eager" draggable={false} className="object-cover object-top" />
+            <div className={`relative bg-linear-to-t from-black via-black/75 to-transparent ${compact ? 'px-1.5 pt-6 pb-1.5' : 'px-4 pt-14 pb-4'}`}>
+                <p className={`font-bold ${compact ? 'text-base leading-tight' : 'text-2xl'}`}>{t(`role_${role}`)}</p>
+                <p className={`text-xs font-medium ${evil ? 'text-red-300' : 'text-amber-200'}`}>{evil ? t('sideEvil') : t('sideGood')}</p>
+                <p className={compact ? 'text-xs leading-tight' : 'mt-1 text-sm'}>{knownHint}</p>
+            </div>
         </div>
     );
 }
@@ -41,9 +27,11 @@ function RoleFace({ role, knownHint, compact = false }: { role: AvalonRole; know
 /// 角色卡背面（蓋著）
 function RoleBack({ label, compact = false }: { label: string; compact?: boolean }) {
     return (
-        <div className={`flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-amber-200/40 bg-[repeating-linear-gradient(45deg,#3b2410_0_8px,#4a2e16_8px_16px)] text-amber-100 ${compact ? 'p-3' : 'p-5'}`}>
-            <Fingerprint className={compact ? 'h-8 w-8' : 'h-14 w-14'} strokeWidth={1.5} />
-            <p className={compact ? 'text-xs' : 'text-sm'}>{label}</p>
+        <div className="relative flex h-full w-full flex-col justify-end overflow-hidden rounded-xl border-2 border-amber-400/50 bg-neutral-950 text-amber-100 shadow-lg shadow-amber-950/40">
+            <Image src={CARD_ART.back} alt="" fill loading="eager" draggable={false} className="object-cover" />
+            <p className={`relative flex items-center justify-center gap-1 bg-linear-to-t from-black via-black/75 to-transparent font-medium ${compact ? 'px-1.5 pt-6 pb-2 text-xs' : 'px-4 pt-12 pb-4 text-base'}`}>
+                <Fingerprint className={`flex-none ${compact ? 'h-4 w-4' : 'h-5 w-5'}`} />{label}
+            </p>
         </div>
     );
 }
@@ -57,7 +45,7 @@ export function RoleIntro({ role, knownHint, onDone }: { role: AvalonRole; known
             <h2 className="text-lg font-bold text-neutral-800 dark:text-neutral-100">{t('introTitle')}</h2>
             <button type="button"
                 onClick={() => { if (!open) { sound.warmup(); sound.cardFlip(); setOpen(true); } }}
-                className="h-80 w-56" aria-label={open ? t(`role_${role}`) : t('tapToReveal')}>
+                className="aspect-3/4 h-[min(24rem,58svh)]" aria-label={open ? t(`role_${role}`) : t('tapToReveal')}>
                 {open
                     ? <div key="face" className="piece-flip h-full w-full"><RoleFace role={role} knownHint={knownHint} /></div>
                     : <RoleBack label={t('tapToReveal')} />}
@@ -76,6 +64,10 @@ export function RolePeek({ role, knownHint }: { role: AvalonRole; knownHint: str
     const [peek, setPeek] = useState(false);
     const show = () => setPeek(true);
     const hide = () => setPeek(false);
+    // 先下載：不然第一次翻開會閃一下空白。這個元件整局都在，開局揭示與接回座位都涵蓋到
+    useEffect(() => {
+        for (const src of [ROLE_ART[role].portrait, CARD_ART.success, CARD_ART.fail, SCENE_ART.good, SCENE_ART.evil]) new window.Image().src = src;
+    }, [role]);
     return (
         <button type="button"
             onPointerDown={show} onPointerUp={hide} onPointerLeave={hide} onPointerCancel={hide}

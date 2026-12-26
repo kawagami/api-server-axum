@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { Swords, ThumbsUp, ThumbsDown, WifiOff, Volume2, VolumeX } from 'lucide-react';
+import Image from '@/runtime/image';
+import { Swords, WifiOff, Volume2, VolumeX } from 'lucide-react';
 import { sound } from '../_shared/sound';
 import { AvalonChat } from './AvalonChat';
 import { AvalonReconnecting } from './AvalonReconnecting';
@@ -8,6 +9,7 @@ import { ConfirmTwiceButton } from '../_shared/ConfirmTwice';
 import { AvalonGameOver } from './AvalonGameOver';
 import { AvalonQuestReveal } from './AvalonQuestReveal';
 import { RoleIntro, RolePeek } from './AvalonRoleCard';
+import { SCENE_ART, VOTE_ART } from './role-art';
 import { AvalonTable, type SeatMode } from './AvalonTable';
 import { EVIL_ROLES, GOOD_ROLES, type QuestResultData, type RoleAssignedData } from './avalon-types';
 import { useActionAlert } from '../_shared/useActionAlert';
@@ -101,17 +103,26 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
     return (
         // 桌機（desk：夠寬也夠高）：整塊鎖一個視窗高、左欄自己捲、聊天固定在右。手機（含橫放）不鎖高度改整頁捲 ——
         // 鎖高時左欄只剩約 470px（聊天另佔 224px），桌子就佔滿，投票鈕得在小框裡捲才看得到
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-2 py-3 sm:px-3 desk:h-[calc(100svh-120px)] desk:flex-row">
+        // 場景是夜裡的大廳，淺色模式也固定用深色：掛 .dark 讓裡面的共用元件（聊天、彈窗、按鈕）一起變深
+        <div className="dark relative mx-auto flex w-full max-w-5xl flex-col gap-3 px-2 py-3 text-neutral-100 sm:px-3 desk:h-[calc(100svh-120px)] desk:flex-row">
+            {/* 背景：手機整頁很長，圖只鋪第一個畫面高再淡出，不拉成一整條。
+                ⚠️ 不要在外層加 isolate／z-index：結局遮罩會被關在裡面，蓋不住網站頂欄 */}
+            <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-neutral-950 sm:rounded-xl">
+                <div className="relative h-full max-h-svh">
+                    <Image src={SCENE_ART.hall} alt="" fill loading="eager" className="object-cover" />
+                    <div className="absolute inset-0 bg-linear-to-b from-black/40 via-black/30 to-neutral-950 desk:to-black/50" />
+                </div>
+            </div>
             {/* 左：對局 */}
-            <div className="flex flex-1 flex-col gap-3 desk:min-h-0 desk:overflow-y-auto">
+            <div className="relative flex flex-1 flex-col gap-3 desk:min-h-0 desk:overflow-y-auto">
                 <div className="flex items-center justify-between">
-                    <p className="text-sm text-neutral-600 dark:text-neutral-300">
+                    <p className="text-sm text-neutral-100">
                         {gamePhase && phase !== 'game_over' && <>{t('questN', { n: gamePhase.round + 1 })} · {t('leaderIs', { name: seatName(gamePhase.leader) })}</>}
                     </p>
                     <div className="flex flex-none items-center gap-2">
                     <ConfirmTwiceButton label={t('leave')} armedLabel={t('leaveConfirm')} onConfirm={actions.backToLobby} />
                     <button type="button" onClick={toggleMute} aria-label={muted ? tl('soundOn') : tl('soundOff')}
-                        className="flex items-center rounded-lg border border-neutral-300 p-2 text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800">
+                        className="flex items-center rounded-lg border border-neutral-600 p-2 text-neutral-300 transition-colors hover:bg-neutral-800">
                         {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
                     </button>
                     </div>
@@ -119,7 +130,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
 
                 {!connected && !gameOver && <AvalonReconnecting />}
                 {connected && offline.length > 0 && !gameOver && (
-                    <p role="status" className="flex items-center justify-center gap-2 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                    <p role="status" className="flex items-center justify-center gap-2 rounded-lg border border-amber-700 bg-amber-950 px-3 py-2 text-sm text-amber-300">
                         <WifiOff className="h-4 w-4 flex-none" />{t('offlineWaiting', { names: offline.map(seatName).join('、') })}
                     </p>
                 )}
@@ -136,7 +147,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
                     {banner && (
                         <div key={phaseKey} aria-hidden="true"
                             className="avalon-banner pointer-events-none absolute inset-0 flex items-center justify-center">
-                            <span className="rounded-lg bg-neutral-900/85 px-4 py-2 text-lg font-bold text-white shadow-xl">{banner}</span>
+                            <span className="rounded-lg border border-amber-500/60 bg-neutral-950/90 px-4 py-2 text-lg font-bold text-white shadow-xl">{banner}</span>
                         </div>
                     )}
                 </div>
@@ -149,7 +160,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
                     <div className="flex flex-1 flex-col gap-3">
                         <ActionPanel room={room} picked={picked} target={target} onPropose={() => actions.proposeTeam(picked)} seatName={seatName} />
                         {(voteResult || questResult) && (
-                            <div className="rounded-lg border border-neutral-200 p-3 text-sm text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">
+                            <div className="rounded-lg border border-amber-200/20 bg-black/65 p-3 text-sm text-neutral-200">
                                 {voteResult && <p>{voteResult.approved ? t('teamApproved') : t('teamRejected')}</p>}
                                 {questResult && !revealing && (
                                     <p>{t('questOutcome', { round: questResult.round + 1, result: questResult.success ? t('questSuccess') : t('questFail'), fails: questResult.fails })}</p>
@@ -161,7 +172,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
             </div>
 
             {/* 右：聊天 */}
-            <div className="flex h-72 flex-col desk:h-auto desk:w-72 lg:desk:w-80">
+            <div className="relative flex h-72 flex-col rounded-lg bg-black/65 desk:h-auto desk:w-72 lg:desk:w-80">
                 <AvalonChat chat={chat} connected={connected} onSend={actions.sendChat} />
             </div>
 
@@ -196,10 +207,10 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
     const isAssassin = role.your_role === 'assassin';
 
     return (
-        <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-700">
+        <div className="rounded-lg border border-amber-200/20 bg-black/65 p-3">
             {/* 否決軌只有桌上幾顆點，第 5 次否決就直接輸，要明講 */}
             {gamePhase.rejects >= 4 && (phase === 'team_building' || phase === 'team_vote') && (
-                <p className="mb-2 text-sm font-semibold text-red-600 dark:text-red-400">{t('lastRejectWarning')}</p>
+                <p className="mb-2 text-sm font-semibold text-red-400">{t('lastRejectWarning')}</p>
             )}
             {phase === 'team_building' && (isLeader ? (
                 <div className="flex flex-col gap-2">
@@ -209,18 +220,18 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                         {t('proposeTeam')}（{picked.length}/{gamePhase.quest_size}）
                     </button>
                 </div>
-            ) : <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('waitLeader', { name: seatName(gamePhase.leader) })}</p>)}
+            ) : <p className="text-sm text-neutral-300">{t('waitLeader', { name: seatName(gamePhase.leader) })}</p>)}
 
             {phase === 'team_vote' && (
                 <div className="flex flex-col gap-2">
                     <p className="text-sm">{t('voteOnTeam')}：{team.map(seatName).join('、')}</p>
-                    {voted ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('votedWait')}</p> : (
+                    {voted ? <p className="text-sm text-neutral-300">{t('votedWait')}</p> : (
                         <div className="flex gap-3">
                             <button onClick={() => actions.teamVote(true)} disabled={!connected} className="disabled:opacity-40 flex items-center gap-1.5 rounded-lg bg-green-700 px-4 min-h-11 text-sm font-medium text-white hover:bg-green-800">
-                                <ThumbsUp className="h-4 w-4" />{t('approve')}
+                                <Image src={VOTE_ART.approve} alt="" width={32} height={32} loading="eager" className="size-8 rounded-full" />{t('approve')}
                             </button>
                             <button onClick={() => actions.teamVote(false)} disabled={!connected} className="disabled:opacity-40 flex items-center gap-1.5 rounded-lg bg-red-600 px-4 min-h-11 text-sm font-medium text-white hover:bg-red-700">
-                                <ThumbsDown className="h-4 w-4" />{t('reject')}
+                                <Image src={VOTE_ART.reject} alt="" width={32} height={32} loading="eager" className="size-8 rounded-full" />{t('reject')}
                             </button>
                         </div>
                     )}
@@ -230,8 +241,8 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
             {phase === 'quest' && (
                 <div className="flex flex-col gap-2">
                     <p className="text-sm">{t('questTeam')}：{team.map(seatName).join('、')}</p>
-                    {!onTeam ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('notOnQuest')}</p>
-                        : cardPlayed ? <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('cardPlayedWait')}</p> : (
+                    {!onTeam ? <p className="text-sm text-neutral-300">{t('notOnQuest')}</p>
+                        : cardPlayed ? <p className="text-sm text-neutral-300">{t('cardPlayedWait')}</p> : (
                             <div className="flex gap-3">
                                 <button onClick={() => actions.questCard(true)} disabled={!connected} className="disabled:opacity-40 rounded-lg bg-green-700 px-4 min-h-11 text-sm font-medium text-white hover:bg-green-800">{t('questSuccess')}</button>
                                 {!isGood && <button onClick={() => actions.questCard(false)} disabled={!connected} className="disabled:opacity-40 rounded-lg bg-red-600 px-4 min-h-11 text-sm font-medium text-white hover:bg-red-700">{t('questFail')}</button>}
@@ -242,7 +253,7 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
 
             {phase === 'assassinate' && (isAssassin ? (
                 <div className="flex flex-col gap-2">
-                    <p className="text-sm font-medium text-red-600 dark:text-red-400">
+                    <p className="text-sm font-medium text-red-400">
                         {t('assassinPrompt')} · {target !== null ? seatName(target) : t('assassinPickOnTable')}
                     </p>
                     <button onClick={() => target !== null && actions.assassinate(target)} disabled={!connected || target === null}
@@ -250,7 +261,7 @@ function ActionPanel({ room, picked, target, onPropose, seatName }: {
                         <Swords className="h-4 w-4" />{t('confirmAssassinate')}
                     </button>
                 </div>
-            ) : <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('assassinThinking')}</p>)}
+            ) : <p className="text-sm text-neutral-300">{t('assassinThinking')}</p>)}
         </div>
     );
 }

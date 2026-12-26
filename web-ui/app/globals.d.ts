@@ -1,4 +1,9 @@
 declare module "*.css";
+/** 打包後的網址 */
+declare module "*.webp" {
+    const url: string;
+    export default url;
+}
 
 /** Vite 提供的 */
 interface ImportMeta {

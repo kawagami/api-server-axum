@@ -2,7 +2,9 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { Check, X } from 'lucide-react';
 import Modal from '@/components/modal';
+import Image from '@/runtime/image';
 import { sound } from '../_shared/sound';
+import { CARD_ART } from './role-art';
 
 const FIRST_MS = 500;   // 第一張翻開前的停頓
 const STEP_MS = 650;    // 每張間隔
@@ -59,15 +61,22 @@ export function AvalonQuestReveal({ round, size, fails, success, onDone }: {
             className="flex flex-col items-center gap-5 p-6">
             <h2 className="text-lg font-bold text-neutral-800 dark:text-neutral-100">{t('questReveal', { n: round + 1 })}</h2>
             <div className="flex flex-wrap justify-center gap-2 sm:gap-3">
-                {cards.map((ok, i) => i < shown ? (
-                    <div key={`f${i}`} className={`piece-flip flex h-24 w-16 items-center justify-center rounded-lg border-2 text-white shadow-lg sm:h-28 sm:w-20 ${ok
-                        ? 'border-primary-200 bg-linear-to-b from-primary-500 to-primary-800'
-                        : 'border-red-300 bg-linear-to-b from-red-600 to-red-900'}`}>
-                        {ok ? <Check className="h-9 w-9" strokeWidth={3} /> : <X className="h-9 w-9" strokeWidth={3} />}
-                    </div>
-                ) : (
-                    <div key={`b${i}`} className="h-24 w-16 rounded-lg border-2 border-amber-200/40 bg-[repeating-linear-gradient(45deg,#3b2410_0_8px,#4a2e16_8px_16px)] shadow-lg sm:h-28 sm:w-20" />
-                ))}
+                {cards.map((ok, i) => {
+                    const open = i < shown;
+                    const Mark = ok ? Check : X;
+                    return (
+                        // 換 key 讓翻開的動畫重播
+                        <div key={`${open ? 'f' : 'b'}${i}`} className={`relative aspect-3/4 w-[min(5.5rem,22vw,20svh)] overflow-hidden rounded-lg border-2 shadow-lg sm:w-[min(7rem,20svh)] ${!open ? 'border-amber-400/50'
+                            : ok ? 'piece-flip border-amber-400' : 'piece-flip border-red-700'}`}>
+                            <Image src={open ? (ok ? CARD_ART.success : CARD_ART.fail) : CARD_ART.back} alt="" fill loading="eager" className="object-cover" />
+                            {open && (
+                                <span className={`absolute right-1 bottom-1 flex size-6 items-center justify-center rounded-full text-white shadow-md ${ok ? 'bg-green-700' : 'bg-red-700'}`}>
+                                    <Mark className="h-4 w-4" strokeWidth={3} />
+                                </span>
+                            )}
+                        </div>
+                    );
+                })}
             </div>
             <p aria-live="polite" className={`min-h-8 text-2xl font-bold transition-opacity ${finished ? 'opacity-100' : 'opacity-0'} ${success ? 'text-primary-700 dark:text-primary-300' : 'text-red-600 dark:text-red-400'}`}>
                 {finished && (success ? t('questSuccess') : t('questFail'))}

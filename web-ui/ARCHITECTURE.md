@@ -563,6 +563,7 @@ libs/                 # 工具函式庫
 - 5–10 人社交推理，**不走 `_shared` 2 人框架**（無大廳/桌位/Fischer），但底層共用 `useRoomBase`。`useAvalonRoom`（N 人房狀態機 + 私有角色 + 階段機）、`AvalonLobby` / `AvalonRoom` / `AvalonPlay` / `AvalonChat`。**N 人房共用層**（阿瓦隆、農場）在 `_shared/`：`n-room-wire.ts`（大廳／房 wire 型別，各遊戲的 `RoomUpdateData` extends `NRoomUpdate`）、`NRoomLobby`（建房選項用 `createOptions` slot）、`NRoomWaiting`（開局前等待畫面，標籤／聊天用 `badges` / `footer` slot）；`AvalonLobby` 等只剩遊戲特有的部分。協定看 `protocol/games-wire.md`「三、阿瓦隆」
 - **對局畫面**：`AvalonTable` 圓桌（自己固定在正下方；隊長挑隊員、刺客挑目標都直接點座位；桌面中央是任務軌 + 否決軌，各輪失敗票門檻吃 `role_assigned.fails_required`，**規則以後端為準、前端只顯示**）、`AvalonRoleCard`（開局翻牌揭示；對局中按住才看，避免面對面玩被瞄到）、`AvalonQuestReveal`（server 只給失敗張數，卡片順序用輪次做確定性打散，純演出）
 - 身分提示（`knownHint`）在開了莫德雷時對梅林、開了奧伯倫時對其他壞人註明「X 不在名單內」—— 名單少一人是規則，不講會以為是 bug。連續否決 4 次時行動區明講「再否決壞人直接獲勝」
+- **角色立繪在 `avalon/art/`，對照表是 `role-art.ts`**：每個角色一張 648×864 立繪、一張 120×120 頭像，另有卡背、任務成功／失敗卡、投票代幣、對局背景與結局橫幅（WebP，跟著打包進執行檔）。對局畫面外層固定掛 `.dark`：背景是夜裡的大廳，淺色模式也用深色。⚠️ 立繪會洩漏身分，只能出現在自己的身分卡與結局畫面，不能放在桌上的座位
 - **特殊角色有人數門檻**：房內一律看後端 `room_update.can_start` / `min_players`（已把角色門檻算進去）。`avalon-types.ts` 的 `minPlayersFor()` 只剩建房表單的提示用（房還沒建、沒有 room_update），鏡射後端 `roles.rs`、有單元測試對照 —— **改 `roles.rs` 的 `good_evil` / `build_roles` 要一起改這支**
 - ⚠️ **私有角色（`role_assigned`）只存本地、絕不外送/不渲染給他人**；切頁送 `detach_room`（保留座位），真的要離開走對局畫面的「離開」（按兩次，整局結束）
 - **邀請連結** `?room=<邀請碼>`（`AvalonInvite`）：手機走系統分享、電腦複製。進頁讀完就從網址拿掉；邀請碼和自己存的座位同一間房就直接回座，不多佔一個位子
