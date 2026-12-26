@@ -32,6 +32,7 @@
 | `/{locale}/games/avalon` | 線上阿瓦隆，5–10 人社交推理（私有角色／投票／任務／刺殺／房內聊天） |
 | `/{locale}/games/farm` | 農場經營，2–4 人 worker-placement（完全資訊，每動作後整盤廣播） |
 | `/{locale}/games/colony` | 荒原拓荒，單人掛機殖民地（純前端引擎、離線推算、存檔在瀏覽器 localStorage） |
+| `/{locale}/games/night-watch` | 荒原守夜，單人 3D 動作守城（Three.js，按開始才下載引擎；需要鍵盤滑鼠）；最佳分數與滑鼠靈敏度存 localStorage |
 | `/{locale}/games/sudoku` | 數獨，單人（純前端）：四種難度、每日一題、筆記、提示、最佳時間與連續天數；進度存 localStorage |
 | `/{locale}/vocab` · `/{locale}/vocab-ja` | 單字闖關（英文 / 日文）：生存／限時／限時生存／錯題複習／每日挑戰（可分享成績），選擇與拼字題、日文讀音題、英文反向題，道具與快答加成，排行榜 |
 | `/{locale}/dashboard` | 個人儀表板（需登入） |

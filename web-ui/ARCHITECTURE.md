@@ -483,6 +483,20 @@ libs/                 # 工具函式庫
 
 ---
 
+## 荒原守夜（`games/night-watch`）
+
+單人 3D 動作守城，**後端完全不參與**，沿用 `games` 功能開關。一局三個夜晚、約五分鐘，不存進度，只存最佳分數與滑鼠靈敏度（localStorage `games:night-watch`，`record.ts`）。
+
+- **分層**：`engine/rules.ts`（敵人數值、每晚出場、強化卡，調難度只改這裡）→ `game.ts`（一局的狀態）＋`player.ts`／`enemies.ts`／`world.ts` → `session.ts`（主迴圈、鍵盤滑鼠、暫停、整理 `HudState`）→ `ui/`（React）。`gfx.ts` 負責算圖、`models.ts` 是模型、`audio.ts` 是合成的音樂音效；模型、材質、聲音全部由程式產生，沒有外部素材
+- **3D 引擎只在按下開始後下載**：`NightWatch.tsx` 用 `lazy(() => import('./ui/Stage'))`（壓縮後約 170 KB）。介紹頁不能直接 import `engine/`（`record.ts` 不屬於引擎，可以）：會把 Three.js 塞進頁面，而且介紹頁要在 Node 預先產生 HTML。E2E 守著「進頁面不下載」
+- **每幀都在動的東西不經過 React**：準星、命中記號、小地圖由 `session.ts` 直接寫 DOM；其他數字有變才呼叫 `onHud`
+- **按鍵放開後至少跑過一幀才清掉**（`releasing`）：否則電腦卡住的那一幀裡按下又放開，動作會漏掉
+- **暫停與滑鼠鎖定綁在一起**：按 Esc 時瀏覽器只解除鎖定、不送按鍵，所以靠 `pointerlockchange` 判斷；解除後一秒多內不能再鎖定，`lock()` 會重試。對話框不用 `components/modal.tsx`，它自己處理 Esc 會和這裡衝突
+- **重來與離開要收乾淨**：`reset()` 要把上一局敵人的模型與預警圈移出場景；`dispose()` 要釋放 WebGL 與音訊（瀏覽器同時能開的 WebGL 數量有限）
+- **跟不上就自動降解析度**（`adapt`，最低 0.5 倍）。沒有 WebGL2 時建構子丟錯，介紹頁顯示不支援
+- **只給有滑鼠的裝置玩**（`any-pointer: fine`），手機顯示請改用電腦；觸控操作沒做
+- **測試**：規則在 `engine/game.test.ts`；`public-night-watch.e2e.ts` 要帶 `--use-angle=swiftshader`（測試機沒有顯示卡），幀數很低，不要在裡面等一整局
+
 ## 排班（`tools/roster`）
 
 醫院三班輪班排班，**是為一位醫院放射師做的**（年紀較長，按鈕與字級放大一階，見 `styles.ts`）。**後端完全不參與**（姓名不上傳、也不需要伺服器算），沿用 `roster` 功能開關。2026-12 以前是後端 `POST /roster` 的兩班制環狀 pattern，換成這版時前後端舊碼一併刪除。檔案：`engine.ts`（純數字求解）→ `model.ts`（存檔、月份、轉換）→ 元件（`roster-client.tsx` 管狀態）。
@@ -593,7 +607,7 @@ libs/                 # 工具函式庫
 
 ### UI 一致性
 - admin 有 7 個 `loading.tsx` 沒用 `components/loading/*`。**刻意不再收**：後台只有管理員在用，各自對齊自家版型；其中 `games` / `ws` / `members/[id]` 手抄了 `table-skeleton` 的形狀
-- `fixed inset-0` 除 `modal.tsx` 本身外還剩 7 個檔案（抽屜、選單、命令面板、遊戲結局遮罩、文章圖片燈箱，`Modal` 刻意不收）
+- `fixed inset-0` 除 `modal.tsx` 本身外還剩 9 個檔案（抽屜、選單、命令面板、遊戲結局遮罩、文章圖片燈箱、荒原守夜的全螢幕與載入畫面，`Modal` 刻意不收）
 
 ### 已查證「不是問題」，別再動
 - **`(public)/loading.tsx` 用裸 `Loader2` spinner 而不是 `PublicPageSkeleton` 是對的**：會落到它的頁面多半是 games / tools 與 login —— 沒有要等的資料，很少真的看到

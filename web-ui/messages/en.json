@@ -55,6 +55,7 @@
     "gameAvalon": "Online Avalon",
     "gameFarm": "Farm Manager",
     "gameColony": "Wasteland Frontier",
+    "gameNightWatch": "Night Watch",
     "gameSudoku": "Sudoku",
     "blog": "Blog",
     "colorModeLight": "Light mode (click for dark)",
@@ -1363,6 +1364,185 @@
       }
     }
   },
+  "NightWatch": {
+    "title": "Night Watch",
+    "description": "Free online 3D action defense game with a hand-drawn look: mend walls and build ballistas by day, hold off raiders and wolves for three nights. No download, plays in your desktop browser.",
+    "subtitle": "Mend the walls by day. Guard the fire by night.",
+    "coverAlt": "Hand-drawn wasteland camp at night: a settler by the campfire as raiders close in",
+    "intro": "Survive three nights to win; a run takes about five minutes. By day, repair the walls and spend scrap on ballistas. After dark, raiders tear the walls down and wolves leap over them. If the campfire dies or you fall, it's over. Pick one upgrade after each night — and on the last one, the Scrap King comes in person.",
+    "start": "Start the watch",
+    "loading": "Loading…",
+    "desktopOnly": "This game needs a keyboard and mouse. Please open it on a computer.",
+    "unsupported": "This browser can't show 3D graphics. Try a recent Chrome, Edge or Firefox, and make sure hardware acceleration is turned on in its settings.",
+    "best": "Best score: {score}",
+    "controls": "Controls",
+    "keys": {
+      "move": {
+        "key": "W A S D",
+        "does": "Move; you climb over walls automatically"
+      },
+      "melee": {
+        "key": "Left click",
+        "does": "Swing the axe; hold to combo"
+      },
+      "shoot": {
+        "key": "Hold right + left click",
+        "does": "Aim and shoot; headshots deal double damage, ammo is limited"
+      },
+      "roll": {
+        "key": "Space",
+        "does": "Roll; use it to escape red circles on the ground"
+      },
+      "bomb": {
+        "key": "Q",
+        "does": "Throw a firebomb"
+      },
+      "build": {
+        "key": "E",
+        "does": "Hold to repair walls; build ballistas"
+      },
+      "night": {
+        "key": "F",
+        "does": "Start the night early when you're ready"
+      },
+      "reload": {
+        "key": "R",
+        "does": "Reload"
+      },
+      "pause": {
+        "key": "P / Esc",
+        "does": "Pause; adjust mouse sensitivity and sound"
+      }
+    },
+    "dayLeft": "Nightfall in {n}s",
+    "nightLeft": "Night {night} · {n} enemies left",
+    "fire": "Campfire",
+    "hp": "Health",
+    "rifle": "Rifle",
+    "reloading": "Reloading",
+    "bombs": "Firebombs (Q)",
+    "scrap": "Scrap",
+    "speakers": {
+      "elder": "Old Zhou",
+      "boss": "Scrap King"
+    },
+    "lines": {
+      "start": "Mend the walls before dark. If the fire goes out, none of us will see the morning.",
+      "night2": "One night down. The big ones come tonight, and the walls won't hold them long.",
+      "night3": "Last night. The Scrap King has a furnace in his chest. When it glows, hit it.",
+      "bossIn": "That fire is mine tonight.",
+      "bossOut": "...He's down. Dawn is coming."
+    },
+    "tips": {
+      "fire": "The campfire is under attack. Get back!",
+      "wall": "A wall has been breached!",
+      "ammoOut": "Out of ammo! Use the axe. Fallen enemies sometimes drop rounds",
+      "ammoFound": "Found {n} rounds"
+    },
+    "banners": {
+      "day1": {
+        "title": "Day One",
+        "text": "Repair walls, build ballistas. Press F to start the night"
+      },
+      "day2": {
+        "title": "Day Two",
+        "text": "Repair walls, build ballistas. Press F to start the night"
+      },
+      "day3": {
+        "title": "Day Three",
+        "text": "Repair walls, build ballistas. Press F to start the night"
+      },
+      "night1": {
+        "title": "First Night",
+        "text": "Guard the campfire"
+      },
+      "night2": {
+        "title": "Second Night",
+        "text": "The big ones are here"
+      },
+      "night3": {
+        "title": "Last Night",
+        "text": "The Scrap King is coming"
+      },
+      "boss": {
+        "title": "Scrap King",
+        "text": "Hit the glowing furnace in his chest"
+      },
+      "fireOut": {
+        "title": "The fire is out",
+        "text": ""
+      },
+      "down": {
+        "title": "You have fallen",
+        "text": ""
+      }
+    },
+    "prompts": {
+      "build": "Press E to build a ballista (30 scrap)",
+      "buildShort": "A ballista needs 30 scrap (you have {n})",
+      "repair": "Hold E to repair the wall ({n}%)",
+      "repairShort": "Not enough scrap to repair"
+    },
+    "pickTitle": "Dawn. Pick one",
+    "cards": {
+      "axe": {
+        "name": "Keen Axe",
+        "text": "Axe damage +40%"
+      },
+      "gun": {
+        "name": "Fire Rounds",
+        "text": "Rifle hits set enemies on fire"
+      },
+      "quick": {
+        "name": "Quick Hands",
+        "text": "Shoot and reload 40% faster, magazine +2"
+      },
+      "wall": {
+        "name": "Thick Walls",
+        "text": "Wall strength +60%, all repaired"
+      },
+      "turret": {
+        "name": "Winch Bow",
+        "text": "Ballistas fire 70% faster"
+      },
+      "bomb": {
+        "name": "Strong Spirits",
+        "text": "+2 firebombs; bigger, longer flames"
+      },
+      "armor": {
+        "name": "Leather Coat",
+        "text": "Max health +50 and full heal"
+      },
+      "soup": {
+        "name": "Hot Soup",
+        "text": "Recover 4 health per kill"
+      },
+      "ember": {
+        "name": "Roaring Fire",
+        "text": "Enemies near the campfire slow down and burn"
+      }
+    },
+    "paused": "Paused",
+    "sensitivity": "Mouse sensitivity",
+    "resume": "Resume",
+    "restart": "Restart",
+    "exit": "Leave",
+    "soundOn": "Sound: on",
+    "soundOff": "Sound: off",
+    "again": "Play again",
+    "result": {
+      "win": "Dawn breaks",
+      "lose": "The fire is out",
+      "winText": "You kept the fire alive.",
+      "loseText": "{n, plural, one {You survived # night.} other {You survived # nights.}}",
+      "score": "Score",
+      "best": "Best score",
+      "kills": "Kills",
+      "time": "Time",
+      "accuracy": "Rifle accuracy",
+      "walls": "Walls left"
+    }
+  },
   "Sudoku": {
     "title": "Sudoku",
     "description": "Free online sudoku: four difficulties and a daily puzzle. Every puzzle has one solution and never needs guessing. Notes, hints, and progress saved in your browser.",
@@ -1507,9 +1687,9 @@
   },
   "GamesHub": {
     "metaTitle": "Games",
-    "metaDescription": "Real-time multiplayer online games: Xiangqi, Chess, Gomoku, Go, Banqi, Avalon, farm management, and more — plus single-player sudoku and Wasteland Frontier, an idle colony sim.",
+    "metaDescription": "Real-time multiplayer online games: Xiangqi, Chess, Gomoku, Go, Banqi, Avalon, farm management, and more — plus single-player sudoku, Wasteland Frontier (an idle colony sim), and Night Watch (3D action defense).",
     "title": "Games",
-    "intro": "Real-time multiplayer battles — create a room for friends or match in the lobby. There is also sudoku and an idle sim to play solo.",
+    "intro": "Real-time multiplayer battles — create a room for friends or match in the lobby. There is also action defense, sudoku, and an idle sim to play solo.",
     "items": {
       "chess": "Classic Chinese chess (Xiangqi) with real-time play, clocks, and spectating.",
       "westernChess": "Play chess online against others.",
@@ -1519,6 +1699,7 @@
       "avalon": "Social deduction for 5–10 players — good versus evil mind games.",
       "farm": "Worker-placement farm management for 2–4 players.",
       "colony": "A single-player idle colony sim that keeps growing while the page is closed.",
+      "nightWatch": "Single-player 3D action defense: mend the walls by day, guard the campfire by night (desktop).",
       "sudoku": "Single-player sudoku in four difficulties, plus one shared puzzle every day."
     }
   },
