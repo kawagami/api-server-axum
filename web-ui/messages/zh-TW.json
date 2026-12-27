@@ -2139,7 +2139,7 @@
     "tooManyStaff": "人員最多 {max} 位",
     "addedStaff": "已加入 {count} 位",
     "shiftsHeading": "班別與每班最少人數",
-    "shiftsHint": "代碼是表上顯示的字（建議 1 個字）。人數不夠時，多出來的人會優先排到上面的班別。",
+    "shiftsHint": "代碼是表上顯示的字（建議 1 個字）。人數有多時，多出來的人會優先排到上面的班別。",
     "shiftCode": "代碼",
     "shiftName": "名稱",
     "needWeekday": "平日人數",

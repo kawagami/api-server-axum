@@ -59,10 +59,12 @@ const ISOLATED_WORK = 6;
 const ISOLATED_OFF = 3;
 const FAIR_SHIFT = 3;
 const FAIR_HOLIDAY = 2;
-// 多出來的人力：第 s 班每多一人 s×100（白班 0），白班再加平方項讓多的人平均散到各天。
+// 多出來的人力：前三種班第 s 班每多一人 s×100（白班 0），白班再加平方項讓多的人平均散到各天。
 // 100 夠大，白班要多出 25 人以上才會開始往小夜放 —— 夜班多排人是浪費也傷身，人很多時寧可全給白班
 const EXTRA_STEP = 100;
 const EXTRA_SQUARE = 2;
+// 第 4 種班以後只再微幅加價：照樣每班加 100 會超過 OFF_DEVIATION，只能上那種班的人會被多排休假而不是去上班
+const EXTRA_STEP_LATER = 15;
 
 /** mulberry32：可重現的亂數，測試與「再排一次」都靠 seed */
 export function rng(seed: number): () => number {
@@ -77,7 +79,8 @@ export function rng(seed: number): () => number {
 }
 
 function extraCost(shift: number, extra: number): number {
-    return extra * shift * EXTRA_STEP + extra * extra * EXTRA_SQUARE;
+    const step = Math.min(shift, 2) * EXTRA_STEP + Math.max(0, shift - 2) * EXTRA_STEP_LATER;
+    return extra * step + extra * extra * EXTRA_SQUARE;
 }
 
 /** 一個人整列的成本（硬性：禁止接班、連續上限；軟性：應休、換班、零碎） */

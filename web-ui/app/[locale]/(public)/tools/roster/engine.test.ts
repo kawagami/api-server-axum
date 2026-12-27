@@ -210,3 +210,18 @@ describe("checkRoster", () => {
         expect(checkRoster(p, grid)).toEqual([]);
     });
 });
+
+describe("第 4 種以後的班", () => {
+    it.each([4, 5, 6])("共 %i 種班時，只能上最後一種班的人也休滿應休天數，不會被多排休假", count => {
+        const base = ward({ weekday: [3, 2, 1], holidayNeed: [2, 1, 1], offTarget: 10 });
+        const last = count - 1;
+        const p: Problem = {
+            ...base,
+            shiftCount: count,
+            need: base.need.map((row, d) => [...row, ...new Array(count - 3).fill(base.holiday[d] ? 0 : 1)]),
+            allowed: base.allowed.map((_, i) => Array.from({ length: count }, (_, s) => (i < 2 ? s === last : s !== last))),
+            forbidden: Array.from({ length: count }, (_, a) => Array.from({ length: count }, (_, b) => base.forbidden[a]?.[b] ?? false)),
+        };
+        expect(checkRoster(p, solve(p, 1))).toEqual([]);
+    });
+});

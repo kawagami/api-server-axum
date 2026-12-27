@@ -120,7 +120,8 @@ export async function encodeShared(shared: SharedRoster): Promise<string> {
         l: shared.leaves.map(l => [l.code, l.name]),
         o: [shared.off.code, shared.off.name],
         n: shared.staff,
-        c: shared.cells.map(row => row.join("")).join(""),
+        // 不能直接 join 數字：第 10 種以後會變成兩個字元，整條錯位、連結打不開
+        c: shared.cells.map(row => row.map(v => String.fromCharCode(48 + v)).join("")).join(""),
         h: shared.holidays.map(h => (h ? "1" : "0")).join(""),
     };
     return PREFIX + toBase64Url(await deflate(new TextEncoder().encode(JSON.stringify(wire))));

@@ -12,8 +12,9 @@ import {
     dropUnknownValues,
     emptySave,
     emptySheet,
+    freeShiftCode,
     gridOf,
-    hasBlankField,
+    hasUnfinishedField,
     isHoliday,
     issueCells,
     lockThrough,
@@ -212,9 +213,9 @@ describe("鎖住前幾天", () => {
 });
 
 describe("parseSave", () => {
-    it("姓名或代碼空白的存檔讀不回來，所以 hasBlankField 擋著不存", () => {
+    it("姓名或代碼空白的存檔讀不回來，所以 hasUnfinishedField 擋著不存", () => {
         const full = withStaff(2);
-        expect(hasBlankField(full)).toBe(false);
+        expect(hasUnfinishedField(full)).toBe(false);
         const blanks = [
             { ...full, staff: full.staff.map((p, i) => (i ? p : { ...p, name: "" })) },
             { ...full, shifts: full.shifts.map((s, i) => (i ? s : { ...s, code: "" })) },
@@ -222,7 +223,7 @@ describe("parseSave", () => {
         ];
         for (const save of blanks) {
             expect(parseSave(save, [])).toBeNull();
-            expect(hasBlankField(save)).toBe(true);
+            expect(hasUnfinishedField(save)).toBe(true);
         }
     });
 
@@ -259,5 +260,21 @@ describe("parseSave", () => {
         expect(parseSave({ ...save, shifts: [] }, [])).toBeNull();
         expect(parseSave({ ...save, staff: [{ id: "x" }] }, [])).toBeNull();
         expect(parseSave({ ...save, sheets: { "2027-01": { cells: [] } } }, [])).toBeNull();
+    });
+});
+
+describe("打到一半的欄位", () => {
+    it("輸入法組字超過字數上限時不存（存了整份讀不回來）", () => {
+        const save = emptySave("2027-01", []);
+        expect(hasUnfinishedField(save)).toBe(false);
+        save.shifts[0].code = "ㄅㄞˊㄅㄢ";
+        expect(parseSave(JSON.parse(JSON.stringify(save)), [])).toBeNull();
+        expect(hasUnfinishedField(save)).toBe(true);
+    });
+
+    it("自訂班別的預設代碼跳過已經有人用的數字", () => {
+        const shifts = emptySave("2027-01", []).shifts;
+        expect(freeShiftCode(shifts, 4)).toBe("4");
+        expect(freeShiftCode([...shifts, { id: "x", code: "5", name: "", weekday: 1, holiday: 1 }], 5)).toBe("6");
     });
 });

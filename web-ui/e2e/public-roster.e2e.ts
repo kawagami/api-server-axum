@@ -213,3 +213,35 @@ test("排班：同時開兩個分頁，後動的那頁不會蓋掉另一頁剛�
     await other.getByRole("button", { name: "上個月" }).click();
     await expect(cell(page)).toHaveAccessibleName(/：特休$/);
 });
+
+test("排班：刪掉正拿著的筆後點格子不留「?」；上限刪掉重打不會變 15；很多假別時分享連結打得開", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/zh-TW/tools/roster");
+    await page.getByLabel(/^人員（0 位）/).fill("甲，乙，丙");
+    await page.getByRole("button", { name: "加入", exact: true }).click();
+    const cell = page.getByRole("button", { name: /^甲 \d+\/3：/ });
+
+    await page.getByRole("button", { name: /^病\s+病假/ }).click();
+    const remove = page.getByRole("row").filter({ has: page.getByLabel("病假 代碼") }).getByRole("button");
+    await remove.click();
+    await remove.click();
+    await cell.click();
+    await expect(cell).toHaveAccessibleName(/：休假$/);
+
+    const limit = page.getByLabel(/最多連續上班天數/);
+    await limit.press("End");
+    await limit.press("Backspace");
+    await limit.pressSequentially("5");
+    await expect(limit).toHaveValue("5");
+    await limit.fill("");
+    await limit.blur();
+    await expect(limit).toHaveValue("5");
+
+    for (let i = 0; i < 7; i++) await page.getByRole("button", { name: "新增假別" }).click();
+    await page.getByRole("button", { name: "假", exact: true }).last().click();
+    await cell.click();
+    await page.getByRole("button", { name: "分享連結", exact: true }).click();
+    const viewer = await context.newPage();
+    await viewer.goto(await page.getByLabel(/^分享連結（/).inputValue());
+    await expect(viewer.getByRole("row", { name: /^甲/ }).locator("td").nth(2)).toHaveText("假");
+});

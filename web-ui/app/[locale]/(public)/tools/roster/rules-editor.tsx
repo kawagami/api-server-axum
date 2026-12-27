@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { Plus, Trash2 } from "lucide-react";
 import { PUBLIC_INPUT } from "@/libs/input-styles";
 import { cn } from "@/libs/cn";
 import {
+    DEFAULT_SHIFTS,
     dropCellValue,
+    freeShiftCode,
     MAX_CODE_LEN,
     MAX_LEAVES,
     MAX_NEED,
@@ -40,6 +43,8 @@ export default function RulesEditor({
 }) {
     const t = useTranslations("Roster");
     const [armed, press] = useArmed();
+    /** 連續上班上限打到一半的字；null = 沒在編輯。清空時不能立刻補 1：再打 5 會變成 15 */
+    const [maxDraft, setMaxDraft] = useState<string | null>(null);
 
     const patchShift = (id: string, value: Partial<ShiftDef>) =>
         update(s => ({ ...s, shifts: s.shifts.map(x => (x.id === id ? { ...x, ...value } : x)) }));
@@ -47,8 +52,15 @@ export default function RulesEditor({
     const addShift = () =>
         update(s => {
             const id = `s${Date.now().toString(36)}`;
-            return { ...s, shifts: [...s.shifts, { id, code: String(s.shifts.length + 1), name: "", weekday: 1, holiday: 1 }] };
+            return { ...s, shifts: [...s.shifts, { id, code: freeShiftCode(s.shifts, s.shifts.length + 1), name: "", weekday: 1, holiday: 1 }] };
         });
+
+    /** 代碼清空後離開欄位要補的值：預設三班用回 D / E / N，自訂班別補數字（id 是亂碼，不能拿來顯示） */
+    const blankCode = (id: string) => {
+        const others = save.shifts.filter(x => x.id !== id);
+        const isDefault = DEFAULT_SHIFTS.some(x => x.id === id);
+        return isDefault && !others.some(x => x.code === id) ? id : freeShiftCode(others, save.shifts.findIndex(x => x.id === id) + 1);
+    };
 
     const removeShift = (id: string) =>
         update(s => ({
@@ -100,7 +112,7 @@ export default function RulesEditor({
                                             value={shift.code}
                                             maxLength={MAX_CODE_LEN}
                                             onChange={e => patchShift(shift.id, { code: e.target.value.trim() })}
-                                            onBlur={e => !e.target.value.trim() && patchShift(shift.id, { code: shift.id.slice(0, MAX_CODE_LEN) })}
+                                            onBlur={e => !e.target.value.trim() && patchShift(shift.id, { code: blankCode(shift.id) })}
                                             className={cn("w-16 text-center font-semibold", PUBLIC_INPUT)}
                                         />
                                     </td>
@@ -227,8 +239,13 @@ export default function RulesEditor({
                     <input
                         type="text"
                         inputMode="numeric"
-                        value={save.maxConsecutive}
-                        onChange={e => update(s => ({ ...s, maxConsecutive: Math.max(1, numberInput(e.target.value, 31) ?? 1) }))}
+                        value={maxDraft ?? save.maxConsecutive}
+                        onChange={e => {
+                            const value = numberInput(e.target.value, 31);
+                            setMaxDraft(value === null ? "" : String(value));
+                            if (value) update(s => ({ ...s, maxConsecutive: value }));
+                        }}
+                        onBlur={() => setMaxDraft(null)}
                         className={PUBLIC_INPUT}
                     />
                     <span className={HINT}>{t("maxConsecutiveHint")}</span>

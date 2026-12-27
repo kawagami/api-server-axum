@@ -132,3 +132,17 @@ describe("toPrintData", () => {
         expect(data.columns[0]).toEqual({ day: "1", weekday: "一", holiday: false });
     });
 });
+
+describe("種類很多時", () => {
+    it("6 種班 + 8 種假全部用到，編碼再解碼一字不差", async () => {
+        const save = emptySave("2027-01", Array.from({ length: 8 }, (_, i) => ({ id: `l${i}`, code: `假${i}`, name: "" })));
+        for (let i = 4; i <= 6; i++) save.shifts.push({ id: `s${i}`, code: String(i), name: "", weekday: 0, holiday: 0 });
+        save.staff = [{ id: "a", name: "甲", offTarget: null, denied: [] }];
+        [...save.shifts, ...save.leaves].forEach((x, d) => {
+            save.sheets[save.month] = paintCell(save.sheets[save.month] ?? emptySheet(), "a", d, 31, x.id);
+        });
+        const data = shared(save);
+        expect(Math.max(...data.cells[0])).toBe(15);
+        expect(await decodeShared(await encodeShared(data))).toEqual(data);
+    });
+});

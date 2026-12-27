@@ -17,7 +17,7 @@ import {
     emptySave,
     emptySheet,
     gridOf,
-    hasBlankField,
+    hasUnfinishedField,
     issueCells,
     lockThrough,
     monthDate,
@@ -108,7 +108,7 @@ export default function RosterClient() {
     }, [t]);
 
     useEffect(() => {
-        if (!save || hasBlankField(save)) return;
+        if (!save || hasUnfinishedField(save)) return;
         try {
             localStorage.setItem(SAVE_KEY, JSON.stringify(save));
         } catch {
@@ -191,6 +191,9 @@ export default function RosterClient() {
     }
 
     const solving = progress !== null;
+    // 拿著的筆可能剛被刪掉（移除班別／假別、讀取備份、另一個分頁改了設定），照填會留下鎖定的「?」
+    const activeBrush =
+        brush === null || save.shifts.some(s => s.id === brush) || save.leaves.some(l => l.id === brush) ? brush : OFF_ID;
     const empty = emptyCount(grid);
     const autoOff = autoOffTarget(sheet, month);
 
@@ -216,7 +219,7 @@ export default function RosterClient() {
         showToast(left.length ? "error" : "success", left.length ? t("solvedWithIssues") : t("solvedOk"));
     };
 
-    const paint = (staffId: string, day: number) => changeSheet(s => paintCell(s, staffId, day, days, brush));
+    const paint = (staffId: string, day: number) => changeSheet(s => paintCell(s, staffId, day, days, activeBrush));
 
     const today = taipeiDate();
     const lastLockDay = Math.min(
@@ -450,7 +453,7 @@ export default function RosterClient() {
                                 save={save}
                                 sheet={sheet}
                                 problem={problem}
-                                brush={brush}
+                                brush={activeBrush}
                                 onBrush={setBrush}
                                 onPaint={paint}
                                 onToggleHoliday={toggleHoliday}

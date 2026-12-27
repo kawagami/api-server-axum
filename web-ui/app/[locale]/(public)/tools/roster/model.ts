@@ -378,9 +378,24 @@ export function issueCells(issues: Issue[]): Set<string> {
 
 // ---------- 讀檔 ----------
 
-/** 姓名或代碼正清空到一半（離開欄位才補預設值）。這時存下去，`parseSave` 會整份不收 */
-export function hasBlankField(save: RosterSave): boolean {
-    return save.staff.some(p => !p.name) || save.shifts.some(s => !s.code) || save.leaves.some(l => !l.code);
+/**
+ * 姓名或代碼正打到一半：清空了（離開欄位才補預設值），或輸入法組字中暫時超過字數上限
+ * （`maxLength` 不擋組字，注音「ㄅㄞˊㄅㄢ」就 5 個字）。這時存下去，`parseSave` 會整份不收
+ */
+export function hasUnfinishedField(save: RosterSave): boolean {
+    const bad = (value: string, max: number) => text(value, max) === null;
+    return (
+        save.staff.some(p => !p.name || bad(p.name, MAX_STAFF_NAME_LEN)) ||
+        [...save.shifts, ...save.leaves].some(s => !s.code || bad(s.code, MAX_CODE_LEN) || bad(s.name, MAX_SHIFT_NAME_LEN)) ||
+        bad(save.title, MAX_TITLE_LEN)
+    );
+}
+
+/** 自訂班別的預設代碼：從 `from` 起第一個沒人用的數字（刪過班別後用個數編號會重複，表上分不出是哪一班） */
+export function freeShiftCode(shifts: ShiftDef[], from: number): string {
+    let n = from;
+    while (shifts.some(s => s.code === String(n))) n++;
+    return String(n);
 }
 
 function int(value: unknown, min: number, max: number): number | null {
