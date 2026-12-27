@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newColony, type ColonyState } from '../engine/state';
-import { TICKS_PER_HOUR } from '../engine/defs';
+import { RAID_WARNING_HOURS, TICKS_PER_HOUR } from '../engine/defs';
 import { fieldAt, GOODS_PER_CRATE, SCENE_H, SCENE_W, sceneModel, SHOWN, SPOT, tentAt } from './scene';
 
 const NAMES = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛'];
@@ -35,7 +35,7 @@ describe('殖民地全景', () => {
         expect(byId.get(d.id)).toMatchObject({ x: tentAt(0).x, pose: 'lie', mark: 'zzz' });
         expect(byId.get(e.id)).toMatchObject({ y: SPOT.floor.y, pose: 'lie', mark: 'zzz' }); // 沒床睡地上
         expect(byId.get(f.id)).toMatchObject({ pose: 'lie', mark: 'hurt' });
-        expect(byId.get(g.id)).toMatchObject({ mark: 'stick' });
+        expect(byId.get(g.id)).toMatchObject({ act: 'train' });
     });
 
     it('同一個地方的人左右排開，不疊在一起；都在畫面內', () => {
@@ -48,6 +48,25 @@ describe('殖民地全景', () => {
             expect(f.x).toBeLessThan(SCENE_W);
             expect(f.y).toBeLessThan(SCENE_H);
         }
+    });
+
+    it('煮飯、吃飯的人圍著營火，不擋在正中央', () => {
+        const s = colony();
+        for (const c of s.colonists) c.activity = { kind: 'eat' };
+        const figures = sceneModel(s).figures;
+        for (const f of figures) expect(Math.abs(f.x - SPOT.fire.x)).toBeGreaterThan(8);
+        expect(new Set(figures.map(f => `${f.x},${f.y}`)).size).toBe(figures.length);
+    });
+
+    it('襲擊者依剩下的時間逼近，越強人越多', () => {
+        const s = colony();
+        expect(sceneModel(s).raid).toBeNull();
+        const span = RAID_WARNING_HOURS * TICKS_PER_HOUR;
+        s.raid = { at: s.tick + span, strength: 1.5, choice: 'fight' };
+        expect(sceneModel(s).raid).toEqual({ progress: 0, count: 3 });
+        s.tick += span / 2;
+        s.raid.strength = 99;
+        expect(sceneModel(s).raid).toEqual({ progress: 0.5, count: SHOWN.raider });
     });
 
     it('建築超過能畫的數量只畫到上限；沒有田的人種田就站在空地', () => {
