@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""每 5 分鐘巡檢 VPS：正常就 ping healthchecks.io，異常打 /fail，整台掛掉則 ping 會停 —— 三種都由對方寄信。
+"""每 5 分鐘巡檢 VPS：異常記進 logs 表，後台「系統日誌」與 `kawa-logs errors` 查得到；順便收各容器用量。
 
 觸發：systemd timer（deploy/systemd/kawa-patrol.*）
-手動：python3 ~/kawa-deploy/scripts/patrol.py --dry-run（只印結果，不 ping、不寫狀態與資料庫）
-設定：環境變數 PATROL_PING_URL（/srv/kawa/env/patrol.env）
+手動：python3 ~/kawa-deploy/scripts/patrol.py --dry-run（只印結果，不寫狀態與資料庫）
 
-只檢查與通知，不修復也不重啟任何東西。告警不經過 backend / PG / SMTP：要在它們掛掉時還寄得出去。
-送到外部服務的只有檢查結果，**不附 log 內容**（可能含訪客輸入）。
-規則與門檻的理由見 deploy/README.md「巡檢與告警」。
+只檢查與記錄，不修復、不重啟、不主動通知。PG 寫不進去時結果只在 `journalctl -u kawa-patrol`。
+規則與門檻的理由見 deploy/README.md「巡檢」。
 """
 
 import json
@@ -34,7 +32,6 @@ SWAP_MAX_PCT = 60
 MEM_AVAILABLE_MIN_PCT = 8
 CONTAINER_MEM_MAX_PCT = 90
 CONTAINER_IO_MAX_MB = 10 * 1024  # 兩次巡檢之間。撞上限的回收活鎖是每 5 分鐘上百 GB，平常是 MB 級
-ERROR_REQUESTS_MIN = 3
 LOG_LINES_MAX = 200  # 每次最多搬幾行，免得某個錯誤洗版時把 logs 表灌滿
 
 # Cloudflare 會擋 urllib 的預設 UA（403 + error code: 1010）
@@ -51,12 +48,12 @@ class Report:
         self.dry_run = dry_run
         self.previous = streaks
         self.streaks = {}
-        self.problems = []
+        self.problems = {}
 
     def add(self, key, message, runs=1):
         self.streaks[key] = self.previous.get(key, 0) + 1
         if self.streaks[key] >= runs:
-            self.problems.append(message)
+            self.problems[key] = message
         else:
             print(f"觀察中（{self.streaks[key]}/{runs}）：{message}")
 
@@ -89,7 +86,7 @@ def copy_rows(table, columns, rows):
 def check_urls(report, _state):
     for url in URLS:
         error = None
-        for attempt in range(3):  # 部署重建容器有幾秒空窗，別為它寄信
+        for attempt in range(3):  # 部署重建容器有幾秒空窗，別為它記一筆
             if attempt:
                 time.sleep(10)
             try:
@@ -243,33 +240,13 @@ def summarize(name, limit, now, before):
     }
 
 
-# ── 應用錯誤 ────────────────────────────────────────────────────────────────
-
-def check_errors(report, state):
-    """logs 表的新 ERROR。排程 / 背景任務（沒有 request_id）一筆就報；請求類要多個請求都出錯才報，
-    否則外人拿假 code 亂打 OAuth 端點也會寄信"""
-    last = state.get("last_log_id")
-    if last is None:
-        state["last_log_id"] = int(psql("SELECT coalesce(max(id), 0) FROM logs"))
-        return
-    newest, background, requests = map(int, psql(
-        "SELECT coalesce(max(id), 0),"
-        " count(*) FILTER (WHERE level = 'ERROR' AND request_id IS NULL),"
-        " count(DISTINCT request_id) FILTER (WHERE level = 'ERROR')"
-        f" FROM logs WHERE id > {int(last)}").split("|"))
-    state["last_log_id"] = max(int(last), newest)
-    print(f"新 ERROR：背景 {background} 筆、請求 {requests} 個")
-    if background:
-        report.add("errors:background", f"背景任務有 {background} 筆 ERROR（查：kawa-logs errors）")
-    if requests >= ERROR_REQUESTS_MIN:
-        report.add("errors:requests", f"有 {requests} 個請求發生 ERROR（查：kawa-logs errors）")
-
+# ── 日誌 ────────────────────────────────────────────────────────────────────
 
 def collect_web_server_logs(report, state):
     """web-server 的 stderr 搬進 logs 表，`kawa-logs` 與後台才查得到。
 
     從這裡搬、不讓 web-server 自己回報：它最常見的錯誤就是連不到 backend。
-    一律記 WARN：裡面混著「先用舊資料」這類小事，記 ERROR 會觸發上面的告警"""
+    一律記 WARN：裡面混著「先用舊資料」這類小事，記 ERROR 會蓋過真正的問題"""
     last = state.get("web_server_log_at")
     done = subprocess.run(["docker", "logs", "--timestamps", "--since", last or "10m", "web-server"],
                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
@@ -300,21 +277,16 @@ def collect_web_server_logs(report, state):
 
 # ── 主流程 ──────────────────────────────────────────────────────────────────
 
-CHECKS = (check_urls, check_cert, check_host, check_containers, check_errors, collect_web_server_logs)
+CHECKS = (check_urls, check_cert, check_host, check_containers, collect_web_server_logs)
 
 
-def ping(url, problems):
-    body = ("\n".join(problems) or "OK").encode()
-    req = urllib.request.Request(url.rstrip("/") + ("/fail" if problems else ""), data=body,
-                                 headers={"User-Agent": USER_AGENT})
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(req, timeout=10):
-                return
-        except OSError as e:
-            # 不印網址：知道它的人就能替我們報平安
-            print(f"ping 失敗（第 {attempt + 1} 次）：{type(e).__name__}", file=sys.stderr)
-            time.sleep(3)
+def record(problems, reported):
+    """只記變化：同一個異常持續整天也只有開始與恢復兩筆，不會每 5 分鐘洗一次"""
+    rows = [("ERROR", f"異常：{m}") for k, m in problems.items() if k not in reported]
+    rows += [("WARN", f"已恢復：{m}") for k, m in reported.items() if k not in problems]
+    if rows:
+        copy_rows("logs", ("level", "target", "message"),
+                  [{"level": level, "target": "patrol", "message": m} for level, m in rows])
 
 
 def load_state(path):
@@ -340,19 +312,18 @@ def main():
             report.add(check.__name__, f"{check.__name__} 無法執行：{e}", runs=2)  # 部署時 PG 會短暫連不上
     state["streaks"] = report.streaks
 
-    for problem in report.problems:
+    for problem in report.problems.values():
         print(f"異常：{problem}")
     if not report.problems:
         print("patrol OK")
     if dry_run:
         return 0
 
-    # 先通知再存檔：磁碟滿到寫不進去時，信還是要寄得出去
-    url = os.environ.get("PATROL_PING_URL", "")
-    if url:
-        ping(url, report.problems)
-    else:
-        print("沒有設定 PATROL_PING_URL，不會寄通知", file=sys.stderr)
+    try:
+        record(report.problems, state.get("reported", {}))
+        state["reported"] = report.problems
+    except Exception as e:  # PG 掛了：不更新 reported，等它回來時還沒解決的才補記
+        print(f"寫不進 logs 表：{e}", file=sys.stderr)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state))
     tmp.replace(path)
