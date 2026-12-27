@@ -3,7 +3,8 @@ import type { Browser, BrowserContext, Page } from "@playwright/test";
 
 const URL = "/zh-TW/games/avalon";
 const btn = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
-/** 座位按鈕的朗讀文字也含「否決」（投票結果），要完全比對 */
+/** 座位按鈕的朗讀文字也含「贊成／否決」（上一輪投票結果），第二輪以後要完全比對 */
+const approve = (page: Page) => page.getByRole("button", { name: "贊成", exact: true });
 const veto = (page: Page) => page.getByRole("button", { name: "否決", exact: true });
 const offline = (page: Page) => page.getByText("斷線了，對局先等一下");
 
@@ -11,7 +12,8 @@ const offline = (page: Page) => page.getByText("斷線了，對局先等一下")
 const drop = (page: Page) => page.evaluate(() => (window as unknown as { sockets: WebSocket[] }).sockets.forEach((s) => s.close()));
 
 /** 開一間 5 人房，全員都在等待房裡 */
-async function openRoom(browser: Browser, name: string) {
+async function openRoom(browser: Browser, title: string) {
+    const name = `${title}${test.info().repeatEachIndex}`; // --repeat-each 時上一輪的房間還留著，房名要不同
     const contexts: BrowserContext[] = [];
     const pages: Page[] = [];
     const open = async (context: BrowserContext) => {
@@ -270,7 +272,8 @@ test("阿瓦隆：刺殺演出全員都看得到、可以跳過，播完才出�
         const leader = await leaderOf(pages);
         for (let i = 0; i < size; i++) await leader.locator("button.group").nth(i).click();
         await btn(leader, /提名隊伍/).click();
-        for (const page of pages) await btn(page, "贊成").click();
+        for (const page of pages) await approve(page).click();
+        await expect(host.locator(".avalon-march")).toHaveCount(size); // 隊員紋章到桌中央集合
         for (const page of pages.slice(0, size)) await btn(page, "成功").click();
         for (const page of pages) {
             await expect(page.getByRole("dialog")).toBeVisible();

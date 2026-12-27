@@ -625,7 +625,7 @@
     "reason_evil_five_rejects": "連續五次否決，壞人勝",
     "strikeAt": "刺客刺向 {name}",
     "strikeMark": "被刺殺",
-    "strikeSkip": "跳過",
+    "skip": "跳過",
     "reason_evil_assassinate": "刺客猜中梅林，壞人逆轉",
     "closed_host_left": "房主離開，房間已解散",
     "closed_aborted": "有人離開或斷線太久，對局結束",

@@ -1,7 +1,8 @@
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { useTranslations } from 'use-intl';
-import { Crown, Shield, ThumbsDown, ThumbsUp, WifiOff } from 'lucide-react';
+import { Check, Crown, ThumbsDown, ThumbsUp, WifiOff } from 'lucide-react';
 import { WoodDefs } from '../_shared/BoardWood';
+import { AvalonCrest } from './AvalonCrest';
 import type { AvalonPhase, PlayerInfo, VoteResultData } from './avalon-types';
 
 /// 座位怎麼點：組隊（隊長挑隊員）、刺殺（刺客挑目標）、不能點
@@ -11,7 +12,7 @@ const TABLE_PX = 400; // 桌面 svg 的 viewBox 邊長（木紋濾鏡的頻率�
 
 export function AvalonTable({
     players, mySeat, leader, team, picked, target, votes, phase, round, results, sizes, failsRequired, rejects,
-    mode, offline, seatName, onSeat,
+    mode, marching, offline, seatName, onSeat,
 }: {
     players: PlayerInfo[];
     mySeat: number;
@@ -27,6 +28,7 @@ export function AvalonTable({
     failsRequired: number[];
     rejects: number;
     mode: SeatMode;
+    marching: boolean;   // 任務進行中：隊員的紋章移到桌中央
     offline: number[];   // 斷線中的座位
     seatName: (seat: number) => string;
     onSeat: (seat: number) => void;
@@ -112,6 +114,19 @@ export function AvalonTable({
                 );
             })}
 
+            {/* 出征：隊員的紋章從座位走到桌面中央下方集合。5 面也要塞在左右兩枚代幣之間，所以略微交疊 */}
+            {marching && team.map((seat, i) => {
+                const angle = seatAngle(seat);
+                const from = { '--from-x': `${50 + 41 * Math.cos(angle)}%`, '--from-y': `${47 + 41 * Math.sin(angle)}%` } as CSSProperties;
+                return (
+                    <span key={seat} aria-hidden="true"
+                        style={{ ...from, left: `${50 + (i - (team.length - 1) / 2) * 6.5}%`, top: '64%', animationDelay: `${i * 90}ms` }}
+                        className="avalon-march pointer-events-none absolute w-[8%] -translate-x-1/2 -translate-y-1/2">
+                        <AvalonCrest seat={seat} className="w-full text-primary-300 drop-shadow-md" />
+                    </span>
+                );
+            })}
+
             {/* 座位：自己固定在正下方，其餘順時針排 */}
             {players.map(p => {
                 const angle = seatAngle(p.seat);
@@ -139,15 +154,17 @@ export function AvalonTable({
                         aria-label={label}
                         style={{ left: `${left}%`, top: `${top}%` }}
                         className={`group absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 ${selectable ? 'cursor-pointer' : 'cursor-default'}`}>
-                        <span className={`relative flex size-11 items-center justify-center rounded-full border-2 text-lg font-bold shadow-md transition-transform sm:size-12 ${selectable ? 'group-hover:scale-110' : ''} bg-linear-to-b ${me ? 'from-amber-700 to-amber-950 text-amber-50' : 'from-neutral-600 to-neutral-900 text-neutral-100'} ${isTarget ? 'border-red-500 ring-4 ring-red-500/50'
-                            : inTeam ? 'border-primary-500 ring-4 ring-primary-400/40'
-                                : isPicked ? 'border-dashed border-primary-500'
-                                    : me ? 'border-amber-300' : 'border-neutral-400'}`}>
-                            {/* 頭像放座位號：沒填暱稱時後端預設「玩家N」，取首字會全變成「玩」；號碼也方便聊天時互相指稱 */}
-                            {p.seat + 1}
+                        <span className={`relative block h-12 w-11 transition-transform sm:h-13 sm:w-12 ${selectable ? 'group-hover:scale-110' : ''}`}>
+                            <AvalonCrest seat={p.seat} dashed={isPicked && !inTeam} className={`h-full w-full transition-opacity duration-500 ${isTarget ? 'text-red-500 drop-shadow-[0_0_6px_var(--color-red-500)]'
+                                : inTeam || isPicked ? 'text-primary-400 drop-shadow-[0_0_6px_var(--color-primary-400)]'
+                                    : me ? 'text-amber-300 drop-shadow-md' : 'text-neutral-300 drop-shadow-md'} ${marching && inTeam ? 'opacity-35' : ''}`} />
+                            {/* 座位號留著：沒填暱稱時大家都叫「玩家N」，聊天時也靠號碼互相指稱 */}
+                            <span className={`absolute -right-1.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border text-xs font-bold ${me ? 'border-amber-200 bg-amber-700 text-white' : 'border-neutral-400 bg-neutral-950 text-neutral-100'}`}>{p.seat + 1}</span>
                             {isLeader && <Crown className="absolute -top-3.5 left-1/2 h-5 w-5 -translate-x-1/2 fill-amber-400 text-amber-400" />}
                             {(inTeam || isPicked) && (
-                                <Shield className={`absolute -bottom-1.5 -left-1.5 h-5 w-5 fill-primary-500 text-primary-800 ${isPicked && !inTeam ? 'opacity-60' : ''}`} />
+                                <span className={`absolute -bottom-0.5 -left-1.5 flex size-5 items-center justify-center rounded-full border border-primary-200 bg-primary-700 text-white ${isPicked && !inTeam ? 'opacity-70' : ''}`}>
+                                    <Check className="h-3 w-3" strokeWidth={3} />
+                                </span>
                             )}
                             {away && (
                                 <span className="absolute -top-2 -right-2.5 flex size-6 items-center justify-center rounded-full border-2 border-neutral-900 bg-amber-600 text-white shadow">

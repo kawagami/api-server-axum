@@ -144,7 +144,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
                         team={phase === 'team_building' ? [] : team} picked={picked} target={target} votes={voteResult}
                         phase={phase} round={gamePhase?.round ?? 0} results={gamePhase?.results ?? []}
                         sizes={role.sizes} failsRequired={role.fails_required} rejects={gamePhase?.rejects ?? 0}
-                        mode={mode} seatName={seatName} onSeat={onSeat} />
+                        mode={mode} marching={phase === 'quest' && !verdict} seatName={seatName} onSeat={onSeat} />
                     {/* 階段轉場：key 換了就重播一次淡入淡出 */}
                     {verdict && <AvalonVoteVerdict result={verdict} onDone={() => setVerdictDone(verdict)} />}
                     {banner && !verdict && (
@@ -182,7 +182,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
             {introDone !== role && !role.resume && <RoleIntro role={myRole} knownHint={hintFor(role.known.map(seatName).join('、'))} onDone={() => setIntroDone(role)} />}
 
             {revealing && questResult && (
-                <AvalonQuestReveal key={questResult.round} round={questResult.round} size={role.sizes[questResult.round] ?? 0}
+                <AvalonQuestReveal key={questResult.round} round={questResult.round} team={team}
                     fails={questResult.fails} success={questResult.success} onDone={() => setRevealDone(questResult)} />
             )}
 

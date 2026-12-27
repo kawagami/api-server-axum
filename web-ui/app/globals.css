@@ -100,6 +100,26 @@
 .avalon-verdict { animation: avalon-verdict 1.9s ease-out both; }
 /* 立體翻面（投票代幣、刺殺的身分卡）：兩面各自 backface-hidden，父層給 perspective */
 .avalon-flip { transform-style: preserve-3d; transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.3, 1); }
+/* 任務出征：隊員紋章從座位走到桌中央（只播一次，動 left/top 無妨） */
+@keyframes avalon-march {
+  from { left: var(--from-x); top: var(--from-y); }
+}
+.avalon-march { animation: avalon-march 0.8s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
+/* 任務卡：滑進來、收成一疊、再攤開。--to-center 是離中央幾張牌 */
+@keyframes avalon-deal {
+  0% { opacity: 0; transform: translateY(50svh); }
+  35%, 45% { opacity: 1; transform: none; }
+  62% { transform: translateX(calc(var(--to-center) * (100% + 0.6rem))) rotate(calc(var(--to-center) * 7deg)); }
+  74% { transform: translateX(calc(var(--to-center) * (100% + 0.6rem))) rotate(calc(var(--to-center) * -7deg)); }
+  100% { transform: none; }
+}
+.avalon-deal { animation: avalon-deal 1.3s ease-in-out both; }
+@keyframes avalon-flash {
+  0% { opacity: 0; }
+  20% { opacity: 0.75; }
+  100% { opacity: 0; }
+}
+.avalon-flash { animation: avalon-flash 0.55s ease-out both; }
 /* 刺殺演出 */
 @keyframes avalon-dark { from { opacity: 0; } }
 @keyframes avalon-dagger {
@@ -187,6 +207,7 @@ body:has(.hide-theme-background) .theme-background { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .fx-shake, .fx-pop, .fx-float, .fx-heart-break, .fx-heart-gain, .fx-slide-in, .piece-drop, .piece-slide, .piece-flip { animation: none; }
   .avalon-candle { animation: none; opacity: 0.5; }
+  .avalon-march, .avalon-deal, .avalon-dark { animation: none; }
   .avalon-flip { transition: none; }
   .avalon-dust, .fx-float, .piece-capture, .avalon-banner, .fx-combo, .fx-confetti { display: none; }
 }

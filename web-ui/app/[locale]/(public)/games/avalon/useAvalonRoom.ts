@@ -180,6 +180,8 @@ export function useAvalonRoom(): UseAvalonRoom {
                 if (p.phase === 'assassinate' && lastPhaseRef.current !== 'assassinate' && p.acted === undefined) sound.assassinPhase();
                 lastPhaseRef.current = p.phase;
                 setGamePhase(p);
+                // 任務中重連的人沒收到 team_proposed；任務結束後 team 就清空了，揭曉時還要知道是誰出征
+                if (p.phase === 'quest') setProposedTeam({ team: p.team, leader: p.leader });
                 if (p.phase !== 'game_over') setGameOver(null);
                 setVoted(!!p.acted && p.phase === 'team_vote'); setCardPlayed(!!p.acted && p.phase === 'quest');
             },

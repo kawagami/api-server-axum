@@ -598,6 +598,8 @@ libs/                 # 工具函式庫
 - **角色立繪在 `avalon/art/`，對照表是 `role-art.ts`**：每個角色一張 648×864 立繪、一張 120×120 頭像，另有卡背、任務成功／失敗卡、投票代幣、對局背景與結局橫幅（WebP，跟著打包進執行檔）。大廳、等待房、對局都包在 `AvalonScene`：共用燭光大廳背景並固定掛 `.dark`（淺色模式也用深色），換階段不重掛、背景不閃。農場共用的 `NRoomLobby` / `NRoomWaiting` 不受影響。⚠️ 立繪會洩漏身分，只能出現在自己的身分卡與結局畫面，不能放在桌上的座位
 - **三段演出都是純前端、不擋操作、減少動態效果時整段略過**：任務卡（`AvalonQuestReveal`）、翻票（座位前的代幣翻面＋`AvalonVoteVerdict`）、刺殺（`AvalonStrike`，目標來自 `game_over.target`）。結局遮罩等它們播完才出來。重連補送的結果不重播：投票比對 `role.resume.last_vote`，結局看 `GameOverView.live`
   - 表決中每人面前都蓋一枚代幣、**不分已投未投**：後端刻意不說誰投了
+  - 任務揭曉時**隊員紋章不和卡片一對一排齊**、卡片先洗再翻：後端只給失敗張數，排齊會被看成誰出了哪張
+- **座位紋章**（`AvalonCrest`，程式畫的 10 面盾）只跟座位號有關、不跟角色有關；底色避開正紅正綠、圖案避開劍與皇冠（桌上各有意思）。座位號一定要留，聊天靠它指人
 - **場景動畫整局都在跑，只准動 `opacity`／`transform`**（`AvalonScene` 的燭光與灰塵）：不用 canvas、計時器或 blur，手機一局半小時以上。燭光位置是 `hall.webp` 的寬高百分比，換圖要重新量。任務每失敗一次大廳暗一階，刻意延遲 5 秒，不搶在任務卡翻完前透露結果
 - **特殊角色有人數門檻**：房內一律看後端 `room_update.can_start` / `min_players`（已把角色門檻算進去）。`avalon-types.ts` 的 `minPlayersFor()` 只剩建房表單的提示用（房還沒建、沒有 room_update），鏡射後端 `roles.rs`、有單元測試對照 —— **改 `roles.rs` 的 `good_evil` / `build_roles` 要一起改這支**
 - ⚠️ **私有角色（`role_assigned`）只存本地、絕不外送/不渲染給他人**；切頁送 `detach_room`（保留座位），真的要離開走對局畫面的「離開」（按兩次，整局結束）
@@ -628,7 +630,7 @@ libs/                 # 工具函式庫
 
 ### UI 一致性
 - admin 有 7 個 `loading.tsx` 沒用 `components/loading/*`。**刻意不再收**：後台只有管理員在用，各自對齊自家版型；其中 `games` / `ws` / `members/[id]` 手抄了 `table-skeleton` 的形狀
-- `fixed inset-0` 除 `modal.tsx` 本身外還剩 12 個檔案（抽屜、選單、命令面板、遊戲結局遮罩、阿瓦隆刺殺演出、文章圖片燈箱、荒原守夜與薪水小偷的全螢幕與載入畫面，`Modal` 刻意不收）
+- `fixed inset-0` 除 `modal.tsx` 本身外還剩 12 個檔案（抽屜、選單、命令面板、遊戲結局遮罩、阿瓦隆的演出黑幕 `AvalonOverlay`、文章圖片燈箱、荒原守夜與薪水小偷的全螢幕與載入畫面，`Modal` 刻意不收）
 
 ### 已查證「不是問題」，別再動
 - **`(public)/loading.tsx` 用裸 `Loader2` spinner 而不是 `PublicPageSkeleton` 是對的**：會落到它的頁面多半是 games / tools 與 login —— 沒有要等的資料，很少真的看到

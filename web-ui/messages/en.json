@@ -625,7 +625,7 @@
     "reason_evil_five_rejects": "Five rejects in a row — Evil wins",
     "strikeAt": "The assassin strikes {name}",
     "strikeMark": "Assassinated",
-    "strikeSkip": "Skip",
+    "skip": "Skip",
     "reason_evil_assassinate": "Assassin found Merlin — Evil steals it",
     "closed_host_left": "Host left — room dissolved",
     "closed_aborted": "Someone left or was disconnected for too long. The game has ended.",

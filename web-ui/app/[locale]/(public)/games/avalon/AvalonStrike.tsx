@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import useDialog from '@/hooks/useDialog';
 import Image from '@/runtime/image';
 import { sound } from '../_shared/sound';
+import { AvalonCrest } from './AvalonCrest';
+import { AvalonOverlay } from './AvalonOverlay';
 import { EVIL_ROLES, type AvalonRole } from './avalon-types';
 import { CARD_ART, ROLE_ART } from './role-art';
 
@@ -20,7 +21,6 @@ export function AvalonStrike({ name, seat, role, onDone }: {
 }) {
     const t = useTranslations('Avalon');
     const [step, setStep] = useState<Step>('dark');
-    const ref = useDialog<HTMLDivElement>(true, onDone);
     const hit = role === 'merlin';
     const revealed = step === 'reveal';
 
@@ -43,15 +43,16 @@ export function AvalonStrike({ name, seat, role, onDone }: {
 
     return (
         // 出手前點畫面不算跳過：刺客剛按完「確認刺殺」，連點兩下會把整段略過
-        <div ref={ref} role="dialog" aria-modal="true" aria-label={t('strikeAt', { name })}
-            onClick={() => { if (step !== 'dark') onDone(); }}
-            className="avalon-dark fixed inset-0 z-50 flex flex-col items-center justify-center gap-5 overflow-hidden bg-radial from-neutral-900 to-black p-4 text-white">
+        <AvalonOverlay label={t('strikeAt', { name })} clickable={step !== 'dark'} onDone={onDone} className="bg-radial from-neutral-900 to-black">
             <div className={step === 'hit' ? 'fx-shake' : undefined}>
                 <div className="relative aspect-3/4 h-[min(22rem,52svh)] perspective-distant">
                     <div className={`avalon-flip relative h-full w-full ${revealed ? 'rotate-y-180' : ''}`}>
                         <div className="absolute inset-0 overflow-hidden rounded-xl border-2 border-amber-400/60 shadow-2xl backface-hidden">
                             <Image src={CARD_ART.back} alt="" fill loading="eager" className="object-cover" />
-                            <span className="absolute inset-0 m-auto flex size-16 items-center justify-center rounded-full border-2 border-amber-300 bg-neutral-950/85 text-3xl font-bold text-amber-100">{seat + 1}</span>
+                            <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/35">
+                                <AvalonCrest seat={seat} className="h-2/5 text-amber-300 drop-shadow-lg" />
+                                <span className="rounded-full bg-neutral-950/85 px-3 text-xl font-bold text-amber-100">{seat + 1}</span>
+                            </span>
                         </div>
                         <div className={`absolute inset-0 rotate-y-180 overflow-hidden rounded-xl border-2 shadow-2xl backface-hidden ${hit ? 'border-red-500 shadow-red-700/70' : 'border-amber-400'}`}>
                             {/* sync：背面朝外時瀏覽器不會先解碼，翻到一半會是空框 */}
@@ -67,10 +68,7 @@ export function AvalonStrike({ name, seat, role, onDone }: {
                     <p className={`animate-fade-in text-3xl font-bold ${EVIL_ROLES.has(role) || hit ? 'text-red-400' : 'text-amber-300'}`}>{t(`role_${role}`)}</p>
                 )}
             </div>
-            <button type="button" onClick={onDone} className="min-h-11 rounded-lg px-4 text-sm text-neutral-300 transition-colors hover:text-white">
-                {t('strikeSkip')}
-            </button>
-        </div>
+        </AvalonOverlay>
     );
 }
 
