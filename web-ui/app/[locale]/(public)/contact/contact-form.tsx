@@ -1,4 +1,4 @@
-import { useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 import { useTranslations } from "use-intl";
 import { Send } from "lucide-react";
 import { PublicPendingButton } from "@/components/pending-button";
@@ -23,7 +23,14 @@ export default function ContactForm() {
         "w-full px-3 py-2 rounded-md border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 transition-colors";
 
     return (
-        <form ref={formRef} action={formAction} className="flex flex-col gap-4">
+        // onSubmit 自己送：只用 action 的話，React 送完不論成敗都會清空欄位，失敗時打的字就沒了。
+        // action 仍要留著：React 接手前就按送出時，瀏覽器才不會把內容接在網址後面送出去
+        <form ref={formRef} action={formAction} className="flex flex-col gap-4"
+            onSubmit={(e) => {
+                e.preventDefault();
+                const data = new FormData(e.currentTarget);
+                startTransition(() => formAction(data));
+            }}>
             <div className="flex flex-col gap-1">
                 <label htmlFor="name" className="text-sm text-neutral-600 dark:text-neutral-300">
                     {t("nameLabel")}

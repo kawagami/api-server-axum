@@ -133,6 +133,8 @@
     "addDayNote": "その日のメモを追加（ランニング、歯ブラシ交換…）",
     "dayNotePlaceholder": "ランニング、歯ブラシのヘッド交換…",
     "errorSave": "保存に失敗しました",
+    "savedStale": "保存しましたが、画面がまだ更新されていません。もう一度記録する必要はありません。",
+    "reload": "再読み込み",
     "errorInvalid": "入力内容が正しくありません",
     "loadFailed": "読み込みに失敗しました",
     "stats": "統計"
@@ -1883,6 +1885,7 @@
     "correct": "正解!",
     "wrong": "不正解",
     "correctAnswerIs": "正解：{answer}",
+    "retryFinish": "もう一度集計する",
     "requestError": "通信に問題が発生しました。もう一度お試しください",
     "reviewMistakes": "間違えた単語を復習 （{count}）",
     "noReview": "復習が必要な単語はありません",

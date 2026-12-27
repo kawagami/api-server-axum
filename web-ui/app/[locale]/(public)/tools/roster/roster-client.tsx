@@ -83,6 +83,8 @@ export default function RosterClient() {
     const [lockDay, setLockDay] = useState<number | null>(null);
     const [armed, press] = useArmed();
     const fileRef = useRef<HTMLInputElement>(null);
+    /** 讀不出來、還沒另存成功的存檔。另存成功前不能寫新表，否則會把它蓋掉 */
+    const brokenRaw = useRef<string | null>(null);
 
     // localStorage 只有 client 讀得到；讀完才知道月份（預設下個月要用台北日期，也不能在 render 期算）
     useEffect(() => {
@@ -95,12 +97,7 @@ export default function RosterClient() {
             loaded = null;
         }
         if (raw && !loaded) {
-            // 讀不出來的存檔另存一份再開新表，不能直接蓋掉（可能是辛苦排好的表）
-            try {
-                localStorage.setItem(`${SAVE_KEY}:broken`, raw);
-            } catch {
-                // 存不進去也只能放棄
-            }
+            brokenRaw.current = raw;
             // eslint-disable-next-line react-hooks/set-state-in-effect
             setBroken(true);
         }
@@ -112,6 +109,11 @@ export default function RosterClient() {
     useEffect(() => {
         if (!save || hasUnfinishedField(save)) return;
         try {
+            // 讀不出來的存檔先另存一份，不能直接蓋掉（可能是辛苦排好的表）
+            if (brokenRaw.current !== null) {
+                localStorage.setItem(`${SAVE_KEY}:broken`, brokenRaw.current);
+                brokenRaw.current = null;
+            }
             localStorage.setItem(SAVE_KEY, JSON.stringify(save));
             // eslint-disable-next-line react-hooks/set-state-in-effect
             setSaveFailed(false);

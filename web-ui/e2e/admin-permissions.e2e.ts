@@ -1,4 +1,4 @@
-import { PASSWORD, adminId, count, expect, loginAdmin, redis, resetRateLimit, sql, test, withAdminPermissions, withoutAdminPermission } from "./fixtures";
+import { PASSWORD, adminId, count, expect, loginAdmin, redis, resetRateLimit, sql, test, withAdminPermissions, withoutAdminPermission, waitTokenRefresh } from "./fixtures";
 
 // 一般 admin（editor）：後端 403 的原因要原樣顯示，不能被通用文案蓋掉；session 被撤銷要導回登入頁
 test.beforeEach(async ({ page }) => {
@@ -47,9 +47,11 @@ test("刪訊息：後端 403 顯示原因，補回權限後刪除成功", async 
 });
 
 test("session 被撤銷：下一個寫入導回登入頁並帶 redirect", async ({ page }) => {
+    const refreshed = waitTokenRefresh(page);
     await page.goto("/admin/vocab");
     const toggle = page.locator("table button", { hasText: /^(下架|上架)$/ }).first();
     await toggle.waitFor();
+    await refreshed;
     redis("del", `user:login:${adminId("editor")}`);
     await toggle.click();
     await expect(page).toHaveURL(/\/admin\/login\?redirect=%2Fadmin%2Fvocab/);

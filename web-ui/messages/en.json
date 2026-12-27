@@ -133,6 +133,8 @@
     "addDayNote": "Add a note for the day (run, errands…)",
     "dayNotePlaceholder": "Went for a run…",
     "errorSave": "Failed to save",
+    "savedStale": "Saved, but this page is out of date. No need to log it again.",
+    "reload": "Reload",
     "errorInvalid": "Some fields are invalid",
     "loadFailed": "Failed to load",
     "stats": "Stats"
@@ -1883,6 +1885,7 @@
     "correct": "Correct!",
     "wrong": "Wrong",
     "correctAnswerIs": "Answer: {answer}",
+    "retryFinish": "Try again",
     "requestError": "Something went wrong, please try again",
     "reviewMistakes": "Review ({count})",
     "noReview": "No words to review yet",

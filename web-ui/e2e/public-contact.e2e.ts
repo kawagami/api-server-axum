@@ -24,6 +24,7 @@ test("聯絡表單：送出寫進 DB、後台看得到，同一 IP 第 6 則被�
     await content.fill("聯絡表單測試 6");
     await submit.click();
     await expect(page.getByText("送出太頻繁，請稍後再試")).toBeVisible();
+    await expect(content, "失敗時打的字要留著").toHaveValue("聯絡表單測試 6");
     expect(count("messages")).toBe(before + 5);
     resetRateLimit("messages");
 
@@ -53,6 +54,11 @@ test("聯絡表單：網路慢、JS 還沒載完就打字，字不會消失、�
     await page.goto("/zh-TW/contact", { waitUntil: "commit" });
     const content = page.locator("#content");
     await content.pressSequentially("JS 載完前打的字");
+    // 這時按送出不能把內容接到網址後面、整頁重來
+    await page.getByRole("button", { name: "送出留言" }).click();
+    await expect(content).toHaveValue("JS 載完前打的字");
+    expect(new URL(page.url()).search).toBe("");
+    await content.focus();
     release();
     await expect.poll(() => content.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps$")))).toBe(true);
     await expect(content).toHaveValue("JS 載完前打的字");

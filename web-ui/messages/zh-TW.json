@@ -133,6 +133,8 @@
     "addDayNote": "新增當天備註（跑步、換牙刷…）",
     "dayNotePlaceholder": "跑步、換牙刷刷頭…",
     "errorSave": "儲存失敗",
+    "savedStale": "已儲存，但畫面還沒更新。不用再記一次。",
+    "reload": "重新載入",
     "errorInvalid": "欄位內容不正確",
     "loadFailed": "載入失敗",
     "stats": "統計"
@@ -1883,6 +1885,7 @@
     "correct": "答對了！",
     "wrong": "答錯了",
     "correctAnswerIs": "正確答案：{answer}",
+    "retryFinish": "再結算一次",
     "requestError": "連線出了點問題，請再試一次",
     "reviewMistakes": "複習錯字 ({count})",
     "noReview": "目前沒有需要複習的錯字",

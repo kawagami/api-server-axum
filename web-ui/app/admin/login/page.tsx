@@ -7,7 +7,6 @@ import {
     startAuthentication,
     startRegistration,
 } from '@simplewebauthn/browser';
-import { startTokenRefresh } from '@/libs/token-refresh';
 import { safeRedirectPath } from '@/libs/safe-redirect';
 import PendingButton from '@/components/pending-button';
 import { beginPasskeyRegistration, finishPasskeyRegistration, getPasskeys } from '@/api/auth.actions';
@@ -106,7 +105,6 @@ export default function Login() {
     const leavingBy = (via: LoginVia) => navigating && loginVia === via;
 
     const completeLogin = useCallback((via: LoginVia) => {
-        startTokenRefresh();
         setLoginVia(via);
         startNavigation(() => leavePage(redirectUrl));
     }, [redirectUrl]);

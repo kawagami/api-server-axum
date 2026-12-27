@@ -91,6 +91,12 @@ export async function withAdminPermissions(permissions: string[], fn: () => Prom
 }
 
 // ── 登入 ────────────────────────────────────────────────────────────────────
+/**
+ * 後台每次整頁載入都會馬上續期一次（libs/token-refresh.ts）。要撤銷 session 或撥時鐘的測試先等它完成，
+ * 不然晚到的續期會把剛撤銷的 session 寫回去
+ */
+export const waitTokenRefresh = (page: Page) => page.waitForResponse((r) => r.url().endsWith("/api/auth/refresh"));
+
 /** 走真的登入頁（順便測到登入流程）；密碼登入後的 passkey 升級提示一律略過 */
 export async function loginAdmin(page: Page, name: AdminName) {
     await page.goto("/admin/login");

@@ -2,9 +2,10 @@ import { startTransition, useMemo, useOptimistic, useRef, useState, useTransitio
 import { useLocale, useTranslations } from "use-intl";
 import { ChevronDown, Loader2 } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
-import { deleteFoodLogEntry, getFoodLogDays, postFoodLogEntry, putFoodLogDayNote, putFoodLogEntry } from "@/api/food-log.actions";
+import { PublicPendingButton } from "@/components/pending-button";
+import { deleteFoodLogEntry, getFoodLogDays, getFoodLogOverview, postFoodLogEntry, putFoodLogDayNote, putFoodLogEntry, type WriteResult } from "@/api/food-log.actions";
 import type { FoodLogOverview } from "@/api/food-log";
-import { callAction, type ActionResult } from "@/libs/api-error";
+import { callAction } from "@/libs/api-error";
 import type { FoodLogEntry, FoodLogEntryInput, FoodLogSuggestion, Meal } from "@/types";
 import QuickAdd from "./quick-add";
 import DayCard from "./day-card";
@@ -27,6 +28,9 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
     const locale = useLocale();
     const { toast, showToast } = useToast();
     const [isLoadingEarlier, startLoadEarlier] = useTransition();
+    /** 寫進去了但沒重抓到：畫面少了剛記的那筆，要一直講清楚，否則使用者會再記一次 */
+    const [stale, setStale] = useState(false);
+    const [isReloading, startReload] = useTransition();
 
     const [overview, setOverview] = useState(initial);
     // 快速新增 / 刪除先套到畫面，伺服器回應（整份 overview）回來後由 setOverview 取代；失敗自動退回
@@ -60,22 +64,42 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
     /** 排隊送出一筆寫入並套用結果；失敗只出 toast。回傳是否成功（表單據此決定要不要關） */
     function write(
         day: string | undefined,
-        send: (range: { from: string; to: string }) => Promise<ActionResult<FoodLogOverview>>,
+        send: (range: { from: string; to: string }) => Promise<WriteResult>,
         success: string,
     ): Promise<boolean> {
         return enqueue(async () => {
             const range = rangeFor(day);
             // 網路中斷時讀取會 throw（沒有 ActionResult 可拿）
-            const result: ActionResult<FoodLogOverview> = await callAction(() => send(range));
+            const result: WriteResult = await callAction(() => send(range));
             if (!result.ok) {
                 showToast("error", result.status === 422 ? t("errorInvalid") : t("errorSave"));
                 return false;
             }
             fromRef.current = range.from;
             // 包 transition：與樂觀狀態同一批 commit，否則暫存那筆會和伺服器回來的那筆同時出現一瞬間
-            startTransition(() => setOverview(result.data));
+            const latest = result.data;
+            startTransition(() => {
+                if (latest) setOverview(latest);
+                setStale(!latest);
+            });
             showToast("success", success);
             return true;
+        });
+    }
+
+    function reload() {
+        startReload(async () => {
+            await enqueue(async () => {
+                const result = await callAction(() => getFoodLogOverview(rangeFor()));
+                if (!result.ok) {
+                    showToast("error", t("loadFailed"));
+                    return;
+                }
+                startTransition(() => {
+                    setOverview(result.data);
+                    setStale(false);
+                });
+            });
         });
     }
 
@@ -150,6 +174,15 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
 
     return (
         <div className="flex flex-col gap-6">
+            {stale && (
+                <div role="alert" className="sticky top-16 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+                    {t("savedStale")}
+                    <PublicPendingButton pending={isReloading} onClick={reload}
+                        className="inline-flex items-center gap-2 rounded-md bg-primary-700 px-3 py-1.5 text-white transition-colors hover:bg-primary-800">
+                        {t("reload")}
+                    </PublicPendingButton>
+                </div>
+            )}
             <div className="grid grid-cols-3 gap-3">
                 {(["today", "week", "month"] as const).map(key => (
                     <div key={key} className={`${CARD} px-4 py-3`}>

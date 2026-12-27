@@ -281,3 +281,26 @@ test("排班：瀏覽器存不進資料時一直看得到警告、可以直接�
     await page.getByRole("button", { name: /^乙 \d+\/1：/ }).click();
     await expect(warning).toHaveCount(0);
 });
+
+test("排班：讀不出來的存檔沒另存成功前，不會被新表蓋掉", async ({ page }) => {
+    await page.addInitScript((key) => {
+        localStorage.setItem(key, "{壞掉的存檔");
+        const real = Storage.prototype.setItem;
+        const w = window as unknown as { full: boolean };
+        w.full = true;
+        Storage.prototype.setItem = function (k: string, v: string) {
+            if (w.full && k === `${key}:broken`) throw new DOMException("full", "QuotaExceededError");
+            real.call(this, k, v);
+        };
+    }, KEY);
+    await page.goto("/zh-TW/tools/roster");
+    await expect(page.getByRole("alert").filter({ hasText: "這個瀏覽器存不進資料" })).toBeVisible();
+    const stored = (key: string) => page.evaluate((k) => localStorage.getItem(k), key);
+    expect(await stored(KEY)).toBe("{壞掉的存檔");
+
+    await page.evaluate(() => { (window as unknown as { full: boolean }).full = false; });
+    await page.getByLabel(/^人員（0 位）/).fill("甲，乙");
+    await page.getByRole("button", { name: "加入", exact: true }).click();
+    await expect.poll(() => stored(KEY)).toContain("甲");
+    expect(await stored(`${KEY}:broken`)).toBe("{壞掉的存檔");
+});

@@ -14,8 +14,11 @@ import {
     resetRateLimit,
     settle,
     submitAdminLogin,
+    waitTokenRefresh,
     test,
+    type AdminName,
 } from "./fixtures";
+import type { BrowserContext, Page } from "@playwright/test";
 
 // 認證與導頁：都是「壞了不會報錯、只會把人踢出去或送錯地方」的路徑
 
@@ -168,26 +171,56 @@ test.describe("登出", () => {
     });
 });
 
-test.describe("後台 token 續期（libs/token-refresh.ts 每 50 分鐘一次）", () => {
-    test("時間到自動續期，session cookie 換新、人還在後台", async ({ page, context }) => {
+test.describe("後台 token 續期（libs/token-refresh.ts：開頁先續一次，之後每 50 分鐘）", () => {
+    // 裝時鐘要在登入前；等開頁那次續期完成，之後撥的時間才是從它算起
+    async function login(page: Page, name: AdminName) {
         await page.clock.install();
-        await loginAdmin(page, "tester");
-        const before = (await context.cookies()).find((c) => c.name === "session")?.value;
-        // 後端 JWT 的 iat 以秒計，同一秒內換發會拿到一模一樣的 token
+        const first = waitTokenRefresh(page);
+        await loginAdmin(page, name);
+        expect((await first).status()).toBe(200);
+        // 後端 JWT 的 iat 以秒計，同一秒內換發會拿到一模一樣的 token；也讓下一輪計時排好
         await page.waitForTimeout(1100);
+    }
+    const sessionOf = async (context: BrowserContext) => (await context.cookies()).find((c) => c.name === "session")?.value;
 
-        const refreshed = page.waitForResponse((r) => r.url().endsWith("/api/auth/refresh"));
+    test("時間到自動續期，session cookie 換新、人還在後台", async ({ page, context }) => {
+        await login(page, "tester");
+        const before = await sessionOf(context);
+        const refreshed = waitTokenRefresh(page);
         await page.clock.runFor("50:00");
         expect((await refreshed).status()).toBe(200);
-        const after = (await context.cookies()).find((c) => c.name === "session")?.value;
+        const after = await sessionOf(context);
         expect(after).toBeTruthy();
         expect(after).not.toBe(before);
         await expect(page).not.toHaveURL(/\/admin\/login/);
     });
 
+    test("重新整理就先續一次：不會等到 token 過期後才輪到", async ({ page, context }) => {
+        await login(page, "tester");
+        const before = await sessionOf(context);
+        const refreshed = waitTokenRefresh(page);
+        await page.reload();
+        expect((await refreshed).status()).toBe(200);
+        expect(await sessionOf(context)).not.toBe(before);
+    });
+
+    test("後端暫時故障：留在原頁，一分鐘後再試", async ({ page }) => {
+        await login(page, "tester");
+        await page.route("**/api/auth/refresh", (route) => route.fulfill({ status: 502, body: "{}" }));
+        const failed = waitTokenRefresh(page);
+        await page.clock.runFor("50:00");
+        expect((await failed).status()).toBe(502);
+        await page.waitForTimeout(300);
+        await expect(page).not.toHaveURL(/\/admin\/login/);
+
+        await page.unroute("**/api/auth/refresh");
+        const retried = waitTokenRefresh(page);
+        await page.clock.runFor("01:00");
+        expect((await retried).status()).toBe(200);
+    });
+
     test("session 已被撤銷：續期失敗就整頁導回登入頁", async ({ page }) => {
-        await page.clock.install();
-        await loginAdmin(page, "editor");
+        await login(page, "editor");
         redis("del", `user:login:${adminId("editor")}`);
         await page.clock.runFor("50:00");
         await expect(page).toHaveURL(/\/admin\/login/);

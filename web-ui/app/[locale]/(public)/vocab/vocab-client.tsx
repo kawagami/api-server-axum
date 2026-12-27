@@ -1,4 +1,5 @@
 import { answerVocabRun, assistVocabRun, finishVocabRun, getVocabLeaderboard, getVocabMe, getVocabMistakes, startVocabRun } from "@/api/vocab.actions";
+import { PublicPendingButton } from "@/components/pending-button";
 import { callAction } from "@/libs/api-error";
 import type { VocabAssistKind, VocabDaily, VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakesPage, VocabQuestion, VocabRunMode, VocabRunResult } from "@/types";
 import { Link } from "@/i18n/navigation";
@@ -42,6 +43,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
     const [sending, setSending] = useState<{ choice: number | null } | null>(null);
     const [usingItem, setUsingItem] = useState<VocabAssistKind | null>(null);
     const [ending, setEnding] = useState(false);
+    const [finishFailed, setFinishFailed] = useState(false);
     const [quitArmed, setQuitArmed] = useState(false);
     // 結算卡標題用：只有倒數歸零才是「時間到」（不能看模式判斷：限時生存命用完不是時間到）
     const [endedByTime, setEndedByTime] = useState(false);
@@ -258,6 +260,18 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isMember, language, mode, mistakeQuery, boardPeriod, daily]);
 
+    /** 請伺服器結算。失敗時對局還留在伺服器，畫面給「再結算一次」 */
+    async function finish() {
+        setEnding(true);
+        const res = await callAction(() => finishVocabRun(runIdRef.current));
+        setEnding(false);
+        setFinishFailed(!res.ok);
+        if (res.ok && res.data.result) {
+            setFeedback(null);
+            settle(res.data.result);
+        }
+    }
+
     async function timeUp() {
         if (endedRef.current) return;
         endedRef.current = true;
@@ -265,17 +279,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         if (timerRef.current) clearTimeout(timerRef.current);
         pendingRef.current = null;
         vocabSound.timeUp();
-        setEnding(true);
-        const res = await callAction(() => finishVocabRun(runIdRef.current));
-        setEnding(false);
-        if (!res.ok) {
-            setError(true);
-            return;
-        }
-        if (res.data.result) {
-            setFeedback(null);
-            settle(res.data.result);
-        }
+        await finish();
     }
 
     // 「結束這局」上膛 3 秒沒再按就自動取消
@@ -296,17 +300,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         endedRef.current = true;
         if (timerRef.current) clearTimeout(timerRef.current);
         pendingRef.current = null;
-        setEnding(true);
-        const res = await callAction(() => finishVocabRun(runIdRef.current));
-        setEnding(false);
-        if (!res.ok) {
-            setError(true);
-            return;
-        }
-        if (res.data.result) {
-            setFeedback(null);
-            settle(res.data.result);
-        }
+        await finish();
     }
 
     // 進拼字題自動聚焦輸入框
@@ -366,6 +360,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             }
             const res = started.data;
             endedRef.current = false;
+            setFinishFailed(false);
             pendingRef.current = null;
             setEndedByTime(false);
             runIdRef.current = res.run_id;
@@ -609,10 +604,16 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                         canFifty={question.kind !== "spelling" && removed.length === 0}
                         onFifty={() => void applyItem("fifty")} onSkip={() => void applyItem("skip")} t={t} />
                 )}
-                {error && (
+                {(error || finishFailed) && (
                     <div className="flex flex-col items-center gap-2">
                         <ErrorNote t={t} />
-                        <button onClick={abort}
+                        {finishFailed && (
+                            <PublicPendingButton pending={ending} onClick={() => void finish()}
+                                className="inline-flex items-center gap-2 rounded-md bg-primary-700 px-4 py-2 text-sm text-white transition-colors hover:bg-primary-800">
+                                {t("retryFinish")}
+                            </PublicPendingButton>
+                        )}
+                        <button onClick={abort} disabled={ending}
                             className="text-sm text-primary-700 dark:text-primary-400 hover:underline">
                             {t("backToMenu")}
                         </button>

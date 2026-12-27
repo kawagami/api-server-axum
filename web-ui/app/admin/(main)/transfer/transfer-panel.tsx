@@ -23,7 +23,7 @@ function useWebRtcSupported() {
 }
 
 export default function TransferPanel() {
-    const { peers, session, error, send, accept, dismiss } = useFileTransfer();
+    const { peers, session, received, error, send, accept, dismiss, clearReceived } = useFileTransfer();
     const [files, setFiles] = useState<File[]>([]);
     const inputRef = useRef<HTMLInputElement>(null);
     const supported = useWebRtcSupported();
@@ -40,6 +40,17 @@ export default function TransferPanel() {
 
             {session && (
                 <SessionCard session={session} peerName={peerName(session.peer)} onAccept={accept} onDismiss={dismiss} />
+            )}
+
+            {received.length > 0 && (
+                <section className={CARD}>
+                    <div className="flex items-center justify-between gap-3">
+                        <h2 className="font-medium text-neutral-800 dark:text-neutral-100">已收到的檔案</h2>
+                        <button type="button" className={BTN_GHOST} onClick={clearReceived}>全部清除</button>
+                    </div>
+                    <p className="text-sm text-neutral-500 dark:text-neutral-400">只暫存在這一頁，離開前請先下載；清除可釋放記憶體。</p>
+                    <ReceivedFiles files={received} />
+                </section>
             )}
 
             <section className={CARD}>
@@ -183,10 +194,9 @@ function SessionCard({
 
             {s.phase === "failed" && <p className="text-sm text-red-600 dark:text-red-400">{s.error}</p>}
 
-            {s.phase === "done" && s.role === "send" && (
-                <p className="text-sm text-neutral-700 dark:text-neutral-200">傳送完成</p>
+            {s.phase === "done" && (
+                <p className="text-sm text-neutral-700 dark:text-neutral-200">{s.role === "send" ? "傳送完成" : "接收完成"}</p>
             )}
-            {s.received.length > 0 && <ReceivedFiles files={s.received} />}
         </section>
     );
 }

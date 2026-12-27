@@ -39,7 +39,6 @@ export interface TransferSession {
     speed: number;
     path: PathKind | null;
     error: string | null;
-    received: File[];
 }
 
 const NO_DIRECT = "無法直連（雙方網路打不通），請改用同一個 Wi-Fi 再試";
@@ -53,6 +52,8 @@ export function useFileTransfer() {
     const [peers, setPeers] = useState<TransferPeer[]>([]);
     const [session, setSession] = useState<TransferSession | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // 不放在 session 裡：下一個傳輸會換掉 session，還沒下載的檔案不能跟著消失。由使用者自己清除
+    const [received, setReceived] = useState<File[]>([]);
 
     // 事件 handler 都讀 ref：WebRTC 回呼的閉包活得比任何一次 render 都久
     const sessionRef = useRef<TransferSession | null>(null);
@@ -241,7 +242,7 @@ export function useFileTransfer() {
         if (!s || !cur || !meta) return;
         const file = new File(cur.chunks, meta.name, { type: meta.type || "application/octet-stream" });
         recvRef.current = null;
-        patch({ received: [...s.received, file] });
+        setReceived((prev) => [...prev, file]);
     };
 
     const accept = async () => {
@@ -330,7 +331,9 @@ export function useFileTransfer() {
         };
     }, [ws, teardown]);
 
-    return { peers, session, error, send, accept, dismiss };
+    const clearReceived = () => setReceived([]);
+
+    return { peers, session, received, error, send, accept, dismiss, clearReceived };
 }
 
 function newSession(id: string, role: "send" | "receive", peer: string, files: FileMeta[], phase: Phase): TransferSession {
@@ -346,7 +349,6 @@ function newSession(id: string, role: "send" | "receive", peer: string, files: F
         speed: 0,
         path: null,
         error: null,
-        received: [],
     };
 }
 

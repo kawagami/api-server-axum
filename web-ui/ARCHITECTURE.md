@@ -144,7 +144,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 - **破壞性操作的確認**：
   - **前台用「按兩次」**：第一次只上膛（字樣換成紅底「再按一次刪除／結束」），3 秒沒再按自動取消。不用 `window.confirm`：瀏覽器停用原生對話框時 `confirm()` 直接回 false、按了完全沒反應；刪除鈕常常本來就在對話框裡，再疊一層會一起被 Esc 關掉
   - **後台用 `components/confirm-dialog.tsx` 的 `<ConfirmDialog>`**。前台**沒有按鈕可以按兩次**的情境（FGO 開分享連結時問要不要取代）也用它：傳 `surface="public"`、`cancelLabel`（翻譯）、非刪除類用 `tone="primary"`
-- **表單失敗時不能清空欄位 → 不要用 `<form action={fn}>`**：React 19 的 form action 送完（不論成功失敗）會自動 reset 非受控欄位。改 `onSubmit` + `e.preventDefault()`：搭 `useActionState` 就 `startTransition(() => formAction(new FormData(e.currentTarget)))`，成功時自己 `form.reset()`
+- **表單失敗時不能清空欄位 → 不要用 `<form action={fn}>`**：React 19 的 form action 送完（不論成功失敗）會自動 reset 非受控欄位。改 `onSubmit` + `e.preventDefault()`：搭 `useActionState` 就 `startTransition(() => formAction(new FormData(e.currentTarget)))`，成功時自己 `form.reset()`。公開頁的表單 `action` 也要留著（聯絡表單）：React 接手前就按送出時，瀏覽器才不會把內容接在網址後面；`preventDefault` 之後 React 不會執行 `action`，也不會清空
 - Loading：統一 `Loader2` spin + `animate-pulse` skeleton。共用骨架在 `components/loading/`（`PublicPageSkeleton`、`table-skeleton` 的 `BorderedTableSkeleton` / `ListTableSkeleton`、`form-skeleton`、`chart-page-skeleton`）
 - **文章編輯器預覽是延後的**（`useDeferredValue` + `useMemo`）：整份重新解析的時間隨長度變長，同步重畫時 2.6 萬字打字最慢約 0.5 秒（CPU 降速 4 倍）、延後後約 56ms。元素要 memo，只延後值沒有用
 - **Markdown 編輯器行為**（Tab/Shift+Tab 縮排、Enter list 接續、貼 URL 包成連結、貼圖即時上傳）：`hooks/useMarkdownTextarea.ts`（回傳 `{ ref, handlers, insert }`），邏輯是 `libs/markdown-edit.ts` 的純函式（零 DOM、可測）
@@ -260,7 +260,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
   - 音效全在 `vocab/sound.ts`（合成、無音檔）。自動發音是本機偏好 `prefs.autoSpeak`：選擇題出題時唸；**拼字題、讀音題、反向題只在作答後唸**（先唸等於報答案；讀音題作答前連發音鈕都不給）。三種點選題共用 `ChoiceCard`，只有 `spelling` 走 `SpellingCard`
   - 拼字答錯的逐字對照用 `model.ts` 的 `diffMarks`（LCS 對齊）；字母格只畫英文（日文 `hint_length` 是拍數，對不上格數）
   - **每日挑戰／道具／快答／錯字回頭**：元件在 `vocab/extras.tsx`，規則與純函式在 `model.ts`（`hasExtras` 與後端 `RunMode::has_extras` 同一份模式清單）。⚠️ **`config.ts` 的 `FEEDBACK_MS_CORRECT` / `FEEDBACK_MS_WRONG` 與後端 `engine.rs` 的 `FEEDBACK_SECS_*` 是契約**（後端把回饋停留時間算進出題時間來判快答），`SPEED_WINDOW_MS` 也要對齊後端 `speed_window_secs`。快答計時條在回饋期間是 `invisible` 而不是不渲染（拿掉整張卡會上跳）。分享格 `GridView` 畫色塊 div，只有分享文字用 emoji（部分裝置沒 emoji 字型）。訪客的每日成績只存 localStorage，會員以後端鎖為準
-  - **主動結束**：右上「結束」按兩次才 `POST /runs/{id}/finish`，所有模式都能結束。結算卡標題看 `endedByTime`（只有倒數歸零才寫「時間到！」）
+  - **主動結束**：右上「結束」按兩次才 `POST /runs/{id}/finish`，所有模式都能結束。結算卡標題看 `endedByTime`（只有倒數歸零才寫「時間到！」）。結算沒送達時留在對局畫面、給「再結算一次」（`finishFailed`），對局在 Redis 還留著
   - **中文釋義的標點**：日文單字的中文釋義來自 JMdict → LLM 翻譯，半形 `;` `()` 很多。顯示端過 `libs/cjk-punct.ts` 的 `cjkPunct`（只轉緊鄰中文字的標點），不改資料（改要寫 migration，之後匯入又會帶進來）
   - 觸控裝置只顯示「點一下繼續」（`pointer-coarse:`），不顯示「按 Enter」
 
@@ -344,8 +344,8 @@ libs/                 # 工具函式庫
   - **點擊回饋在 `click-feedback.e2e.ts`**：用 fixtures 的 `holdRequests()` 把請求扣住，斷言等待期間看得出按了哪一顆。這類問題本機與快網路看不到、功能測試也全綠；新增會等伺服器的按鈕時照這個寫法補
   - **圖片上傳在 `admin-images.e2e.ts`**：改 `libs/client-image.ts` / `upload-limits.ts` / `upload-image.ts` 或後端 `services/images.rs` 後必跑。守的是 2026-11-29 事故的兩段（壓縮失敗要回報而不是默默送原檔、一張斷線不能停掉整批），以及「後端存的就是瀏覽器編碼的那一份」（沒有第二次有損壓縮）、壞圖／超限不重試、存檔後 `unused` ↔ `active`。檔案落在 `e2e/.artifacts/uploads`，可直接比對；上傳後的網址仍是 `media.kawa.homes`，測試要攔掉，別真的打正式站
   - **測試直接寫資料庫或後端的部落格資料後，要呼叫 `clearBlogCache()`**（`fixtures.ts`）：繞過 web-server 的寫入不會清它的快取，結果會隨著跑哪幾支而變
-  - **單字對局的後端規則在 `vocab-answer.e2e.ts`**：直接打 API（重送同一題不重複判分、複習中途結束不寫成計分局），不含畫面操作
-  - **認證流程在 `auth.e2e.ts`**：未登入導頁帶 `?redirect=`（含 query）、`//evil`／外站／登入頁本身的 redirect 都落回 `/admin`、密碼錯誤、後台 token 50 分鐘續期（`page.clock.install()` 後 `runFor("50:00")`，裝 clock 要在登入前）、會員只剩 refresh_token 時續期、上一頁不吃快取裡的舊轉址（無限互跳）。**改 `web-server/src/{admin,member}.rs` 後必跑這支**
+  - **單字對局的後端規則在 `vocab-answer.e2e.ts`**：直接打 API（重送同一題不重複判分、複習中途結束不寫成計分局），畫面操作只有「結算沒送達可以再結算一次」
+  - **認證流程在 `auth.e2e.ts`**：未登入導頁帶 `?redirect=`（含 query）、`//evil`／外站／登入頁本身的 redirect 都落回 `/admin`、密碼錯誤、後台 token 續期（開頁先續一次、之後每 50 分鐘、後端故障 1 分鐘後重試；`page.clock.install()` 要在登入前。撤銷 session 的測試要先等 `waitTokenRefresh`，否則晚到的續期會把 session 寫回去）、會員只剩 refresh_token 時續期、上一頁不吃快取裡的舊轉址（無限互跳）。**改 `web-server/src/{admin,member}.rs` 後必跑這支**
   - `workers: 1`：各 spec 共用一個 DB 且會拔權限、撤 session。斷言寫「相對變化」（筆數 −1），別依賴其他 spec 的副作用
   - Docker Desktop（WSL）下容器埠別挑 49152 以上：Windows 側常被 Hyper-V 保留，`docker run -p` 會被拒
 
@@ -375,7 +375,7 @@ libs/                 # 工具函式庫
 - `GET /settings/public` — 公開設定白名單。**值已是該有的型別**（`theme_rotation` 物件、`home_features` / `enabled_features` 陣列或 `"all"`、`image_client_compress` 布林、數字類是數字）。DB 值壞掉時後端原樣退回字串，所以 `PublicSettings` 欄位型別刻意寫 `unknown`，各 resolver 遇到型別不對一律走預設（**不要再 `JSON.parse` 字串**：後端 parse 不了的，前端也 parse 不了）
 - `GET /admin/settings` 的 `value` 與 `PATCH` 的 body 用**同一組型別**（`SettingValue`：整數、布林、物件／陣列，其餘字串），**寫入前不要 `JSON.stringify`**。`PATCH /admin/settings/:key` body `{ value }`，非法值 422；`PATCH /admin/settings` 批次 `{ values: {...} }` 一次原子寫入。從分類清單取單一 key 用 `api/settings.ts` 的 `findSetting`；通用設定表單的欄位型別（`field-config.ts` 的 `number` / `boolean`）決定送出時轉成什麼
 - **飲食紀錄** `GET /member/food_log/days?from=&to=`（台北日、兩端皆含、最多 92 天）/ `suggestions` / `summary` / `stats?days=`，寫入 `POST /entries`（201）/ `PUT|DELETE /entries/:id` / `PUT /days/:date`（空白＝刪除）
-  - `getFoodLogOverview(from, to)` **併發**打前三支；**寫入 action 都回 `ActionResult<FoodLogOverview>`（寫完順手重抓整份）**，合計與「常吃」選項才會跟著更新
+  - `getFoodLogOverview(from, to)` **併發**打前三支；**寫入 action 都回 `WriteResult`（寫完順手重抓整份）**，合計與「常吃」選項才會跟著更新。寫入與重抓分開算成敗：寫進去但沒重抓到時 `data` 是 `null`，畫面釘住「已儲存，但畫面還沒更新」＋重新載入，**不能當成儲存失敗**（使用者會再記一次）
   - **快速新增與刪除是樂觀更新**（`useOptimistic` + `model.ts` 的 `applyOptimistic`）：暫存筆用負 id（`isPendingEntry`）、淡化不可編輯，summary 先在前端近似加減（週從週一起，與後端 `week_start` 對齊），伺服器回應的整份 overview 取代、失敗自動退回並出 toast。同一品項還在送出中再點視為連點而忽略
   - **所有寫入與「載入更早」都走 `enqueue` 依序執行**，重抓範圍在輪到自己時才算；`setOverview` 必須包 `startTransition`，否則暫存筆和伺服器那筆會同時出現一瞬間。表單送出與當天備註**不做**樂觀更新（422 時要留住輸入）
   - 統計頁柱狀圖 `spend-chart.tsx` 是手刻 SVG（不引圖表套件），**沒紀錄的日子畫灰色底線、不畫柱子**，和「有記但 0 元」區分
@@ -527,7 +527,7 @@ libs/                 # 工具函式庫
 - **跨月接班**：每月各排一張表，但 `buildProblem` 會讀上個月那張的最後一天與月底連上天數（`prevLast` / `prevStreak`），1 日的不可接的班、連續上班都接著算，求解與 `checkRoster` 同一套。上個月沒有表或那格空著就當不知道。**只往前看**：改上個月時不會回頭檢查已排好的這個月（切到這個月時問題清單才會出現），因為正常是照月份順序排
 - **鎖住前幾天**（`lockThrough`）：把 1 日～選定日已經有值的格子都標成鎖定，月中有人請假要重排後半月時，前面已經上過的班不會被自動排班改掉。空格不鎖。預設選昨天（排的是本月時）
 - **應休天數自動值 = 本月假日天數**（週末＋點日期標的國定假日，比照行事曆紅字），可設全體值或個人值。不可接的班預設 小夜→白、大夜→白、大夜→小夜（輪班間隔 11 小時），以矩陣勾選可改
-- **存檔**：localStorage `tools:roster`，每個月份各一張表（換月不洗掉），格子以人員 id 對應（增刪、排序人員不錯位）。讀不出來時另存 `tools:roster:broken` 再開新表。寫不進去（空間滿、瀏覽器擋掉儲存）時釘一條警告並附下載備份鈕，之後寫得進去就自動消失（`saveFailed`）。姓名或代碼清空到一半、輸入法組字中超過字數上限時不存（`hasUnfinishedField`）：存了 `parseSave` 會整份不收。復原只退班表、不退設定，退回來的格子若是已刪的班別／假別會清成空格（`dropUnknownValues`）。同時開兩個分頁靠 `storage` 事件同步（月份也跟著），否則後動的那頁會把另一頁剛填的蓋掉。**格式改了要把 `SAVE_VERSION` 加一、在 `parseSave` 補轉換並加測試**（1 → 2 是 2026-12 加假別，舊存檔補預設假別；班別、假別、休的 id 撞在一起不收）。資料只在單一瀏覽器，所以有備份檔匯出／匯入（同一支 `parseSave` 驗證，匯入前 `ConfirmDialog` 確認取代）
+- **存檔**：localStorage `tools:roster`，每個月份各一張表（換月不洗掉），格子以人員 id 對應（增刪、排序人員不錯位）。讀不出來時另存 `tools:roster:broken` 再開新表，**另存成功前不寫新表**（否則會蓋掉原檔），畫面照寫不進去處理。寫不進去（空間滿、瀏覽器擋掉儲存）時釘一條警告並附下載備份鈕，之後寫得進去就自動消失（`saveFailed`）。姓名或代碼清空到一半、輸入法組字中超過字數上限時不存（`hasUnfinishedField`）：存了 `parseSave` 會整份不收。復原只退班表、不退設定，退回來的格子若是已刪的班別／假別會清成空格（`dropUnknownValues`）。同時開兩個分頁靠 `storage` 事件同步（月份也跟著），否則後動的那頁會把另一頁剛填的蓋掉。**格式改了要把 `SAVE_VERSION` 加一、在 `parseSave` 補轉換並加測試**（1 → 2 是 2026-12 加假別，舊存檔補預設假別；班別、假別、休的 id 撞在一起不收）。資料只在單一瀏覽器，所以有備份檔匯出／匯入（同一支 `parseSave` 驗證，匯入前 `ConfirmDialog` 確認取代）
 - **測試**：演算法與存檔在 `engine.test.ts` / `model.test.ts` / `print.test.ts`；整條操作（加人、預填、自動排、復原、重新整理仍在、列印、人手不足提示、假別保留且不扣休、鎖住前幾天後重排只動後面、1 日接著上個月底檢查、分享連結與編輯中的表一致且換語系仍在）在 `e2e/public-roster.e2e.ts`；分享編解碼在 `share.test.ts`。改 `engine.ts` 權重後兩邊都要跑
 - **列印**：`print.ts` 另組一份只有班表的 HTML（A4 橫向、假日欄灰底），丟進隱藏 iframe 列印，不靠 `@media print` 藏網站其他部分（漏藏一個就多一頁，頁面上的橫捲容器也會被切）。代碼超過一個半中文字寬就縮小（`fitStyle`），長姓名換行：欄寬固定，不縮會被切掉
 - **分享連結**（`share.ts` → `view/`）：當月整份班表壓進網址 `#` 後面（`2.` + base64url(deflate-raw(JSON))，9 人約 470 字元、20 人 < 1500；`2.` 加了假別 `l`，`1.` 照樣解碼、當成沒有假別），`/tools/roster/view` 在 client 解開顯示唯讀表。選 `#` 而不是存伺服器：fragment 不進 request／log／Referer，「資料不上傳」不破，也不用後端表與過期清理；代價是連結是快照，改班要重新複製（面板跟著 `save` 物件，一改就收起來）。**格式要改就換前綴（下一版 `3.`）並保留舊版解碼**：連結已經傳出去了。解碼嚴格驗證（長度、格子值、月份天數）並限制解壓後大小（解壓炸彈）。名稱在分享端解析成字，看的人的語系只影響表頭與星期；列印與檢視都走 `toPrintData`，兩邊必然一致。`LocaleSwitcher` 換語系會帶著 hash（否則切語系就變空白）。檢視頁 noindex；格寬放在格子內層的 div 而不是 td（td 的 width 只是建議值，窄螢幕上表格會把欄位壓到比字還窄，手機上「Off」擠進隔壁格）
@@ -566,7 +566,7 @@ libs/                 # 工具函式庫
 - 通知頁 `app/[locale]/(public)/dashboard/notifications/`（`components/ws/notification-feed.tsx`）。要再開 debug 頁記得同時確認在 `web-server/src/pages.rs` 的 `MEMBER_PATHS` 底下
 - 全站 toast 是 `components/ws/ws-toast.tsx`（掛在 `(public)/layout.tsx`，文案走 `Ws` namespace）
 - `app/admin/(main)/ws/` — 後台查看線上連線 + 對指定連線送訊息
-- **檔案直傳** `app/admin/(main)/transfer/`（同一 admin 帳號的裝置互傳，權限 `ws:read`、功能開關 `file_transfer`）。WebRTC DataChannel 直連、**只用 STUN 不設 TURN**，打不通 15 秒後告知失敗；WS 只走 signaling（`transfer_*`，協定權威 `protocol/transfer-wire.md`）。`useFileTransfer.ts` 是狀態機（一次一個傳輸，WebRTC 回呼一律讀 ref）、`transfer-model.ts` 放常數 / wire 型別 / 純函式、`transfer-panel.tsx` 是 UI。**WS 重連不影響進行中的傳輸**，只在 `onReconnect` 重送 `transfer_join`。接收端整份檔案暫存在記憶體（>1GB 接受前警告）；手機用 `navigator.share({ files })`、PC 用下載連結；傳輸中拿 `navigator.wakeLock`。`transfer_*` 不列入 `WsEventType`（點對點訊息，不該彈 toast）
+- **檔案直傳** `app/admin/(main)/transfer/`（同一 admin 帳號的裝置互傳，權限 `ws:read`、功能開關 `file_transfer`）。WebRTC DataChannel 直連、**只用 STUN 不設 TURN**，打不通 15 秒後告知失敗；WS 只走 signaling（`transfer_*`，協定權威 `protocol/transfer-wire.md`）。`useFileTransfer.ts` 是狀態機（一次一個傳輸，WebRTC 回呼一律讀 ref）、`transfer-model.ts` 放常數 / wire 型別 / 純函式、`transfer-panel.tsx` 是 UI。**WS 重連不影響進行中的傳輸**，只在 `onReconnect` 重送 `transfer_join`。接收端整份檔案暫存在記憶體（>1GB 接受前警告），收到的檔案不跟著 session 走：下一批傳來也留著，使用者按「全部清除」才釋放；手機用 `navigator.share({ files })`、PC 用下載連結；傳輸中拿 `navigator.wakeLock`。`transfer_*` 不列入 `WsEventType`（點對點訊息，不該彈 toast）
 
 ### 對戰遊戲平台（`app/[locale]/(public)/games/`）
 

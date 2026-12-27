@@ -1,7 +1,7 @@
 import { expect, loginMember, redis, sql, test } from "./fixtures";
 import type { APIRequestContext } from "@playwright/test";
 
-// 單字對局的後端規則（直接打 API，不經畫面）：重送、中途結束複習
+// 單字對局：後端規則直接打 API（重送、中途結束複習）；最後一條走畫面
 const API = process.env.API_URL;
 const MEMBER = "(select id from members where name = '會員甲')";
 
@@ -57,4 +57,21 @@ test("複習局中途結束：回畢業字數，不寫成計分局", async ({ re
             sql(`delete from ${table} where member_id = ${MEMBER}`);
         }
     }
+});
+
+test("結算沒送達：可以再結算一次，成績不會丟", async ({ page }) => {
+    await page.goto("/zh-TW/vocab");
+    await page.getByRole("button", { name: /^生存/ }).click();
+    await page.getByRole("button", { name: "結束", exact: true }).click();
+    await page.route("**/vocab/runs/*/finish", (route) => route.abort());
+    await page.getByRole("button", { name: "再按一次結束" }).click();
+
+    const retry = page.getByRole("button", { name: "再結算一次" });
+    await expect(retry).toBeVisible();
+    await retry.click();
+    await expect(retry, "還是失敗就留著").toBeEnabled();
+
+    await page.unroute("**/vocab/runs/*/finish");
+    await retry.click();
+    await expect(page.getByRole("heading", { name: "挑戰結束" })).toBeVisible();
 });

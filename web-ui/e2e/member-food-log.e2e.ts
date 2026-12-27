@@ -44,3 +44,26 @@ test("刪除：沒送達時那筆自動回來並顯示錯誤，重送成功 DB �
     await expect.poll(() => count("food_log_entries")).toBe(before - 1);
     await expect(entry).toHaveCount(0);
 });
+
+test("寫入成功但重抓失敗：說已儲存、不說失敗，重新載入後看得到，DB 只多一筆", async ({ page, context }) => {
+    await loginMember(context);
+    await page.goto("/zh-TW/food-log");
+    const before = count("food_log_entries");
+    await page.getByRole("button", { name: "新增品項" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("品項").fill("重抓測試");
+    await page.route("**/member/food_log/summary", (route) => route.abort());
+    await dialog.locator('button[type="submit"]').click();
+
+    const notice = page.getByRole("alert").filter({ hasText: "已儲存，但畫面還沒更新" });
+    await expect(notice).toBeVisible();
+    await expect(dialog, "表單要關，不然會再送一次").toBeHidden();
+    await expect(page.getByText("儲存失敗")).toHaveCount(0);
+    expect(count("food_log_entries")).toBe(before + 1);
+
+    await page.unroute("**/member/food_log/summary");
+    await notice.getByRole("button", { name: "重新載入" }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "編輯「重抓測試」" })).toBeVisible();
+    sql("delete from food_log_entries where item = '重抓測試'");
+});
