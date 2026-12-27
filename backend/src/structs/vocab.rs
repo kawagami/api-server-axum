@@ -233,7 +233,7 @@ pub struct QuestionDto {
 ///
 /// 需要上限的理由：日文分支會對輸入跑 `vocab_ja::normalize_reading`
 /// （NFKC → filter → to_lowercase → to_hiragana，多趟掃描 + 多份配置），
-/// 而 vocab 對訪客開放，不擋的話 10MB 輸入會佔住 tokio worker。
+/// 而 vocab 對訪客開放，不擋的話 2MB（JSON body 上限）的輸入會佔住 tokio worker。
 /// 有了上限，成本可忽略，就不必為它包 spawn_blocking。
 pub const MAX_ANSWER_TEXT_BYTES: usize = 256;
 

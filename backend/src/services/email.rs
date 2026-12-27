@@ -148,6 +148,12 @@ fn mailer_for(
     Ok(transport)
 }
 
+/// 整封信（連線 + TLS + SMTP 對話）的上限。lettre 自己的 timeout 在 tokio 下只管 TCP connect，
+/// 對方接了連線卻不回應時 `send` 永遠不返回，呼叫的排程會抱著防重疊鎖、從此每輪都被跳過。
+///
+/// 逾時不重試（`is_connection_failure` 認不得它）：信可能已經送達，重試會寄兩次。
+const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
 async fn send_email(
     username: &str,
     password: &str,
@@ -162,6 +168,9 @@ async fn send_email(
         .header(ContentType::TEXT_PLAIN)
         .body(body)?;
 
-    mailer_for(username, password)?.send(email).await?;
+    let mailer = mailer_for(username, password)?;
+    tokio::time::timeout(SEND_TIMEOUT, mailer.send(email))
+        .await
+        .map_err(|_| anyhow::anyhow!("SMTP {} 秒內沒有完成", SEND_TIMEOUT.as_secs()))??;
     Ok(())
 }

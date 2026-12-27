@@ -28,6 +28,10 @@ pub const MAX_CONNECTIONS_PER_IP: usize = 12;
 /// 超過時 tungstenite 直接斷線（前端 ws-context 會自動重連）。
 pub const MAX_MESSAGE_BYTES: usize = 256 * 1024;
 
+/// 每條連線的讀取緩衝。tungstenite 預設 128KB，建連線就配置、每次讀之前整塊清零，等於每個
+/// 訪客固定佔 128KB；上行訊息多半不到 1KB，更大的（上限見上）會自動分多次讀。
+pub const READ_BUFFER_BYTES: usize = 8 * 1024;
+
 /// 目前該 IP 已有幾條連線。`connections` 只有幾十筆，線性掃比另外維護一份索引省事。
 pub fn ip_connection_count(state: &AppState, ip: &str) -> usize {
     let conns = state.get_connections().lock().unwrap();

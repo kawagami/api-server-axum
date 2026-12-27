@@ -40,7 +40,7 @@ fn first_image_url(markdown: &str) -> Option<String> {
 /// markdown 圖片語法 `![alt](url)`，capture 1 = url。
 ///
 /// 後面的標題（`![alt](url "標題")`）與 `<url>` 的角括號都不能進 capture：多抓一個字就比不中
-/// `images.url`，圖會停在 `unused`，一小時後被 `cleanup_unused_images` 連檔案刪掉。
+/// `images.url`，圖會停在 `unused`，在後台顯示成沒人用（清理前會再查一次內容，不會因此被刪）。
 fn md_image_re() -> &'static Regex {
     MD_IMAGE_RE.get_or_init(|| {
         Regex::new(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)[^)]*\)").expect("static regex is always valid")
@@ -390,8 +390,8 @@ pub async fn upsert_blog(
 /// 存檔前後的圖片差異：`(存檔後仍引用的, 不再引用的)`，範圍是所有語系的內容。
 /// `existing` 是存檔前的全部內容，`writes` 是這次要寫的（`None` = 刪掉該語系）。
 ///
-/// ⚠️ 不能只看原文：被標成 unused 的圖一小時後會連檔案一起刪（`images_repo::take_old_unused_images`），
-/// 只有英文版在用的圖（例如重畫成英文的圖表）會在下次改原文時消失。
+/// ⚠️ 不能只看原文：只有英文版在用的圖（例如重畫成英文的圖表）會在下次改原文時被當成沒人用。
+/// 別篇文章的引用不在這裡算，由 `mark_images_unused_by_urls_in_tx` 查。
 /// 這次沒送的語系維持原樣，它們的圖也算仍在引用。
 fn diff_images(
     existing: &[(ContentLocale, String)],

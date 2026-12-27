@@ -1,6 +1,6 @@
 use crate::extract::{Json, Path, Query};
 use axum::{
-    extract::{Extension, State},
+    extract::{DefaultBodyLimit, Extension, State},
     http::StatusCode,
     routing::{get, post, put},
     Router,
@@ -40,7 +40,9 @@ pub fn new(state: AppState) -> Router<AppState> {
                 "/{id}",
                 get(blog_detail).put(upsert_blog).delete(delete_blog),
             )
-            .route("/{id}/visibility", put(set_visibility)),
+            .route("/{id}/visibility", put(set_visibility))
+            // 一次存檔含所有語系的全文，解除預設 2MB，只受全域 10MB 限制（見 routes.rs）
+            .layer(DefaultBodyLimit::disable()),
     )
 }
 

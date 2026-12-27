@@ -134,6 +134,7 @@ async fn ws_handler(
     // 上限理由見 MAX_MESSAGE_BYTES；admin 連線一樣套（後台送的也只是小訊息）
     ws.max_message_size(ws_service::MAX_MESSAGE_BYTES)
         .max_frame_size(ws_service::MAX_MESSAGE_BYTES)
+        .read_buffer_size(ws_service::READ_BUFFER_BYTES)
         .on_upgrade(move |socket| {
             ws_service::handle_socket(socket, addr, state, user_name, real_ip, user_agent)
                 .instrument(span)

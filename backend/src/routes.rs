@@ -34,7 +34,7 @@ use crate::{
     structs::features::Feature,
 };
 use axum::{
-    extract::{connect_info::ConnectInfo, DefaultBodyLimit, Request, State},
+    extract::{connect_info::ConnectInfo, Request, State},
     http::{header, HeaderValue, Method},
     middleware::{self, Next},
     response::IntoResponse,
@@ -232,7 +232,10 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
         // fallback 需在 layer 之前註冊，否則不會被下面的 request_id / TraceLayer 包住（404 也要有追蹤 id）
         // 形狀刻意與 AppError 一致（含 request_id），全站錯誤只有一種格式；with_feature 的 404 同源
         .fallback(|| async { AppError::from(RequestError::NotFound) })
-        .layer(DefaultBodyLimit::disable())
+        // 這是全站硬上限。實際收 body 的 extractor（Json / Multipart）另有 axum 預設的 2MB：
+        // Json 會整份讀進記憶體，匿名端點若也收 10MB，幾十個併發就超過 mem_limit 320m。
+        // 真的需要大 body 的路由（圖片上傳、文章存檔）自己掛 `DefaultBodyLimit::disable()`。
+        //
         // 必須與 deploy/nginx/nginx.conf 的 client_max_body_size 10m 相等。
         // 不相等的話，落在兩者之間的檔案會由 nginx 放行、後端才 413，而 api vhost
         // 開了 proxy_request_buffering off，client 端看到的是上傳到一半斷掉。

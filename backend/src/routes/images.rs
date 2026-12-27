@@ -11,7 +11,7 @@ use crate::{
     },
 };
 use axum::{
-    extract::{Extension, Multipart, State},
+    extract::{DefaultBodyLimit, Extension, Multipart, State},
     http::StatusCode,
     routing::{delete, get},
     Router,
@@ -22,6 +22,8 @@ pub fn new(state: AppState) -> Router<AppState> {
         state,
         Router::new()
             .route("/", get(list_images).post(upload_image))
+            // 解除預設 2MB，只受全域 10MB 限制（見 routes.rs）
+            .layer(DefaultBodyLimit::disable())
             .route("/summary", get(image_summary))
             .route("/{id}", delete(delete_image)),
     )

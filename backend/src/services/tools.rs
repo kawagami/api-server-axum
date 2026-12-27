@@ -2,7 +2,7 @@ use crate::errors::{unprocessable, AppError, SystemError};
 use crate::structs::tools::ConversionDirection;
 use zhconv::{zhconv, Variant};
 
-/// 轉換輸入的長度上限。全域 body 上限是 10MB（routes.rs 的 RequestBodyLimitLayer），
+/// 轉換輸入的長度上限。JSON body 上限是 2MB（axum 預設，見 routes.rs），
 /// 對「貼一篇文章來轉」這個用途來說過寬 —— 一篇長文的中文約 50–100KB，256KB 綽綽有餘。
 ///
 /// 實測 zhconv 0.4.1 的 CPU 成本並不高（本機 10MB ≈ 28ms、1MB ≈ 2.5ms），所以這個上限

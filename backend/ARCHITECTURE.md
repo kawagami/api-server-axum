@@ -398,7 +398,7 @@ middleware 每個 `/admin/*` 請求要顯示名、`is_super_admin`、權限清�
   - 隱藏的文章存檔**不廣播 `blog_created`**（標題會送到所有訪客），重新公開時才廣播。
   - 後台讀單篇走 `GET /admin/blogs/{id}`（有擁有者檢查，隱藏的也拿得到）。
   - 圖片檔本身是公開網址，隱藏文章不會擋；`GET /blogs` 系列有 60 秒的 HTTP 快取，直接打 API 的人最多晚這麼久才看不到。
-- ⚠️ **圖片引用要算所有語系**（`services/blogs.rs::diff_images`）：unused 的圖一小時後連檔案一起刪，只看原文的話英文版專用的圖表會在下次改原文時消失。
+- ⚠️ **圖片引用要算所有語系**（`services/blogs.rs::diff_images`）：只看原文的話，英文版專用的圖表會在下次改原文時被當成沒人用。**別篇文章也算**：標 unused 與排程刪除都用 `repositories/images.rs` 的 `NOT_REFERENCED` 再查一次全部內容。排程只刪「變成 unused 滿 7 天」（`images.updated_at`，不是上傳時間）的圖，所以本機草稿裡的圖有 7 天可以存檔。
 - **標籤三張表**（`services/blog_tags.rs`）：`tags`（`slug` = 網址 `?tag=` 的代號）、`tag_labels`（各語系名稱，**zh-TW 一定有**，其他語系沒有就退回它）、`blog_tags`（文章 ↔ 標籤，`position` 保留作者排的順序）。**文章回應的 `tags` 只有代號**，名稱一律由 `GET /blogs/tags` 給，翻譯只有一份來源。
 - **PUT 文章的 `tags` 收名稱**（任一語系）或代號，不分大小寫；沒有的就地建立（名稱記在 zh-TW、代號由 `slugify` 產生，中文名的代號就是中文，之後在後台改）。所以**一個字串只能對到一個標籤**：新增、修改時代號與名稱不能和別的標籤的代號或任一語系名稱相同（409）。
 - **標籤是全站共用的**：有 `blog:update` 可以新增，改、合併、刪除僅 super_admin（會動到別人的文章）。這些操作不動 `blogs.updated_at`。沒有文章在用的標籤不會自動刪（留著翻譯），計數端點不列它。

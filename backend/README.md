@@ -79,7 +79,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 
 | Job | 週期 | 說明 |
 |-----|------|------|
-| `CleanupUnusedImages` | 每小時 | 清除 status=unused 且逾時的孤立圖片 |
+| `CleanupUnusedImages` | 每小時 | 清除 status=unused 滿 7 天且沒有文章引用的圖片 |
 | `CleanupExpiredTorrents` | 每小時 :30 | 清除逾期 torrent（DB + 磁碟） |
 | `CollectSystemMetrics` | 每分鐘 | 採一筆系統指標寫入 `system_metrics` |
 | `CleanupObservability` | 每日 UTC 16:20 | 清理逾期的 `logs`（14 天）/ `system_metrics`（90 天）/ `admin_audit_logs`（180 天） |
@@ -96,7 +96,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 - `tokio-cron-scheduler` — cron job
 - `jsonwebtoken 12` — JWT（`default-features = false` + `aws_lc_rs` backend，只簽驗 HS256）
 - `reqwest 0.12` — 對外 HTTP 請求
-- `tower-http 0.7` — CORS、timeout、trace、body limit（10 MB）、catch-panic、靜態檔（`ServeDir` / `ServeFile`，內建 Range）
+- `tower-http 0.7` — CORS、timeout、trace、body limit（全站 10 MB；JSON 另有 axum 預設 2 MB，圖片上傳與文章存檔除外）、catch-panic、靜態檔（`ServeDir` / `ServeFile`，內建 Range）
 - `tower` — `ServiceExt::oneshot`（torrent 簽名下載把請求交給 `ServeFile`）
 - `bcrypt` — 密碼 hash
 - `lettre` — SMTP email 通知

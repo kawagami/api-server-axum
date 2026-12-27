@@ -10,6 +10,11 @@ const RECORD_COLUMNS: &str =
 const LIST_FILTER: &str = "($1::text IS NULL OR status = $1)
            AND ($2::bigint IS NULL OR owner_id = $2)";
 
+/// 沒有任何文章（任一語系）的內容提到這張圖。單篇的存檔／刪文只看得到自己的引用，
+/// 同一張圖可能被別篇用著，所以標 unused 與真正刪除前都要過這一關。
+const NOT_REFERENCED: &str =
+    "NOT EXISTS (SELECT 1 FROM blog_contents c WHERE strpos(c.markdown, images.url) > 0)";
+
 /// `owner_id = None` → 不過濾（super_admin 看全部）；`Some(id)` → 只列該擁有者。
 pub async fn list(
     pool: &Pool<Postgres>,
@@ -124,14 +129,19 @@ pub async fn mark_images_active_by_urls_in_tx(
     Ok(())
 }
 
+/// 標成 unused，並從現在起算寬限期（`updated_at`）。**必須在文章內容寫完／刪完之後呼叫**
+/// （同一個 transaction），`NOT_REFERENCED` 看的是當下的內容。
 pub async fn mark_images_unused_by_urls_in_tx(
     conn: &mut PgConnection,
     urls: &[String],
 ) -> Result<(), AppError> {
-    sqlx::query("UPDATE images SET status = 'unused' WHERE url = ANY($1)")
-        .bind(urls)
-        .execute(&mut *conn)
-        .await?;
+    sqlx::query(&format!(
+        "UPDATE images SET status = 'unused', updated_at = NOW()
+         WHERE url = ANY($1) AND {NOT_REFERENCED}"
+    ))
+    .bind(urls)
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
@@ -145,9 +155,14 @@ pub async fn delete_image_by_id(pool: &Pool<Postgres>, id: i32) -> Result<String
     Ok(storage_key)
 }
 
+/// 取出（並刪掉）該清理的圖：變成 unused 滿 7 天、且沒有文章在用。
+///
+/// 寬限從 `updated_at`（上傳或被標 unused 的時間）起算，不是上傳時間 —— 後者會讓舊圖一移除
+/// 就在下個整點被刪。7 天是留給「圖傳了、文章還在瀏覽器草稿裡」與誤刪後反悔。
 pub async fn take_old_unused_images(pool: &Pool<Postgres>) -> Result<Vec<ImageRecord>, AppError> {
     Ok(sqlx::query_as(&format!(
-        "DELETE FROM images WHERE status = 'unused' AND created_at < NOW() - INTERVAL '1 hour'
+        "DELETE FROM images
+         WHERE status = 'unused' AND updated_at < NOW() - INTERVAL '7 days' AND {NOT_REFERENCED}
          RETURNING {RECORD_COLUMNS}"
     ))
     .fetch_all(pool)

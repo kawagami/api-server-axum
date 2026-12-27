@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { BLOG_A, PASSWORD, clearBlogCache, expect, resetRateLimit, sql, test } from "./fixtures";
 import type { APIRequestContext } from "@playwright/test";
 
@@ -121,4 +122,38 @@ test("英文原創文章：原文語系不是中文時，fallback、SEO 與後�
     expect(await put(request, { markdown: "# x", tags: [], locale: "zh-TW" }, ID_EN)).toBe(422);
     expect(await put(request, { markdown: "# x", tags: [], translations: { en: "# y" } }, ID_EN)).toBe(422);
     expect(await put(request, { markdown: "# x", tags: [], translations: { en: null } }, ID_EN)).toBe(422);
+});
+
+test("兩篇共用一張圖：從一篇移除或刪掉一篇都仍是使用中，最後一篇也不用了才標 unused", async ({ request }) => {
+    const withImage = { markdown: `# 共用圖\n\n![x](${IMG_EN})`, tags: ["test"] };
+    const without = { markdown: "# 共用圖\n\n沒有圖", tags: ["test"] };
+    for (const id of [ID, ID_EN]) sql(`delete from blogs where id = '${id}'`);
+
+    expect(await put(request, withImage)).toBe(204);
+    expect(await put(request, withImage, ID_EN)).toBe(204);
+    expect(await put(request, without)).toBe(204);
+    expect(imageStatus(), "另一篇還在用").toBe("active");
+
+    // 寬限從這一刻起算，不是上傳時間
+    sql(`update images set created_at = now() - interval '1 year', updated_at = now() - interval '1 year' where url = '${IMG_EN}'`);
+    expect(await put(request, without, ID_EN)).toBe(204);
+    expect(imageStatus()).toBe("unused");
+    expect(sql(`select updated_at > now() - interval '1 minute' from images where url = '${IMG_EN}'`)).toBe("t");
+});
+
+test("JSON body：匿名端點 2MB 就擋，文章存檔可以更大；不合格的 x-request-id 不沿用", async ({ request }) => {
+    const big = "字".repeat(1024 * 1024); // 3MB
+    // 後端讀到上限就回 413 並關連線，Playwright 還在送就會當成連線錯誤；curl 會照樣讀回應
+    const status = execFileSync("curl", [
+        "-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", "content-type: application/json", "--data-binary", "@-",
+        `${API}/member/vocab/runs`,
+    ], { input: JSON.stringify({ mode: big }), encoding: "utf8" });
+    expect(status).toBe("413");
+    expect(await put(request, { markdown: `# 大文章\n\n${big}`, tags: ["test"] })).toBe(204);
+    sql(`delete from blogs where id = '${ID}'`);
+
+    const echoed = async (id: string) =>
+        (await request.get(`${API}/health`, { headers: { "x-request-id": id } })).headers()["x-request-id"];
+    expect(await echoed("trace-42")).toBe("trace-42");
+    expect(await echoed("a".repeat(5000))).toMatch(/^[0-9a-f-]{36}$/);
 });
