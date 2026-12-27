@@ -36,6 +36,7 @@ export function AvalonTable({
     const id = (name: string) => `${uid}-${name}`;
     const n = players.length;
     const assassinating = phase === 'assassinate';
+    const seatAngle = (seat: number) => (Math.PI / 2) + ((seat - mySeat) * 2 * Math.PI) / n;
 
     return (
         <div className="relative mx-auto aspect-square w-full max-w-[min(460px,max(58svh,320px))] desk:max-w-[min(460px,calc(100svh-380px))]">
@@ -87,9 +88,33 @@ export function AvalonTable({
                 </div>
             </div>
 
+            {/* 投票代幣：表決中每人面前都蓋一枚（後端不說誰投了，所以不分已投未投），結果出來同時翻開。
+                排成橫寬的橢圓、上緣壓平：上面要讓開名牌，下面要讓開皇冠，左右要讓開任務軌。朗讀由座位鈕的文字負責 */}
+            {(votes || phase === 'team_vote') && players.map(p => {
+                const angle = seatAngle(p.seat);
+                const vote = votes?.votes.find(v => v.seat === p.seat);
+                const Mark = vote?.approve ? ThumbsUp : ThumbsDown;
+                return (
+                    <span key={p.seat} aria-hidden="true"
+                        style={{ left: `${50 + 31.5 * Math.cos(angle)}%`, top: `${48.5 + Math.max(-18, 25.5 * Math.sin(angle))}%` }}
+                        className="pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-1/2 perspective-near min-[375px]:size-7 sm:size-9">
+                        <span className={`avalon-flip relative block h-full w-full ${vote ? 'rotate-y-180' : ''}`}>
+                            <span className="absolute inset-0 flex items-center justify-center rounded-full border-2 border-amber-300 bg-linear-to-br from-amber-600 to-amber-950 shadow-md backface-hidden">
+                                <span className="size-2/5 rotate-45 border border-amber-200/80" />
+                            </span>
+                            {vote && (
+                                <span className={`absolute inset-0 flex rotate-y-180 items-center justify-center rounded-full border-2 text-white shadow-md backface-hidden ${vote.approve ? 'border-green-300 bg-green-700' : 'border-red-300 bg-red-700'}`}>
+                                    <Mark className="size-1/2" />
+                                </span>
+                            )}
+                        </span>
+                    </span>
+                );
+            })}
+
             {/* 座位：自己固定在正下方，其餘順時針排 */}
             {players.map(p => {
-                const angle = (Math.PI / 2) + ((p.seat - mySeat) * 2 * Math.PI) / n;
+                const angle = seatAngle(p.seat);
                 const left = 50 + 41 * Math.cos(angle);
                 const top = 50 + 41 * Math.sin(angle);
                 const me = p.seat === mySeat;
@@ -127,12 +152,6 @@ export function AvalonTable({
                             {away && (
                                 <span className="absolute -top-2 -right-2.5 flex size-6 items-center justify-center rounded-full border-2 border-neutral-900 bg-amber-600 text-white shadow">
                                     <WifiOff className="h-3 w-3" />
-                                </span>
-                            )}
-                            {/* 投票牌：結果出來時全部同時翻開 */}
-                            {vote && (
-                                <span className={`piece-flip absolute -right-3 -bottom-2 flex size-6 items-center justify-center rounded-full border-2 text-white shadow-md ${vote.approve ? 'border-green-400 bg-green-700' : 'border-red-400 bg-red-700'}`}>
-                                    {vote.approve ? <ThumbsUp className="h-3 w-3" /> : <ThumbsDown className="h-3 w-3" />}
                                 </span>
                             )}
                         </span>

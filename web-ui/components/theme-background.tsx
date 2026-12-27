@@ -195,7 +195,7 @@ const containerStyle: React.CSSProperties = {
 
 export default function ThemeBackground({ theme }: { theme: SiteTheme }) {
     return (
-        <div aria-hidden="true" style={containerStyle}>
+        <div aria-hidden="true" className="theme-background" style={containerStyle}>
             <ParticleField cfg={PARTICLE_VARIANTS[theme] ?? leaf} />
         </div>
     );

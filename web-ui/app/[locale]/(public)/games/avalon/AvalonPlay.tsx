@@ -8,10 +8,12 @@ import { AvalonReconnecting } from './AvalonReconnecting';
 import { ConfirmTwiceButton } from '../_shared/ConfirmTwice';
 import { AvalonGameOver } from './AvalonGameOver';
 import { AvalonQuestReveal } from './AvalonQuestReveal';
+import { AvalonStrike } from './AvalonStrike';
+import { AvalonVoteVerdict } from './AvalonVoteVerdict';
 import { RoleIntro, RolePeek } from './AvalonRoleCard';
 import { VOTE_ART } from './role-art';
 import { AvalonTable, type SeatMode } from './AvalonTable';
-import { EVIL_ROLES, GOOD_ROLES, type QuestResultData, type RoleAssignedData } from './avalon-types';
+import { EVIL_ROLES, GOOD_ROLES, type GameOverView, type QuestResultData, type RoleAssignedData, type VoteResultData } from './avalon-types';
 import { useActionAlert } from '../_shared/useActionAlert';
 import { GameNotice } from '../_shared/GameNotice';
 import type { UseAvalonRoom } from './useAvalonRoom';
@@ -49,6 +51,15 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
     // 任務卡揭曉：每個 quest_result 播一次；播的時候結局遮罩先等著
     const [revealDone, setRevealDone] = useState<QuestResultData | null>(null);
     const revealing = !!questResult && questResult !== revealDone && !!role;
+
+    // 翻票：每個 vote_result 播一次（重連補送的不播）。播完才換階段橫幅、才出結局，否則第 5 次否決看不到票
+    const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const [verdictDone, setVerdictDone] = useState<VoteResultData | null>(null);
+    const verdict = !reduced && voteResult && voteResult !== verdictDone && voteResult !== role?.resume?.last_vote ? voteResult : null;
+    // 刺殺演出：當場看到的才播
+    const [strikeDone, setStrikeDone] = useState<GameOverView | null>(null);
+    const strikeTarget = !reduced && gameOver?.live && gameOver !== strikeDone
+        ? gameOver.roles.find(r => r.seat === gameOver.target) : undefined;
 
     // 輪到自己行動的提醒
     const alertKind = phase === 'team_building' && isLeader ? 'leader'
@@ -135,7 +146,8 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
                         sizes={role.sizes} failsRequired={role.fails_required} rejects={gamePhase?.rejects ?? 0}
                         mode={mode} seatName={seatName} onSeat={onSeat} />
                     {/* 階段轉場：key 換了就重播一次淡入淡出 */}
-                    {banner && (
+                    {verdict && <AvalonVoteVerdict result={verdict} onDone={() => setVerdictDone(verdict)} />}
+                    {banner && !verdict && (
                         <div key={phaseKey} aria-hidden="true"
                             className="avalon-banner pointer-events-none absolute inset-0 flex items-center justify-center">
                             <span className="rounded-lg border border-amber-500/60 bg-neutral-950/90 px-4 py-2 text-lg font-bold text-white shadow-xl">{banner}</span>
@@ -150,9 +162,9 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
                     <RolePeek role={myRole} knownHint={hintFor(role.known.map(shortName).join('、'))} />
                     <div className="flex flex-1 flex-col gap-3">
                         <ActionPanel room={room} picked={picked} target={target} onPropose={() => actions.proposeTeam(picked)} seatName={seatName} />
-                        {(voteResult || questResult) && (
+                        {((voteResult && !verdict) || questResult) && (
                             <div className="rounded-lg border border-amber-200/20 bg-black/65 p-3 text-sm text-neutral-200">
-                                {voteResult && <p>{voteResult.approved ? t('teamApproved') : t('teamRejected')}</p>}
+                                {voteResult && !verdict && <p>{voteResult.approved ? t('teamApproved') : t('teamRejected')}</p>}
                                 {questResult && !revealing && (
                                     <p>{t('questOutcome', { round: questResult.round + 1, result: questResult.success ? t('questSuccess') : t('questFail'), fails: questResult.fails })}</p>
                                 )}
@@ -174,7 +186,11 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
                     fails={questResult.fails} success={questResult.success} onDone={() => setRevealDone(questResult)} />
             )}
 
-            {gameOver && !revealing && (
+            {gameOver && strikeTarget && !revealing && (
+                <AvalonStrike name={seatName(strikeTarget.seat)} seat={strikeTarget.seat} role={strikeTarget.role} onDone={() => setStrikeDone(gameOver)} />
+            )}
+
+            {gameOver && !revealing && !verdict && !strikeTarget && (
                 <AvalonGameOver gameOver={gameOver} isGood={isGood} mySeat={mySeat} seatName={seatName} onBack={actions.backToLobby}
                     onAgain={room.room ? actions.playAgain : undefined} />
             )}

@@ -51,7 +51,9 @@ export interface PhaseChangedData {
 export interface TeamProposedData { team: number[]; leader: number; }
 export interface VoteResultData { votes: { seat: number; approve: boolean }[]; approved: boolean; }
 export interface QuestResultData { round: number; fails: number; success: boolean; }
-export interface GameOverData { winner: 'good' | 'evil' | null; reason: string; roles: { seat: number; role: AvalonRole }[]; }
+export interface GameOverData { winner: 'good' | 'evil' | null; reason: string; roles: { seat: number; role: AvalonRole }[]; target: number | null; }
+/// live = 當場看到結局（不是重連補送的），才播刺殺演出
+export interface GameOverView extends GameOverData { live: boolean; }
 /// 目前離線的座位（對局會等他們回來，後端逾時才中止）
 export interface PresenceData { offline: number[]; }
 export interface SeatTokenData { token: string; }

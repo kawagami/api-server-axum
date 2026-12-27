@@ -446,7 +446,7 @@ game_over     : 揭露全角色
 | `team_proposed` | `{ team:[seat,...], leader }` | 全房 | 隊長提名了 |
 | `vote_result` | `{ votes:[{seat,approve}], approved }` | 全房 | 組隊投票**公開**結果 |
 | `quest_result` | `{ round, fails, success }` | 全房 | 任務結果（`fails`=失敗票數，**不公開誰投的**） |
-| `game_over` | `{ winner: "good"\|"evil"\|null, reason, roles:[{seat,role}] }` | 全房 | 揭露全角色。**房間不解散**：緊接著一則 `room_update`，原班人馬回到等待中，可以再 `start_game` |
+| `game_over` | `{ winner: "good"\|"evil"\|null, reason, roles:[{seat,role}], target: seat\|null }` | 全房 | 揭露全角色。`target` = 刺客刺了誰（沒走到刺殺階段是 `null`）。**房間不解散**：緊接著一則 `room_update`，原班人馬回到等待中，可以再 `start_game` |
 | `chat` | `{ seat, name, text }` | 全房 | |
 | `error` | `{ reason }` | 觸發者 | |
 
@@ -495,7 +495,7 @@ game_over     : 揭露全角色
 ```jsonc
 { "game":"avalon", "type":"game_over",
   "data":{ "winner":"evil", "reason":"evil_assassinate",
-           "roles":[{"seat":0,"role":"merlin"},{"seat":3,"role":"assassin"}, /*…*/ ] } }
+           "roles":[{"seat":0,"role":"merlin"},{"seat":3,"role":"assassin"}, /*…*/ ], "target":0 } }
 ```
 
 ---

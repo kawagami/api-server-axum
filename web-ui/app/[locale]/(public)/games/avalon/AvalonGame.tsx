@@ -6,7 +6,8 @@ import { AvalonScene, ScenePanel } from './AvalonScene';
 
 export default function AvalonGame() {
     const room = useAvalonRoom();
-    return <AvalonScene><AvalonPhaseView room={room} /></AvalonScene>;
+    const fails = room.uiPhase === 'playing' ? room.gamePhase?.results.filter(ok => !ok).length ?? 0 : 0;
+    return <AvalonScene fails={fails}><AvalonPhaseView room={room} /></AvalonScene>;
 }
 
 function AvalonPhaseView({ room }: { room: UseAvalonRoom }) {

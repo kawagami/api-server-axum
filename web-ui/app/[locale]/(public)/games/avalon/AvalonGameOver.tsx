@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from 'react';
 import { useTranslations } from 'use-intl';
-import { LogOut, RotateCcw } from 'lucide-react';
+import { LogOut, RotateCcw, Swords } from 'lucide-react';
 import Image from '@/runtime/image';
 import { sound } from '../_shared/sound';
 import { EVIL_ROLES, type GameOverData } from './avalon-types';
@@ -51,6 +51,7 @@ export function AvalonGameOver({ gameOver, isGood, mySeat, seatName, onBack, onA
                                 className={`animate-fade-in flex items-center justify-between rounded-md px-2 py-1.5 odd:bg-neutral-100 dark:odd:bg-neutral-700 ${r.seat === mySeat ? 'font-bold' : ''}`}>
                                 <span>{seatName(r.seat)}{r.seat === mySeat && `（${t('youTag')}）`}</span>
                                 <span className={`flex flex-none items-center gap-2 ${evil ? 'text-red-600 dark:text-red-400' : 'text-primary-700 dark:text-primary-300'}`}>
+                                    {r.seat === gameOver.target && <Swords role="img" aria-label={t('strikeMark')} className="h-4 w-4 text-red-600 dark:text-red-400" />}
                                     {t(`role_${r.role}`)}
                                     <Image src={ROLE_ART[r.role].face} alt="" width={40} height={40} loading="eager"
                                         className={`size-10 rounded-full border-2 ${evil ? 'border-red-700' : 'border-amber-400'}`} />

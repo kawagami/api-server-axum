@@ -93,7 +93,10 @@ test("阿瓦隆：斷線、重新整理、切走再回來都接得回原座位�
     // 點到別的連結：其他人看到誰斷線、對局不中止；回來接著玩
     await c.evaluate(() => document.querySelector<HTMLElement>('header a[href="/zh-TW/about"]')!.click());
     await expect(offline(host)).toContainText("P3");
+    // 背景粒子只在阿瓦隆關掉，離開就恢復
+    await expect(c.locator(".theme-background")).toBeVisible();
     await c.goBack();
+    await expect(c.locator(".theme-background")).toBeHidden();
     await expect(btn(c, "贊成")).toBeVisible();
     await expect(offline(host)).toHaveCount(0);
 
@@ -256,4 +259,46 @@ test("阿瓦隆：邀請連結填暱稱就加入；自己點回原座位；房�
 
     await mine.close();
     await theirs.close();
+});
+
+test("阿瓦隆：刺殺演出全員都看得到、可以跳過，播完才出結局；重新整理不重播", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const { contexts, pages } = await openRoom(browser, "刺殺測試");
+    const [host, b] = pages;
+    await start(pages);
+    for (const size of [2, 3, 2]) {
+        const leader = await leaderOf(pages);
+        for (let i = 0; i < size; i++) await leader.locator("button.group").nth(i).click();
+        await btn(leader, /提名隊伍/).click();
+        for (const page of pages) await btn(page, "贊成").click();
+        for (const page of pages.slice(0, size)) await btn(page, "成功").click();
+        for (const page of pages) {
+            await expect(page.getByRole("dialog")).toBeVisible();
+            await page.keyboard.press("Escape");
+            await expect(page.getByRole("dialog")).toHaveCount(0);
+        }
+    }
+    let assassin: Page | undefined;
+    await expect.poll(async () => {
+        for (const page of pages) if (await btn(page, "確認刺殺").count()) assassin = page;
+        return !!assassin;
+    }).toBe(true);
+    const target = assassin === host ? 1 : 0;
+    await assassin!.locator("button.group").nth(target).click();
+    await btn(assassin!, "確認刺殺").click();
+
+    const strike = (page: Page) => page.getByRole("dialog", { name: `刺客刺向 P${target + 1}` });
+    const ending = (page: Page) => page.getByRole("dialog", { name: "阿瓦隆" });
+    for (const page of pages) await expect(strike(page)).toBeVisible();
+    await expect(ending(host)).toHaveCount(0);
+    await btn(host, "跳過").click();
+    await expect(ending(host).getByLabel("被刺殺")).toHaveCount(1);
+    // 沒跳過的人自己播完
+    await expect(ending(b)).toBeVisible();
+
+    await b.reload();
+    await expect(ending(b)).toBeVisible();
+    await expect(strike(b)).toHaveCount(0);
+
+    for (const context of contexts) await context.close();
 });

@@ -153,7 +153,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 
 ### 前台版面
 
-- body 背景 `bg-gradient-to-b from-primary-50 to-neutral-100`（dark: `from-primary-950 to-neutral-900`），`min-h-svh`（內容比視窗矮時漸層才不會在底部重新開始）。背景粒子在 `components/theme-background.tsx`（每個主題一種，`prefers-reduced-motion` 關閉）。粒子容器 `position: fixed; z-index: -1`：**不要改回 0**，有定位的 z-index 0 會蓋在沒定位的內容上
+- body 背景 `bg-gradient-to-b from-primary-50 to-neutral-100`（dark: `from-primary-950 to-neutral-900`），`min-h-svh`（內容比視窗矮時漸層才不會在底部重新開始）。背景粒子在 `components/theme-background.tsx`（每個主題一種，`prefers-reduced-motion` 關閉）。自己有整片背景的畫面掛 `.hide-theme-background` 就整層不顯示、動畫也停（目前只有阿瓦隆；粒子比阿瓦隆的場景動畫還耗 CPU）。粒子容器 `position: fixed; z-index: -1`：**不要改回 0**，有定位的 z-index 0 會蓋在沒定位的內容上
 - **捲動模型（單一來源）**：捲動一律由 **body** 負責，header 是 `sticky top-0`。頁面**不要**自己開 `h-[calc(100svh-…)] overflow-auto` 的內捲區（header 會捲走、子層 `sticky` 失效）；`(public)/layout.tsx` 的 `<main>` **不能**有 `overflow-hidden`。例外只有遊戲：大廳與房間是固定高度；farm 對局畫面走 body 捲動；阿瓦隆對局畫面只在 `desk`（`globals.css` 的 variant：寬 ≥ 48rem 且高 ≥ 700px）鎖高度 —— 手機鎖高時投票鈕要在小框裡捲，橫放的手機寬度過得了 `md`，所以不能只看寬度
 - **換頁的捲動由 `runtime/router.tsx` 自己管**：`globals.css` 的平滑捲動只給頁內錨點，換頁一律 `behavior: "instant"`，而且在 layout effect 排的 microtask 裡做（再晚新頁會在舊位置閃一格；再早部落格的搜尋列還沒補回，會多捲一段）。位置記在每筆瀏覽紀錄的 `history.state.y`，上一頁／下一頁自己還原；`history.scrollRestoration` 是 `manual`（交給瀏覽器的話，新頁還沒到就先動到舊頁），`pagehide` 時改回 `auto` 讓重新整理還原
 - **文章預先載入**（`web-server/web/blog.tsx` 的 `prefetchOnHover`）：滑鼠停在文章連結 80ms 就先抓那頁 HTML，10 秒內點下去直接用、只用一次。只做滑鼠、只做文章頁；觸控與省流量模式不抓
@@ -596,6 +596,9 @@ libs/                 # 工具函式庫
 - **對局畫面**：`AvalonTable` 圓桌（自己固定在正下方；隊長挑隊員、刺客挑目標都直接點座位；桌面中央是任務軌 + 否決軌，各輪失敗票門檻吃 `role_assigned.fails_required`，**規則以後端為準、前端只顯示**）、`AvalonRoleCard`（開局翻牌揭示；對局中按住才看，避免面對面玩被瞄到）、`AvalonQuestReveal`（server 只給失敗張數，卡片順序用輪次做確定性打散，純演出）
 - 身分提示（`knownHint`）在開了莫德雷時對梅林、開了奧伯倫時對其他壞人註明「X 不在名單內」—— 名單少一人是規則，不講會以為是 bug。連續否決 4 次時行動區明講「再否決壞人直接獲勝」
 - **角色立繪在 `avalon/art/`，對照表是 `role-art.ts`**：每個角色一張 648×864 立繪、一張 120×120 頭像，另有卡背、任務成功／失敗卡、投票代幣、對局背景與結局橫幅（WebP，跟著打包進執行檔）。大廳、等待房、對局都包在 `AvalonScene`：共用燭光大廳背景並固定掛 `.dark`（淺色模式也用深色），換階段不重掛、背景不閃。農場共用的 `NRoomLobby` / `NRoomWaiting` 不受影響。⚠️ 立繪會洩漏身分，只能出現在自己的身分卡與結局畫面，不能放在桌上的座位
+- **三段演出都是純前端、不擋操作、減少動態效果時整段略過**：任務卡（`AvalonQuestReveal`）、翻票（座位前的代幣翻面＋`AvalonVoteVerdict`）、刺殺（`AvalonStrike`，目標來自 `game_over.target`）。結局遮罩等它們播完才出來。重連補送的結果不重播：投票比對 `role.resume.last_vote`，結局看 `GameOverView.live`
+  - 表決中每人面前都蓋一枚代幣、**不分已投未投**：後端刻意不說誰投了
+- **場景動畫整局都在跑，只准動 `opacity`／`transform`**（`AvalonScene` 的燭光與灰塵）：不用 canvas、計時器或 blur，手機一局半小時以上。燭光位置是 `hall.webp` 的寬高百分比，換圖要重新量。任務每失敗一次大廳暗一階，刻意延遲 5 秒，不搶在任務卡翻完前透露結果
 - **特殊角色有人數門檻**：房內一律看後端 `room_update.can_start` / `min_players`（已把角色門檻算進去）。`avalon-types.ts` 的 `minPlayersFor()` 只剩建房表單的提示用（房還沒建、沒有 room_update），鏡射後端 `roles.rs`、有單元測試對照 —— **改 `roles.rs` 的 `good_evil` / `build_roles` 要一起改這支**
 - ⚠️ **私有角色（`role_assigned`）只存本地、絕不外送/不渲染給他人**；切頁送 `detach_room`（保留座位），真的要離開走對局畫面的「離開」（按兩次，整局結束）
 - **邀請連結** `?room=<邀請碼>`（`AvalonInvite`）：手機走系統分享、電腦複製。進頁讀完就從網址拿掉；邀請碼和自己存的座位同一間房就直接回座，不多佔一個位子
@@ -625,7 +628,7 @@ libs/                 # 工具函式庫
 
 ### UI 一致性
 - admin 有 7 個 `loading.tsx` 沒用 `components/loading/*`。**刻意不再收**：後台只有管理員在用，各自對齊自家版型；其中 `games` / `ws` / `members/[id]` 手抄了 `table-skeleton` 的形狀
-- `fixed inset-0` 除 `modal.tsx` 本身外還剩 11 個檔案（抽屜、選單、命令面板、遊戲結局遮罩、文章圖片燈箱、荒原守夜與薪水小偷的全螢幕與載入畫面，`Modal` 刻意不收）
+- `fixed inset-0` 除 `modal.tsx` 本身外還剩 12 個檔案（抽屜、選單、命令面板、遊戲結局遮罩、阿瓦隆刺殺演出、文章圖片燈箱、荒原守夜與薪水小偷的全螢幕與載入畫面，`Modal` 刻意不收）
 
 ### 已查證「不是問題」，別再動
 - **`(public)/loading.tsx` 用裸 `Loader2` spinner 而不是 `PublicPageSkeleton` 是對的**：會落到它的頁面多半是 games / tools 與 login —— 沒有要等的資料，很少真的看到

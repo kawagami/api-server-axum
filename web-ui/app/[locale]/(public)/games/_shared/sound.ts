@@ -25,6 +25,8 @@ export const sound = {
     },
     questFail() { playTones([{ freq: 196, dur: 0.16, type: 'sawtooth', gain: 0.08 }, { freq: 147, dur: 0.32, type: 'sawtooth', gain: 0.08 }]); },
     assassinPhase() { playTones([{ freq: 110, dur: 0.35, type: 'sawtooth', gain: 0.1 }, { freq: 104, dur: 0.5, type: 'sawtooth', gain: 0.1 }]); },
+    daggerThrow() { playTones([{ freq: 1400, dur: 0.06, type: 'sine', gain: 0.05 }, { freq: 1000, dur: 0.07, type: 'sine', gain: 0.07 }, { freq: 700, dur: 0.1, type: 'sine', gain: 0.09 }]); },
+    daggerHit() { playTones([{ freq: 95, dur: 0.12, type: 'square', gain: 0.16 }, { freq: 62, dur: 0.4, type: 'sawtooth', gain: 0.12 }]); },
     win() {
         playTones([523, 659, 784, 1047].map((freq, i) => ({ freq, dur: i === 3 ? 0.4 : 0.12, type: 'triangle' as const, gain: 0.15 })));
     },

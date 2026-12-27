@@ -24,6 +24,7 @@ pub struct AvalonState {
     pub team: Vec<usize>,         // 提名/上場座位
     pub votes: Vec<Option<bool>>, // 組隊投票（每座位）
     pub cards: Vec<Option<bool>>, // 任務牌（僅上場者）
+    pub target: Option<usize>,    // 刺客刺了誰；沒走到刺殺階段就是 None
     pub winner: Option<Alignment>,
     pub reason: &'static str,
 }
@@ -63,6 +64,7 @@ pub fn setup_with_roles(roles: Vec<Role>, leader: usize) -> AvalonState {
         team: Vec::new(),
         votes: vec![None; n],
         cards: vec![None; n],
+        target: None,
         winner: None,
         reason: "",
     }
@@ -246,6 +248,7 @@ pub fn assassinate(
         return Err("bad_target");
     }
     let correct = s.roles[target] == Role::Merlin;
+    s.target = Some(target);
     s.winner = Some(if correct {
         Alignment::Evil
     } else {

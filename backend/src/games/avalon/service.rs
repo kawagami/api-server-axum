@@ -352,7 +352,9 @@ fn push_transition(h: &mut AvalonHubInner, room_id: u64, outbox: &mut Vec<(Socke
         };
         let m = msg(
             "game_over",
-            json!({ "winner": winner, "reason": st.reason, "roles": roles_reveal }),
+            json!({
+                "winner": winner, "reason": st.reason, "roles": roles_reveal, "target": st.target,
+            }),
         );
         let results = (0..room.players.len())
             .map(|seat| {

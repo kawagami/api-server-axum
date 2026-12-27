@@ -7,7 +7,7 @@ import {
     GAME,
     type RoomSummary, type RoomListData, type RoomUpdateData, type RoomClosedData,
     type RoleAssignedData, type PhaseChangedData, type TeamProposedData, type VoteResultData,
-    type QuestResultData, type GameOverData, type ChatData, type ChatEntry,
+    type QuestResultData, type GameOverData, type GameOverView, type ChatData, type ChatEntry,
     type RoomOptions, type PresenceData, type SeatTokenData,
 } from './avalon-types';
 
@@ -37,7 +37,7 @@ export interface UseAvalonRoom {
     proposedTeam: { team: number[]; leader: number } | null;
     voteResult: VoteResultData | null;
     questResult: QuestResultData | null;
-    gameOver: GameOverData | null;
+    gameOver: GameOverView | null;
     chat: ChatEntry[];
     notice: string | null;          // i18n key（Avalon namespace）
     voted: boolean;
@@ -76,7 +76,7 @@ export function useAvalonRoom(): UseAvalonRoom {
     const [proposedTeam, setProposedTeam] = useState<{ team: number[]; leader: number } | null>(null);
     const [voteResult, setVoteResult] = useState<VoteResultData | null>(null);
     const [questResult, setQuestResult] = useState<QuestResultData | null>(null);
-    const [gameOver, setGameOver] = useState<GameOverData | null>(null);
+    const [gameOver, setGameOver] = useState<GameOverView | null>(null);
     const [chat, setChat] = useState<ChatEntry[]>([]);
     const [voted, setVoted] = useState(false);
     const [cardPlayed, setCardPlayed] = useState(false);
@@ -189,7 +189,8 @@ export function useAvalonRoom(): UseAvalonRoom {
             },
             vote_result: d => { sound.voteReveal(); setVoteResult(d as VoteResultData); },
             quest_result: d => setQuestResult(d as QuestResultData),
-            game_over: d => setGameOver(d as GameOverData),
+            // 重連補送時，前面會先來一則 phase_changed{game_over}；當場結束的不會
+            game_over: d => setGameOver({ ...(d as GameOverData), live: lastPhaseRef.current !== 'game_over' }),
             chat: d => {
                 const c = d as ChatData;
                 if (c.seat !== mySeatRef.current) sound.chat();

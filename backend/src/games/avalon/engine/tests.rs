@@ -129,6 +129,7 @@ fn five_rejects_evil_wins() {
     assert_eq!(s.phase, Phase::GameOver);
     assert_eq!(s.winner, Some(Alignment::Evil));
     assert_eq!(s.reason, "evil_five_rejects");
+    assert_eq!(s.target, None);
 }
 
 #[test]
@@ -173,6 +174,7 @@ fn three_successes_then_assassin_decides() {
     // 刺客(3) 猜中梅林(0) → 壞人逆轉
     let r = assassinate(&mut s, 3, 0).unwrap();
     assert!(r.correct);
+    assert_eq!(s.target, Some(0));
     assert_eq!(s.winner, Some(Alignment::Evil));
     assert_eq!(s.reason, "evil_assassinate");
 }

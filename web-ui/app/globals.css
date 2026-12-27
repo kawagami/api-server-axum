@@ -90,6 +90,40 @@
   100% { opacity: 0; }
 }
 .avalon-banner { animation: avalon-banner 2.2s ease-out forwards; }
+/* 翻票結果：等代幣翻完才出現（時長同 AvalonVoteVerdict 的 SHOW_MS） */
+@keyframes avalon-verdict {
+  0%, 28% { opacity: 0; transform: scale(1.25); }
+  38% { opacity: 1; transform: none; }
+  88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.avalon-verdict { animation: avalon-verdict 1.9s ease-out both; }
+/* 立體翻面（投票代幣、刺殺的身分卡）：兩面各自 backface-hidden，父層給 perspective */
+.avalon-flip { transform-style: preserve-3d; transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.3, 1); }
+/* 刺殺演出 */
+@keyframes avalon-dark { from { opacity: 0; } }
+@keyframes avalon-dagger {
+  from { transform: translate(45vw, -70svh) rotate(-540deg); }
+}
+.avalon-dark { animation: avalon-dark 0.8s ease-out; }
+.avalon-dagger { animation: avalon-dagger 0.35s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+/* 自己有整片背景的畫面掛 .hide-theme-background：幾乎蓋住的背景粒子不必空跑（display: none 連動畫一起停） */
+body:has(.hide-theme-background) .theme-background { display: none; }
+/* 大廳燭光與灰塵：只動 opacity／transform */
+@keyframes avalon-candle {
+  0%, 100% { opacity: 0.35; }
+  22% { opacity: 0.8; }
+  41% { opacity: 0.45; }
+  63% { opacity: 0.95; }
+  80% { opacity: 0.55; }
+}
+.avalon-candle { background: radial-gradient(closest-side, rgb(255 176 74 / 0.5), rgb(255 140 40 / 0.16) 45%, transparent); animation: avalon-candle 3s ease-in-out infinite; }
+@keyframes avalon-dust {
+  0% { opacity: 0; transform: none; }
+  20%, 70% { opacity: 0.45; }
+  100% { opacity: 0; transform: translate(30px, -38svh); }
+}
+.avalon-dust { animation: avalon-dust 20s linear infinite; }
 
 /* 單字闖關答題回饋特效 */
 @keyframes vocab-pop {
@@ -152,7 +186,9 @@
 /* 尊重使用者的減量動態設定 */
 @media (prefers-reduced-motion: reduce) {
   .fx-shake, .fx-pop, .fx-float, .fx-heart-break, .fx-heart-gain, .fx-slide-in, .piece-drop, .piece-slide, .piece-flip { animation: none; }
-  .fx-float, .piece-capture, .avalon-banner, .fx-combo, .fx-confetti { display: none; }
+  .avalon-candle { animation: none; opacity: 0.5; }
+  .avalon-flip { transition: none; }
+  .avalon-dust, .fx-float, .piece-capture, .avalon-banner, .fx-combo, .fx-confetti { display: none; }
 }
 
 /* 日文內容字型:日文漢字字形與中文不同(食、直、令),
