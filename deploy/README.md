@@ -31,7 +31,8 @@ dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動�
 /srv/kawa/         ← 秘密值 + 持久資料。部署永遠不碰。
 ├── env/           ← kawa.env（全站唯一 env 檔，backend/web-server/database 共用，chmod 600）
 │                     + cloudflare.ini（certbot 用，格式限制沒法併）
-│                     + backup.env（異地備份用，容器不吃）。範例見 env.example/
+│                     + backup.env（異地備份用，容器不吃）
+│                     + patrol.env（巡檢用，容器不吃）。範例見 env.example/
 ├── uploads/       ← 後端上傳檔案
 ├── torrents/      ← torrent 下載檔案
 ├── dbdata/        ← postgres 資料（PG 18 佈局：實際 cluster 在 dbdata/18/docker/）
@@ -381,6 +382,48 @@ docker exec restore-test psql -d kawa -Atc "select count(*) from users"
 docker rm -f restore-test && rm -rf /var/tmp/restore
 ```
 
+## 巡檢與告警
+
+`scripts/patrol.py` 每 5 分鐘由 systemd timer 觸發，結果送 healthchecks.io，由它寄信：
+
+| 情況 | 腳本 | healthchecks.io |
+|---|---|---|
+| 正常 | ping | 不寄信 |
+| 有異常 | 打 `/fail`，內文列出原因 | 寄信；恢復後再寄一封 |
+| 主機、Docker 或網路整個掛掉 | 跑不了或送不出 | 等不到 ping，一樣寄信 |
+
+告警刻意不經過 backend / PG / SMTP，它們掛掉時才寄得出去。只檢查與通知，不修復也不重啟。
+
+| 檢查 | 何時告警 |
+|---|---|
+| `kawa.homes/zh-TW`、`api.kawa.homes/health`（走公開網址，含 DNS 與 Cloudflare） | 重試 3 次都失敗 |
+| 來源站憑證（直連本機 nginx；瀏覽器看到的是 Cloudflare 那張） | 無效，或剩不到 21 天（certbot 在剩 30 天時就該續了） |
+| 主機 | 磁碟 ≥ 85%；沒有 swap；連續兩次可用記憶體 < 8% 或 swap ≥ 60% |
+| 六個容器 | 沒在跑；自己重啟過；連續兩次記憶體 ≥ 上限的 90%；兩次巡檢之間磁碟讀寫 ≥ 10GB（撞上限的回收活鎖沒有 log 也不重啟，只剩這個訊號，見 `INCIDENTS.md`） |
+| `logs` 表的新 ERROR | 排程 / 背景任務 1 筆就報；請求類要 3 個以上不同請求（外人亂打 OAuth 端點也會留 ERROR） |
+| 檢查本身跑不了（含 PG 查不到；`/health` 刻意不查 DB，PG 掛掉靠這項發現） | 連續兩次 |
+
+- 門檻是腳本開頭的常數。
+- **送出去的只有檢查結果，不附 log 內容**（可能含訪客輸入），要看細節用 `scripts/kawa-logs errors`。
+- ⚠ healthchecks.io 只在「正常 ↔ 異常」切換時寄信：**已經是異常時，新增的問題不會再寄一封**。收到信要處理到恢復，不要放著。
+- 備份失敗由另一個 check 負責（`BACKUP_PING_URL`，見「異地備份」）。
+
+### 安裝（新機一次）
+
+healthchecks.io 建一個 check：Period 5 分鐘、Grace 10 分鐘。
+
+```bash
+install -m 600 /dev/null /srv/kawa/env/patrol.env && nano /srv/kawa/env/patrol.env   # 照 env.example/patrol.env 填網址
+
+sudo cp ~/kawa-deploy/systemd/kawa-patrol.* /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now kawa-patrol.timer
+sudo systemctl start kawa-patrol.service     # 立刻跑一次
+journalctl -u kawa-patrol -n 30 --no-pager   # 要看到 patrol OK，且六個容器都有數字
+(. /srv/kawa/env/patrol.env; curl -fsS -m 10 --data-raw "測試告警" "$PATROL_PING_URL/fail")   # 要收到信；下次巡檢會自動恢復
+```
+
+腳本隨部署更新；`systemd/` 底下的檔案改了才要重新 `cp` + `daemon-reload`。停用：`sudo systemctl disable --now kawa-patrol.timer`，不影響網站。
+
 ## 新機 OS 準備（Debian 13）
 
 bootstrap 與搬家共用的主機層步驟。主機只負責「開機、跑 docker、收安全更新」，其餘都在容器裡。
@@ -604,9 +647,9 @@ docker exec -it database psql -U kawa -d kawa -c "
 
 登入 `/admin` → settings：OAuth client id / redirect URL、SMTP 帳密等（存 `app_settings`，OAuth / SMTP 要填真值才能用）。
 
-### 6. 開異地備份
+### 6. 開異地備份與巡檢
 
-照「異地備份（B2）→ 安裝」。從備份重建（不是全新站）的話，第 2 步只起 `database`，照「從備份還原」灌完再 `up -d`，跳過第 4、5 步。
+照「異地備份（B2）→ 安裝」，再照「巡檢與告警 → 安裝」開巡檢。從備份重建（不是全新站）的話，第 2 步只起 `database`，照「從備份還原」灌完再 `up -d`，跳過第 4、5 步。
 
 ## 換 VPS 搬家 runbook
 
@@ -690,6 +733,7 @@ curl -s https://api.kawa.homes/health   # {"status":"ok"}（根路徑無路由�
 - 從新機 kawa 的 `authorized_keys` 移除舊機金鑰（`sed -i '/kawa@<舊機hostname>/d' ~/.ssh/authorized_keys`）：留著的話舊機被入侵就能登入新機。
 - 確認 `kawa.env` 是 `600`（`rsync -a` 會把舊權限原樣帶過來）。
 - 新機裝備份 timer（「異地備份（B2）→ 安裝」；`backup.env` 已隨 `/srv/kawa` 搬過來），舊機 `sudo systemctl disable --now kawa-backup.timer`，免得兩台同時寫同一天。
+- 巡檢同理：新機照「巡檢與告警 → 安裝」裝好，舊機 `sudo systemctl disable --now kawa-patrol.timer`，否則舊機會替新機報平安。
 - 站台穩定幾天後才退租舊機；退租前盤點 `/srv/kawa` 以外有沒有自訂 cron / 服務 / 未 push 的東西。
 - **回滾**：CF 回源 IP 指回舊機 + GitHub secrets 還原 + 舊機 `compose up -d`。
 

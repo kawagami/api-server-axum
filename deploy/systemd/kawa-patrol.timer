@@ -1,0 +1,10 @@
+[Unit]
+Description=Run kawa patrol every 5 minutes
+
+[Timer]
+# 錯開整點與 0 秒：backend 的排程都在那時觸發
+OnCalendar=*:2/5:30
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

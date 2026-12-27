@@ -1,0 +1,16 @@
+# 安裝與檢查見 deploy/README.md「巡檢與告警」。改這個檔要重新 cp 到 /etc/systemd/system/ 才生效
+#（腳本本身隨部署更新，不用重裝）。
+[Unit]
+Description=kawa patrol (health checks and alerts)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=kawa
+EnvironmentFile=/srv/kawa/env/patrol.env
+# /var/lib/kawa-patrol：上次的累計值與連續異常次數
+StateDirectory=kawa-patrol
+ExecStart=/usr/bin/python3 /home/kawa/kawa-deploy/scripts/patrol.py
+Nice=10
+TimeoutStartSec=4min
