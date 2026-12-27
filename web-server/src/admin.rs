@@ -7,7 +7,7 @@ use crate::api::Forward;
 use crate::member::{self, Member};
 use crate::shell::{cookie, private, Document};
 use crate::{is_uuid, App, Shared};
-use axum::body::Bytes;
+use axum::body::{Body, Bytes, HttpBody};
 use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::Response;
@@ -25,8 +25,12 @@ const SESSION_MAX_AGE: u32 = 60 * 60;
 pub const TIMEOUT: Duration = Duration::from_secs(30);
 /// 只決定「已登入開登入頁」要不要導走，逾時就照常顯示登入頁
 const LOGIN_CHECK_TIMEOUT: Duration = Duration::from_millis(1500);
-/// 對齊 backend 與 nginx 的上傳上限
-const MAX_BODY: usize = 10 * 1024 * 1024;
+/// 登入、Passkey：只有幾 KB
+const MAX_LOGIN_BODY: usize = 64 * 1024;
+/// 一般請求，對齊 backend 的預設
+const MAX_BODY: usize = 2 * 1024 * 1024;
+/// 圖片上傳、文章存檔，對齊 backend 與 nginx 的上傳上限。backend 有新的大檔端點時要加進 `max_body`
+const MAX_UPLOAD: usize = 10 * 1024 * 1024;
 
 /// 瀏覽器可以帶著後台身分打到的 backend 路徑（`/admin/` 之後，含底下各層）。
 /// 會回 token 的端點（登入、續期）不在內：那些由下面的專用路由處理，token 不能回到瀏覽器
@@ -67,7 +71,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/auth/ws-ticket", post(ws_ticket))
         .route("/api/auth/logout", post(logout))
         .route("/api/backend/{*path}", any(proxy))
-        .layer(DefaultBodyLimit::max(MAX_BODY))
+        .layer(DefaultBodyLimit::max(MAX_LOGIN_BODY)) // `proxy` 自己讀內容，不受這個限制
 }
 
 // ── 小工具 ──────────────────────────────────────────────────────────────────
@@ -386,14 +390,46 @@ fn who(method: &Method, path: &str) -> Option<As> {
     }
 }
 
-async fn proxy(State(app): Shared, method: Method, uri: Uri, headers: HeaderMap, body: Bytes) -> Response {
+fn max_body(path: &str) -> usize {
+    if is_under(path, "/admin/images") || is_under(path, "/admin/blogs") {
+        MAX_UPLOAD
+    } else {
+        MAX_BODY
+    }
+}
+
+/// 整份讀進記憶體，超過上限回 `None`。超過之後照樣收完、只是不留：
+/// 沒收完就回應會斷線，對方可能看不到我們回的狀態碼（上傳到一半發現登入過期就不會導去登入頁）
+async fn read_body(mut body: Body, limit: usize) -> Option<Vec<u8>> {
+    let mut kept = Vec::new();
+    let mut fits = true;
+    while let Some(frame) = std::future::poll_fn(|cx| std::pin::Pin::new(&mut body).poll_frame(cx)).await {
+        let Ok(data) = frame.ok()?.into_data() else { continue };
+        fits = fits && kept.len() + data.len() <= limit;
+        if fits {
+            kept.extend_from_slice(&data);
+        } else {
+            kept = Vec::new();
+        }
+    }
+    fits.then_some(kept)
+}
+
+/// 不轉送：內容收完丟掉再回應（理由見 `read_body`）
+async fn refuse(body: Body, res: Response) -> Response {
+    read_body(body, 0).await;
+    res
+}
+
+async fn proxy(State(app): Shared, method: Method, uri: Uri, headers: HeaderMap, body: Body) -> Response {
+    // 先決定要不要轉送，才把內容留進記憶體：整個容器只有 320 MB，匿名請求不能白占
     let path = uri.path().strip_prefix("/api/backend").unwrap_or_default();
     let Some(who) = who(&method, path) else {
-        return error(StatusCode::NOT_FOUND, "找不到");
+        return refuse(body, error(StatusCode::NOT_FOUND, "找不到")).await;
     };
     let writes = method != Method::GET;
     if writes && !same_origin(&headers) {
-        return forbidden();
+        return refuse(body, forbidden()).await;
     }
     let member = if who == As::Member {
         app.member(&headers).await
@@ -406,8 +442,11 @@ async fn proxy(State(app): Shared, method: Method, uri: Uri, headers: HeaderMap,
         As::Public => None,
     };
     if who == As::Admin && token.is_none() {
-        return error(StatusCode::UNAUTHORIZED, "Missing session");
+        return refuse(body, error(StatusCode::UNAUTHORIZED, "Missing session")).await;
     }
+    let Some(body) = read_body(body, max_body(path)).await else {
+        return error(StatusCode::PAYLOAD_TOO_LARGE, "內容太大");
+    };
     let request = Forward {
         method,
         path,
@@ -415,7 +454,7 @@ async fn proxy(State(app): Shared, method: Method, uri: Uri, headers: HeaderMap,
         token,
         client_ip: text(&headers, "cf-connecting-ip"),
         content_type: text(&headers, "content-type"),
-        body: body.into(),
+        body,
     };
     let sent = app.api.forward(request, TIMEOUT).await;
     if writes {
@@ -528,6 +567,23 @@ mod tests {
         let h = headers(&[("cookie", "xsession=a; session=tok; theme=dark")]);
         assert_eq!(cookie(&h, "session"), Some("tok"));
         assert_eq!(cookie(&headers(&[("cookie", "session=")]), "session"), None);
+    }
+
+    #[tokio::test]
+    async fn body_is_dropped_once_over_the_limit() {
+        assert_eq!(read_body(Body::from("12345"), 5).await.as_deref(), Some(&b"12345"[..]));
+        assert_eq!(read_body(Body::from("123456"), 5).await, None);
+        assert_eq!(read_body(Body::empty(), 0).await.as_deref(), Some(&b""[..]));
+    }
+
+    #[test]
+    fn only_uploads_may_be_large() {
+        for path in ["/admin/images", "/admin/blogs/x"] {
+            assert_eq!(max_body(path), MAX_UPLOAD, "{path}");
+        }
+        for path in ["/admin/imagesx", "/admin/settings", "/messages", "/member/vocab/runs"] {
+            assert_eq!(max_body(path), MAX_BODY, "{path}");
+        }
     }
 
     /// `/admin/blogs/../users` 過得了前綴檢查，要靠網址正規化前後比對擋下

@@ -257,6 +257,9 @@ export default function FgoPlanner() {
                 servant={slot ? data.servants[slot.svtId] : undefined}
                 equip={slot && slot.cfg.ceId !== null ? data.equips[slot.cfg.ceId] : undefined}
                 unit={units[i]}
+                servantFailed={!!slot && data.failedServants.has(slot.svtId)}
+                equipFailed={!!slot && slot.cfg.ceId !== null && data.failedEquips.has(slot.cfg.ceId)}
+                onRetry={data.retry}
                 tag={tags[i]}
                 onPickServant={() => setPicker({ kind: "servant", slot: i })}
                 onPickCe={() => setPicker({ kind: "ce", slot: i })}

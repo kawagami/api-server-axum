@@ -418,7 +418,7 @@ libs/                 # 工具函式庫
 
 前台工具：台服 Fate/Grand Order 的寶具周回模擬（組隊 → 逐回合排技能與寶具 → 傷害、擊殺機率、NP 回收）。**後端完全不參與**，沿用 `tools` 功能開關。
 
-- **資料：瀏覽器直接打 Atlas Academy API**（`https://api.atlasacademy.io`，`Access-Control-Allow-Origin: *`），以台服為主、日服只補台服沒有的。刻意**不放 `api/*.ts`**（那邊會變成 VPS 代抓）。**兩層快取**：分頁內記憶體（同一個 promise 共用）＋ IndexedDB（`_atlas/cache.ts`，DB `fgo-atlas`；以 Atlas `/info` 各 region 的資料雜湊當版本，遊戲改版自動失效；`/info` 失敗時有快取就用舊的）。整包匯出不給瀏覽器抓（`nice_servant.json` 51MB），只用單筆 `/nice/TW/servant/{id}` 與小型 export
+- **資料：瀏覽器直接打 Atlas Academy API**（`https://api.atlasacademy.io`，`Access-Control-Allow-Origin: *`），以台服為主、日服只補台服沒有的。刻意**不放 `api/*.ts`**（那邊會變成 VPS 代抓）。**兩層快取**：分頁內記憶體（同一個 promise 共用）＋ IndexedDB（`_atlas/cache.ts`，DB `fgo-atlas`；以 Atlas `/info` 各 region 的資料雜湊當版本，遊戲改版自動失效；`/info` 失敗時有快取就用舊的）。整包匯出不給瀏覽器抓（`nice_servant.json` 51MB），只用單筆 `/nice/TW/servant/{id}` 與小型 export。**從者／禮裝逐筆判斷失敗**（`useFgoData` 的 `useById`）：一筆抓不到只在那一格顯示重試／更換／移除，不能讓整頁進錯誤畫面，否則存檔裡有一個壞 ID 就永遠打不開。測試 `e2e/fgo.e2e.ts`
 - **分層**：`_atlas/`（原始型別子集、正規化、fetch）→ `_engine/`（純 TS 模擬引擎，不碰 React、不 fetch）→ `planner-model.ts`（畫面狀態、localStorage、串接模擬）→ UI。`_engine` 與 `planner-model` 都有 vitest
 - **公式權威是 Atlas 的 `fgo-docs` repo（`deeper/battle/`）**，不是 wiki。兩個不能省的細節：① **全部用 32-bit float 計算**（每一步 `Math.fround`；64-bit 在取整邊界會差 1，docs 的 766 vs 767 案例已寫成測試）；② buff 加總照 `buff.md` 的演算法，**哪些 buff type 算進哪個計算項完全由 `NiceBuffList.ActionList` 資料驅動**，引擎不列舉 buff type，上限取「最後一個符合條件的 buff 自己的 `maxRate`」
 - **單位沿用 Atlas**：倍率千分比整數、NP 槽 10000 = 100%、`npGain` 86 = 0.86%、卡色代碼 `"1"`=Arts `"2"`=Buster `"3"`=Quick。附加技能 num 100～104：**101 = 附加 2（魔力裝填）、102 = 附加 3（對職階）、104 = 附加 5（技能再裝填）**（100、103 與周回無關，不開放）。禮裝滿破看 skill 的 `condLimitCount`（0 / 4）。同一技能 / 寶具有強化前後多版時取最高 `priority`
@@ -588,7 +588,9 @@ libs/                 # 工具函式庫
 - **暱稱記住**：`_shared/nickname.ts` 存 `localStorage['games:nickname']`；大廳一開始都是「連線中」畫面、輸入框要等 `room_list` 才渲染，所以在 `useState` lazy initializer 讀沒問題
 - **notice**：大廳、房間與對局畫面都用 `_shared/GameNotice` 顯示 error，否則任何錯誤都變成按了沒反應
 - **斷線重連（阿瓦隆）**：座位憑證存在 `avalon/seat-token.ts`，重連、重新整理、切頁回來都自動送 `resume_room` 接回；畫面留著，只加「正在接回」提示。`sessionStorage` 認這個分頁（自動接），`localStorage` 給新開的分頁（大廳顯示「回到剛才的房間」讓人自己按，**自動接會搶走另一個分頁的座位**）。從背景回來超過 5 秒會重新對一次狀態，4 秒沒回就 `reconnect()` —— 手機鎖屏後 socket 常已斷但瀏覽器以為還開著。`ws-context` 在回到前景／網路恢復時不等退避倒數、立刻重連。**等接回時只有 `isResumeRejected` 認的錯誤才算失敗**：斷線時按下的動作會比 `resume_room` 先送到而回 `not_in_game`，當成失敗會丟掉還有效的憑證；所以斷線時動作鈕與聊天送出也停用。測試 `seat-token.test.ts`、`e2e/avalon-reconnect.e2e.ts`
-- **斷線（農場）**：不支援接回（任一人斷線即中止），WS 自動重連後 `onReconnectReset` 回大廳，原本在房內 / 對局中就先設 notice `closed_disconnected` 講明原因。client 先察覺斷線時，server 要等 pong 逾時（最長約 90 秒）才清房
+- **斷線（農場）**：不支援接回（任一人斷線即中止），WS 自動重連後 `onReconnectReset` 回大廳，原本在房內 / 對局中就先設 notice `closed_disconnected` 講明原因。client 先察覺斷線時，server 要等 pong 逾時（最長約 90 秒）才清房。計分表已經出來時不清畫面
+- **斷線（二人對戰）**：同樣不支援接回，重連後回大廳並顯示 notice `disconnected_queued` / `disconnected_hosting` / `disconnected_playing`；已經在看結果（`phase === 'over'`）就不動
+- **離開頁面一律無條件送離場命令**（二人對戰送 `leave_queue`＋`leave_table`＋`resign`，農場送 `leave_room`，阿瓦隆有憑證送 `detach_room`、沒有送 `leave_room`），不要看畫面狀態決定：按下配對或建房後、伺服器回覆前就離開時，畫面還以為自己在大廳，會留下配得到對手的空位。沒有東西可離開時後端直接忽略
 - `useActionAlert`（`_shared/`，阿瓦隆與農場共用）：輪到自己時響一聲 + 震動，分頁在背景時標題閃爍。事件音效在 handler 裡播，**不要放進 setState updater**（StrictMode 會呼叫兩次）
 
 ### 阿瓦隆（`games/avalon/`）
@@ -600,6 +602,7 @@ libs/                 # 工具函式庫
 - **三段演出都是純前端、不擋操作、減少動態效果時整段略過**：任務卡（`AvalonQuestReveal`）、翻票（座位前的代幣翻面＋`AvalonVoteVerdict`）、刺殺（`AvalonStrike`，目標來自 `game_over.target`）。結局遮罩等它們播完才出來。重連補送的結果不重播：投票比對 `role.resume.last_vote`，結局看 `GameOverView.live`
   - 表決中每人面前都蓋一枚代幣、**不分已投未投**：後端刻意不說誰投了
   - 任務揭曉時**隊員紋章不和卡片一對一排齊**、卡片先洗再翻：後端只給失敗張數，排齊會被看成誰出了哪張
+  - 結果要連同**當時的隊員**一起存（`QuestResultView.team`），下一位隊長提案時不清掉：有人提案得快，其他人還在看揭曉，失敗票數也只有這裡看得到
 - **座位紋章**（`AvalonCrest`，程式畫的 10 面盾）只跟座位號有關、不跟角色有關；底色避開正紅正綠、圖案避開劍與皇冠（桌上各有意思）。座位號一定要留，聊天靠它指人
 - **場景動畫整局都在跑，只准動 `opacity`／`transform`**（`AvalonScene` 的燭光與灰塵）：不用 canvas、計時器或 blur，手機一局半小時以上。燭光位置是 `hall.webp` 的寬高百分比，換圖要重新量。任務每失敗一次大廳暗一階，刻意延遲 5 秒，不搶在任務卡翻完前透露結果
 - **特殊角色有人數門檻**：房內一律看後端 `room_update.can_start` / `min_players`（已把角色門檻算進去）。`avalon-types.ts` 的 `minPlayersFor()` 只剩建房表單的提示用（房還沒建、沒有 room_update），鏡射後端 `roles.rs`、有單元測試對照 —— **改 `roles.rs` 的 `good_evil` / `build_roles` 要一起改這支**

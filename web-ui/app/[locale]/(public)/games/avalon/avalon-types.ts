@@ -51,6 +51,8 @@ export interface PhaseChangedData {
 export interface TeamProposedData { team: number[]; leader: number; }
 export interface VoteResultData { votes: { seat: number; approve: boolean }[]; approved: boolean; }
 export interface QuestResultData { round: number; fails: number; success: boolean; }
+/// team = 這一輪出征的隊伍（前端記下的）：揭曉時下一位隊長可能已經提了新隊伍
+export interface QuestResultView extends QuestResultData { team: number[]; }
 export interface GameOverData { winner: 'good' | 'evil' | null; reason: string; roles: { seat: number; role: AvalonRole }[]; target: number | null; }
 /// live = 當場看到結局（不是重連補送的），才播刺殺演出
 export interface GameOverView extends GameOverData { live: boolean; }

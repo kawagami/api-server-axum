@@ -277,7 +277,7 @@ WS close → server 偵測：
 - `match_found.data` = `{ color, clock_ms, table_id }`；`color` = 該玩家的座位標籤（見各遊戲）。
 - `move_made.data` 一定含 `turn`（走完後輪到誰，座位標籤）＋ `clock`（鍵為兩座位標籤，值剩餘 ms）。其餘欄位各遊戲不同（見下）。
 - 計時：Fischer 初始 5:00、每步 +30s。
-- ⚠️ 切離遊戲頁時前端要主動送 `leave_table` / `leave_queue` / `resign`（共用 socket 不會因切頁斷線）。
+- ⚠️ 切離遊戲頁時前端要主動送 `leave_table` / `leave_queue` / `resign`（共用 socket 不會因切頁斷線）。三個都送、不看目前狀態；不適用的命令 server 直接忽略。
 
 ---
 
@@ -532,7 +532,7 @@ game_over     : 揭露全角色
 ### 開工前（必讀）
 
 - **⚠️ 無精確格子座標 → 只能抽象呈現**：phase-1 引擎把牧場抽象成「**N 格一塊**」，房/田/牧場只記**數量與內容**，不記「哪一格是什麼」。`state` 給的是 `rooms:2`、`fields:[{crop,count}|null]`、`pastures:[{tiles,stable,animal}]`、`loose_stables`、`free_tiles`。前端**畫不出逐格農莊**，請用圖示 + 數量抽象呈現（例：「2 房 / 田 1（穀×3）/ 牧場 1（2 格・羊×3）/ 空格 11」）。要逐格盤面＝第二期後端補座標。**這是 farm 與棋類最大差異，先設計好抽象 UI。**
-- 兩條全站通則（第一章「連線與信封」/ 第二章「共通」）：① 收訊先以 `game === "farm"` 過濾；② **切離遊戲頁主動送 `leave_room`**（共用 socket 不自動斷線）。
+- 兩條全站通則（第一章「連線與信封」/ 第二章「共通」）：① 收訊先以 `game === "farm"` 過濾；② **切離遊戲頁主動送 `leave_room`**（共用 socket 不自動斷線；不在房內時 server 直接忽略，所以一律送）。
 - **複合動作要 input 表單**：`sow` / `build_rooms` / `fences` 需參數輸入 UI（見下方 input 欄位）。
 - **對外顯示用原創遊戲名**（這是原創機制，命名自取）。
 - 無計時（回合制策略，慢思）。

@@ -77,6 +77,9 @@ export default function PartySlot({
     equip,
     unit,
     tag,
+    servantFailed,
+    equipFailed,
+    onRetry,
     onPickServant,
     onPickCe,
     onChange,
@@ -89,6 +92,9 @@ export default function PartySlot({
     unit: UnitSpec | null;
     /** 隊伍裡有同名從者時的 `#格子號`（見 planner-model `duplicateTags`） */
     tag?: string | null;
+    servantFailed: boolean;
+    equipFailed: boolean;
+    onRetry: () => void;
     onPickServant: () => void;
     onPickCe: () => void;
     onChange: (cfg: SlotConfig) => void;
@@ -109,6 +115,20 @@ export default function PartySlot({
                 <span className="text-sm">{t("pickServant")}</span>
                 <span className="text-xs">{slotLabel}</span>
             </button>
+        );
+    }
+
+    if (!servant && servantFailed) {
+        const action = "rounded border border-neutral-300 px-3 py-1.5 dark:border-neutral-600";
+        return (
+            <section role="alert" aria-label={slotLabel} className={cn(card, "min-h-32 items-center justify-center text-sm")}>
+                <p className="text-red-600 dark:text-red-400">{t("servantFailed")}</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                    <button type="button" onClick={onRetry} className={action}>{t("retry")}</button>
+                    <button type="button" onClick={onPickServant} className={action}>{t("change")}</button>
+                    <button type="button" onClick={onClear} className={action}>{t("remove")}</button>
+                </div>
+            </section>
         );
     }
 
@@ -184,6 +204,8 @@ export default function PartySlot({
                                 <span className="truncate">{equip.name}</span>
                                 {equip.region === "JP" && <JpBadge />}
                             </>
+                        ) : equipFailed ? (
+                            <span>{t("change")}</span>
                         ) : cfg.ceId !== null ? (
                             <Loader2 size={16} className="animate-spin" aria-label={t("loading")} />
                         ) : (
@@ -196,6 +218,12 @@ export default function PartySlot({
                         </button>
                     )}
                 </div>
+                {!equip && equipFailed && (
+                    <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                        {t("ceFailed")}{" "}
+                        <button type="button" onClick={onRetry} className="underline">{t("retry")}</button>
+                    </p>
+                )}
                 {cfg.ceId !== null && (
                     <div className="grid grid-cols-2 items-end gap-2">
                         <NumInput label={t("ceLevel")} value={cfg.ceLevel || (equip?.lvMax ?? 100)} min={1} max={equip?.lvMax ?? 100} onChange={(ceLevel) => set({ ceLevel })} />

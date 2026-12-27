@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { dropSockets as drop, expect, test, trackSockets } from "./fixtures";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 
 const URL = "/zh-TW/games/avalon";
@@ -7,9 +7,6 @@ const btn = (page: Page, name: string | RegExp) => page.getByRole("button", { na
 const approve = (page: Page) => page.getByRole("button", { name: "贊成", exact: true });
 const veto = (page: Page) => page.getByRole("button", { name: "否決", exact: true });
 const offline = (page: Page) => page.getByText("斷線了，對局先等一下");
-
-/** 模擬手機鎖屏：把這一頁的 WebSocket 全部關掉 */
-const drop = (page: Page) => page.evaluate(() => (window as unknown as { sockets: WebSocket[] }).sockets.forEach((s) => s.close()));
 
 /** 開一間 5 人房，全員都在等待房裡 */
 async function openRoom(browser: Browser, title: string) {
@@ -23,14 +20,7 @@ async function openRoom(browser: Browser, title: string) {
     };
     for (let i = 0; i < 5; i++) {
         const context = await browser.newContext({ locale: "zh-TW" });
-        await context.addInitScript(() => {
-            const w = window as unknown as { sockets: WebSocket[]; cut?: boolean };
-            w.sockets = [];
-            const Native = WebSocket;
-            window.WebSocket = class extends Native {
-                constructor(url: string | URL) { super(w.cut ? "ws://127.0.0.1:9" : url); w.sockets.push(this); }
-            };
-        });
+        await trackSockets(context);
         contexts.push(context);
         pages.push(await open(context));
         await pages[i].getByLabel("暱稱").fill(`P${i + 1}`);
@@ -302,6 +292,35 @@ test("阿瓦隆：刺殺演出全員都看得到、可以跳過，播完才出�
     await b.reload();
     await expect(ending(b)).toBeVisible();
     await expect(strike(b)).toHaveCount(0);
+
+    for (const context of contexts) await context.close();
+});
+
+test("阿瓦隆：下一位隊長提案得快，還在看任務揭曉的人照樣看完，失敗票數留在畫面上", async ({ browser }) => {
+    const { contexts, pages } = await openRoom(browser, "揭曉測試");
+    await start(pages);
+    const propose = async (leader: Page) => {
+        for (let i = 0; i < 2; i++) await leader.locator("button.group").nth(i).click();
+        await btn(leader, /提名隊伍/).click();
+    };
+    await propose(await leaderOf(pages));
+    for (const page of pages) await approve(page).click();
+    for (const page of pages.slice(0, 2)) await btn(page, "成功").click();
+
+    const reveal = (page: Page) => page.getByRole("dialog");
+    for (const page of pages) await expect(reveal(page)).toBeVisible();
+    await expect.poll(async () => (await Promise.all(pages.map((page) => btn(page, /提名隊伍/).count()))).includes(1)).toBe(true);
+    const leader = await leaderOf(pages);
+    const watcher = pages.find((page) => page !== leader)!;
+    await leader.keyboard.press("Escape");
+    // 第二輪要 3 人
+    await leader.locator("button.group").nth(2).click();
+    await propose(leader);
+
+    await expect(approve(watcher)).toBeAttached();
+    await expect(reveal(watcher), "還沒播完就不能關").toBeVisible();
+    await expect(reveal(watcher)).toHaveCount(0, { timeout: 10_000 });
+    await expect(watcher.getByText("第 1 輪任務成功（失敗票 0）")).toBeVisible();
 
     for (const context of contexts) await context.close();
 });

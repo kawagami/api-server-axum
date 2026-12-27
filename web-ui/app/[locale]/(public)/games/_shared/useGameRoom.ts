@@ -219,16 +219,20 @@ export function useGameRoom(game: GameId, sides: readonly [string, string], cb: 
         },
         // 佇列/桌位/對局在 server 重啟後已不存在，故非大廳一律回 connecting，等 table_list 重建畫面
         onReconnectReset: () => {
+            if (phase === 'over') return; // 結果還在看，按「返回大廳」時再重整
+            // 對局不能接續：明講，不要無聲跳回大廳
+            if (phase === 'queued' || phase === 'hosting' || phase === 'playing') setNotice(`disconnected_${phase}`);
             setPhase(p => (p === 'lobby' ? p : 'connecting'));
             setHints(null);
             setPending(false);
             clearAck();
         },
-        // 切離頁面依當下 phase 送對應退出指令
+        // 切離頁面三種都送，不看 phase：剛按下配對或開桌、回覆還沒到時 phase 仍是大廳，
+        // 只看它會把人留在佇列或桌上，配到的對手只能乾等。不適用的 server 會略過
         leaveOnUnmount: () => {
-            if (phase === 'queued') send('leave_queue', undefined, game);
-            else if (phase === 'hosting') send('leave_table', undefined, game);
-            else if (phase === 'playing') send('resign', undefined, game);
+            send('leave_queue', undefined, game);
+            send('leave_table', undefined, game);
+            send('resign', undefined, game);
         },
     });
 

@@ -7,7 +7,7 @@ import {
     GAME,
     type RoomSummary, type RoomListData, type RoomUpdateData, type RoomClosedData,
     type RoleAssignedData, type PhaseChangedData, type TeamProposedData, type VoteResultData,
-    type QuestResultData, type GameOverData, type GameOverView, type ChatData, type ChatEntry,
+    type QuestResultData, type QuestResultView, type GameOverData, type GameOverView, type ChatData, type ChatEntry,
     type RoomOptions, type PresenceData, type SeatTokenData,
 } from './avalon-types';
 
@@ -36,7 +36,7 @@ export interface UseAvalonRoom {
     gamePhase: PhaseChangedData | null;
     proposedTeam: { team: number[]; leader: number } | null;
     voteResult: VoteResultData | null;
-    questResult: QuestResultData | null;
+    questResult: QuestResultView | null;
     gameOver: GameOverView | null;
     chat: ChatEntry[];
     notice: string | null;          // i18n key（Avalon namespace）
@@ -75,7 +75,7 @@ export function useAvalonRoom(): UseAvalonRoom {
     const [gamePhase, setGamePhase] = useState<PhaseChangedData | null>(null);
     const [proposedTeam, setProposedTeam] = useState<{ team: number[]; leader: number } | null>(null);
     const [voteResult, setVoteResult] = useState<VoteResultData | null>(null);
-    const [questResult, setQuestResult] = useState<QuestResultData | null>(null);
+    const [questResult, setQuestResult] = useState<QuestResultView | null>(null);
     const [gameOver, setGameOver] = useState<GameOverView | null>(null);
     const [chat, setChat] = useState<ChatEntry[]>([]);
     const [voted, setVoted] = useState(false);
@@ -95,6 +95,8 @@ export function useAvalonRoom(): UseAvalonRoom {
     // 自己的座位：只給 handler 判斷「這則聊天是不是自己發的」（自己的不響）
     const mySeatRef = useRef<number | null>(null);
     const lastPhaseRef = useRef<string | null>(null);
+    // 正在出征的隊伍，只給 quest_result 用（同一輪 render 內連續收到時 state 還是舊的）
+    const questTeamRef = useRef<number[]>([]);
 
     // 房內狀態全清（room_closed / 重連 / 回大廳共用）
     const resetRoom = useCallback(() => {
@@ -181,16 +183,20 @@ export function useAvalonRoom(): UseAvalonRoom {
                 lastPhaseRef.current = p.phase;
                 setGamePhase(p);
                 // 任務中重連的人沒收到 team_proposed；任務結束後 team 就清空了，揭曉時還要知道是誰出征
-                if (p.phase === 'quest') setProposedTeam({ team: p.team, leader: p.leader });
+                if (p.phase === 'quest') {
+                    setProposedTeam({ team: p.team, leader: p.leader });
+                    questTeamRef.current = p.team;
+                }
                 if (p.phase !== 'game_over') setGameOver(null);
                 setVoted(!!p.acted && p.phase === 'team_vote'); setCardPlayed(!!p.acted && p.phase === 'quest');
             },
             team_proposed: d => {
                 setProposedTeam(d as TeamProposedData);
-                setVoteResult(null); setQuestResult(null);
+                // 上一輪的任務結果留著：揭曉可能還在播，而且失敗票數別的地方查不到
+                setVoteResult(null);
             },
             vote_result: d => { sound.voteReveal(); setVoteResult(d as VoteResultData); },
-            quest_result: d => setQuestResult(d as QuestResultData),
+            quest_result: d => setQuestResult({ ...(d as QuestResultData), team: questTeamRef.current }),
             // 重連補送時，前面會先來一則 phase_changed{game_over}；當場結束的不會
             game_over: d => setGameOver({ ...(d as GameOverData), live: lastPhaseRef.current !== 'game_over' }),
             chat: d => {
@@ -228,7 +234,8 @@ export function useAvalonRoom(): UseAvalonRoom {
         // 切離頁面不等於離開：座位先保留（手機誤觸返回、點到別的連結），回到這頁會自動接回
         leaveOnUnmount: () => {
             if (resyncTimer.current) clearTimeout(resyncTimer.current);
-            if (tokenRef.current) send('detach_room', undefined, GAME);
+            // 還沒拿到憑證就離開（剛按下建房或加入、回覆還沒到）：接不回來，直接退出。沒在房內時 server 會略過
+            send(tokenRef.current ? 'detach_room' : 'leave_room', undefined, GAME);
         },
     });
 

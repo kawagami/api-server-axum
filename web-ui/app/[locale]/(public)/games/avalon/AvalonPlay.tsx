@@ -13,7 +13,7 @@ import { AvalonVoteVerdict } from './AvalonVoteVerdict';
 import { RoleIntro, RolePeek } from './AvalonRoleCard';
 import { VOTE_ART } from './role-art';
 import { AvalonTable, type SeatMode } from './AvalonTable';
-import { EVIL_ROLES, GOOD_ROLES, type GameOverView, type QuestResultData, type RoleAssignedData, type VoteResultData } from './avalon-types';
+import { EVIL_ROLES, GOOD_ROLES, type GameOverView, type QuestResultView, type RoleAssignedData, type VoteResultData } from './avalon-types';
 import { useActionAlert } from '../_shared/useActionAlert';
 import { GameNotice } from '../_shared/GameNotice';
 import type { UseAvalonRoom } from './useAvalonRoom';
@@ -49,7 +49,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
     // 開局身分揭示：每次 role_assigned 看一次
     const [introDone, setIntroDone] = useState<RoleAssignedData | null>(null);
     // 任務卡揭曉：每個 quest_result 播一次；播的時候結局遮罩先等著
-    const [revealDone, setRevealDone] = useState<QuestResultData | null>(null);
+    const [revealDone, setRevealDone] = useState<QuestResultView | null>(null);
     const revealing = !!questResult && questResult !== revealDone && !!role;
 
     // 翻票：每個 vote_result 播一次（重連補送的不播）。播完才換階段橫幅、才出結局，否則第 5 次否決看不到票
@@ -182,7 +182,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
             {introDone !== role && !role.resume && <RoleIntro role={myRole} knownHint={hintFor(role.known.map(seatName).join('、'))} onDone={() => setIntroDone(role)} />}
 
             {revealing && questResult && (
-                <AvalonQuestReveal key={questResult.round} round={questResult.round} team={team}
+                <AvalonQuestReveal key={questResult.round} round={questResult.round} team={questResult.team}
                     fails={questResult.fails} success={questResult.success} onDone={() => setRevealDone(questResult)} />
             )}
 

@@ -12,7 +12,7 @@ export interface RoomBaseOptions {
     onReconnectReset: () => void;                       // 重連後（底座已重送 join_lobby）各遊戲清房內狀態、回 connecting
     onEnter?: () => void;                               // 進頁送完 join_lobby 之後（阿瓦隆用來接回座位）
     onError?: (reason: string) => void;                 // 除了顯示 notice 還要改狀態的錯誤
-    leaveOnUnmount: () => void;                         // 切離頁面時依當下 phase 送 leave/resign（共用 socket 不會因切頁斷線）
+    leaveOnUnmount: () => void;                         // 切離頁面時送離場命令（共用 socket 不會因切頁斷線）；不要看 phase，伺服器的回覆可能還在路上
 }
 
 export interface RoomBase {
@@ -64,7 +64,7 @@ export function useRoomBase(opts: RoomBaseOptions): RoomBase {
         optsRef.current.onEnter?.();
     }, [send, game]);
 
-    // 切離頁面主動退出：送什麼由各遊戲依當下 phase 決定
+    // 切離頁面主動退出：送什麼由各遊戲決定
     useEffect(() => () => optsRef.current.leaveOnUnmount(), []);
 
     // 重連後 server 已遺失大廳訂閱與房間/對局狀態：重送 join_lobby 取回大廳，其餘重設交給各遊戲

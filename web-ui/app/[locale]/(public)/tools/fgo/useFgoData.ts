@@ -5,17 +5,44 @@ import type { RawEquip, RawMysticCode, RawServant, RawSkill } from "./_atlas/typ
 import type { GameTables } from "./_engine/types";
 
 /**
+ * 依 ID 逐筆抓。一筆失敗只記下那一筆（畫面在那一格顯示），其他照用；
+ * 存檔或分享連結裡有不存在的 ID 時，整頁才不會永遠打不開
+ */
+function useById<T>(ids: readonly number[], load: (id: number) => Promise<T>, attempt: number) {
+    const [items, setItems] = useState<Record<number, T>>({});
+    const [failed, setFailed] = useState<ReadonlySet<number>>(new Set());
+    const key = ids.join(",");
+    useEffect(() => {
+        if (!key) return;
+        let alive = true;
+        const wanted = [...new Set(key.split(",").map(Number))];
+        Promise.allSettled(wanted.map(load)).then((results) => {
+            if (!alive) return;
+            const ok: Record<number, T> = {};
+            const bad = new Set<number>();
+            results.forEach((r, i) => (r.status === "fulfilled" ? (ok[wanted[i]] = r.value) : bad.add(wanted[i])));
+            setItems((prev) => ({ ...prev, ...ok }));
+            setFailed(bad);
+        });
+        return () => {
+            alive = false;
+        };
+    }, [key, load, attempt]);
+    return { items, failed };
+}
+
+/**
  * 規劃器需要的 Atlas 資料：開頁就抓相性表與魔術禮裝（小），從者 / 禮裝依隊伍內容按需抓。
  * 抓取本身在 `_atlas/client.ts` 有記憶體快取，這裡只管 React 狀態。
  */
 export function useFgoData(svtIds: readonly number[], ceIds: readonly number[]) {
     const [tables, setTables] = useState<GameTables | null>(null);
     const [mysticCodes, setMysticCodes] = useState<RawMysticCode[] | null>(null);
-    const [servants, setServants] = useState<Record<number, RawServant>>({});
-    const [equips, setEquips] = useState<Record<number, RawEquip>>({});
     const [failed, setFailed] = useState(false);
     // 遞增即重抓（失敗的請求不會留在 client 快取）
     const [attempt, setAttempt] = useState(0);
+    const { items: servants, failed: failedServants } = useById<RawServant>(svtIds, fetchServant, attempt);
+    const { items: equips, failed: failedEquips } = useById<RawEquip>(ceIds, fetchEquip, attempt);
 
     useEffect(() => {
         let alive = true;
@@ -30,44 +57,6 @@ export function useFgoData(svtIds: readonly number[], ceIds: readonly number[]) 
             alive = false;
         };
     }, [attempt]);
-
-    const svtKey = svtIds.join(",");
-    useEffect(() => {
-        let alive = true;
-        const ids = svtKey ? svtKey.split(",").map(Number) : [];
-        Promise.all(ids.map((id) => fetchServant(id).then((s) => [id, s] as const)))
-            .then((list) => {
-                if (!alive || list.length === 0) return;
-                setServants((prev) => {
-                    const next = { ...prev };
-                    for (const [id, s] of list) next[id] = s;
-                    return next;
-                });
-            })
-            .catch(() => alive && setFailed(true));
-        return () => {
-            alive = false;
-        };
-    }, [svtKey, attempt]);
-
-    const ceKey = ceIds.join(",");
-    useEffect(() => {
-        let alive = true;
-        const ids = ceKey ? ceKey.split(",").map(Number) : [];
-        Promise.all(ids.map((id) => fetchEquip(id).then((e) => [id, e] as const)))
-            .then((list) => {
-                if (!alive || list.length === 0) return;
-                setEquips((prev) => {
-                    const next = { ...prev };
-                    for (const [id, e] of list) next[id] = e;
-                    return next;
-                });
-            })
-            .catch(() => alive && setFailed(true));
-        return () => {
-            alive = false;
-        };
-    }, [ceKey, attempt]);
 
     // 觸發型 buff 叫起的技能：從已載入的從者／禮裝／魔術禮裝（以及已抓到的觸發技能本身，處理巢狀）找 id，
     // 缺的補抓。抓失敗的記下來不重抓（引擎會對缺資料的觸發發警告），重試鈕會清掉重來
@@ -105,5 +94,5 @@ export function useFgoData(svtIds: readonly number[], ceIds: readonly number[]) 
         setAttempt((n) => n + 1);
     }, []);
 
-    return { tables, mysticCodes, servants, equips, triggers, failed, retry };
+    return { tables, mysticCodes, servants, equips, failedServants, failedEquips, triggers, failed, retry };
 }

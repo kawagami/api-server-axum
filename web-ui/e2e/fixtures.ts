@@ -168,6 +168,20 @@ export function memberRefreshTtls(): Map<string, number> {
     return new Map(keys.map((k) => [k.slice(prefix.length), Number(redis("ttl", k))]));
 }
 
+/** 讓測試能切斷這個 context 之後開的頁面的 WebSocket。頁面設 `window.cut = true` 時連不回來 */
+export const trackSockets = (context: BrowserContext) => context.addInitScript(() => {
+    const w = window as unknown as { sockets: WebSocket[]; cut?: boolean };
+    w.sockets = [];
+    const Native = WebSocket;
+    window.WebSocket = class extends Native {
+        constructor(url: string | URL) { super(w.cut ? "ws://127.0.0.1:9" : url); w.sockets.push(this); }
+    };
+});
+
+/** 模擬手機鎖屏、換網路：把這一頁的 WebSocket 全部關掉 */
+export const dropSockets = (page: Page) =>
+    page.evaluate(() => (window as unknown as { sockets: WebSocket[] }).sockets.forEach((s) => s.close()));
+
 /** 1×1 透明 PNG */
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 
