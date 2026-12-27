@@ -497,6 +497,19 @@ libs/                 # 工具函式庫
 - **只給有滑鼠的裝置玩**（`any-pointer: fine`），手機顯示請改用電腦；觸控操作沒做
 - **測試**：規則在 `engine/game.test.ts`；`public-night-watch.e2e.ts` 要帶 `--use-angle=swiftshader`（測試機沒有顯示卡），幀數很低，不要在裡面等一整局
 
+## 薪水小偷（`games/salary-thief`）
+
+單人反應小遊戲：按住摸魚，老闆看過來之前放手，60 秒一局。**後端完全不參與**，沿用 `games` 功能開關。最高紀錄與自己的月薪存 localStorage `games:salary-thief`（`record.ts`），月薪不會送出去。
+
+- **分層**：`engine/rules.ts`（老闆班表與計分，調難度只改這裡）→ `session.ts`（主迴圈、觸控與鍵盤、音效時機）→ `scene.ts`／`characters.ts`（辦公室與人）、`hud.ts`（畫布上的字）、`card.ts`（結果圖）→ `ui/`（React 只管開始、結果、離開、靜音）。圖與聲音全部由程式產生，老闆的台詞用瀏覽器內建語音
+- **同一個 seed 就是同一天**：挑戰連結 `#d=<seed>.<分數>`（`link.ts`）靠這個讓兩個人遇到一樣的老闆。**改 `plan()` 的亂數取用順序或 `KINDS`，已經分享出去的連結就會變成另一天**。分數寫在網址裡、可以自己改，所以不拿來做排行榜
+- **大家用同一個月薪（`STD_SALARY`）計分**才能互比，自己的月薪只在結果頁換算
+- **遊戲本體按下開始才下載**：介紹頁不能 import `engine/`（`link.ts`、`record.ts` 可以）
+- **畫布上的文字由 `ui/words.ts` 依語系準備**，`engine/` 不碰翻譯。各語系長度差很多，畫字時給 `max` 讓它自動縮小
+- **`pen.ts` 的畫布與範圍是模組狀態**：遊戲畫面和結果圖共用同一套圖，畫之前先 `setCanvas`
+- 警示外框的閃爍壓在每秒 3 次以下（光敏感），減少動態效果時不閃、不晃
+- `cover.webp` 同時是分享預覽圖（1200×630）
+
 ## 排班（`tools/roster`）
 
 醫院三班輪班排班，**是為一位醫院放射師做的**（年紀較長，按鈕與字級放大一階，見 `styles.ts`）。**後端完全不參與**（姓名不上傳、也不需要伺服器算），沿用 `roster` 功能開關。2026-12 以前是後端 `POST /roster` 的兩班制環狀 pattern，換成這版時前後端舊碼一併刪除。檔案：`engine.ts`（純數字求解）→ `model.ts`（存檔、月份、轉換）→ 元件（`roster-client.tsx` 管狀態）。
@@ -607,7 +620,7 @@ libs/                 # 工具函式庫
 
 ### UI 一致性
 - admin 有 7 個 `loading.tsx` 沒用 `components/loading/*`。**刻意不再收**：後台只有管理員在用，各自對齊自家版型；其中 `games` / `ws` / `members/[id]` 手抄了 `table-skeleton` 的形狀
-- `fixed inset-0` 除 `modal.tsx` 本身外還剩 9 個檔案（抽屜、選單、命令面板、遊戲結局遮罩、文章圖片燈箱、荒原守夜的全螢幕與載入畫面，`Modal` 刻意不收）
+- `fixed inset-0` 除 `modal.tsx` 本身外還剩 11 個檔案（抽屜、選單、命令面板、遊戲結局遮罩、文章圖片燈箱、荒原守夜與薪水小偷的全螢幕與載入畫面，`Modal` 刻意不收）
 
 ### 已查證「不是問題」，別再動
 - **`(public)/loading.tsx` 用裸 `Loader2` spinner 而不是 `PublicPageSkeleton` 是對的**：會落到它的頁面多半是 games / tools 與 login —— 沒有要等的資料，很少真的看到

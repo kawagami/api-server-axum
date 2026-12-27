@@ -1,4 +1,4 @@
-// 瀏覽器內建 speechSynthesis 朗讀(vocab 單字發音、farm 語音導覽、計時工具的整點報時與久坐提醒共用):
+// 瀏覽器內建 speechSynthesis 朗讀(vocab 單字發音、farm 語音導覽、薪水小偷的老闆台詞、計時工具的整點報時與久坐提醒共用):
 // 不打外部 TTS、不放音檔。
 // 語音品質完全看使用者裝置裝了哪些 voice,所以只當「加分功能」——
 // 不支援就把按鈕藏起來,不要留一顆按了沒反應的鈕。
@@ -25,7 +25,7 @@ function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
  * `queue: true` 改成排在後面念 —— 同頁有多個各自計時的來源、可能剛好同時開口時用
  * (計時工具的整點報時與久坐提醒),不然後到的會把先到的切掉。
  */
-export function speakText(text: string, lang: string, rate = 1, { queue = false }: { queue?: boolean } = {}) {
+export function speakText(text: string, lang: string, rate = 1, { queue = false, pitch = 1 }: { queue?: boolean; pitch?: number } = {}) {
     const content = text.trim();
     if (!canSpeak() || !content) return;
     const synth = window.speechSynthesis;
@@ -33,6 +33,7 @@ export function speakText(text: string, lang: string, rate = 1, { queue = false 
     const utterance = new SpeechSynthesisUtterance(content);
     utterance.lang = lang;
     utterance.rate = rate;
+    utterance.pitch = pitch;
     const voice = pickVoice(lang);
     if (voice) utterance.voice = voice;
     synth.speak(utterance);

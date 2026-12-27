@@ -56,6 +56,7 @@
     "gameFarm": "Farm Manager",
     "gameColony": "Wasteland Frontier",
     "gameNightWatch": "Night Watch",
+    "gameSalaryThief": "Salary Thief",
     "gameSudoku": "Sudoku",
     "blog": "Blog",
     "colorModeLight": "Light mode (click for dark)",
@@ -1543,6 +1544,148 @@
       "walls": "Walls left"
     }
   },
+  "SalaryThief": {
+    "title": "Salary Thief",
+    "subtitle": "Hold to slack off. Let go before the boss looks.",
+    "description": "A 60-second game about slacking off at work: hold to scroll your phone, slurp noodles, or cook hotpot, and let go before the boss looks. Make it to clock-out, see how much salary you stole back, and dare a friend to survive the same day.",
+    "shareTitle": "Salary Thief: how much can you steal back today?",
+    "coverAlt": "An office worker cooking hotpot at the desk while the boss hangs upside down from the ceiling",
+    "start": "Clock in",
+    "loading": "Clocking in…",
+    "best": "Best: {money}",
+    "dared": "Someone stole {money}. Your turn!",
+    "rulesTitle": "How to slack off",
+    "rules": {
+      "hold": "Hold the screen (or the space bar) to slack off and money rolls in. Let go and you are hard at work.",
+      "combo": "The longer you hold, the bolder you get, up to ×5. Letting go starts you over.",
+      "close": "Let go at the very last moment and it counts as a close call: bonus money, and holding again picks up your old multiplier.",
+      "fake": "Footsteps are not always the boss. Survive 60 seconds and you clock out on time."
+    },
+    "canvasLabel": "Salary Thief game: hold to slack off, let go before the boss looks",
+    "exit": "Leave",
+    "mute": "Mute",
+    "speechLang": "en-US",
+    "hold": "Hold to slack off",
+    "holdKey": "(or hold the space bar)",
+    "letGo": "Boss! Let go!",
+    "offWork": "Clock out",
+    "closeCall": "Close call! Combo kept",
+    "winSay": "6 PM. I'm out!",
+    "resume": "Hold to resume ×{times}",
+    "scene": {
+      "meeting": "MEETING",
+      "cheer": "GO!",
+      "call": "Boss calling",
+      "beef": "BEEF",
+      "moist": "MOIST"
+    },
+    "levels": [
+      {
+        "name": "Phone",
+        "up": "",
+        "dead": [
+          "Laugh-reacting to the boss's post",
+          "Forgot to mute the phone",
+          "Saw the ex's wedding, laughed out loud"
+        ]
+      },
+      {
+        "name": "Noodles",
+        "up": "Noodle time!",
+        "dead": [
+          "Slurping heard in the boardroom",
+          "Spilled soup on the resignation letter",
+          "The whole floor smelled the beef"
+        ]
+      },
+      {
+        "name": "Face mask",
+        "up": "Skincare time!",
+        "dead": [
+          "Mask needed five more minutes",
+          "Boss thought the office was haunted",
+          "Asked which brand, gave a full review"
+        ]
+      },
+      {
+        "name": "Nap",
+        "up": "Lights out!",
+        "dead": [
+          "Insulted the boss while sleep-talking",
+          "Snored louder than the AC",
+          "Drooled on the quarterly report"
+        ]
+      },
+      {
+        "name": "Hotpot",
+        "up": "Hotpot's boiling!!",
+        "dead": [
+          "The beef wasn't done, but you are",
+          "Offered the boss some noodles",
+          "The smoke alarm snitched first"
+        ]
+      }
+    ],
+    "bosses": {
+      "door": {
+        "by": "boss opened the door",
+        "say": "What are you doing?"
+      },
+      "twice": {
+        "by": "boss faked leaving",
+        "say": "I knew it!"
+      },
+      "blinds": {
+        "by": "boss peeked through the blinds",
+        "say": "Oh, don't stop now."
+      },
+      "call": {
+        "by": "boss started a video call",
+        "say": "Your camera is on."
+      },
+      "rise": {
+        "by": "boss rose behind the partition",
+        "say": "Having fun?"
+      },
+      "ceiling": {
+        "by": "boss dropped from the ceiling",
+        "say": "Surprise!"
+      }
+    },
+    "titles": [
+      "Model employee (poor thing)",
+      "Slacking intern",
+      "Break room regular",
+      "Salary thief",
+      "Senior salary thief",
+      "Payroll bandit",
+      "Master thief in residence",
+      "Under board surveillance"
+    ],
+    "cardHead": "Today I stole back from work",
+    "cardFate": "Cause of death: {cause}",
+    "cardSafe": "Got away clean, left on time",
+    "cardCaught": "Slacked for {time}; {by}",
+    "cardWon": "Slacked for {time}, {n, plural, one {# close call} other {# close calls}}",
+    "minutes": "{m} min",
+    "hours": "{h} h {m} min",
+    "resultLabel": "Today's result",
+    "cardAlt": "Stole back {money}. Title: {title}",
+    "again": "Steal another day",
+    "dare": "Dare a friend",
+    "dareLink": "Challenge link",
+    "dareText": "I stole {money} back from work today. Try the same day:",
+    "copied": "Challenge link copied. Your friend gets the same day",
+    "saveImage": "Save image",
+    "shareImage": "Share image",
+    "saved": "Downloaded. If nothing happened, press and hold the image",
+    "newBest": "New record!",
+    "dareWon": "You win by {money}!",
+    "dareLost": "{money} more to win",
+    "salary": "Your monthly salary",
+    "real": "= {money} really stolen back",
+    "realHint": "Fill in to see what you really stole (stays on this device)"
+  },
   "Sudoku": {
     "title": "Sudoku",
     "description": "Free online sudoku: four difficulties and a daily puzzle. Every puzzle has one solution and never needs guessing. Notes, hints, and progress saved in your browser.",
@@ -1687,7 +1830,7 @@
   },
   "GamesHub": {
     "metaTitle": "Games",
-    "metaDescription": "Real-time multiplayer online games: Xiangqi, Chess, Gomoku, Go, Banqi, Avalon, farm management, and more — plus single-player sudoku, Wasteland Frontier (an idle colony sim), and Night Watch (3D action defense).",
+    "metaDescription": "Real-time multiplayer online games: Xiangqi, Chess, Gomoku, Go, Banqi, Avalon, farm management, and more — plus single-player sudoku, Wasteland Frontier (an idle colony sim), Night Watch (3D action defense), and Salary Thief (a 60-second reflex game).",
     "title": "Games",
     "intro": "Real-time multiplayer battles — create a room for friends or match in the lobby. There is also action defense, sudoku, and an idle sim to play solo.",
     "items": {
@@ -1700,6 +1843,7 @@
       "farm": "Worker-placement farm management for 2–4 players.",
       "colony": "A single-player idle colony sim that keeps growing while the page is closed.",
       "nightWatch": "Single-player 3D action defense: mend the walls by day, guard the campfire by night (desktop).",
+      "salaryThief": "Hold to slack off, let go before the boss looks. 60-second rounds, works on phones.",
       "sudoku": "Single-player sudoku in four difficulties, plus one shared puzzle every day."
     }
   },
