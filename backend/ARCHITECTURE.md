@@ -557,6 +557,8 @@ python3 stdlib，走 HTTPS 打 `api.kawa.homes`，子命令 `rid` / `errors` / `
 - ⚠️ `get_recent` 的 `GROUP BY` / `ORDER BY` 用**輸出欄位序號**（別名 `created_at` 與來源欄位同名，PG 會選輸入欄位 = 沒分桶）。**SELECT 加欄位要同步改那兩個數字**。
 - **CPU = 本輪與上一輪 `/proc/stat` 累計值相減**（整分鐘平均），基準存 `AppState.cpu_times`，無論這輪落不落地都要存回；第一輪沒有基準整筆跳過。⚠️ **不要改回「當場 sleep 幾百毫秒取兩次」**：窗口固定落在 cron 秒 0，正好是其他每分鐘 job 打 DB 的瞬間，曾讓這頁顯示 34% 而實際平均 3%。
 - **steal 不算進 `cpu_pct`**，另存 `cpu_steal_pct`（混在一起分不出「自己在忙」與「vCPU 被鄰居搶」）。steal 與 irq 都不進 load，所以「CPU% 高但 load ≈ 0」先懷疑量測。`guest` / `guest_nice` 不加進 total（kernel 已併入 user / nice）。
+- **swap** 存 `swap_used_mb` / `swap_total_mb`；兩欄都 0 = 沒開 swap 或加欄位前的資料，前端就不畫。
+- **各容器用量在 `container_metrics`，寫入者是主機上的 `deploy/scripts/patrol.py`（每 5 分鐘直接寫 PG），backend 只讀與清理**（`GET /admin/metrics/containers`，保留 90 天）。backend 看不到其他容器的 cgroup，給它 docker socket 等同給 root。⚠️ **改這張表的欄位要同步改腳本的 `CONTAINER_COLUMNS`**，沒有編譯器會提醒。桶寬是 5 分鐘的整數倍（`bucket_seconds`），改巡檢頻率要一起改。
 
 ## 單字闖關（vocab）
 

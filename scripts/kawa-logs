@@ -16,6 +16,7 @@
     kawa-logs errors [-H 6] [-n 20]   近 N 小時的 ERROR
     kawa-logs logs [-q kw] [-l WARN,ERROR] [-t target] [--from T] [--to T] [-n 50] [-p 1]
     kawa-logs metrics [-H 24]         系統指標(桶內取峰值,非平均)
+    kawa-logs metrics --containers    各容器用量(每 5 分鐘一筆,由 VPS 的巡檢腳本寫入)
     kawa-logs audit [--user x] [--path /admin] [--from T] [--to T] [-n 50]
 
     `--from` / `--to` 吃 `2026-08-01` 或 `2026-08-01T12:00:00Z`;只給日期會自動補成
@@ -245,6 +246,7 @@ def main():
 
     p = sub.add_parser("metrics", parents=[common], help="系統指標(桶內取峰值)")
     p.add_argument("-H", "--hours", type=int, default=24)
+    p.add_argument("--containers", action="store_true", help="改查各容器用量")
 
     p = sub.add_parser("audit", parents=[common], help="管理員操作紀錄")
     p.add_argument("--user")
@@ -278,7 +280,7 @@ def main():
         emit(rows, total, args.format)
 
     elif args.cmd == "metrics":
-        rows = api_get(conf, "/admin/metrics", {"hours": args.hours})
+        rows = api_get(conf, "/admin/metrics" + ("/containers" if args.containers else ""), {"hours": args.hours})
         emit(rows or [], None, "jsonl")
 
     elif args.cmd == "audit":

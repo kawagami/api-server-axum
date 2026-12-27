@@ -3,6 +3,7 @@ pub mod audit_logs;
 pub mod blog_comments;
 pub mod blog_tags;
 pub mod blogs;
+pub mod container_metrics;
 pub mod food_log;
 pub mod gov_tenders;
 pub mod images;

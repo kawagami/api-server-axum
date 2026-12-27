@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Cpu, MemoryStick, HardDrive, Activity, Loader2 } from "lucide-react";
-import { getSystemMetrics } from "@/api/metrics";
-import type { SystemMetric } from "@/types";
+import { Cpu, MemoryStick, HardDrive, Activity } from "lucide-react";
+import { getContainerMetrics, getSystemMetrics } from "@/api/metrics";
+import type { ContainerMetric, SystemMetric } from "@/types";
 import PageHeader from "@/components/admin/page-header";
 import usePolling from "@/hooks/usePolling";
 import useFilterUrl from "@/hooks/useFilterUrl";
 import { ADMIN_LOCALE, ADMIN_TIME_ZONE } from "@/libs/admin-datetime";
 import { plainSpaces } from "@/libs/intl-spaces";
 import MetricsTrendChart, { type TimeRange } from "./metrics-trend-chart";
+import ContainerUsage from "./container-usage";
+import ChartSection from "./chart-section";
 import MetricsAuditPanel from "./metrics-audit-panel";
 import { DEFAULT_HOURS, HOUR_OPTIONS } from "./hours";
 
@@ -65,34 +67,15 @@ function SnapshotCard({
     );
 }
 
-function ChartSection({
-    title,
-    loading,
-    children,
-}: {
-    title: string;
-    loading: boolean;
-    children: React.ReactNode;
-}) {
-    return (
-        <section className="bg-white dark:bg-neutral-900 rounded-lg shadow-sm border border-neutral-200 dark:border-neutral-700 p-5">
-            <div className="flex items-center justify-between mb-4">
-                <h2 className="font-semibold text-sm text-neutral-700 dark:text-neutral-200">
-                    {title}
-                </h2>
-                {loading && <Loader2 size={16} className="animate-spin text-neutral-400" />}
-            </div>
-            {children}
-        </section>
-    );
-}
-
 export default function MetricsView({
     initial,
+    initialContainers,
     initialHours,
     canReadAudit,
 }: {
     initial: SystemMetric[];
+    /** null = 讀取失敗 */
+    initialContainers: ContainerMetric[] | null;
     initialHours: number;
     /** 有 audit:read 才啟用「拖曳選區間 → 看操作紀錄」 */
     canReadAudit: boolean;
@@ -102,6 +85,7 @@ export default function MetricsView({
     const { write } = useFilterUrl(URL_DEFAULTS);
     const [hours, setHours] = useState(initialHours);
     const [metrics, setMetrics] = useState(initial);
+    const [containers, setContainers] = useState(initialContainers);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [range, setRange] = useState<TimeRange | null>(null);
@@ -113,10 +97,14 @@ export default function MetricsView({
 
     const refresh = useCallback(async (h: number) => {
         try {
-            const next = await getSystemMetrics(h);
+            const [next, nextContainers] = await Promise.all([
+                getSystemMetrics(h),
+                getContainerMetrics(h).catch(() => null),
+            ]);
             // 回應期間範圍又被切換 → 丟棄這次結果
             if (hoursRef.current === h) {
                 setMetrics(next);
+                setContainers(nextContainers);
                 setError(null);
             }
         } catch {
@@ -143,7 +131,7 @@ export default function MetricsView({
     usePolling(() => refresh(hoursRef.current), POLL_MS);
 
     const latest = metrics.length > 0 ? metrics[metrics.length - 1] : null;
-    // 四張圖共用同一組選區狀態：在任一張圖拖曳，其他張同步顯示灰帶
+    // 主機的圖共用同一組選區狀態：在任一張圖拖曳，其他張同步顯示灰帶
     const rangeProps = { range, onRangeChange: canReadAudit ? setRange : undefined };
 
     // 後端依查詢範圍把資料聚成時間桶（見 repositories/system_metrics.rs 的 bucket_seconds），
@@ -215,7 +203,7 @@ export default function MetricsView({
                             icon={MemoryStick}
                             label="記憶體"
                             value={`${gb(latest.mem_used_mb, 2)} GB`}
-                            hint={`共 ${gb(latest.mem_total_mb, 2)} GB・${pct((latest.mem_used_mb / Math.max(1, latest.mem_total_mb)) * 100)} 已用・backend ${latest.backend_rss_mb} MB`}
+                            hint={`共 ${gb(latest.mem_total_mb, 2)} GB・${pct((latest.mem_used_mb / Math.max(1, latest.mem_total_mb)) * 100)} 已用${latest.swap_total_mb > 0 ? `・swap ${latest.swap_used_mb} MB` : ""}`}
                         />
                         <SnapshotCard
                             icon={HardDrive}
@@ -251,6 +239,17 @@ export default function MetricsView({
                         />
                     </ChartSection>
 
+                    {latest.swap_total_mb > 0 && (
+                        <ChartSection title="Swap 使用量（MB）" loading={loading}>
+                            <MetricsTrendChart
+                                title="Swap 使用量趨勢"
+                                {...rangeProps}
+                                yMax={latest.swap_total_mb}
+                                points={metrics.map(m => ({ t: m.created_at, v: m.swap_used_mb }))}
+                            />
+                        </ChartSection>
+                    )}
+
                     <ChartSection title="Backend 常駐記憶體（MB）" loading={loading}>
                         <MetricsTrendChart
                             title="Backend RSS 趨勢"
@@ -281,10 +280,13 @@ export default function MetricsView({
                         資料由後端定時採樣，時間以台北時區顯示；此頁每分鐘自動拉取最新採樣。
                         CPU 為整個採樣間隔（1 分鐘）的平均，不含 hypervisor 抽走的 steal。
                         {bucketMinutes > 1 && `範圍較長時會聚合顯示，圖上每點為 ${bucketMinutes} 分鐘內最忙的那一分鐘。`}
-                        {canReadAudit && "在任一張圖上橫向拖曳可選取時間區間，下方會列出該區間的後台操作紀錄。"}
+                        {canReadAudit && "在主機的任一張圖上橫向拖曳可選取時間區間，下方會列出該區間的後台操作紀錄。"}
                     </p>
                 </>
             )}
+
+            {/* 來源不同（VPS 的巡檢腳本），主機指標沒資料時照樣顯示 */}
+            <ContainerUsage rows={containers} loading={loading} />
         </div>
     );
 }

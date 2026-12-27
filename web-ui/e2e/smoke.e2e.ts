@@ -65,7 +65,7 @@ test.describe("後台頁面", () => {
 
     // web-server 轉給後端的白名單（src/admin.rs 的 ADMIN_PATHS）漏一個，那一頁就只剩 404
     test("後台讀取端點都有放行", async ({ page }) => {
-        for (const path of ["games", "ws/connections", "metrics", "stats/visitors?days=7", "logs", "audit_logs", "images", "torrents", "torrents/storage"]) {
+        for (const path of ["games", "ws/connections", "metrics", "metrics/containers", "stats/visitors?days=7", "logs", "audit_logs", "images", "torrents", "torrents/storage"]) {
             const res = await page.request.get(`/api/backend/admin/${path}`);
             expect(res.status(), `${path} HTTP 狀態`).toBe(200);
             await res.json();

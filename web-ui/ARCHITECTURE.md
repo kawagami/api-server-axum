@@ -233,7 +233,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
   - 就地增刪要同步 `total` 與「已拉筆數」，不要只 `setItems`：刪除用 `removeItems(pred, count)`；插在**最後**用 `appendItems`（還有下一頁時已拉筆數不動，已拉完時一起加）；插在**最前面**（新到舊的清單）用 `prependItems`（已拉筆數一起加）。後兩者都要傳第二參數 `{ keyOf }`，讓 loadMore 以 server 那筆取代本地插入的那筆
   - 請求序號閘：回應時序號對不上就整包丟棄，所以快速改篩選時慢回的舊查詢不會蓋掉新結果；`loadMore` 的頁碼在發請求時就推進、失敗才退回
   - 失敗只回 `failed` 布林、**不回訊息**（文案由呼叫端出，前台要翻譯；轉址不算失敗）。後台 `<ErrorBanner message={failed ? LOAD_FAILED : null} />`，前台用各 namespace 的 `loadFailed`
-- **`/admin/metrics` 圖表選區查操作紀錄**：`metrics-trend-chart.tsx` 支援橫向拖曳選 `TimeRange`（四張圖共用同一組 range state），選好由 `metrics-audit-panel.tsx` 就地列出該時段的稽核。需 `metric:read` + `audit:read`（沒有就不啟用拖曳）。「在操作紀錄開啟」帶 `?from=&to=`（ISO）
+- **`/admin/metrics` 圖表選區查操作紀錄**：`metrics-trend-chart.tsx` 支援橫向拖曳選 `TimeRange`（主機的圖共用同一組 range state；各容器的圖採樣時間不同，不接），選好由 `metrics-audit-panel.tsx` 就地列出該時段的稽核。需 `metric:read` + `audit:read`（沒有就不啟用拖曳）。「在操作紀錄開啟」帶 `?from=&to=`（ISO）
 
 ### 後台表格
 

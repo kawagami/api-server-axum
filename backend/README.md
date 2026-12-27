@@ -19,7 +19,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 - 單字闖關（member 生存模式，英文 / 日文，每日挑戰，週期排行榜）
 - 政府採購網標案追蹤（依關鍵字每日抓取，新公告 email 通知）
 - 站內留言板
-- 觀測（應用日誌落地 `logs` 表、每分鐘系統指標 `system_metrics`、操作稽核 `admin_audit_logs`）
+- 觀測（應用日誌落地 `logs` 表、每分鐘系統指標 `system_metrics`、各容器用量 `container_metrics`、操作稽核 `admin_audit_logs`）
 - 每日不重複到訪統計（WS 握手採集、排除自報身分的爬蟲、Redis HyperLogLog 計數、每日落地 `daily_visitor_stats`）
 - 排程 job（cron）
 - 線上對戰遊戲（象棋 / 五子棋 / 暗棋 / 西洋棋 / 圍棋 / 阿瓦隆 / 農場經營，server-authoritative，匿名，大廳自選桌 + 快速配對，複用 `/ws`；泛型框架 + Fischer 計時；阿瓦隆＝N 人社交推理、農場經營＝N 人 worker-placement）
@@ -36,6 +36,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `/admin/audit_logs` | 操作稽核紀錄 |
 | `/admin/logs` | 應用日誌查詢（列表 + 單一 request 完整軌跡，需 `log:read`） |
 | `/admin/metrics` | 系統指標時間序列（需 `metric:read`，`?hours=` clamp 1–168） |
+| `/admin/metrics/containers` | 各容器用量時間序列（權限與參數同上） |
 | `/admin/members` | 會員管理（列表 / 單一，需 `member:read`） |
 | `/admin/ws` | 線上連線清單（`GET /connections`）、點對點訊息（`POST /messages`）、一次性 WS 連線票（`POST /ticket`），皆需 `ws:read` |
 | `/admin/blogs` | 部落格列表（分頁 + `?tag=&q=&sort=`）/ 單篇 / 修改 / 刪除；隱藏與重新公開（`PUT /{id}/visibility`，body `{ hidden }`）；標籤：各標籤篇數含隱藏文章（`GET /tag-counts`）、新增（`POST /tags`，需 `blog:update`）、改代號與各語系名稱（`PUT /tags/{slug}`）、合併（`POST /tags/{slug}/merge`）、刪除（`DELETE /tags/{slug}`），後三支僅 super_admin，合併與刪除回 `{ affected }` |
@@ -82,7 +83,7 @@ Rust + Axum 網頁 API 伺服器，部署於 `https://api.kawa.homes`（舊名 `
 | `CleanupUnusedImages` | 每小時 | 清除 status=unused 滿 7 天且沒有文章引用的圖片 |
 | `CleanupExpiredTorrents` | 每小時 :30 | 清除逾期 torrent（DB + 磁碟） |
 | `CollectSystemMetrics` | 每分鐘 | 採一筆系統指標寫入 `system_metrics` |
-| `CleanupObservability` | 每日 UTC 16:20 | 清理逾期的 `logs`（14 天）/ `system_metrics`（90 天）/ `admin_audit_logs`（180 天） |
+| `CleanupObservability` | 每日 UTC 16:20 | 清理逾期的 `logs`（14 天）/ `system_metrics`、`container_metrics`（90 天）/ `admin_audit_logs`（180 天） |
 | `AggregateVisitors` | 每日 UTC 16:05（台北 00:05） | 落地前一台北日不重複到訪 PFCOUNT → `daily_visitor_stats` |
 | `FetchGovTenders` | 每日 UTC 23:00（台北 07:00） | 依 `gov_tender_keywords` 抓政府採購網標案，新公告寄 email 通知 |
 

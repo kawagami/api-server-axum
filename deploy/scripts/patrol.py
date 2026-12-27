@@ -2,7 +2,7 @@
 """每 5 分鐘巡檢 VPS：正常就 ping healthchecks.io，異常打 /fail，整台掛掉則 ping 會停 —— 三種都由對方寄信。
 
 觸發：systemd timer（deploy/systemd/kawa-patrol.*）
-手動：python3 ~/kawa-deploy/scripts/patrol.py --dry-run（只印結果，不 ping、不寫狀態）
+手動：python3 ~/kawa-deploy/scripts/patrol.py --dry-run（只印結果，不 ping、不寫狀態與資料庫）
 設定：環境變數 PATROL_PING_URL（/srv/kawa/env/patrol.env）
 
 只檢查與通知，不修復也不重啟任何東西。告警不經過 backend / PG / SMTP：要在它們掛掉時還寄得出去。
@@ -39,12 +39,14 @@ ERROR_REQUESTS_MIN = 3
 USER_AGENT = "kawa-patrol/1.0"
 CGROUP = Path(os.environ.get("PATROL_CGROUP_ROOT", "/sys/fs/cgroup"))
 MB = 1024 * 1024
+CONTAINER_COLUMNS = ("name", "cpu_pct", "mem_mb", "mem_limit_mb", "swap_mb", "io_read_mb", "io_write_mb", "restart_count")
 
 
 class Report:
     """收集異常。`runs` = 連續幾次才算數，用來濾掉一閃而過的尖峰。"""
 
-    def __init__(self, streaks):
+    def __init__(self, streaks, dry_run=False):
+        self.dry_run = dry_run
         self.previous = streaks
         self.streaks = {}
         self.problems = []
@@ -68,6 +70,16 @@ def run(*args, stdin=None):
 def psql(sql, stdin=None):
     return run("docker", "exec", "-i", "database", "psql", "-d", "kawa", "-U", "kawa",
                "-v", "ON_ERROR_STOP=1", "-qAtc", sql, stdin=stdin).strip()
+
+
+def copy_rows(table, columns, rows):
+    """用 COPY 的文字格式寫入：值只會被當資料，不會變成 SQL"""
+    def cell(value):
+        return (str(value).replace("\0", "").replace("\\", "\\\\")
+                .replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r"))
+
+    lines = ("\t".join(cell(row[c]) for c in columns) + "\n" for row in rows)
+    psql(f"COPY {table} ({', '.join(columns)}) FROM STDIN", stdin="".join(lines))
 
 
 # ── 對外 ────────────────────────────────────────────────────────────────────
@@ -183,6 +195,7 @@ def check_containers(report, state):
     now = time.time()
     previous = state.get("containers", {})
     current = {}
+    rows = []
     for name, info in found.items():
         if info["State"]["Status"] != "running":
             continue
@@ -193,6 +206,7 @@ def check_containers(report, state):
             continue
         current[name] = {"id": info["Id"], "at": now, "restarts": info["RestartCount"], **usage}
         row = summarize(name, info["HostConfig"]["Memory"], current[name], previous.get(name))
+        rows.append(row)
         print("容器 {name:<10} 記憶體 {mem_mb}/{mem_limit_mb}MB  swap {swap_mb}MB  CPU {cpu_pct:.1f}%  "
               "讀 {io_read_mb:.1f}MB  寫 {io_write_mb:.1f}MB  重啟 {restart_count}".format(**row))
 
@@ -204,6 +218,8 @@ def check_containers(report, state):
         if row["new_restarts"] > 0:
             report.add(f"restart:{name}", f"容器 {name} 自己重啟了 {row['new_restarts']} 次")
     state["containers"] = current
+    if rows and not report.dry_run:
+        copy_rows("container_metrics", CONTAINER_COLUMNS, rows)
 
 
 def summarize(name, limit, now, before):
@@ -281,7 +297,7 @@ def main():
     # systemd 的 StateDirectory= 會給 STATE_DIRECTORY
     path = Path(os.environ.get("STATE_DIRECTORY", "/var/lib/kawa-patrol")) / "state.json"
     state = load_state(path)
-    report = Report(state.get("streaks", {}))
+    report = Report(state.get("streaks", {}), dry_run)
     for check in CHECKS:
         try:
             check(report, state)

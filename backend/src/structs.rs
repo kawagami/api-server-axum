@@ -6,6 +6,7 @@ pub mod blog_comments;
 pub mod blog_tags;
 pub mod blogs;
 pub mod config;
+pub mod container_metrics;
 pub mod features;
 pub mod food_log;
 pub mod gov_tenders;

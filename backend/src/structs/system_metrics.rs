@@ -20,5 +20,8 @@ pub struct SystemMetric {
     pub load15: f32,
     /// backend 行程自身 RSS(MB),與整機 mem_used_mb 分開追蹤。
     pub backend_rss_mb: i32,
+    /// 整機 swap（2026-12-28 前的資料兩欄都是 0）
+    pub swap_used_mb: i32,
+    pub swap_total_mb: i32,
     pub created_at: DateTime<Utc>,
 }

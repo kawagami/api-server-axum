@@ -404,6 +404,7 @@ docker rm -f restore-test && rm -rf /var/tmp/restore
 | 檢查本身跑不了（含 PG 查不到；`/health` 刻意不查 DB，PG 掛掉靠這項發現） | 連續兩次 |
 
 - 門檻是腳本開頭的常數。
+- 各容器的記憶體、swap、CPU、磁碟讀寫、重啟次數每次寫進 PG `container_metrics`，在後台 `/admin/metrics` 看趨勢。
 - **送出去的只有檢查結果，不附 log 內容**（可能含訪客輸入），要看細節用 `scripts/kawa-logs errors`。
 - ⚠ healthchecks.io 只在「正常 ↔ 異常」切換時寄信：**已經是異常時，新增的問題不會再寄一封**。收到信要處理到恢復，不要放著。
 - 備份失敗由另一個 check 負責（`BACKUP_PING_URL`，見「異地備份」）。

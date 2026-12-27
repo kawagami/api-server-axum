@@ -14,13 +14,15 @@ pub struct MetricSample {
     pub load5: f32,
     pub load15: f32,
     pub backend_rss_mb: i32,
+    pub swap_used_mb: i32,
+    pub swap_total_mb: i32,
 }
 
 pub async fn insert(pool: &Pool<Postgres>, s: &MetricSample) -> Result<(), AppError> {
     sqlx::query(
         r#"INSERT INTO system_metrics
-           (cpu_pct, cpu_steal_pct, mem_used_mb, mem_total_mb, disk_used_mb, disk_total_mb, load1, load5, load15, backend_rss_mb)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)"#,
+           (cpu_pct, cpu_steal_pct, mem_used_mb, mem_total_mb, disk_used_mb, disk_total_mb, load1, load5, load15, backend_rss_mb, swap_used_mb, swap_total_mb)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)"#,
     )
     .bind(s.cpu_pct)
     .bind(s.cpu_steal_pct)
@@ -32,6 +34,8 @@ pub async fn insert(pool: &Pool<Postgres>, s: &MetricSample) -> Result<(), AppEr
     .bind(s.load5)
     .bind(s.load15)
     .bind(s.backend_rss_mb)
+    .bind(s.swap_used_mb)
+    .bind(s.swap_total_mb)
     .execute(pool)
     .await?;
     Ok(())
@@ -69,14 +73,16 @@ pub async fn get_recent(pool: &Pool<Postgres>, hours: i64) -> Result<Vec<SystemM
                   max(load5) AS load5,
                   max(load15) AS load15,
                   max(backend_rss_mb) AS backend_rss_mb,
+                  max(swap_used_mb) AS swap_used_mb,
+                  max(swap_total_mb) AS swap_total_mb,
                   date_bin(make_interval(secs => $2::int), created_at, timestamptz 'epoch') AS created_at
            FROM system_metrics
            WHERE created_at >= now() - make_interval(hours => $1::int)
            -- 用輸出欄位序號而非別名:別名 created_at 與來源欄位同名,
            -- PG 遇到 GROUP BY 名稱歧義時會選「輸入欄位」,那樣等於沒分桶。
            -- ⚠ 序號 = date_bin 那欄的位置,SELECT 加欄位要同步改這兩個數字
-           GROUP BY 12
-           ORDER BY 12 ASC"#,
+           GROUP BY 14
+           ORDER BY 14 ASC"#,
     )
     .bind(hours)
     .bind(bucket_seconds(hours))

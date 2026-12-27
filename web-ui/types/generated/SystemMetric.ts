@@ -16,4 +16,8 @@ cpu_steal_pct: number, mem_used_mb: number, mem_total_mb: number, disk_used_mb: 
 /**
  * backend 行程自身 RSS(MB),與整機 mem_used_mb 分開追蹤。
  */
-backend_rss_mb: number, created_at: string, };
+backend_rss_mb: number, 
+/**
+ * 整機 swap（2026-12-28 前的資料兩欄都是 0）
+ */
+swap_used_mb: number, swap_total_mb: number, created_at: string, };

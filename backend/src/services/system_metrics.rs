@@ -68,7 +68,7 @@ pub fn collect(prev: Option<CpuTimes>) -> io::Result<(Option<MetricSample>, CpuT
         return Ok((None, now));
     };
 
-    let (mem_used_mb, mem_total_mb) = read_mem()?;
+    let mem = read_mem()?;
     let (disk_used_mb, disk_total_mb) = read_disk(DISK_PATH)?;
     let (load1, load5, load15) = read_loadavg()?;
     // backend 行程自身 RSS:與整機 mem 分開,才能辨別「是我 Rust 在漲」還是 PG/Redis/前端。
@@ -77,14 +77,16 @@ pub fn collect(prev: Option<CpuTimes>) -> io::Result<(Option<MetricSample>, CpuT
     let sample = MetricSample {
         cpu_pct,
         cpu_steal_pct,
-        mem_used_mb,
-        mem_total_mb,
+        mem_used_mb: mem.used_mb,
+        mem_total_mb: mem.total_mb,
         disk_used_mb,
         disk_total_mb,
         load1,
         load5,
         load15,
         backend_rss_mb,
+        swap_used_mb: mem.swap_used_mb,
+        swap_total_mb: mem.swap_total_mb,
     };
     Ok((Some(sample), now))
 }
@@ -142,24 +144,37 @@ fn parse_cpu_times(stat: &str) -> io::Result<CpuTimes> {
     })
 }
 
-/// 讀 /proc/meminfo,回傳 (used_mb, total_mb)。used = total - available。
-fn read_mem() -> io::Result<(i32, i32)> {
-    let info = std::fs::read_to_string("/proc/meminfo")?;
-    let mut total_kb = 0u64;
-    let mut avail_kb = 0u64;
-    for line in info.lines() {
-        if let Some(rest) = line.strip_prefix("MemTotal:") {
-            total_kb = parse_kb(rest);
-        } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
-            avail_kb = parse_kb(rest);
-        }
-    }
-    if total_kb == 0 {
+struct Mem {
+    used_mb: i32,
+    total_mb: i32,
+    swap_used_mb: i32,
+    swap_total_mb: i32,
+}
+
+fn read_mem() -> io::Result<Mem> {
+    parse_mem(&std::fs::read_to_string("/proc/meminfo")?)
+}
+
+/// used = total - available;沒開 swap 的機器兩個 swap 欄都是 0。
+fn parse_mem(info: &str) -> io::Result<Mem> {
+    let kb = |key: &str| {
+        info.lines()
+            .find_map(|l| l.strip_prefix(key)?.strip_prefix(':').map(parse_kb))
+            .unwrap_or(0)
+    };
+    let mb = |kb: u64| (kb / 1024) as i32;
+
+    let total = kb("MemTotal");
+    if total == 0 {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "no MemTotal"));
     }
-    let total_mb = (total_kb / 1024) as i32;
-    let used_mb = (total_kb.saturating_sub(avail_kb) / 1024) as i32;
-    Ok((used_mb, total_mb))
+    let swap_total = kb("SwapTotal");
+    Ok(Mem {
+        used_mb: mb(total.saturating_sub(kb("MemAvailable"))),
+        total_mb: mb(total),
+        swap_used_mb: mb(swap_total.saturating_sub(kb("SwapFree"))),
+        swap_total_mb: mb(swap_total),
+    })
 }
 
 fn parse_kb(s: &str) -> u64 {
@@ -202,12 +217,22 @@ fn read_disk(path: &str) -> io::Result<(i32, i32)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{cpu_delta, parse_cpu_times};
+    use super::{cpu_delta, parse_cpu_times, parse_mem};
 
     // user nice system idle iowait irq softirq steal guest guest_nice
     fn stat(fields: [u64; 10]) -> String {
         let nums = fields.map(|v| v.to_string()).join(" ");
         format!("cpu  {nums}\ncpu0 1 2 3 4 5 6 7 8 9 10\nintr 0\n")
+    }
+
+    #[test]
+    fn mem_and_swap_are_read_separately() {
+        let info = "MemTotal: 1024000 kB\nMemFree: 1 kB\nMemAvailable: 512000 kB\n\
+                    SwapCached: 9 kB\nSwapTotal: 2048000 kB\nSwapFree: 1024000 kB\n";
+        let m = parse_mem(info).unwrap();
+        assert_eq!((m.used_mb, m.total_mb), (500, 1000));
+        assert_eq!((m.swap_used_mb, m.swap_total_mb), (1000, 2000));
+        assert!(parse_mem("SwapTotal: 1 kB\n").is_err());
     }
 
     #[test]

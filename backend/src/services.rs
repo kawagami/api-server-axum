@@ -4,6 +4,7 @@ pub mod auth;
 pub mod blog_comments;
 pub mod blog_tags;
 pub mod blogs;
+pub mod container_metrics;
 pub mod email;
 pub mod food_log;
 pub mod gov_tenders;
