@@ -375,7 +375,7 @@ libs/                 # 工具函式庫
 - `GET /settings/public` — 公開設定白名單。**值已是該有的型別**（`theme_rotation` 物件、`home_features` / `enabled_features` 陣列或 `"all"`、`image_client_compress` 布林、數字類是數字）。DB 值壞掉時後端原樣退回字串，所以 `PublicSettings` 欄位型別刻意寫 `unknown`，各 resolver 遇到型別不對一律走預設（**不要再 `JSON.parse` 字串**：後端 parse 不了的，前端也 parse 不了）
 - `GET /admin/settings` 的 `value` 與 `PATCH` 的 body 用**同一組型別**（`SettingValue`：整數、布林、物件／陣列，其餘字串），**寫入前不要 `JSON.stringify`**。`PATCH /admin/settings/:key` body `{ value }`，非法值 422；`PATCH /admin/settings` 批次 `{ values: {...} }` 一次原子寫入。從分類清單取單一 key 用 `api/settings.ts` 的 `findSetting`；通用設定表單的欄位型別（`field-config.ts` 的 `number` / `boolean`）決定送出時轉成什麼
 - **飲食紀錄** `GET /member/food_log/days?from=&to=`（台北日、兩端皆含、最多 92 天）/ `suggestions` / `summary` / `stats?days=`，寫入 `POST /entries`（201）/ `PUT|DELETE /entries/:id` / `PUT /days/:date`（空白＝刪除）
-  - `getFoodLogOverview(from, to)` **併發**打前三支；**寫入 action 都回 `WriteResult`（寫完順手重抓整份）**，合計與「常吃」選項才會跟著更新。寫入與重抓分開算成敗：寫進去但沒重抓到時 `data` 是 `null`，畫面釘住「已儲存，但畫面還沒更新」＋重新載入，**不能當成儲存失敗**（使用者會再記一次）
+  - `getFoodLogOverview(from, to)` **併發**打前三支；**寫入 action 都回 `ActionResult<Written>`（寫完順手重抓整份）**，合計與「常吃」選項才會跟著更新。寫入與重抓分開算成敗：寫進去但沒重抓到時 `data` 是 `null`，畫面釘住「已儲存，但畫面還沒更新」＋重新載入，**不能當成儲存失敗**（使用者會再記一次）
   - **快速新增與刪除是樂觀更新**（`useOptimistic` + `model.ts` 的 `applyOptimistic`）：暫存筆用負 id（`isPendingEntry`）、淡化不可編輯，summary 先在前端近似加減（週從週一起，與後端 `week_start` 對齊），伺服器回應的整份 overview 取代、失敗自動退回並出 toast。同一品項還在送出中再點視為連點而忽略
   - **所有寫入與「載入更早」都走 `enqueue` 依序執行**，重抓範圍在輪到自己時才算；`setOverview` 必須包 `startTransition`，否則暫存筆和伺服器那筆會同時出現一瞬間。表單送出與當天備註**不做**樂觀更新（422 時要留住輸入）
   - 統計頁柱狀圖 `spend-chart.tsx` 是手刻 SVG（不引圖表套件），**沒紀錄的日子畫灰色底線、不畫柱子**，和「有記但 0 元」區分

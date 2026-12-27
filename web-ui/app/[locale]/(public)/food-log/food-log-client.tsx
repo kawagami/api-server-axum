@@ -3,9 +3,9 @@ import { useLocale, useTranslations } from "use-intl";
 import { ChevronDown, Loader2 } from "lucide-react";
 import Toast, { useToast } from "@/components/toast";
 import { PublicPendingButton } from "@/components/pending-button";
-import { deleteFoodLogEntry, getFoodLogDays, getFoodLogOverview, postFoodLogEntry, putFoodLogDayNote, putFoodLogEntry, type WriteResult } from "@/api/food-log.actions";
+import { deleteFoodLogEntry, getFoodLogDays, getFoodLogOverview, postFoodLogEntry, putFoodLogDayNote, putFoodLogEntry, type Written } from "@/api/food-log.actions";
 import type { FoodLogOverview } from "@/api/food-log";
-import { callAction } from "@/libs/api-error";
+import { callAction, type ActionResult } from "@/libs/api-error";
 import type { FoodLogEntry, FoodLogEntryInput, FoodLogSuggestion, Meal } from "@/types";
 import QuickAdd from "./quick-add";
 import DayCard from "./day-card";
@@ -64,13 +64,13 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
     /** 排隊送出一筆寫入並套用結果；失敗只出 toast。回傳是否成功（表單據此決定要不要關） */
     function write(
         day: string | undefined,
-        send: (range: { from: string; to: string }) => Promise<WriteResult>,
+        send: (range: { from: string; to: string }) => Promise<ActionResult<Written>>,
         success: string,
     ): Promise<boolean> {
         return enqueue(async () => {
             const range = rangeFor(day);
             // 網路中斷時讀取會 throw（沒有 ActionResult 可拿）
-            const result: WriteResult = await callAction(() => send(range));
+            const result: ActionResult<Written> = await callAction(() => send(range));
             if (!result.ok) {
                 showToast("error", result.status === 422 ? t("errorInvalid") : t("errorSave"));
                 return false;
