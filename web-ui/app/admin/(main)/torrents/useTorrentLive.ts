@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useWsContext } from "@/libs/ws-context";
 import { useWsSubscribe } from "@/hooks/useWsSubscribe";
 import { getTorrentStorage, getTorrents } from "@/api/torrents";
 import type { Torrent, TorrentProgressEvent, TorrentStorage } from "@/types";
@@ -46,6 +47,10 @@ export function useTorrentLive({ initialTorrents, initialTotal, initialStorage, 
             // 列表刷新失敗就維持現狀，下次事件再試
         }
     }, [status, page, perPage]);
+
+    // 斷線期間的完成／失敗通知不會補送，重連後重抓才不會一直停在「下載中」
+    const { onReconnect } = useWsContext();
+    useEffect(() => onReconnect(() => { void refresh(); }), [onReconnect, refresh]);
 
     useWsSubscribe("torrent_progress", (data) => {
         const ev = data as TorrentProgressEvent;

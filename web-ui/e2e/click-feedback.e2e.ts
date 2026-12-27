@@ -161,3 +161,38 @@ test("文章編輯器：預覽延後更新，但停手後一定跟上", async ({
     await expect(page.getByRole("heading", { name: "標題", level: 2 })).toBeVisible();
     await expect(page.locator("strong", { hasText: "粗體" })).toBeVisible();
 });
+
+test("儲存完的重抓不會取消進行中的換頁；換頁途中點目前這一頁就留下", async ({ page }) => {
+    await loginAdmin(page, "tester");
+    await page.goto("/admin/settings", { waitUntil: "networkidle" });
+    // 側欄的群組可能收合著，用滑鼠點不到
+    const follow = (href: string) => page.locator(`a[href="${href}"]`).first().evaluate((a: HTMLElement) => a.click());
+    const theme = (name: string) => page.getByRole("button", { name, exact: true });
+    const before = (await page.locator('main button[aria-pressed="true"]').first().textContent())!.trim();
+    const next = before === "海洋" ? "森林" : "海洋";
+
+    const save = await holdRequests(page, (r) => r.method() === "PATCH");
+    await theme(next).click();
+    await save.reached;
+    const nav = await holdRequests(page, isNavigation("/admin/vocab"));
+    await follow("/admin/vocab");
+    await nav.reached;
+    save.release();
+    await expect(theme(next)).toBeEnabled(); // 存好了，這時會叫重抓
+    nav.release();
+    await expect(page).toHaveURL(/\/admin\/vocab/);
+    await expect(page.locator("table button", { hasText: /^(下架|上架)$/ }).first()).toBeVisible();
+
+    await page.goto("/admin/settings", { waitUntil: "networkidle" });
+    await theme(before).click();
+    await expect(theme(before)).toHaveAttribute("aria-pressed", "true");
+    await expect(theme(before)).toBeEnabled();
+    const stay = await holdRequests(page, isNavigation("/admin/vocab"));
+    await follow("/admin/vocab");
+    await stay.reached;
+    await follow("/admin/settings");
+    stay.release();
+    await page.waitForLoadState("networkidle");
+    await expect(page).toHaveURL(/\/admin\/settings/);
+    await expect(theme(before)).toBeVisible();
+});

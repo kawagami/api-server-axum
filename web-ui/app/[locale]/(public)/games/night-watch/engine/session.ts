@@ -137,7 +137,12 @@ export class Session {
             if (!this.locked && this.playing && !this.paused) this.setPaused(true);
         }, opt);
         addEventListener("blur", () => {
-            if (!this.paused) this.setPaused(true);
+            if (this.paused) return;
+            if (this.playing) this.setPaused(true);
+            else suspendAudio(true); // 選卡或結算畫面沒有暫停選單，只停聲音
+        }, opt);
+        addEventListener("focus", () => {
+            if (!this.paused) suspendAudio(false);
         }, opt);
         addEventListener("keydown", (e) => {
             const active = this.playing && !this.paused;

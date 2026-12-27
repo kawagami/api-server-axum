@@ -6,7 +6,8 @@ import { formatBytes } from '@/libs/format-bytes';
 interface Props {
     images: ManagedImage[];
     copiedImage: string | null;
-    onRequestDelete: (image: ManagedImage) => void;
+    /** 沒給 = 沒有刪除權限，不顯示按鈕 */
+    onRequestDelete?: (image: ManagedImage) => void;
     onCopy: (url: string) => void;
     emptyHint?: string;
 }
@@ -81,13 +82,13 @@ const ImageGrid = ({ images, copiedImage, onRequestDelete, onCopy, emptyHint }: 
                                 {copied ? <Check size={16} /> : <Copy size={16} />}
                                 {copied ? '已複製' : '複製連結'}
                             </button>
-                            <button
+                            {onRequestDelete && <button
                                 onClick={() => onRequestDelete(image)}
                                 aria-label="刪除圖片"
                                 className="p-2 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
                             >
                                 <Trash2 size={16} />
-                            </button>
+                            </button>}
                         </div>
                     </div>
                 );

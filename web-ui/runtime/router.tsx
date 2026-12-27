@@ -17,7 +17,7 @@ export function leavePage(href: string): Promise<never> {
         if (url.hash && url.href === window.location.href) window.location.reload();
         else window.location.assign(href);
         // 使用者可能在「要離開嗎」按了取消
-        setTimeout(() => { leaving = false; }, 3000);
+        setTimeout(() => { leaving = false; arrived(); }, 3000);
     }
     return new Promise<never>(() => {});
 }
@@ -174,7 +174,19 @@ async function load(url: URL, first = false): Promise<View> {
     }
 }
 
+/** 還沒換完的那一頁。這時重抓目前頁面會蓋掉換頁（人被留在舊頁），所以記在 `overdue`，換完再抓 */
+let navigating: Promise<View> | null = null;
+let overdue: { withFrame: boolean } | null = null;
+
+function arrived() {
+    navigating = null;
+    const request = overdue;
+    overdue = null;
+    if (request) revalidate(request.withFrame);
+}
+
 function go(view: Promise<View>, commit: Commit, scrollTo?: number) {
+    navigating = view;
     startTransition(() => setNav({ view, commit, scrollTo }));
 }
 
@@ -182,7 +194,10 @@ export function navigate(href: string, replace = false) {
     const url = toUrl(href);
     // 登入頁由伺服器決定要不要直接送進後台；在瀏覽器裡換的話，登入後又會停在登入頁
     if (url.pathname === "/admin/login") return go(leavePage(url.href), "replace");
-    if (hrefOf(url) === hrefOf(window.location) && current && find(url)) {
+    // 按上一頁、頁面還沒到時，網址已經是新的、畫面還是舊的：不算同一頁
+    const halfway = navigating !== null && current?.href.split("#")[0] !== hrefOf(url);
+    if (hrefOf(url) === hrefOf(window.location) && current && !halfway && find(url)) {
+        navigating = null; // 換頁途中又點了目前這一頁 = 不去了
         // 同一個網址不重掛：只差錨點就交給瀏覽器捲動，否則重抓資料
         if (url.hash && url.hash !== window.location.hash) window.location.hash = url.hash;
         else revalidate(false);
@@ -198,6 +213,10 @@ let queued: { withFrame: boolean } | null = null;
  * 同一輪裡叫好幾次只抓一次
  */
 export function revalidate(withFrame: boolean) {
+    if (navigating) {
+        overdue = { withFrame: withFrame || !!overdue?.withFrame };
+        return;
+    }
     if (queued) {
         queued.withFrame ||= withFrame;
         return;
@@ -219,7 +238,7 @@ export function revalidate(withFrame: boolean) {
             return e instanceof Interrupt && e.url !== undefined ? leavePage(e.url) : now;
         }
     });
-    go(view, "replace");
+    startTransition(() => setNav({ view, commit: "replace" }));
 }
 
 const router = {
@@ -252,6 +271,7 @@ function Screen({ nav, children }: { nav: Nav; children: ReactNode }) {
         }
         if (changed) scrollNext = nav.scrollTo ?? 0;
     }, [nav, view]);
+    useEffect(() => { if (nav.view === navigating) arrived(); }, [nav]);
     // 要在新頁畫到螢幕上之前捲好，不然會在舊位置閃一格
     useLayoutEffect(() => {
         if (scrollNext === null) return;

@@ -30,7 +30,7 @@ export function GameFrame({
     extraControls?: React.ReactNode; // 例如圍棋 pass 鈕（置於控制列）
 }) {
     const t = useTranslations('GameLobby');
-    const [muted, setMuted] = useState(false);
+    const [muted, setMuted] = useState(sound.isMuted);
     // 認輸要按兩次：第一次只上膛（字樣變「再按一次認輸」），3 秒沒再按自動取消；手機上一碰就輸太容易誤觸
     const [resignArmed, setResignArmed] = useState(false);
     useEffect(() => {

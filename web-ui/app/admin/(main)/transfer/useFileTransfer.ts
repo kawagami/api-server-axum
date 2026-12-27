@@ -164,7 +164,9 @@ export function useFileTransfer() {
             }
             dc.send(JSON.stringify({ kind: "done" }));
         } catch {
-            // channel 中途關閉時 send 會丟例外；失敗由 onclose 統一回報
+            // channel 中途關閉時 send 會丟例外，由 onclose 統一回報。還開著就是檔案讀不到：
+            // 要自己關掉連線，不然兩邊都停在傳輸中
+            if (dcRef.current === dc && dc.readyState === "open") fail("讀不到檔案（可能已被移動、修改或刪除），請重新選擇");
         }
     };
 

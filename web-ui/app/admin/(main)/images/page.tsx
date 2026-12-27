@@ -3,7 +3,7 @@ import { getPublicSettings } from "@/api/settings";
 import { Suspense } from "react";
 import ImageManager from "@/components/images/image-manager";
 import { parseImageFilter } from "@/libs/image-filter";
-import { requirePermission } from "@/libs/admin-permissions";
+import { getMyPermissions, requirePermission } from "@/libs/admin-permissions";
 import { resolveImageCompressConfig } from "@/libs/image-config";
 import type { Metadata } from "@/types";
 
@@ -15,10 +15,11 @@ export const metadata: Metadata = {
 export default async function Images({ searchParams }: { searchParams: Promise<{ status?: string | string[] }> }) {
     await requirePermission("image:read");
     const filter = parseImageFilter((await searchParams).status);
-    const [firstPage, summary, publicSettings] = await Promise.all([
+    const [firstPage, summary, publicSettings, permissions] = await Promise.all([
         getImages({ status: filter === "all" ? undefined : filter }),
         getImageSummary(),
         getPublicSettings(),
+        getMyPermissions(),
     ]);
 
     return (
@@ -30,6 +31,8 @@ export default async function Images({ searchParams }: { searchParams: Promise<{
                     initialFilter={filter}
                     initialSummary={summary}
                     compressConfig={resolveImageCompressConfig(publicSettings)}
+                    canCreate={permissions.includes("image:create")}
+                    canDelete={permissions.includes("image:delete")}
                 />
             </Suspense>
         </div>

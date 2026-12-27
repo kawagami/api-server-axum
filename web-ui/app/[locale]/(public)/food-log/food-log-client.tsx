@@ -1,6 +1,7 @@
-import { startTransition, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { startTransition, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { ChevronDown, Loader2 } from "lucide-react";
+import { useTaipeiToday } from "@/hooks/useTaipeiToday";
 import Toast, { useToast } from "@/components/toast";
 import { PublicPendingButton } from "@/components/pending-button";
 import { deleteFoodLogEntry, getFoodLogDays, getFoodLogOverview, postFoodLogEntry, putFoodLogDayNote, putFoodLogEntry, type Written } from "@/api/food-log.actions";
@@ -15,7 +16,8 @@ import { addDays, applyOptimistic, defaultMeal, formatAmount, isPendingEntry, mi
 interface Props {
     initial: FoodLogOverview;
     initialFrom: string;
-    today: string;
+    /** `initial` 是哪一天抓的 */
+    initialToday: string;
     pageDays: number;
 }
 
@@ -23,10 +25,11 @@ type Editor = { mode: "new"; initial: EntryFormInitial } | { mode: "edit"; entry
 
 const CARD = "bg-white dark:bg-neutral-800 rounded-xl shadow-sm border border-neutral-200 dark:border-neutral-700";
 
-export default function FoodLogClient({ initial, initialFrom, today, pageDays }: Props) {
+export default function FoodLogClient({ initial, initialFrom, initialToday, pageDays }: Props) {
     const t = useTranslations("FoodLog");
     const locale = useLocale();
     const { toast, showToast } = useToast();
+    const today = useTaipeiToday();
     const [isLoadingEarlier, startLoadEarlier] = useTransition();
     /** 寫進去了但沒重抓到：畫面少了剛記的那筆，要一直講清楚，否則使用者會再記一次 */
     const [stale, setStale] = useState(false);
@@ -39,7 +42,9 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
     const fromRef = useRef(initialFrom);
     const queue = useRef<Promise<unknown>>(Promise.resolve());
     const tempId = useRef(0);
-    const [date, setDate] = useState(today);
+    // 選了別天才固定；沒選就跟著今天走，頁面開過午夜不會記到昨天
+    const [pickedDate, setPickedDate] = useState<string | null>(null);
+    const date = pickedDate ?? today;
     const [meal, setMeal] = useState<Meal>(() => defaultMeal());
     const [editor, setEditor] = useState<Editor | null>(null);
 
@@ -102,6 +107,14 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
             });
         });
     }
+
+    // 跨過午夜：頂端的「今天」花費要重算
+    const loadedDay = useRef(initialToday);
+    useEffect(() => {
+        if (loadedDay.current === today) return;
+        loadedDay.current = today;
+        reload();
+    });
 
     function quickAdd(s: FoodLogSuggestion) {
         // 選項不再停用（樂觀更新後畫面立刻有那一筆）。同一品項還在送出中就再點，視為慢網路下的連點而忽略；
@@ -198,7 +211,7 @@ export default function FoodLogClient({ initial, initialFrom, today, pageDays }:
                 today={today}
                 meal={meal}
                 suggestions={suggestions}
-                onDateChange={setDate}
+                onDateChange={d => setPickedDate(d === today ? null : d)}
                 onMealChange={setMeal}
                 onPick={quickAdd}
                 onNew={item => setEditor({ mode: "new", initial: { eaten_on: date, meal, item } })}

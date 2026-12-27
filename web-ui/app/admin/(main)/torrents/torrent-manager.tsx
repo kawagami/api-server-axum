@@ -24,6 +24,8 @@ interface Props {
     status: string;
     page: number;
     perPage: number;
+    canCreate: boolean;
+    canDelete: boolean;
 }
 
 function buildHref(status: string, page: number) {
@@ -37,7 +39,7 @@ function buildHref(status: string, page: number) {
 const pageBtnClass = "flex items-center gap-1 px-3 py-1.5 rounded-sm border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 text-sm transition-colors";
 const pageBtnDisabledClass = "flex items-center gap-1 px-3 py-1.5 rounded-sm border border-neutral-200 dark:border-neutral-700 text-neutral-300 dark:text-neutral-600 text-sm cursor-not-allowed";
 
-export default function TorrentManager({ initialTorrents, initialTotal, initialStorage, status, page, perPage }: Props) {
+export default function TorrentManager({ initialTorrents, initialTotal, initialStorage, status, page, perPage, canCreate, canDelete }: Props) {
     const { torrents, total, storage, liveMap, refresh } = useTorrentLive({
         initialTorrents,
         initialTotal,
@@ -130,7 +132,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
             <StorageBars storage={storage} />
-            <AddTorrentForm onAdded={refresh} />
+            {canCreate && <AddTorrentForm onAdded={refresh} />}
             <ErrorBanner message={actionError} />
 
             <AdminTableContainer stickyHead fill>
@@ -264,7 +266,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                         : <Copy className="w-4 h-4" />}
                                                 </button>
                                             )}
-                                            {t.status === "failed" && (
+                                            {canCreate && t.status === "failed" && (
                                                 <button
                                                     onClick={() => handleRetry(t)}
                                                     disabled={isBusy}
@@ -274,7 +276,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                     {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
                                                 </button>
                                             )}
-                                            <button
+                                            {canDelete && <button
                                                 onClick={() => setDeleteTarget(t)}
                                                 disabled={isBusy}
                                                 className="p-2 rounded-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
@@ -282,7 +284,7 @@ export default function TorrentManager({ initialTorrents, initialTotal, initialS
                                                 aria-label={`刪除「${displayName(t)}」`}
                                             >
                                                 {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                                            </button>
+                                            </button>}
                                         </div>
                                     </AdminTd>
                                 </AdminRow>

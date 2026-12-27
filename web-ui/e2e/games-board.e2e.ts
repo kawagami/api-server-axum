@@ -121,3 +121,26 @@ test("斷線：看結果時不會被清掉；對局中斷線回大廳會說明",
     await expect(next.getByText("連線中斷，這局無法接續，算你落敗")).toBeVisible({ timeout: 10_000 });
     await expect(next.getByRole("button", { name: "快速配對" })).toBeVisible();
 });
+
+test("西洋棋：兩手同時送達，盤面照樣正確；靜音設定進對局就是對的", async ({ page, context }) => {
+    await context.addInitScript(() => localStorage.setItem("sound_muted", "1"));
+    const other = await context.newPage();
+    const sockets = new Map([[page, await holdableSocket(page)], [other, await holdableSocket(other)]]);
+    const white = await startMatch(page, other, "western-chess", "e1 ♔");
+    const black = white === page ? other : page;
+    await expect(white.getByRole("button", { name: "開啟音效" })).toBeVisible();
+
+    const square = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
+    const move = async (p: Page, from: string, to: string) => {
+        await square(p, from).click();
+        await square(p, to).click();
+    };
+    sockets.get(white)!.hold();
+    await move(white, "e2 ♙", "e4");
+    await expect(square(black, "e4 ♙")).toBeAttached();
+    await move(black, "e7 ♟", "e5");
+    await expect(square(black, "e5 ♟")).toBeAttached();
+    sockets.get(white)!.release();
+    await expect(square(white, "e5 ♟")).toBeAttached();
+    await expect(square(white, "e4 ♙")).toBeAttached();
+});

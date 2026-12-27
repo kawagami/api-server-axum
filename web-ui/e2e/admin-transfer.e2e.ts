@@ -33,3 +33,17 @@ test("收完還沒下載，對方再傳一批：先前收到的檔案還在，�
     await receiver.getByRole("button", { name: "全部清除" }).click();
     await expect(file("a.txt")).toHaveCount(0);
 });
+
+test("送出端讀不到檔案：兩邊都結束並說明，不會一直停在傳輸中", async ({ page: receiver, context }) => {
+    await loginAdmin(receiver, "tester");
+    const sender = await context.newPage();
+    await receiver.goto("/admin/transfer");
+    await sender.goto("/admin/transfer");
+    // 選完之後檔案被移走
+    await sender.evaluate(() => { Blob.prototype.arrayBuffer = () => Promise.reject(new DOMException("gone", "NotFoundError")); });
+    await sender.locator('input[type="file"]').setInputFiles({ name: "gone.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
+    await sender.getByRole("button", { name: "傳送", exact: true }).click();
+    await receiver.getByRole("button", { name: "接受" }).click();
+    await expect(sender.getByText("讀不到檔案")).toBeVisible({ timeout: 20_000 });
+    await expect(receiver.getByText("連線中斷，傳輸未完成")).toBeVisible({ timeout: 20_000 });
+});

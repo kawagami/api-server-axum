@@ -67,6 +67,7 @@ A     ◀── transfer_answer {from:B, id, sdp} ◀── server ◀── B  
 A ── {kind:"file",index:0} → ArrayBuffer… → {kind:"file",index:1} → … → {kind:"done"} ──▶ B
 A ◀────────────────────────────────── {kind:"ack"} ────────────────────────────────── B
 A 收到 ack 後關閉連線；B 的 channel close 時收尾
+A 中途讀不到檔案時直接關閉連線；B 沒收到 done 就 close，視為傳輸未完成
 ```
 
 ## DataChannel 格式（只有前端兩端在用）

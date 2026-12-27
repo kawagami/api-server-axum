@@ -92,3 +92,52 @@ test("一般 admin 就算有 user:delete、role:assign，也刪不了 super_admi
     });
     expect(roles()).toBe("1");
 });
+
+test("只有檢視權限：圖片、Torrent、角色、設定頁不出現（或停用）會被擋的按鈕", async ({ page }) => {
+    // 圖片與 Torrent 清單都只列自己的
+    sql(`insert into torrents (info_hash, magnet_uri, name, status, created_by, owner_id)
+        values ('readonly', 'magnet:?readonly', '唯讀測試', 'failed', 'editor', ${adminId("editor")})`);
+    sql(`insert into images (storage_key, url, status, owner_id, size_bytes, created_at, updated_at)
+        values ('readonly.webp', 'https://media.kawa.homes/readonly.webp', 'active', ${adminId("editor")}, 1000, now(), now())`);
+    const has = (pair: string) => {
+        const [resource, action] = pair.split(":");
+        return sql(`select count(*) from role_permissions rp join permissions p on p.id = rp.permission_id
+            where rp.role_id = (select id from roles where name = 'admin') and p.resource = '${resource}' and p.action = '${action}'`) !== "0";
+    };
+    const writes = ["image:create", "image:delete", "torrent:create", "torrent:delete", "role:create", "role:update", "role:delete", "setting:update", "platform:update"];
+    const reads = ["image:read", "torrent:read", "role:read", "setting:read", "platform:read"];
+    const check = async () => {
+        await page.goto("/admin/images");
+        await expect(page.getByRole("button", { name: "複製連結" }).first()).toBeVisible();
+        await expect(page.getByRole("button", { name: "刪除圖片" })).toHaveCount(0);
+        await expect(page.locator('main input[type="file"]')).toHaveCount(0);
+
+        await page.goto("/admin/torrents");
+        await expect(page.getByText("唯讀測試").first()).toBeVisible();
+        await expect(page.getByRole("button", { name: "刪除「唯讀測試」" })).toHaveCount(0);
+        await expect(page.locator('main button[title^="重試"]')).toHaveCount(0);
+        await expect(page.locator("main form")).toHaveCount(0);
+
+        await page.goto("/admin/roles");
+        await expect(page.locator("main button[aria-expanded]").first()).toBeVisible();
+        await expect(page.locator("main form")).toHaveCount(0);
+        await expect(page.getByRole("button", { name: /^刪除角色/ })).toHaveCount(0);
+
+        for (const url of ["settings", "platform"]) {
+            await page.goto(`/admin/${url}`);
+            await expect(page.getByText("你只有檢視權限")).toBeVisible();
+            await expect(page.locator("main fieldset").locator("button:enabled, input:enabled, select:enabled")).toHaveCount(0);
+        }
+    };
+    // 拔掉 admin 角色現有的寫入權限，補上缺的檢視權限
+    const strip = writes.filter(has).reduce<() => Promise<void>>((fn, pair) => {
+        const [resource, action] = pair.split(":");
+        return () => withoutAdminPermission(resource, action, fn);
+    }, check);
+    try {
+        await withAdminPermissions(reads.filter((pair) => !has(pair)), strip);
+    } finally {
+        sql("delete from torrents where info_hash = 'readonly'");
+        sql("delete from images where storage_key = 'readonly.webp'");
+    }
+});

@@ -46,7 +46,7 @@ export default async function FoodLogPage() {
                     </div>
                 }
             />
-            <FoodLogClient initial={overview} initialFrom={from} today={today} pageDays={PAGE_DAYS} />
+            <FoodLogClient initial={overview} initialFrom={from} initialToday={today} pageDays={PAGE_DAYS} />
         </PageShell>
     );
 }

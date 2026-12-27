@@ -19,21 +19,23 @@ export function useActionAlert(alertKey: string | null, alert: string | null, ic
 
     useEffect(() => {
         if (!alert) return;
-        const original = document.title;
+        const flash = `${icon} ${alert}`;
+        let original = document.title;
         let timer: ReturnType<typeof setInterval> | null = null;
-        let on = false;
 
         const stop = () => {
             if (timer) clearInterval(timer);
             timer = null;
-            document.title = original;
+            // 已經換到別頁的話，標題是新頁的，不能蓋回去
+            if (document.title === flash) document.title = original;
         };
         const sync = () => {
             if (!document.hidden) { stop(); return; }
             if (timer) return;
             timer = setInterval(() => {
-                on = !on;
-                document.title = on ? `${icon} ${alert}` : original;
+                if (document.title === flash) { document.title = original; return; }
+                original = document.title;
+                document.title = flash;
             }, 1000);
         };
 

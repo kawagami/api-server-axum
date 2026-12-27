@@ -23,7 +23,7 @@
 - `layout.tsx`：前台的只提供 metadata；後台的還會執行（權限檢查）。外框是固定的（`(public)/layout.tsx`、`admin/layout.tsx`、`admin/(main)/layout.tsx`）
 - `loading.tsx` 只在**直接打開網址**時出現：後台第一頁等資料的骨架，以及「要登入或要資料的頁」預先產生的 HTML。站內換頁不顯示它，舊頁留著、頂部跑進度條，新頁好了才換上
 - **公開頁打包時就先產生三語 HTML**（`web-server/web/prerender.tsx`），那時在 Node 裡跑：沒有 `window` / `localStorage`，也抓不到後端資料。只有瀏覽器有的東西一律 mount 後才讀
-- 換頁、重抓都在 `runtime/router.tsx`：`router.refresh()` / `revalidate(false)` 重抓這一頁，`revalidate(true)` 連外框（公開設定、目前登入者）一起
+- 換頁、重抓都在 `runtime/router.tsx`：`router.refresh()` / `revalidate(false)` 重抓這一頁，`revalidate(true)` 連外框（公開設定、目前登入者）一起。**換頁還沒完成時叫重抓，會等換完才抓**（`navigating` / `overdue`），直接抓會把人留在舊頁
 - `redirect()` / `notFound()` 是丟 `Interrupt`（`runtime/interrupt.ts`）：catch 裡第一行一律 `rethrowInterrupt(e)`，吞掉就不會轉址
 
 ### API 請求分層
@@ -91,7 +91,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 - **後端回的資料標籤同理**：中文常數標籤不要直接渲染，一律用 value 當 i18n key、後端 label 只當未知 key 的 fallback
 - 沒自帶 description 的頁面用 `Home` namespace 的（`web-server/web/prerender.tsx`），**不要寫死**。`WsProvider` 掛在 `IntlProvider` 之外拿不到 `useTranslations`，斷線橫幅文案以 `lostLabel` prop 餵進去（同 `ThemeButton` 的 `labels`）
 - `<html lang>` 由伺服器依網址的語系填。前台 404 是 `(public)/not-found.tsx`（有 Header/Footer），伺服器回真的 404
-- **前台日期顯示**：一律用 `libs/public-datetime.ts`（`formatSiteDate(value, locale, options)` 時區釘死台北、輸出已過 `plainSpaces`；`taipeiDate()` 給台北日 `YYYY-MM-DD`，與後端 `taipei_today()` 對齊，判斷同一天也用它）。locale 跟隨語系，**不要**寫死 `toLocaleString('zh-TW')`，也不要自己 `new Intl.DateTimeFormat(…, { timeZone })`
+- **前台日期顯示**：一律用 `libs/public-datetime.ts`（`formatSiteDate(value, locale, options)` 時區釘死台北、輸出已過 `plainSpaces`；`taipeiDate()` 給台北日 `YYYY-MM-DD`，與後端 `taipei_today()` 對齊，判斷同一天也用它；頁面會開著過午夜的用 `hooks/useTaipeiToday.ts`，不要開頁時算一次就固定）。locale 跟隨語系，**不要**寫死 `toLocaleString('zh-TW')`，也不要自己 `new Intl.DateTimeFormat(…, { timeZone })`
   - ⚠️ **Intl 產生的時間字串要過 `plainSpaces`**（`formatSiteDate` 已內含）：打包時的 Node 與各版瀏覽器的 ICU 不同，同一組參數吐出的空白字元不一樣（U+2009 / U+202F / 一般空格）
   - **日期＋星期不能一起格式化**：不同版本的 ICU 差在有沒有空白，`plainSpaces` 救不了，用 `dateWithWeekday` 分開格式化再組成「12月3日（週四）」
   - **會預先產生 HTML 的頁面，state 初始值不要 `new Date()`**（那是打包當下的時間）；要用 `useSyncExternalStore` + server snapshot 回 null（例：`hooks/useAlarm.ts`）
@@ -182,7 +182,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 
 ### 文章與 Markdown
 
-- 排版用 `@tailwindcss/typography`（`prose prose-stone dark:prose-invert`）。**前台部落格的 HTML（列表、作者頁、文章）由 `web-server/src/page.rs`、`markdown.rs` 產生**，React 只接手搜尋、標籤、分頁、留言、燈箱（`web-server/web/blog.tsx`）。後台編輯器預覽是 `ReactMarkdown` + `remark-gfm` + `rehype-highlight`（`highlight.js` 的 `github-dark`）+ `rehype-slug`，**Markdown 規則要改兩邊**。⚠️ `highlight.js` 必須列**直接依賴**，否則 pnpm 嚴格 node_modules 下 css import 解析不到、build 失敗
+- 排版用 `@tailwindcss/typography`（`prose prose-stone dark:prose-invert`）。**前台部落格的 HTML（列表、作者頁、文章）由 `web-server/src/page.rs`、`markdown.rs` 產生**，React 只接手搜尋、標籤、分頁、留言、燈箱（`web-server/web/blog.tsx`）。後台編輯器預覽是 `ReactMarkdown` + `remark-gfm` + `rehype-highlight`（`highlight.js` 的 `github-dark`），**Markdown 規則要改兩邊**。⚠️ `highlight.js` 必須列**直接依賴**，否則 pnpm 嚴格 node_modules 下 css import 解析不到、build 失敗
 - **渲染收尾**（後台預覽是 `rehypeBlogTidy`，前台是 `markdown.rs` 的同一套規則）：第一個之後的 h1 降成 h2；alt 是 `image` 之類沒資訊的圖片改成「文章標題 序號」。註腳 `[^1]` 兩邊都支援，摘要（後端 `make_excerpt`、前台 `excerpt`）會拿掉。右側目錄拿掉標題本身那個 h1。行內程式碼的反引號用 `prose-code:before:content-none` 關掉（兩處容器都要加）
 - **日期列**：只顯示到日（台北）；後面是閱讀時間（中日文 400 字／分、英文 200 字／分）或相簿文的照片張數
 - **導覽**：`< lg` 沒有右側目錄欄，在 h1 後面放收合的 `<details>` 目錄（只有一個小節不放）。底部有前後篇（後端 `prev` / `next`，`rel="prev|next"`）與「回文章列表」
@@ -220,6 +220,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 - **快速跳頁（⌘K / Ctrl+K）**：`components/admin/command-palette.tsx`，選單來源是 `AdminSidebar` 傳入**已依權限與功能開關過濾**的 groups，新增頁面不必動它。快捷鍵監聽在 `AdminSidebar`（palette 關閉時不掛載）
 - **沒權限的頁面**：`requirePermission` 導回 `/admin?denied=<權限>`，儀表板依 `adminNavGroups` 把權限翻成頁名顯示提示。`/api/auth/ws-ticket` 遇後端 403 回 200 `{ ticket: null }`，client 照舊匿名連線
 - **角色頁的內建角色**看 API 回的 `role.built_in`（清單只在後端 `structs/roles.rs::is_built_in_role`）：不顯示刪除鈕、權限晶片唯讀；`super_admin` 不靠 `role_permissions`，展開只寫「自動擁有全部權限」
+- **只有檢視權限的人不該看到按了會被擋的按鈕**：`page.tsx` 用 `getMyPermissions()` 算出 `canCreate` / `canUpdate` / `canDelete` 傳下去，沒有就不顯示；整頁都是設定欄位的（一般設定、平台設定）用 `components/admin/read-only-fields.tsx` 整組停用並說明。測試在 `admin-permissions.e2e.ts`
 - **儀表板統計卡**（`app/admin/(main)/page.tsx`）：全部卡片共用一支 `getAdminOverview`，**先依權限＋功能開關過濾、再取值**；每卡各包 `<Suspense>`，頁框不等數字。取值失敗顯示「—」＋「載入失敗」（與 0 分得出來），catch 內 `rethrowInterrupt` 讓轉址照常生效。數值列 `h-9`／提示列 `h-4` 由骨架、成功、失敗三態與 `loading.tsx` 共用，改高度要四處一起改
 - **時間顯示**：一律用 `libs/admin-datetime.ts`（`formatDateTime` / `formatDateTimeSeconds` / `formatDate` / `formatTimeOfDay` / `formatDuration` / `formatElapsed`，釘死 `zh-TW` + `Asia/Taipei`）。**禁止 `new Date(x).toLocaleString()`**（lint 擋）：會隨看的人的時區與語系變。特殊格式用該檔匯出的 `ADMIN_LOCALE` / `ADMIN_TIME_ZONE` 自建
 - **錯誤呈現**：頁面層級用 `components/admin/error-banner.tsx` 的 `<ErrorBanner>`（`LOAD_FAILED` / `DELETE_FAILED`，`role="alert"`）；欄位驗證訊息留在欄位旁
@@ -502,6 +503,7 @@ libs/                 # 工具函式庫
 - **跟不上就自動降解析度**（`adapt`，最低 0.5 倍）。沒有 WebGL2 時建構子丟錯，介紹頁顯示不支援
 - **只給有滑鼠的裝置玩**（`any-pointer: fine`），手機顯示請改用電腦；觸控操作沒做
 - **測試**：規則在 `engine/game.test.ts`；`public-night-watch.e2e.ts` 要帶 `--use-angle=swiftshader`（測試機沒有顯示卡），幀數很低，不要在裡面等一整局
+- **離開視窗時**：白天與夜晚直接暫停；選卡與結算畫面沒有暫停選單，只停聲音，回到視窗再接著播
 
 ## 薪水小偷（`games/salary-thief`）
 
@@ -560,7 +562,7 @@ libs/                 # 工具函式庫
 
 - 全站用 `libs/ws-context.tsx` 的 `WsProvider`（掛在 `web-server/web/main.tsx`），建立單一 WS 連線
 - **admin 身分連線走一次性 ticket**：HTML 只帶「有沒有登入」（token 不進頁面），連線前打同源 `POST /api/auth/ws-ticket`（伺服器用 session cookie 換 30 秒一次性票），再以 `?ticket=` 連 WS；**每次重連都換新票**，換票失敗退回匿名連線。JWT 不出現在 WS URL / access log
-- `user_joined` / `user_left`、`torrent_*` **只推給 admin 連線**；推給所有人的只有 `blog_created`（理由見 backend ARCHITECTURE「WebSocket 推送」）
+- `user_joined` / `user_left`、`torrent_*` **只推給 admin 連線**；推給所有人的只有 `blog_created`（理由見 backend ARCHITECTURE「WebSocket 推送」）。斷線期間的不會補送，靠推播更新的列表要在 `onReconnect` 重抓（`useTorrentLive`）
 - 訊息格式 `{ type, data, game? }`（`WsMessage`；`game` 只有對戰遊戲用）。`WsEventType` 由後端 `structs/ws.rs` 的 `WsEvent` enum 自動產生；`WsNotifyEventType` 是會彈 toast / 進通知列表的子集（排除每秒推一次的 `torrent_*`）
 - 訂閱用 `useWsContext()` 的 `subscribe(type, fn)` / `unsubscribe(type, fn)`（listener 第二參數拿到整則 `WsMessage`）；上行用 `send(type, data?, game?)`（連線未開時暫存，onopen flush）
 - 通知頁 `app/[locale]/(public)/dashboard/notifications/`（`components/ws/notification-feed.tsx`）。要再開 debug 頁記得同時確認在 `web-server/src/pages.rs` 的 `MEMBER_PATHS` 底下
@@ -591,7 +593,7 @@ libs/                 # 工具函式庫
 - **斷線（農場）**：不支援接回（任一人斷線即中止），WS 自動重連後 `onReconnectReset` 回大廳，原本在房內 / 對局中就先設 notice `closed_disconnected` 講明原因。client 先察覺斷線時，server 要等 pong 逾時（最長約 90 秒）才清房。計分表已經出來時不清畫面
 - **斷線（二人對戰）**：同樣不支援接回，重連後回大廳並顯示 notice `disconnected_queued` / `disconnected_hosting` / `disconnected_playing`；已經在看結果（`phase === 'over'`）就不動
 - **離開頁面一律無條件送離場命令**（二人對戰送 `leave_queue`＋`leave_table`＋`resign`，農場送 `leave_room`，阿瓦隆有憑證送 `detach_room`、沒有送 `leave_room`），不要看畫面狀態決定：按下配對或建房後、伺服器回覆前就離開時，畫面還以為自己在大廳，會留下配得到對手的空位。沒有東西可離開時後端直接忽略
-- `useActionAlert`（`_shared/`，阿瓦隆與農場共用）：輪到自己時響一聲 + 震動，分頁在背景時標題閃爍。事件音效在 handler 裡播，**不要放進 setState updater**（StrictMode 會呼叫兩次）
+- `useActionAlert`（`_shared/`，阿瓦隆與農場共用）：輪到自己時響一聲 + 震動，分頁在背景時標題閃爍（還原前先確認標題還是自己改的那個，換頁後是新頁的標題）。事件音效在 handler 裡播，**不要放進 setState updater**（StrictMode 會呼叫兩次）
 
 ### 阿瓦隆（`games/avalon/`）
 

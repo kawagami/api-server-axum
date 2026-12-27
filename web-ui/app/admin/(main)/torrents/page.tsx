@@ -7,7 +7,7 @@ import { ListTableSkeleton } from "@/components/loading/table-skeleton";
 import PageHeader from "@/components/admin/page-header";
 import { TORRENT_STATUS_LABEL } from "@/libs/badge-styles";
 import TorrentManager from "./torrent-manager";
-import { requirePermission } from "@/libs/admin-permissions";
+import { getMyPermissions, requirePermission } from "@/libs/admin-permissions";
 
 export const metadata: Metadata = {
     title: "Torrent 下載",
@@ -27,9 +27,10 @@ function buildHref(status: string, page = 1) {
 }
 
 async function TorrentContent({ status, page }: { status: string; page: number }) {
-    const [{ data, total }, storage] = await Promise.all([
+    const [{ data, total }, storage, permissions] = await Promise.all([
         getTorrents(status || null, page, PER_PAGE),
         getTorrentStorage().catch(() => null),
+        getMyPermissions(),
     ]);
     return (
         <TorrentManager
@@ -39,6 +40,8 @@ async function TorrentContent({ status, page }: { status: string; page: number }
             status={status}
             page={page}
             perPage={PER_PAGE}
+            canCreate={permissions.includes("torrent:create")}
+            canDelete={permissions.includes("torrent:delete")}
         />
     );
 }

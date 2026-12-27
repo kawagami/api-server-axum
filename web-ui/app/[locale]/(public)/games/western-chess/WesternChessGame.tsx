@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { GameFrame } from '../_shared/GameFrame';
 import { useGameRoom } from '../_shared/useGameRoom';
@@ -17,15 +17,19 @@ export default function WesternChessGame() {
     const [checkSide, setCheckSide] = useState<WColor | null>(null);
 
     const boardRef = useRef(board);
-    useEffect(() => { boardRef.current = board; }, [board]);
+    // 同步更新，不能用 effect：兩手在畫面更新前連續到達時，第二手會拿到舊局面
+    const commitBoard = (next: WBoard) => {
+        boardRef.current = next;
+        setBoard(next);
+    };
 
     const room = useGameRoom('western_chess', SIDES, {
-        onMatchFound: () => { setBoard(initialBoard()); setLastMove(null); setCheckSide(null); },
+        onMatchFound: () => { commitBoard(initialBoard()); setLastMove(null); setCheckSide(null); },
         onMoveMade: (data) => {
             const d = data as WMoveMade;
             const { board: next, capture } = applyMove(boardRef.current, d);
             if (capture) sound.capture(); else sound.move();
-            setBoard(next);
+            commitBoard(next);
             setLastMove({ from: d.from, to: d.to });
             setCheckSide(null);
         },

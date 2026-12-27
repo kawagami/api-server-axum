@@ -4,7 +4,8 @@ import ThemePicker from "./theme-picker";
 import HomeFeaturesPicker from "./home-features-picker";
 import { resolveSiteThemeSetting, normalizeRotation } from "@/libs/site-theme";
 import { resolveHomeFeatures } from "@/libs/home-features";
-import { requirePermission } from "@/libs/admin-permissions";
+import { getMyPermissions, requirePermission } from "@/libs/admin-permissions";
+import ReadOnlyFields from "@/components/admin/read-only-fields";
 import PageHeader from "@/components/admin/page-header";
 import type { SettingsResponse } from "@/types";
 import type { Metadata } from "@/types";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 
 export default async function SettingsPage() {
     await requirePermission("setting:read");
-    const settings = await getSettings();
+    const [settings, permissions] = await Promise.all([getSettings(), getMyPermissions()]);
 
     // site_theme / theme_rotation / home_features 由專屬 UI 管理，從通用設定表單中拿掉避免兩處改同一 key
     const siteTheme = resolveSiteThemeSetting(findSetting(settings, 'site_theme'));
@@ -37,9 +38,11 @@ export default async function SettingsPage() {
     return (
         <div className="w-full max-w-2xl flex flex-col gap-6">
             <PageHeader title="一般設定" description="站台主題、首頁卡片與其他營運設定" />
-            <ThemePicker initialSetting={siteTheme} initialRotation={rotation} />
-            <HomeFeaturesPicker initialEnabled={homeFeatureKeys} />
-            <SettingsClient initialSettings={restSettings} />
+            <ReadOnlyFields readOnly={!permissions.includes("setting:update")}>
+                <ThemePicker initialSetting={siteTheme} initialRotation={rotation} />
+                <HomeFeaturesPicker initialEnabled={homeFeatureKeys} />
+                <SettingsClient initialSettings={restSettings} />
+            </ReadOnlyFields>
         </div>
     );
 }

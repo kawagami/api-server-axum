@@ -324,3 +324,20 @@ test("阿瓦隆：下一位隊長提案得快，還在看任務揭曉的人照�
 
     for (const context of contexts) await context.close();
 });
+
+test("阿瓦隆：分頁在背景時標題閃爍，這時換頁不會留下舊標題", async ({ browser }) => {
+    const { contexts, pages } = await openRoom(browser, "標題測試");
+    await start(pages);
+    const leader = await leaderOf(pages);
+    const original = await leader.title();
+    await leader.evaluate(() => {
+        Object.defineProperty(document, "hidden", { value: true, configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect.poll(() => leader.title(), { intervals: [100] }).not.toBe(original);
+    await leader.evaluate(() => document.querySelector<HTMLElement>('header a[href="/zh-TW/about"]')!.click());
+    await expect(leader).toHaveURL(/\/about$/);
+    await leader.waitForTimeout(1500);
+    expect(await leader.title()).toContain("關於");
+    for (const context of contexts) await context.close();
+});

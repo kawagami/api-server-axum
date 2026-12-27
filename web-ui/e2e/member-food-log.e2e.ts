@@ -67,3 +67,21 @@ test("寫入成功但重抓失敗：說已儲存、不說失敗，重新載入�
     await expect(page.getByRole("button", { name: "編輯「重抓測試」" })).toBeVisible();
     sql("delete from food_log_entries where item = '重抓測試'");
 });
+
+test("頁面開著過午夜：日期跟著換成今天；自己選過的日期不動", async ({ page, context }) => {
+    const day = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(Date.now() + offset * 86_400_000);
+    await page.clock.install({ time: new Date(`${day(-1)}T23:59:00+08:00`) });
+    await loginMember(context);
+    await page.goto("/zh-TW/food-log");
+    const date = page.getByLabel("日期").first();
+    await expect(date).toHaveValue(day(-1));
+    const reload = page.waitForResponse((r) => r.url().endsWith("/member/food_log/summary"));
+    // 換日後別快轉太多：讀取的 35 秒逾時也跟著假時鐘走
+    await page.clock.runFor("01:20");
+    await expect(date).toHaveValue(day(0));
+    await reload; // 頂端的「今天」花費要重算
+
+    await date.fill(day(-3));
+    await page.clock.fastForward("24:00:00");
+    await expect(date).toHaveValue(day(-3));
+});

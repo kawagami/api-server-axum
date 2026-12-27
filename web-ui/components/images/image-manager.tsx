@@ -26,10 +26,12 @@ interface Props {
     initialFilter: Filter;
     initialSummary: ImageSummary;
     compressConfig: ImageCompressConfig;
+    canCreate: boolean;
+    canDelete: boolean;
 }
 
 // 列表分頁（新到舊），頂端張數 / 容量來自後端 summary，上傳 / 刪除後就地增減
-export default function ImageManager({ initialPage, initialFilter, initialSummary, compressConfig }: Props) {
+export default function ImageManager({ initialPage, initialFilter, initialSummary, compressConfig, canCreate, canDelete }: Props) {
     // 首屏由 page.tsx 依 URL 抓好，這裡只負責之後把分類寫回 URL
     const { write } = useFilterUrl(URL_DEFAULTS);
     const [filter, setFilter] = useState<Filter>(initialFilter);
@@ -98,7 +100,7 @@ export default function ImageManager({ initialPage, initialFilter, initialSummar
                     </span>
                 }
             />
-            <UploadSection
+            {canCreate && <UploadSection
                 fileInputRef={fileInputRef}
                 selectedFiles={selectedFiles}
                 isUploading={isUploading}
@@ -111,7 +113,7 @@ export default function ImageManager({ initialPage, initialFilter, initialSummar
                 onRemoveSelectedAt={removeSelectedAt}
                 onRemoveSelectedImage={removeSelectedImage}
                 onUpload={handleUpload}
-            />
+            />}
 
             {/* 篩選列 */}
             <div className="flex flex-wrap items-center gap-2">
@@ -138,9 +140,9 @@ export default function ImageManager({ initialPage, initialFilter, initialSummar
                 <ImageGrid
                     images={images}
                     copiedImage={copiedImage}
-                    onRequestDelete={requestDelete}
+                    onRequestDelete={canDelete ? requestDelete : undefined}
                     onCopy={handleCopy}
-                    emptyHint={filter === 'all' ? '尚無圖片，拖放或點選上方區塊上傳' : '此分類沒有圖片'}
+                    emptyHint={filter === 'all' ? (canCreate ? '尚無圖片，拖放或點選上方區塊上傳' : '尚無圖片') : '此分類沒有圖片'}
                 />
             </div>
 

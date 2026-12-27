@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { ChevronLeft, Loader2, X } from "lucide-react";
 import Modal from "@/components/modal";
@@ -33,6 +33,17 @@ export default function QuestImportModal({
     const [war, setWar] = useState<(RawWar & { future?: true }) | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<"load" | "noEnemy" | null>(null);
+
+    // 只有最後一次點選算數：按了返回或關掉視窗之後才到的關卡不能套用，會蓋掉畫面上的敵人
+    const latest = useRef(0);
+    const cancel = useCallback(() => { latest.current++; }, []);
+    useEffect(() => cancel, [cancel]);
+    const request = () => {
+        const id = ++latest.current;
+        setBusy(true);
+        setError(null);
+        return () => id === latest.current;
+    };
 
     useEffect(() => {
         let alive = true;
@@ -78,22 +89,21 @@ export default function QuestImportModal({
     );
 
     const openWar = (id: number, isFuture = false) => {
-        setBusy(true);
-        setError(null);
+        const wanted = request();
         fetchWar(id, isFuture ? "JP" : "TW")
-            .then((w) => setWar(isFuture ? { ...w, future: true } : w))
-            .catch(() => setError("load"))
-            .finally(() => setBusy(false));
+            .then((w) => wanted() && setWar(isFuture ? { ...w, future: true } : w))
+            .catch(() => wanted() && setError("load"))
+            .finally(() => wanted() && setBusy(false));
     };
 
     const pickQuest = (q: RawWarQuest) => {
         // 周回的是最後一個 phase（repeatLast）
         const phase = Math.max(...q.phases);
-        setBusy(true);
-        setError(null);
+        const wanted = request();
         const isFuture = war?.future === true;
         fetchQuestEnemies(q.id, phase, isFuture ? "JP" : "TW")
             .then((res) => {
+                if (!wanted()) return;
                 if (!res) {
                     setError("noEnemy");
                     return;
@@ -107,8 +117,8 @@ export default function QuestImportModal({
                 const info: QuestInfo = { id: q.id, phase, name: q.name, region: res.region, truncated };
                 onImport(waves, isFuture ? { ...info, future: true } : info, res.field);
             })
-            .catch(() => setError("load"))
-            .finally(() => setBusy(false));
+            .catch(() => wanted() && setError("load"))
+            .finally(() => wanted() && setBusy(false));
     };
 
     const chip = (active: boolean) =>
@@ -123,7 +133,7 @@ export default function QuestImportModal({
             <div className="flex items-center justify-between gap-2">
                 <h2 className="flex items-center gap-1 text-lg font-semibold">
                     {war && (
-                        <button type="button" onClick={() => setWar(null)} aria-label={t("back")} className="rounded p-1 hover:bg-neutral-100 dark:hover:bg-neutral-700">
+                        <button type="button" onClick={() => { cancel(); setBusy(false); setError(null); setWar(null); }} aria-label={t("back")} className="rounded p-1 hover:bg-neutral-100 dark:hover:bg-neutral-700">
                             <ChevronLeft size={18} />
                         </button>
                     )}

@@ -17,9 +17,12 @@ import type { Permission, RoleWithPermissions } from '@/types';
 interface Props {
     initialRoles: RoleWithPermissions[];
     allPermissions: Permission[];
+    canCreate: boolean;
+    canUpdate: boolean;
+    canDelete: boolean;
 }
 
-export default function RolesManager({ initialRoles, allPermissions }: Props) {
+export default function RolesManager({ initialRoles, allPermissions, canCreate, canUpdate, canDelete }: Props) {
     const [roles, setRoles] = useState(initialRoles);
     const [expandedId, setExpandedId] = useState<number | null>(null);
     const [isPending, startTransition] = useTransition();
@@ -123,7 +126,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
             <PageHeader title="角色" description="角色決定管理員能看到與操作哪些後台功能" />
 
             {/* Create form */}
-            <form onSubmit={handleCreate} className="flex flex-col sm:flex-row gap-2">
+            {canCreate && <form onSubmit={handleCreate} className="flex flex-col sm:flex-row gap-2">
                 <input
                     name="name"
                     required
@@ -147,7 +150,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
                     <Plus size={14} />
                     新增
                 </PendingButton>
-            </form>
+            </form>}
             {createError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{createError}</p>}
             <ErrorBanner message={error} />
 
@@ -155,6 +158,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
             <div className="space-y-2">
                 {roles.map(role => {
                     const builtIn = role.built_in;
+                    const editable = canUpdate && !builtIn;
                     const expanded = expandedId === role.id;
                     return (
                         <div key={role.id} className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
@@ -180,7 +184,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
                                         <span className="text-sm text-neutral-500 dark:text-neutral-400">— {role.description}</span>
                                     )}
                                 </button>
-                                {!builtIn && (
+                                {canDelete && !builtIn && (
                                     <button
                                         onClick={() => setDeleteTarget(role)}
                                         aria-label={`刪除角色 ${role.name}`}
@@ -202,7 +206,9 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
                                             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-3 mb-3">
                                                 {builtIn
                                                     ? '內建角色的權限固定，不能修改；要不同的權限組合請新增角色。'
-                                                    : '權限設定（點擊切換；每組可一次全選／全不選）'}
+                                                    : editable
+                                                        ? '權限設定（點擊切換；每組可一次全選／全不選）'
+                                                        : '你只有檢視權限。'}
                                             </p>
                                             <div className="space-y-4">
                                                 {permissionGroups.map(({ resource, perms }) => {
@@ -219,7 +225,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
                                                                 <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                                                                     {activeCount}/{perms.length}
                                                                 </span>
-                                                                {!builtIn && (
+                                                                {editable && (
                                                                     <button
                                                                         onClick={() => handleGroupToggle(role, perms, !allActive)}
                                                                         disabled={isPending}
@@ -239,7 +245,7 @@ export default function RolesManager({ initialRoles, allPermissions }: Props) {
                                                                             ? 'bg-primary-100 border-primary-400 text-primary-700 dark:bg-primary-900 dark:border-primary-500 dark:text-primary-300'
                                                                             : 'bg-neutral-100 border-neutral-300 text-neutral-600 dark:bg-neutral-800 dark:border-neutral-600 dark:text-neutral-400'
                                                                     }`;
-                                                                    return builtIn ? (
+                                                                    return !editable ? (
                                                                         <span key={perm.id} title={`${perm.resource}:${perm.action}`} className={chip}>
                                                                             {perm.action}
                                                                         </span>

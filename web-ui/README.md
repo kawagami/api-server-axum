@@ -54,7 +54,7 @@
 - **打包**：Vite 8（設定在 `../web-server/web/`）；公開頁打包時就產生三語 HTML
 - **UI**：React 19 + Tailwind CSS + lucide-react；主題系統 runtime 切換（7 套主題 + auto 每日輪播，admin 設定全站生效，CSS variables）
 - **i18n**：use-intl v4，支援 zh-TW / ja / en
-- **Markdown**：部落格由 `web-server` 產生；後台預覽用 react-markdown + remark-gfm（rehype-highlight、rehype-slug）
+- **Markdown**：部落格由 `web-server` 產生；後台預覽用 react-markdown + remark-gfm（rehype-highlight）
 - **圖片**：`runtime/image.tsx`（縮圖由 `web-server` 的 `/image/` 產生、lazy loading）；公開網域 `media.kawa.homes`（nginx 直出 VPS 上的 `/srv/kawa/uploads`）
 - **認證**：token 存 httpOnly cookie，由 `web-server` 讀寫並保護 `/admin/*` 與 `/{locale}/dashboard|profile|food-log`
 - **後端 API**：`https://api.kawa.homes`（Rust Axum；舊名 `axum.kawa.homes` 仍為有效 alias）
