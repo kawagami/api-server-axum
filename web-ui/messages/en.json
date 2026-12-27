@@ -2232,6 +2232,7 @@
     "importConfirm": "Replace",
     "cancel": "Cancel",
     "imported": "Backup loaded",
+    "saveFailed": "This browser could not save your data. If you close or reload the page, your latest changes will be lost. Download a backup first.",
     "saveBroken": "The previous save could not be read. It was kept aside and a new blank roster was started. If you have a backup file, load it at the bottom."
   },
   "FgoPlanner": {

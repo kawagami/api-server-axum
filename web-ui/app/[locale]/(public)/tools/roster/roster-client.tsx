@@ -69,6 +69,8 @@ export default function RosterClient() {
 
     const [save, setSave] = useState<RosterSave | null>(null);
     const [broken, setBroken] = useState(false);
+    /** 最近一次存檔沒寫進去（空間滿、瀏覽器擋掉儲存）：不提醒的話，關掉頁面整份班表就沒了 */
+    const [saveFailed, setSaveFailed] = useState(false);
     const [undo, setUndo] = useState<{ month: string; sheet: Sheet | undefined }[]>([]);
     const [brush, setBrush] = useState<string | null>(OFF_ID);
     const [progress, setProgress] = useState<number | null>(null);
@@ -111,8 +113,10 @@ export default function RosterClient() {
         if (!save || hasUnfinishedField(save)) return;
         try {
             localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setSaveFailed(false);
         } catch {
-            // 私密瀏覽或空間滿：存不進去不影響這次使用
+            setSaveFailed(true);
         }
     }, [save]);
 
@@ -313,6 +317,19 @@ export default function RosterClient() {
                 <p role="alert" className="rounded-lg border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-900/20 p-3 text-base text-orange-700 dark:text-orange-300">
                     {t("saveBroken")}
                 </p>
+            )}
+
+            {/* 釘在畫面上方：通常是捲到班表填格子時才發生，放在頁首會看不到 */}
+            {saveFailed && (
+                <div
+                    role="alert"
+                    className="sticky top-20 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-950 p-3 text-base text-orange-700 dark:text-orange-300 shadow-md"
+                >
+                    <p className="min-w-0 flex-1 basis-64">{t("saveFailed")}</p>
+                    <button type="button" onClick={exportBackup} className={SECONDARY_BTN}>
+                        <Download size={18} /> {t("exportBackup")}
+                    </button>
+                </div>
             )}
 
             <fieldset disabled={solving} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">

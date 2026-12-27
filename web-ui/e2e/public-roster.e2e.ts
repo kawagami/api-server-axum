@@ -245,3 +245,39 @@ test("排班：刪掉正拿著的筆後點格子不留「?」；上限刪掉重�
     await viewer.goto(await page.getByLabel(/^分享連結（/).inputValue());
     await expect(viewer.getByRole("row", { name: /^甲/ }).locator("td").nth(2)).toHaveText("假");
 });
+
+test("排班：瀏覽器存不進資料時一直看得到警告、可以直接下載備份，存得進去後警告消失", async ({ page }) => {
+    await page.goto("/zh-TW/tools/roster");
+    await page.getByLabel(/^人員（0 位）/).fill("甲，乙，丙");
+    await page.getByRole("button", { name: "加入", exact: true }).click();
+    const warning = page.getByRole("alert").filter({ hasText: "這個瀏覽器存不進資料" });
+    await expect(page.getByRole("button", { name: /^甲 \d+\/1：/ })).toBeVisible();
+    await expect(warning).toHaveCount(0);
+
+    await page.evaluate(() => {
+        const w = window as unknown as { realSetItem: Storage["setItem"] };
+        w.realSetItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = () => {
+            throw new DOMException("full", "QuotaExceededError");
+        };
+    });
+    await page.getByRole("button", { name: /^甲 \d+\/1：/ }).click();
+    // 人在下方的班表，警告也要在畫面裡
+    await page.getByRole("button", { name: /^丙 \d+\/1：/ }).scrollIntoViewIfNeeded();
+    await expect(warning).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: "e2e/.artifacts/roster-save-failed.png" });
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        warning.getByRole("button", { name: "下載備份檔" }).click(),
+    ]);
+    const chunks: Buffer[] = [];
+    for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+    const backup = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    expect(Object.values<{ cells: Record<string, string[]> }>(backup.sheets)[0].cells[backup.staff[0].id][0]).toBe("OFF");
+
+    await page.evaluate(() => {
+        Storage.prototype.setItem = (window as unknown as { realSetItem: Storage["setItem"] }).realSetItem;
+    });
+    await page.getByRole("button", { name: /^乙 \d+\/1：/ }).click();
+    await expect(warning).toHaveCount(0);
+});
