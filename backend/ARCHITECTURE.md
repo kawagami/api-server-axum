@@ -499,6 +499,8 @@ docker rm -f verify-pg verify-valkey   # 用完
 - 排程 job 的 panic 由 `scheduler.rs` 把 `job.run` 包進自己的 `tokio::spawn` 再 await 接住，記 ERROR；防重疊 guard 在 unwind 時正常 drop，不會卡死後續觸發。
 - **查詢**：`GET /admin/logs`（`log:read`）吃 `level`（逗號多值）/ `q` / `target` / `request_id` / `from` / `to` + 分頁；`GET /admin/logs/request/{id}` 回該請求完整軌跡（時間正序、上限 500、不分頁）。`q` / `target` 沒索引，量大先用 `from` / `to` 收範圍。篩選條件是 `repositories/logs.rs::LOG_FILTER` 一份，**`get_logs` 與 `count_logs` 的 bind 順序必須一致**。
 
+- **`target = web_server` 的列不是 backend 寫的**：`deploy/scripts/patrol.py` 每 5 分鐘把 web-server 的 stderr 搬進 `logs`（一律 WARN、沒有 `request_id`）。改 `logs` 的欄位要一起看那支腳本。
+
 ### 從本機查 production log：`scripts/kawa-logs`
 
 python3 stdlib，走 HTTPS 打 `api.kawa.homes`，子命令 `rid` / `errors` / `logs` / `metrics` / `audit`，輸出 JSONL。設定檔 `~/.config/kawa/config`（不進 repo，600），token 快取 `~/.cache/kawa/token`、401 自動重登。

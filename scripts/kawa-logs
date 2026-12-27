@@ -37,6 +37,8 @@
     即時生效):要追一段沒有 WARN 的行為就先調到 INFO,查完調回。**沒有 DEBUG** ——
     那會把每個 4xx 寫進表裡;要 DEBUG 或更早的資料得上 VPS 看 `docker logs backend`
     (rotation 10MB×3,那是 backend 的額度;20MB×5 是 nginx),那邊沒有 request_id。
+  * web-server(前端伺服器)的錯誤用 `logs -t web_server` 查:一律 WARN、沒有 request_id、
+    最多晚 5 分鐘(由 VPS 的巡檢腳本搬進來)。
   * 2026-08-03 之前的存量 log 沒有 request_id / fields(欄位那天才加)。
   * ⚠ **每次查詢都會在 `admin_audit_logs` 留一筆**(audit middleware 不分讀寫)。別寫成高頻輪詢。
 """

@@ -12,6 +12,7 @@
 
 import json
 import os
+import re
 import shutil
 import socket
 import ssl
@@ -34,6 +35,7 @@ MEM_AVAILABLE_MIN_PCT = 8
 CONTAINER_MEM_MAX_PCT = 90
 CONTAINER_IO_MAX_MB = 10 * 1024  # 兩次巡檢之間。撞上限的回收活鎖是每 5 分鐘上百 GB，平常是 MB 級
 ERROR_REQUESTS_MIN = 3
+LOG_LINES_MAX = 200  # 每次最多搬幾行，免得某個錯誤洗版時把 logs 表灌滿
 
 # Cloudflare 會擋 urllib 的預設 UA（403 + error code: 1010）
 USER_AGENT = "kawa-patrol/1.0"
@@ -263,9 +265,42 @@ def check_errors(report, state):
         report.add("errors:requests", f"有 {requests} 個請求發生 ERROR（查：kawa-logs errors）")
 
 
+def collect_web_server_logs(report, state):
+    """web-server 的 stderr 搬進 logs 表，`kawa-logs` 與後台才查得到。
+
+    從這裡搬、不讓 web-server 自己回報：它最常見的錯誤就是連不到 backend。
+    一律記 WARN：裡面混著「先用舊資料」這類小事，記 ERROR 會觸發上面的告警"""
+    last = state.get("web_server_log_at")
+    done = subprocess.run(["docker", "logs", "--timestamps", "--since", last or "10m", "web-server"],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                          encoding="utf-8", errors="replace", timeout=30)
+    if done.returncode != 0:
+        raise RuntimeError(f"docker logs 失敗：{done.stderr.strip()[:200]}")
+    rows = []
+    for line in done.stderr.split("\n"):
+        at, _, message = line.partition(" ")
+        # --since 含端點，上次的最後一行會再出現；時間戳是固定寬度，可以直接比字串
+        if not message.strip() or (last and at <= last):
+            continue
+        # reqwest 的錯誤會帶完整網址，query 可能有訪客輸入
+        message = re.sub(r"(https?://[^\s?)]+)\?[^\s)]*", r"\1?…", message)
+        rows.append({"level": "WARN", "target": "web_server", "message": message[:2000], "created_at": at})
+    if not rows:
+        return
+    newest = rows[-1]["created_at"]
+    if len(rows) > LOG_LINES_MAX:
+        skipped = len(rows) - LOG_LINES_MAX
+        rows = rows[:LOG_LINES_MAX]
+        rows.append({**rows[-1], "message": f"（另有 {skipped} 行沒有搬，見 docker logs web-server）", "created_at": newest})
+    print(f"web-server 錯誤輸出：{len(rows)} 行")
+    if not report.dry_run:
+        copy_rows("logs", ("level", "target", "message", "created_at"), rows)
+    state["web_server_log_at"] = newest  # 寫入成功才前進，失敗的下次重搬
+
+
 # ── 主流程 ──────────────────────────────────────────────────────────────────
 
-CHECKS = (check_urls, check_cert, check_host, check_containers, check_errors)
+CHECKS = (check_urls, check_cert, check_host, check_containers, check_errors, collect_web_server_logs)
 
 
 def ping(url, problems):

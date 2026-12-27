@@ -93,7 +93,7 @@ json-file 預設沒有上限。compose 用三個 anchor 依產量分級：
 | `x-logging-quiet` | database / valkey / certbot | 10m × 2 |
 
 這裡限制的是 `docker logs` 能回看多久。backend 是 distroless、`exec` 進不去，**INFO 只存在 `docker logs`**，
-所以額度不開太小。`/admin` 觀測頁的日誌是 `DbLogLayer` 寫 PG `logs` 表（WARN+、保留 14 天），與此無關。
+所以額度不開太小。`/admin` 觀測頁的日誌在 PG `logs` 表（保留 14 天）：backend 的由 `DbLogLayer` 寫（WARN+），web-server 的由巡檢腳本搬。
 
 ⚠ `logging:` 只在建立容器時生效：改額度會讓那些服務 recreate。查佔用：
 `sudo du -sh /var/lib/docker/containers/*/*-json.log | sort -h | tail`
@@ -405,6 +405,7 @@ docker rm -f restore-test && rm -rf /var/tmp/restore
 
 - 門檻是腳本開頭的常數。
 - 各容器的記憶體、swap、CPU、磁碟讀寫、重啟次數每次寫進 PG `container_metrics`，在後台 `/admin/metrics` 看趨勢。
+- web-server 的 stderr 每次搬進 `logs` 表（`target = web_server`、一律 WARN、每次最多 200 行）。最多晚 5 分鐘；部署重建容器時，上次巡檢之後的幾行會漏掉。沒有 `request_id`。
 - **送出去的只有檢查結果，不附 log 內容**（可能含訪客輸入），要看細節用 `scripts/kawa-logs errors`。
 - ⚠ healthchecks.io 只在「正常 ↔ 異常」切換時寄信：**已經是異常時，新增的問題不會再寄一封**。收到信要處理到恢復，不要放著。
 - 備份失敗由另一個 check 負責（`BACKUP_PING_URL`，見「異地備份」）。
@@ -414,6 +415,7 @@ docker rm -f restore-test && rm -rf /var/tmp/restore
 healthchecks.io 建一個 check：Period 5 分鐘、Grace 10 分鐘。
 
 ```bash
+/usr/bin/python3 --version   # 要 3.8 以上（只用標準函式庫）；沒有就 sudo apt install -y python3
 install -m 600 /dev/null /srv/kawa/env/patrol.env && nano /srv/kawa/env/patrol.env   # 照 env.example/patrol.env 填網址
 
 sudo cp ~/kawa-deploy/systemd/kawa-patrol.* /etc/systemd/system/
