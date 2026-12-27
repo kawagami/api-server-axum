@@ -138,15 +138,26 @@ for (const locale of Object.keys(L) as (keyof typeof L)[]) {
                 await btn(pages[i], i === spoiler ? t.questFail : t.questSuccess).click();
                 if (k < team.length - 1) await expect(pages[i].getByText(t.cardPlayedWait)).toBeVisible();
             }
-            // 揭曉只停 2.2 秒，馬上拍；拍完等它自己關掉
+            // 減少動態效果時牌直接全開、只停 1.9 秒，馬上拍；拍完等它自己關掉
             const reveal = host.getByRole("dialog");
             await expect(reveal).toBeVisible();
-            if (round === 1) await shotOf(host, reveal, `${out}/06-quest-fail.png`);
+            if (round === 1) {
+                // 揭曉是全螢幕黑幕，只裁中間的標題到結果：整張縮進文章裡卡片會太小
+                const top = (await reveal.getByRole("heading").boundingBox())!;
+                const bottom = (await reveal.getByText(t.questFail, { exact: true }).boundingBox())!;
+                const width = 640;
+                const y = top.y - 32;
+                await host.screenshot({
+                    path: `${out}/06-quest-fail.png`,
+                    clip: { x: top.x + top.width / 2 - width / 2, y, width, height: bottom.y + bottom.height + 32 - y },
+                });
+            }
             for (const page of pages) await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 10_000 });
         }
 
         // 刺客選梅林
         const assassin = pages[roles.indexOf("assassin")];
+        await assassin.setViewportSize({ width: 1366, height: 900 }); // 刺客可能正好是手機那位，統一拍電腦版面
         await seat(assassin, l.names[roles.indexOf("merlin")]).click();
         await assassin.waitForTimeout(1000); // 桌面壓暗
         await shotOf(assassin, scene(assassin), `${out}/07-assassin.png`);
