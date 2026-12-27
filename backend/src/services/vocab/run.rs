@@ -3,7 +3,7 @@ use super::engine::{
 };
 use super::question::{next_scored_question, pop_review_question};
 use crate::{
-    errors::{AppError, RequestError},
+    errors::{AppError, AuthError, RequestError},
     repositories::{redis, vocab as vocab_repo},
     state::AppState,
     structs::vocab::{
@@ -113,6 +113,7 @@ pub async fn start_run(
         seen_word_ids: vec![],
         review_queue: vec![],
         current: CurrentQuestion::default(),
+        last_answer: None,
     };
 
     let mut remaining_secs = None;
@@ -267,6 +268,32 @@ pub(super) async fn finalize(
     })
 }
 
+/// 複習局結算（全部答完或中途結束）：不進 `vocab_runs`、不發經驗，只算這輪畢業幾個字。
+pub(super) async fn finish_review(
+    state: &AppState,
+    run_id: Uuid,
+    run: &RunState,
+) -> Result<RunResult, AppError> {
+    redis::cache_del(state.get_redis_pool(), &run_key(run_id)).await?;
+    // 複習為 member-only,正常 run.member_id 必為 Some。但 run 是從 Redis
+    // 反序列化回來的,不能拿外部狀態當不變式 panic —— 壞狀態回 401(run 已刪)。
+    let mid = run.member_id.ok_or(AuthError::Unauthorized)?;
+    let graduated =
+        vocab_repo::count_mastered_among(state.get_pool(), mid, &run.seen_word_ids).await? as i32;
+    let total_exp = vocab_repo::vocab_exp(state.get_pool(), mid, run.language.as_str()).await?;
+    Ok(RunResult {
+        answered_count: run.answered,
+        correct_count: run.correct,
+        max_combo: 0,
+        exp_gained: 0,
+        total_exp,
+        level: level_for_exp(total_exp),
+        leveled_up: false,
+        new_best: false,
+        graduated: Some(graduated),
+    })
+}
+
 /// 答後揭曉的正解資訊(從 CurrentQuestion 取出;主動結束 / 時間到為全空)
 #[derive(Default)]
 pub(super) struct Reveal {
@@ -345,7 +372,11 @@ pub async fn finish(
     caller: Option<i64>,
 ) -> Result<AnswerResponse, AppError> {
     let run = load_run(state, run_id, caller).await?;
-    let result = finalize(state, run_id, &run).await?;
+    let result = if run.mode == RunMode::Review {
+        finish_review(state, run_id, &run).await?
+    } else {
+        finalize(state, run_id, &run).await?
+    };
     Ok(respond(
         &run,
         false,

@@ -1,5 +1,5 @@
 use super::lifecycle::sync_active;
-use super::manager::{live_progress, setting, DEFAULT_MAX_TOTAL_SIZE_GB};
+use super::manager::{live_progress, max_total_bytes, setting};
 use super::session::{purge_by_info_hash, session_delete};
 use crate::{
     errors::{AppError, RequestError},
@@ -23,7 +23,7 @@ pub fn parse_info_hash(magnet_uri: &str) -> Result<String, AppError> {
     Ok(id20.as_string())
 }
 
-/// 新增任務：容量檢查 → 寫入 pending → 嘗試啟動
+/// 新增任務：容量檢查（此時還不知道新任務多大，拿到 metadata 後由 `lifecycle::admit` 再查）→ 寫入 pending → 嘗試啟動
 pub async fn create(
     state: &AppState,
     magnet_uri: &str,
@@ -32,12 +32,7 @@ pub async fn create(
 ) -> Result<Torrent, AppError> {
     let info_hash = parse_info_hash(magnet_uri)?;
 
-    let max_bytes = setting(
-        state,
-        "torrent_max_total_size_gb",
-        DEFAULT_MAX_TOTAL_SIZE_GB,
-    )
-    .saturating_mul(1024 * 1024 * 1024);
+    let max_bytes = max_total_bytes(state);
     let used = torrents_repo::total_size_sum(state.get_pool()).await?;
     if used >= max_bytes {
         return Err(RequestError::InsufficientStorage(format!(

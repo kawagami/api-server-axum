@@ -117,7 +117,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 | `image_webp_quality` | 後端 WebP 品質 1–100（不公開） | 即時 |
 | `image_client_compress` / `image_client_quality` / `image_client_max_edge` | 前端上傳前壓縮（公開）；`max_edge` 也是後端原檔保留的長邊上限 | 即時 |
 | `smtp_username` / `smtp_password` / `notify_email` | 通知信；`smtp_password` **write-only**（`SECRET_KEYS`，GET 回 `********`） | 即時 |
-| `torrent_max_active` / `torrent_retention_days` / `torrent_max_total_size_gb` / `torrent_link_ttl_minutes` | torrent 併發、保留天數、容量上限（超過 507）、連結效期 | 即時 |
+| `torrent_max_active` / `torrent_retention_days` / `torrent_max_total_size_gb` / `torrent_link_ttl_minutes` | torrent 併發、保留天數、容量上限（新增時已滿回 507；拿到真實大小後超過配額或磁碟剩不到 1GB 就判失敗，`lifecycle.rs::admit`）、連結效期 | 即時 |
 | `torrent_metadata_timeout_seconds` | magnet metadata 的**讓位檢查間隔**（clamp 30–3600），見「Torrent」 | 下次啟動嘗試 |
 | `log_db_level` | `logs` 表門檻 ERROR / WARN / INFO，見「應用日誌」 | 即時 |
 
@@ -176,7 +176,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 - 路由與 handler 名用資源名詞，不用 `get_*` / `fetch_*`。handler 名照該檔既有家族：單一資源檔用裸動詞（`list` / `detail` / `create` / `update` / `delete`），需區分才加名詞（`list_words`），批次用複數（`delete_messages`）。不要引入第三種風格。`/tools/convert_text` 是刻意的例外（計算工具不是資源）。
 - **刪除走 `DELETE /資源/{id}`，不放 body**；查無回 404。
 - **批次刪除走 `DELETE /資源?ids=1,2,3`**，回 200 `{ deleted: [...] }`；不存在的 id 略過不回 404（冪等）。有多選的資源**只開這支、不另開 `/{id}`**（兩支並存時同一個確認框會依選幾筆給不同結果）。`structs/batch.rs::IdsQuery` 在反序列化就擋空值 / 非正整數 / 超過 `MAX_BATCH_IDS`(100)。⚠️ **ids 刻意放 query**：audit 只記 method / path / query，放 body 就查不出刪了哪幾筆。上限對應前端 `components/admin/bulk-select.tsx`。
-- **限流**（`middleware/rate_limit.rs`，per IP / 60 秒）：tools 20、admin 登入 5（防爆破）、webauthn 10、留言板 messages 5、部落格留言 10。超過走 `RequestError::TooManyRequests`（429，統一形狀）。
+- **限流**（`middleware/rate_limit.rs`，per IP / 60 秒；IPv6 以 /64 計，WS 連線上限也是，見 `utils/net.rs::limit_key`）：tools 20、admin 登入 5（防爆破）、webauthn 10、留言板 messages 5、部落格留言 10。超過走 `RequestError::TooManyRequests`（429，統一形狀）。
 - **「今天」一律用 `utils::date` 的 `taipei_now` / `taipei_today`**，`clippy.toml` 禁用 `Local::now()`：`Local` 取決於行程的 `TZ`，生產 image 的 `ENV TZ=Asia/Taipei` 一旦拿掉，台北 00:00–08:00 的「今天」會悄悄變成昨天。
 - **403 要帶原因用 `AuthError::ForbiddenAction(String)`**（改自己的角色、刪自己、指派 super_admin）。不要為了帶訊息改回 400 —— 請求沒壞，是這個身分不能做這件事。
 
@@ -275,7 +275,7 @@ Server-authoritative，匿名可玩。回合制 2 人：象棋 chess / 五子棋
 - **合法步提示 `hints`**：只推給當前輪到的一方（`match_found` 與每次 `move_made` 之後同批送）。**不是權威**（判定只有 `try_move`），但必須由 server 出，否則前端得複刻棋規。圍棋只送禁著點（可下點前端看得出來）；五子棋不實作；暗棋在複本上試走（規則仍只有引擎一份）。
 - **新增 2 人遊戲**：engine（+ 測試）→ `game.rs` `impl GameEngine` → `games/mod.rs` → **只動 `registry.rs`**（`AnyHub` variant、`handle` / `disconnect` / `snapshot` / `spawn_watcher` 各一臂、`new()` 註冊）→ 更新 wire 協定。
 - **N 人遊戲（avalon / farm）** 走 `common/room.rs` 的泛型房框架：`RoomKind` trait + `RoomHubInner<K>` / `Room<K>`，大廳、房間、座位、斷線、`start_game`、`broadcast_to_room` 共用。各遊戲留 `engine.rs` + `hub.rs`（impl RoomKind）+ `service.rs`（遊戲專屬指令）。avalon 有私有角色推送；farm 完全資訊、全盤廣播，所以 `SEAT_IN_ROOM_UPDATE = true`（要判 `myTurn` 又沒有私有訊息可夾帶 seat；avalon 也開，接回等待房的人要靠它認出自己是不是房主）。
-- **N 人房斷線接回**：`RoomKind::RESUMABLE`（目前只有 avalon）開啟後，斷線只把座位標成 `Conn::Offline`、保留 5 分鐘（等待中 2 分鐘），逾時由每次斷線各自 spawn 的計時移除。憑證 `seat_token` 是每座位一個 UUID，**等同該座位的私有角色，不可進廣播**。離線座位**刻意不留 `SocketAddr`**：反向代理後的 port 會重複使用，留著的話私有角色可能送給之後拿到同一個 port 的陌生人。房間滿額時先清「全員離線」的房。對局結束走 `finish_game` 回到等待房（farm 仍是 `dissolve_room`），結局以「每人自己的訊息」存在 `Player.result`，不留對局狀態 —— 等待房座位會遞補，舊狀態的座位號對不上。其他遊戲要支援：開 `RESUMABLE` ＋實作 `push_resume`。
+- **N 人房斷線接回**：`RoomKind::RESUMABLE`（目前只有 avalon）開啟後，斷線只把座位標成 `Conn::Offline`、保留 5 分鐘（等待中 2 分鐘），逾時由每次斷線各自 spawn 的計時移除（每 10 秒看一次房間狀態，離線期間對局結束就改用等待中的期限，見 `check_hold`）。憑證 `seat_token` 是每座位一個 UUID，**等同該座位的私有角色，不可進廣播**。離線座位**刻意不留 `SocketAddr`**：反向代理後的 port 會重複使用，留著的話私有角色可能送給之後拿到同一個 port 的陌生人。房間滿額時先清「全員離線」的房。對局結束走 `finish_game` 回到等待房（farm 仍是 `dissolve_room`），結局以「每人自己的訊息」存在 `Player.result`，不留對局狀態 —— 等待房座位會遞補，舊狀態的座位號對不上。其他遊戲要支援：開 `RESUMABLE` ＋實作 `push_resume`。
 
 ## 身份識別：user vs member
 
@@ -330,6 +330,7 @@ SELECT p.resource||':'||p.action FROM role_permissions rp
 
 - 自動擁有所有 permissions（`repositories/roles.rs::get_permission_strings` 對 super_admin 直接回整張 `permissions` 表）。
 - **不能透過 API 指派**（`services/roles.rs::ensure_assignable`：建立使用者、`PUT /admin/users/{id}/roles`、`new_user_default_roles` 三條路都擋），連 super_admin 自己也不行，回 403 `ForbiddenAction`。要多一位只能改 DB。
+- **只有 super_admin 能刪除 super_admin 帳號或改他的角色**（`ensure_can_manage`）；非 super_admin 也刪不掉含有自己沒有的權限的角色。
 
 ### 內建角色
 
@@ -559,7 +560,7 @@ python3 stdlib，走 HTTPS 打 `api.kawa.homes`，子命令 `rid` / `errors` / `
 
 ## 單字闖關（vocab）
 
-member 端單字生存模式，**多語言**（`words.language`：en / ja）。`/member/vocab`：`POST /runs`（body 帶 `language`，缺省 en）、`POST /runs/{id}/answer`、`POST /runs/{id}/finish`（所有模式都可主動結算，不會比玩到命用完拿得多）、`GET /me?language=`。
+member 端單字生存模式，**多語言**（`words.language`：en / ja）。`/member/vocab`：`POST /runs`（body 帶 `language`，缺省 en）、`POST /runs/{id}/answer`（帶題號 `number`：重送上一題回原本的回應、不再判分，其他題號 409）、`POST /runs/{id}/finish`（所有模式都可主動結算，不會比玩到命用完拿得多）、`GET /me?language=`。
 
 - 進行中對局存 Redis `vocab:run:{id}`（TTL 30 分，**正解只在 server 端**），結束落地 `vocab_runs` + 發 `member_vocab_exp`（**經驗分語言**；`members.exp` 已凍結待清理）。等級曲線 `100×(n-1)^1.5` 是 `services/vocab/engine.rs` 的純函式。學習進度逐題 upsert `member_word_stats`。
 - **RunState 是從 Redis 反序列化的外部狀態**：新欄位一律 `#[serde(default)]`（上線當下的舊局才不會炸），壞狀態回錯誤不 panic。

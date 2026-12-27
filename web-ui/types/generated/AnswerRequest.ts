@@ -2,6 +2,10 @@
 
 export type AnswerRequest = { 
 /**
+ * 回答的是第幾題（`QuestionDto.number`）。沒帶就當成目前這題（舊分頁相容）
+ */
+number?: number | null, 
+/**
  * 選擇題:選項 index
  */
 choice_index?: number | null, 

@@ -129,19 +129,20 @@ fn resume_rejects_bad_token_and_other_seat() {
 fn expire_only_counts_the_latest_disconnect() {
     let mut h = hub(true);
     let token = h.rooms[&7].players[1].token.clone();
-    let first = detach(&mut h, addr(2), &mut Outbox::new()).unwrap();
+    let mut first = detach(&mut h, addr(2), &mut Outbox::new()).unwrap();
     resume(&mut h, addr(20), &token, &mut Outbox::new()).unwrap();
     std::thread::sleep(Duration::from_millis(2));
-    let second = detach(&mut h, addr(20), &mut Outbox::new()).unwrap();
+    let mut second = detach(&mut h, addr(20), &mut Outbox::new()).unwrap();
 
-    expire(&mut h, &first, &mut Outbox::new());
+    let late = Instant::now() + PLAYING_GRACE;
+    assert!(check_hold(&mut h, &mut first, late, &mut Outbox::new()));
     assert!(
         h.rooms.contains_key(&7),
         "前一次斷線的計時不能踢掉回來過的人"
     );
 
     let mut out = Outbox::new();
-    expire(&mut h, &second, &mut out);
+    assert!(check_hold(&mut h, &mut second, late, &mut out));
     assert!(h.rooms.is_empty() && h.conn_room.is_empty());
     assert_eq!(
         find(&to(&out, addr(1)), "room_closed").unwrap()["reason"],
@@ -153,19 +154,43 @@ fn expire_only_counts_the_latest_disconnect() {
 fn waiting_room_holds_seat_blocks_start_then_drops() {
     let mut h = hub(false);
     assert!(h.rooms[&7].can_start());
-    let hold = detach(&mut h, addr(4), &mut Outbox::new()).unwrap();
-    assert_eq!(hold.grace, WAITING_GRACE);
+    let mut hold = detach(&mut h, addr(4), &mut Outbox::new()).unwrap();
+    assert_eq!(hold.deadline, hold.since + WAITING_GRACE);
     assert!(!h.rooms[&7].can_start(), "有人離線不能開局");
 
     // 前面的人離開、座位遞補後，逾時仍要移除對的人
     remove_from_room(&mut h, addr(2), &mut Outbox::new());
-    expire(&mut h, &hold, &mut Outbox::new());
+    let deadline = hold.deadline;
+    assert!(check_hold(&mut h, &mut hold, deadline, &mut Outbox::new()));
     let names: Vec<&str> = h.rooms[&7]
         .players
         .iter()
         .map(|p| p.name.as_str())
         .collect();
     assert_eq!(names, ["P1", "P3", "P5"]);
+}
+
+#[test]
+fn game_ending_shortens_the_hold_to_the_waiting_grace() {
+    let mut h = hub(true);
+    let mut hold = detach(&mut h, addr(4), &mut Outbox::new()).unwrap();
+    let start = hold.since;
+    let mut check = |h: &mut Hub, secs: u64| {
+        let now = start + Duration::from_secs(secs);
+        check_hold(h, &mut hold, now, &mut Outbox::new())
+    };
+    assert!(!check(&mut h, 130), "對局中保留 5 分鐘");
+
+    finish_game(&mut h, 7, vec![vec![]; 5], &mut Outbox::new());
+    assert!(!check(&mut h, 140), "剛結束，還有 2 分鐘可以回來看結局");
+    assert!(!check(&mut h, 250));
+    assert!(check(&mut h, 260));
+    assert_eq!(h.rooms[&7].players.len(), 4);
+    assert_eq!(
+        h.rooms[&7].online().count(),
+        4,
+        "剩下的人都在線，不再卡住開局"
+    );
 }
 
 #[test]

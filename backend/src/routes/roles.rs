@@ -60,6 +60,6 @@ async fn delete_role(
     Path(id): Path<i32>,
 ) -> Result<StatusCode, AppError> {
     auth_user.require_permission(Perm::RoleDelete)?;
-    roles_service::delete_role(&state, id).await?;
+    roles_service::delete_role(&state, &auth_user, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

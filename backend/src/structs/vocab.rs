@@ -186,10 +186,13 @@ pub struct RunState {
     #[serde(default)]
     pub review_queue: Vec<i64>,
     pub current: CurrentQuestion,
+    /// 上一題的作答回應。回應在路上遺失、玩家重送同一題時原樣再給一次
+    #[serde(default)]
+    pub last_answer: Option<AnswerResponse>,
 }
 
 /// 下發前端的題目(不含正解)
-#[derive(Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct QuestionDto {
     /// 第幾題,1 起算
@@ -224,7 +227,7 @@ pub struct QuestionDto {
     #[cfg_attr(test, ts(optional))]
     pub hint_length: Option<usize>,
     /// 錯字回頭再考(答對有加成)
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(test, ts(as = "Option<bool>", optional))]
     pub revenge: bool,
 }
@@ -240,6 +243,8 @@ pub const MAX_ANSWER_TEXT_BYTES: usize = 256;
 #[derive(Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export, optional_fields = nullable))]
 pub struct AnswerRequest {
+    /// 回答的是第幾題（`QuestionDto.number`）。沒帶就當成目前這題（舊分頁相容）
+    pub number: Option<i32>,
     /// 選擇題:選項 index
     pub choice_index: Option<usize>,
     /// 拼字題:輸入的單字
@@ -289,7 +294,7 @@ pub struct StartRunResponse {
     pub question: QuestionDto,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct AnswerResponse {
     pub correct: bool,
@@ -336,7 +341,7 @@ pub struct AnswerResponse {
 }
 
 /// 對局結算
-#[derive(Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct RunResult {
     pub answered_count: i32,
@@ -565,6 +570,7 @@ mod answer_request_tests {
 
     fn with_text(t: Option<&str>) -> AnswerRequest {
         AnswerRequest {
+            number: None,
             choice_index: None,
             text: t.map(str::to_string),
         }

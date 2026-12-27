@@ -18,7 +18,9 @@ pub(super) const POLL_INTERVAL: Duration = Duration::from_secs(5);
 pub(super) const DEFAULT_LINK_TTL_MINUTES: i64 = 180;
 
 const DEFAULT_MAX_ACTIVE: usize = 2;
-pub(super) const DEFAULT_MAX_TOTAL_SIZE_GB: i64 = 20;
+const DEFAULT_MAX_TOTAL_SIZE_GB: i64 = 20;
+/// 下載不得動用的磁碟空間：同一顆碟上還有 PostgreSQL，寫滿會連資料庫一起停擺
+pub(super) const DISK_RESERVE_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// 進行中任務的一格。
 /// **佔位早於 `add_torrent`**：magnet 的 metadata 解析在 librqbit 內部進行、可能耗上數分鐘，
@@ -28,6 +30,8 @@ pub(super) struct Slot {
     pub(super) task: JoinHandle<()>,
     /// metadata 解析完才有；None = 還在解析
     pub(super) handle: Option<Arc<ManagedTorrent>>,
+    /// 已通過容量檢查（`lifecycle::admit`）。還沒通過的不算進別人的磁碟預留
+    pub(super) admitted: bool,
 }
 
 /// torrent session 與進行中任務的 handle 對照表。
@@ -123,6 +127,16 @@ pub(super) fn setting<T: std::str::FromStr>(state: &AppState, key: &str, default
         .get(key)
         .and_then(|v| v.trim().parse().ok())
         .unwrap_or(default)
+}
+
+/// 容量配額（bytes）
+pub(super) fn max_total_bytes(state: &AppState) -> i64 {
+    setting(
+        state,
+        "torrent_max_total_size_gb",
+        DEFAULT_MAX_TOTAL_SIZE_GB,
+    )
+    .saturating_mul(1024 * 1024 * 1024)
 }
 
 /// 併發上限（正在解析 metadata 的佔位也算一格）

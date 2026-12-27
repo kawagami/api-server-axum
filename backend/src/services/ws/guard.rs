@@ -1,4 +1,4 @@
-use crate::state::AppState;
+use crate::{state::AppState, utils::net::limit_key};
 use std::time::Instant;
 
 // ---- 連線防護 ----
@@ -32,10 +32,14 @@ pub const MAX_MESSAGE_BYTES: usize = 256 * 1024;
 /// 訪客固定佔 128KB；上行訊息多半不到 1KB，更大的（上限見上）會自動分多次讀。
 pub const READ_BUFFER_BYTES: usize = 8 * 1024;
 
-/// 目前該 IP 已有幾條連線。`connections` 只有幾十筆，線性掃比另外維護一份索引省事。
+/// 目前該 IP（IPv6 以 /64 計，見 `utils::net::limit_key`）已有幾條連線。`connections` 只有幾十筆，線性掃比另外維護一份索引省事。
 pub fn ip_connection_count(state: &AppState, ip: &str) -> usize {
+    let key = limit_key(ip);
     let conns = state.get_connections().lock().unwrap();
-    conns.values().filter(|c| c.real_ip == ip).count()
+    conns
+        .values()
+        .filter(|c| limit_key(&c.real_ip) == key)
+        .count()
 }
 
 /// 單條連線的收訊額度：容量 30、每秒回補 6。

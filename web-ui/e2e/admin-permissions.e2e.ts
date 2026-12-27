@@ -1,4 +1,4 @@
-import { adminId, count, expect, loginAdmin, redis, test, withAdminPermissions, withoutAdminPermission } from "./fixtures";
+import { PASSWORD, adminId, count, expect, loginAdmin, redis, resetRateLimit, sql, test, withAdminPermissions, withoutAdminPermission } from "./fixtures";
 
 // 一般 admin（editor）：後端 403 的原因要原樣顯示，不能被通用文案蓋掉；session 被撤銷要導回登入頁
 test.beforeEach(async ({ page }) => {
@@ -71,4 +71,22 @@ test("管理員頁：只有 user:read 照樣能看清單，缺的權限對應的
         await expect(page.getByRole("row", { name: /tester/ })).toContainText("超級管理員");
         await expect(page.getByRole("button", { name: /的角色：/ })).toHaveCount(0);
     });
+});
+
+test("一般 admin 就算有 user:delete、role:assign，也刪不了 super_admin、拔不掉他的角色", async ({ request }) => {
+    resetRateLimit("auth");
+    const api = process.env.API_URL;
+    const login = await request.post(`${api}/admin/auth`, { data: { name: "editor", password: PASSWORD } });
+    const headers = { Authorization: `Bearer ${(await login.json()).access_token}` };
+    const target = `${api}/admin/users/${adminId("tester")}`;
+    const roles = () => sql(`select count(*) from user_roles where user_id = ${adminId("tester")}`);
+    expect(roles()).toBe("1");
+
+    expect((await request.delete(target, { headers })).status()).toBe(403);
+    await withAdminPermissions(["role:assign"], async () => {
+        const res = await request.put(`${target}/roles`, { headers, data: { role_ids: [] } });
+        expect(res.status()).toBe(403);
+        expect(await res.text()).toContain("只有 super_admin");
+    });
+    expect(roles()).toBe("1");
 });

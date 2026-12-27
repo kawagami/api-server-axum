@@ -1,6 +1,6 @@
 use super::manager::{
-    live_progress, max_active, setting, Slot, DEFAULT_METADATA_TIMEOUT_SECONDS, INIT_TIMEOUT,
-    MAX_METADATA_ATTEMPTS, POLL_INTERVAL,
+    live_progress, max_active, max_total_bytes, setting, Slot, DEFAULT_METADATA_TIMEOUT_SECONDS,
+    DISK_RESERVE_BYTES, INIT_TIMEOUT, MAX_METADATA_ATTEMPTS, POLL_INTERVAL,
 };
 use super::session::{purge_by_info_hash, remove_from_session};
 use crate::{
@@ -61,7 +61,14 @@ async fn sync_active_inner(state: AppState) {
     for row in to_start {
         let id = row.id;
         let task = tokio::spawn(run_torrent(state.clone(), row));
-        slots.insert(id, Slot { task, handle: None });
+        slots.insert(
+            id,
+            Slot {
+                task,
+                handle: None,
+                admitted: false,
+            },
+        );
     }
 }
 
@@ -257,11 +264,9 @@ async fn watch_torrent(state: AppState, id: i32, handle: Arc<ManagedTorrent>) {
         }
     };
     let total_size: i64 = files.iter().map(|f| f.size as i64).sum();
-    if let Err(e) =
-        torrents_repo::set_downloading_metadata(state.get_pool(), id, &name, total_size, &files)
-            .await
-    {
-        tracing::error!("torrent {id} metadata db update failed: {e:?}");
+    if let Err(reason) = admit(&state, id, &handle, &name, total_size, &files).await {
+        finish_failed(&state, id, &handle, &reason).await;
+        return;
     }
 
     // 3. 輪詢進度：5 秒一次、有變動才推播
@@ -295,6 +300,86 @@ async fn watch_torrent(state: AppState, id: i32, handle: Arc<ManagedTorrent>) {
 
         tokio::time::sleep(POLL_INTERVAL).await;
     }
+}
+
+/// 知道真實大小後的容量檢查，過了才把 metadata 寫進 DB。
+///
+/// 建立當下不知道新任務多大，只查得到「目前有沒有超過」；少了這道，一個超大種子會把磁碟寫滿。
+/// 全程持有 `active` 鎖：兩個任務同時到這裡時，後到的要看得到前一個的大小。
+/// 被拒的不寫 `total_size` —— failed 的列也計入配額，寫了會害之後什麼都不能新增。
+async fn admit(
+    state: &AppState,
+    id: i32,
+    handle: &ManagedTorrent,
+    name: &str,
+    total_size: i64,
+    files: &[TorrentFile],
+) -> Result<(), String> {
+    let manager = state.get_torrents();
+    let remaining = |h: &ManagedTorrent| {
+        let s = h.stats();
+        s.total_bytes.saturating_sub(s.progress_bytes)
+    };
+    let mut slots = manager.active.lock().await;
+
+    let others_total = torrents_repo::total_size_sum_except(state.get_pool(), id)
+        .await
+        .map_err(|e| {
+            tracing::error!("torrent {id} 查配額失敗: {e:?}");
+            "查詢容量配額失敗，請重試".to_string()
+        })?;
+    // 其他下載中的任務還沒寫進磁碟的部分，也要先替它們留著
+    let others_remaining: u64 = slots
+        .iter()
+        .filter(|(other, slot)| **other != id && slot.admitted)
+        .filter_map(|(_, slot)| slot.handle.as_deref().map(remaining))
+        .sum();
+    let available = crate::utils::disk::disk_space(manager.base_path())
+        .map_err(|e| format!("讀取磁碟空間失敗: {e}"))?
+        .available;
+    check_capacity(
+        total_size,
+        others_total,
+        max_total_bytes(state),
+        remaining(handle),
+        available.saturating_sub(others_remaining),
+    )?;
+
+    if let Err(e) =
+        torrents_repo::set_downloading_metadata(state.get_pool(), id, name, total_size, files).await
+    {
+        tracing::error!("torrent {id} metadata db update failed: {e:?}");
+    }
+    if let Some(slot) = slots.get_mut(&id) {
+        slot.admitted = true;
+    }
+    Ok(())
+}
+
+fn check_capacity(
+    total_size: i64,
+    others_total: i64,
+    max_bytes: i64,
+    remaining: u64,
+    available: u64,
+) -> Result<(), String> {
+    if others_total.saturating_add(total_size) > max_bytes {
+        return Err(format!(
+            "超過容量配額：這個任務 {}，其他任務已用 {}，上限 {}",
+            format_size(total_size),
+            format_size(others_total),
+            format_size(max_bytes)
+        ));
+    }
+    if remaining.saturating_add(DISK_RESERVE_BYTES) > available {
+        return Err(format!(
+            "磁碟空間不足：還要下載 {}，可用 {}（另保留 {} 給系統）",
+            format_size(remaining as i64),
+            format_size(available as i64),
+            format_size(DISK_RESERVE_BYTES as i64)
+        ));
+    }
+    Ok(())
 }
 
 /// 完成收尾：從 session 移除（停止做種、保留檔案）→ DB → 推播 → 補位
@@ -359,4 +444,29 @@ fn broadcast_failed(state: &AppState, id: i32, name: Option<&str>, reason: &str)
         WsEvent::TorrentFailed,
         serde_json::json!({ "id": id, "name": name, "reason": reason }),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GB: i64 = 1024 * 1024 * 1024;
+
+    #[test]
+    fn capacity_check_covers_quota_and_disk() {
+        let check = |total: i64, others: i64, remaining: i64, available: i64| {
+            check_capacity(
+                total * GB,
+                others * GB,
+                20 * GB,
+                (remaining * GB) as u64,
+                (available * GB) as u64,
+            )
+        };
+        assert!(check(5, 15, 5, 6).is_ok(), "剛好用滿配額、磁碟剛好留 1GB");
+        assert!(check(6, 15, 6, 100).unwrap_err().contains("配額"));
+        assert!(check(5, 0, 5, 5).unwrap_err().contains("磁碟"));
+        // 續傳：總大小照算配額，磁碟只看還沒下載的部分
+        assert!(check(10, 0, 1, 2).is_ok());
+    }
 }

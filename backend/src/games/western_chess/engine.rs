@@ -340,6 +340,8 @@ pub fn apply(state: &mut State, mv: Move) -> ApplyInfo {
         .take()
         .expect("from empty");
     let me = piece.color;
+    // 先記下來：升變會把 kind 換掉，但那一步仍是走兵（50 步計數要歸零）
+    let was_pawn = piece.kind == PieceKind::Pawn;
     let captured = state.board[tr as usize][tc as usize].is_some();
     let mut info = ApplyInfo::default();
 
@@ -397,7 +399,7 @@ pub fn apply(state: &mut State, mv: Move) -> ApplyInfo {
     };
 
     // 50 步計數
-    if piece.kind == PieceKind::Pawn || captured || ep_capture {
+    if was_pawn || captured || ep_capture {
         state.halfmove = 0;
     } else {
         state.halfmove = state.halfmove.saturating_add(1);

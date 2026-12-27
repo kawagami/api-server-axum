@@ -10,7 +10,9 @@ use crate::{
 };
 use axum::extract::Multipart;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use image::{DynamicImage, ImageFormat, ImageReader, Limits};
+use image::{
+    metadata::Orientation, DynamicImage, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits,
+};
 use sqlx::{Pool, Postgres};
 use std::{io::Cursor, sync::Arc};
 use tokio::sync::Semaphore;
@@ -21,6 +23,8 @@ const MAX_DECODE_ALLOC: u64 = 128 * 1024 * 1024;
 const MAX_DIMENSION: u32 = 16383;
 /// 總像素上限（40MP ≈ RGBA 160MB），約束 decode 後色彩正規化的第二份緩衝，避免 1G RAM 上 OOM。
 const MAX_PIXELS: u64 = 40_000_000;
+/// 超過這個像素數的圖，轉 90 度前先縮一半（見 `upright`）。
+const MAX_ROTATE_PIXELS: u64 = 25_000_000;
 /// lossy WebP 預設品質（0-100）；設定缺失/無法解析時的 fallback。
 const DEFAULT_WEBP_QUALITY: f32 = 80.0;
 /// 原檔保留的長邊上限預設值；與 `image_client_max_edge` 的 migration 預設一致。
@@ -65,7 +69,10 @@ pub struct ProcessedImage {
 }
 
 /// 帶資源上限的 decode；非圖片、損毀、單邊超限 → `InvalidContent`（400）。
-fn decode_limited(data: &[u8]) -> Result<(DynamicImage, Option<ImageFormat>), AppError> {
+/// 一併回傳 EXIF 的拍攝方向；**像素還沒轉**，由 `upright` 處理。
+fn decode_limited(
+    data: &[u8],
+) -> Result<(DynamicImage, Option<ImageFormat>, Orientation), AppError> {
     let mut reader = ImageReader::new(Cursor::new(data))
         .with_guessed_format()
         .map_err(|e| RequestError::InvalidContent(format!("無法辨識圖片格式: {e}")))?;
@@ -75,12 +82,35 @@ fn decode_limited(data: &[u8]) -> Result<(DynamicImage, Option<ImageFormat>), Ap
     limits.max_alloc = Some(MAX_DECODE_ALLOC);
     limits.max_image_width = Some(MAX_DIMENSION);
     limits.max_image_height = Some(MAX_DIMENSION);
-    reader.limits(limits);
+    reader.limits(limits.clone());
 
-    let img = reader
-        .decode()
-        .map_err(|e| RequestError::InvalidContent(format!("不是有效的圖片: {e}")))?;
-    Ok((img, format))
+    let invalid = |e: ImageError| RequestError::InvalidContent(format!("不是有效的圖片: {e}"));
+    let mut decoder = reader.into_decoder().map_err(invalid)?;
+    // 輸出緩衝也要算進 max_alloc：`ImageReader::decode` 會做這兩步，`into_decoder` 不會
+    limits.reserve(decoder.total_bytes()).map_err(invalid)?;
+    decoder.set_limits(limits).map_err(invalid)?;
+    // 方向讀不出來（EXIF 損毀）就當作不用轉，不擋上傳
+    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let img = DynamicImage::from_decoder(decoder).map_err(invalid)?;
+    Ok((img, format, orientation))
+}
+
+/// 依 EXIF 方向把像素轉正。重編碼會丟掉 EXIF，不先轉的話手機直拍的照片會躺著。
+///
+/// 轉 90 度要另配一份同樣大的緩衝，太大的圖先縮一半，免得兩份加起來逼近 mem_limit。
+fn upright(mut img: DynamicImage, orientation: Orientation) -> DynamicImage {
+    let swaps_axes = matches!(
+        orientation,
+        Orientation::Rotate90
+            | Orientation::Rotate270
+            | Orientation::Rotate90FlipH
+            | Orientation::Rotate270FlipH
+    );
+    if swaps_axes && u64::from(img.width()) * u64::from(img.height()) > MAX_ROTATE_PIXELS {
+        img = img.thumbnail(img.width() / 2, img.height() / 2);
+    }
+    img.apply_orientation(orientation);
+    img
 }
 
 /// 原圖寬高 + 長邊 `BLUR_MAX_EDGE` 的 WebP data URL（GIF 取第一幀）。
@@ -150,6 +180,7 @@ fn is_clean_webp(data: &[u8]) -> bool {
 /// - 已是 WebP、長邊 ≤ `passthrough_max_edge` 且 RIFF 結構乾淨（`is_clean_webp`）→ 保留原檔。
 ///   這是前端壓縮過的常態路徑：避免二次有損壓縮，也省掉最吃 CPU 的 encode。
 /// - 其餘重編碼為 lossy WebP；libwebp encoder 僅收 RGB8 / RGBA8，故先依有無 alpha 正規化色彩型別。
+/// - 重編碼前依 EXIF 方向把像素轉正（`upright`）。
 /// - 重編碼順帶剝除 EXIF 等 metadata（保留原檔的路徑則由白名單保證不帶 metadata）。
 /// - `quality`（0–100）為重編碼品質，由 caller 從 `app_settings.image_webp_quality` 傳入；
 ///   `passthrough_max_edge` 從 `app_settings.image_client_max_edge` 傳入（與前端縮圖上限同一個值）。
@@ -161,7 +192,7 @@ pub fn process_image(
     quality: f32,
     passthrough_max_edge: u32,
 ) -> Result<ProcessedImage, AppError> {
-    let (img, format) = decode_limited(data)?;
+    let (img, format, orientation) = decode_limited(data)?;
 
     // GIF 可能是動畫，重編碼會只剩第一幀；decode 已驗證合法，原檔直接保留
     if format == Some(ImageFormat::Gif) {
@@ -176,6 +207,8 @@ pub fn process_image(
     if u64::from(w) * u64::from(h) > MAX_PIXELS {
         return Err(RequestError::InvalidContent(format!("圖片像素過大: {w}x{h}")).into());
     }
+    let img = upright(img, orientation);
+    let (w, h) = (img.width(), img.height());
 
     let placeholder = make_placeholder(&img);
     if format == Some(ImageFormat::WebP) && w.max(h) <= passthrough_max_edge && is_clean_webp(data)
@@ -411,6 +444,59 @@ mod tests {
             process_image(&gif, DEFAULT_WEBP_QUALITY, DEFAULT_PASSTHROUGH_MAX_EDGE).unwrap();
         assert_eq!(processed.ext, "gif");
         assert_eq!(processed.bytes, gif); // 原檔 byte-for-byte 保留（動畫不被壓平）
+    }
+
+    /// 左半紅、右半藍的 JPEG，帶 EXIF 方向（`orientation` 為 EXIF 規格的 1–8）
+    fn jpeg_with_orientation(w: u32, h: u32, orientation: u8) -> Vec<u8> {
+        let img = image::RgbImage::from_fn(w, h, |x, _| {
+            image::Rgb(if x < w / 2 {
+                [220, 20, 20]
+            } else {
+                [20, 20, 220]
+            })
+        });
+        let mut jpeg = Vec::new();
+        DynamicImage::ImageRgb8(img)
+            .write_to(&mut Cursor::new(&mut jpeg), ImageFormat::Jpeg)
+            .unwrap();
+        // APP1：little-endian TIFF，IFD0 只有一筆 0x0112（Orientation, SHORT）
+        let mut exif = b"Exif\0\0II\x2a\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+        exif.extend_from_slice(&[orientation, 0, 0, 0, 0, 0, 0, 0]);
+        let mut out = jpeg[..2].to_vec();
+        out.extend_from_slice(&[0xff, 0xe1]);
+        out.extend_from_slice(&(exif.len() as u16 + 2).to_be_bytes());
+        out.extend_from_slice(&exif);
+        out.extend_from_slice(&jpeg[2..]);
+        out
+    }
+
+    #[test]
+    fn exif_orientation_is_applied_before_it_is_stripped() {
+        // 6 = 顯示時要順時針轉 90 度：左邊（紅）會跑到上面
+        let processed = process_image(
+            &jpeg_with_orientation(64, 32, 6),
+            DEFAULT_WEBP_QUALITY,
+            DEFAULT_PASSTHROUGH_MAX_EDGE,
+        )
+        .unwrap();
+        let p = &processed.placeholder;
+        assert_eq!((p.width, p.height), (32, 64));
+        assert_eq!(blur_dimensions(p), (BLUR_MAX_EDGE / 2, BLUR_MAX_EDGE));
+
+        let out = image::load_from_memory(&processed.bytes).unwrap().to_rgb8();
+        assert_eq!(out.dimensions(), (32, 64));
+        let (top, bottom) = (out.get_pixel(16, 8), out.get_pixel(16, 56));
+        assert!(top[0] > 150 && top[2] < 100, "上半是紅的: {top:?}");
+        assert!(bottom[2] > 150 && bottom[0] < 100, "下半是藍的: {bottom:?}");
+    }
+
+    #[test]
+    fn huge_image_is_halved_before_rotating() {
+        let img = DynamicImage::ImageLuma8(image::GrayImage::new(6000, 5000));
+        let turned = upright(img.clone(), Orientation::Rotate90);
+        assert_eq!((turned.width(), turned.height()), (2500, 3000));
+        let kept = upright(img, Orientation::NoTransforms);
+        assert_eq!((kept.width(), kept.height()), (6000, 5000));
     }
 
     /// 解開 data URL，回傳小圖的 (寬, 高)

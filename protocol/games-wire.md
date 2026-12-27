@@ -516,7 +516,7 @@ game_over     : 揭露全角色
 
 ### 斷線
 - 大廳：移除訂閱。
-- 房內：座位保留並標成離線（`presence`），**對局中 5 分鐘、等待中 2 分鐘**。逾時才移除：對局中 → 中止整局（`aborted`）；等待中 → 移除座位（host → 解散房 `host_left`）。
+- 房內：座位保留並標成離線（`presence`），**對局中 5 分鐘、等待中 2 分鐘**（離線期間對局結束：從結束起最多再留 2 分鐘）。逾時才移除：對局中 → 中止整局（`aborted`）；等待中 → 移除座位（host → 解散房 `host_left`）。
 - 接回：送 `resume_room{token}`，依序收到 `room_update` →（對局中）`role_assigned` → `phase_changed` → `presence`。補送的兩則多帶欄位：`role_assigned.resume.last_vote`（上一次投完的投票，同 `vote_result`；投票進行中或還沒投過 = null）、`phase_changed.acted`（這個階段自己是否已投票／出牌）。
 - 舊連線還沒被判定斷線（server 最長約 90 秒才發現）也接得回：新連線直接頂掉它，舊的收 `room_closed{taken_over}`。
 - 聊天紀錄不補送；房間已不存在收 `resume_failed`。離線期間對局結束：接回時補送 `role_assigned` → `phase_changed`（`phase: game_over`）→ `game_over`，直到他送 `play_again` 或房主開新局。server 重啟＝全部房間消失。

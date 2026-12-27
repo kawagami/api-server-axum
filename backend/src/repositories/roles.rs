@@ -69,6 +69,16 @@ pub async fn contains_super_admin(
     .await?)
 }
 
+pub async fn is_super_admin(pool: &Pool<Postgres>, user_id: i64) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+                        WHERE ur.user_id = $1 AND r.name = 'super_admin')",
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await?)
+}
+
 /// 這組 role 合起來擁有的 permission 字串（`resource:action`，去重）。
 /// 供「不得指派超出自己權限的角色」的檢查用，格式與 `AuthenticatedUser.permissions` 一致。
 pub async fn permission_strings_for_roles(

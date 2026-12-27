@@ -68,6 +68,8 @@ const MAX_ROOMS: usize = 100;
 /// 但要夠房主切去通訊軟體傳連結揪人再回來。
 const WAITING_GRACE: Duration = Duration::from_secs(120);
 const PLAYING_GRACE: Duration = Duration::from_secs(300);
+/// 保留期間多久看一次房間狀態（對局可能在這段期間結束，期限要跟著縮短）
+const HOLD_POLL: Duration = Duration::from_secs(10);
 
 /// 房主永遠是第一個座位：他離開房間就解散，其他人離開只會讓後面的座位遞補。
 pub const HOST_SEAT: usize = 0;
@@ -674,32 +676,46 @@ fn detach<K: RoomKind>(
         room_id,
         token,
         since,
-        grace,
+        deadline: since + grace,
     })
 }
 
-/// 保留時間到了還沒回來就移除座位。用 token＋斷線時刻認人：
-/// 這段期間座位號可能遞補過，也可能回來後又斷一次（那次有自己的計時）。
-fn expire<K: RoomKind>(
+/// 保留時間到了還沒回來就移除座位。回傳 true = 這次斷線處理完了，不必再看。
+///
+/// 用 token＋斷線時刻認人：這段期間座位號可能遞補過，也可能回來後又斷一次（那次有自己的計時）。
+/// 對局中斷線、期間對局結束的，改用等待房的期限（從發現時起算）：
+/// 沿用對局中的 5 分鐘會讓房主一直不能再開一局。
+fn check_hold<K: RoomKind>(
     h: &mut RoomHubInner<K>,
-    hold: &Hold,
+    hold: &mut Hold,
+    now: Instant,
     outbox: &mut Vec<(SocketAddr, String)>,
-) {
-    let seat = h.rooms.get(&hold.room_id).and_then(|r| {
-        r.players
-            .iter()
-            .position(|p| p.token == hold.token && p.conn == Conn::Offline(hold.since))
-    });
-    if let Some(seat) = seat {
-        remove_seat(h, hold.room_id, seat, outbox);
+) -> bool {
+    let Some(room) = h.rooms.get(&hold.room_id) else {
+        return true;
+    };
+    let Some(seat) = room
+        .players
+        .iter()
+        .position(|p| p.token == hold.token && p.conn == Conn::Offline(hold.since))
+    else {
+        return true;
+    };
+    if matches!(room.state, RoomState::Waiting) {
+        hold.deadline = hold.deadline.min(now + WAITING_GRACE);
     }
+    if now < hold.deadline {
+        return false;
+    }
+    remove_seat(h, hold.room_id, seat, outbox);
+    true
 }
 
 struct Hold {
     room_id: u64,
     token: String,
     since: Instant,
-    grace: Duration,
+    deadline: Instant,
 }
 
 /// 前端切離遊戲頁也走這裡（`detach_room`）：共用的 socket 還開著，但人已經看不到對局。
@@ -710,15 +726,26 @@ async fn hold_seat<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, who: SocketA
         detach(&mut h, who, &mut outbox)
     };
     flush(state, outbox);
-    let Some(hold) = hold else {
+    let Some(mut hold) = hold else {
         return;
     };
     let (hub, state) = (hub.clone(), state.clone());
     tokio::spawn(async move {
-        tokio::time::sleep(hold.grace).await;
-        let mut outbox = Vec::new();
-        expire(&mut *hub.lock().await, &hold, &mut outbox);
-        flush(&state, outbox);
+        loop {
+            let left = hold.deadline.saturating_duration_since(Instant::now());
+            tokio::time::sleep(left.min(HOLD_POLL)).await;
+            let mut outbox = Vec::new();
+            let done = check_hold(
+                &mut *hub.lock().await,
+                &mut hold,
+                Instant::now(),
+                &mut outbox,
+            );
+            flush(&state, outbox);
+            if done {
+                return;
+            }
+        }
     });
 }
 

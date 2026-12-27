@@ -37,6 +37,24 @@ pub async fn ensure_assignable(
     ensure_no_amplification(actor, &granting, "指派角色")
 }
 
+/// 對別的管理員動手（刪帳號、改角色）前的守門：super_admin 只有 super_admin 動得了。
+///
+/// `ensure_assignable` 只看「要授出的角色」，擋不住**拿掉**：送空的 `role_ids` 就能拔掉站長的
+/// super_admin（API 又不能指派回來，只能改 DB），刪帳號則會連帶刪掉他的文章與圖片紀錄。
+pub async fn ensure_can_manage(
+    pool: &Pool<Postgres>,
+    actor: &AuthenticatedUser,
+    target_id: i64,
+) -> Result<(), AppError> {
+    if !actor.is_super_admin && roles_repo::is_super_admin(pool, target_id).await? {
+        return Err(AuthError::ForbiddenAction(
+            "只有 super_admin 可以變更 super_admin 帳號".to_string(),
+        )
+        .into());
+    }
+    Ok(())
+}
+
 /// 權限放大防護：非 super_admin 不得把自己沒有的權限授出去。
 ///
 /// 這是整條提權鏈的收口。`ensure_not_built_in` 只擋「改內建角色」，擋不住
@@ -67,7 +85,7 @@ fn ensure_no_amplification(
         // 對外只回 403（同 ensure_assignable 的既有行為），細節留在 log ——
         // 這條真的被觸發時多半是提權嘗試，要查得到是誰、想拿什麼。
         tracing::warn!(
-            "user {} ({}) 嘗試{}授出自身沒有的權限: {}",
+            "user {} ({}) 嘗試{}含有自身沒有的權限: {}",
             actor.id,
             actor.name,
             action,
@@ -107,9 +125,16 @@ pub async fn set_role_permissions(
     Ok(())
 }
 
-pub async fn delete_role(state: &AppState, role_id: i32) -> Result<(), AppError> {
+pub async fn delete_role(
+    state: &AppState,
+    actor: &AuthenticatedUser,
+    role_id: i32,
+) -> Result<(), AppError> {
     let pool = state.get_pool();
     let redis_pool = state.get_redis_pool();
+    // 比自己大的角色整個別碰（同 set_role_permissions）：刪掉等於拔掉別人的權限
+    let held = roles_repo::permission_strings_for_roles(pool, &[role_id]).await?;
+    ensure_no_amplification(actor, &held, "刪除角色，而該角色")?;
     let ids = roles_repo::get_ids_by_role_id(pool, role_id).await?;
     roles_repo::delete_role(pool, role_id).await?;
     redis::invalidate_identity_for_ids(redis_pool, &ids).await;

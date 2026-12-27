@@ -2,7 +2,7 @@ use crate::{
     errors::AppError,
     repositories::gov_tenders as repo,
     services::email,
-    state::AppState,
+    state::{AppState, Settings},
     structs::gov_tenders::{GovTender, GovTenderListQuery, NewGovTender},
     structs::pagination::Paginated,
     utils::reqwest::{send_checked, upstream_error},
@@ -57,16 +57,43 @@ pub async fn sync_and_notify(state: &AppState) -> Result<(), AppError> {
     // 首次執行只建既有公告存量，不把歷史公告當新標案通知
     let seeded = repo::has_any(pool).await?;
 
-    let mut inserted = 0;
+    // 先全部抓完再寫：一個關鍵字失敗時其餘照常入庫與通知，最後才回錯讓 job 重試
+    let mut fetched = Vec::new();
+    let mut failure = None;
     for kw in &keywords {
-        for t in fetch_by_keyword(client, kw).await? {
-            if repo::insert_ignore(pool, &t).await?.is_some() {
-                inserted += 1;
+        match fetch_by_keyword(client, kw).await {
+            Ok(tenders) => fetched.extend(tenders),
+            Err(e) => {
+                tracing::warn!("gov tenders 關鍵字「{kw}」抓取失敗: {e:?}");
+                failure = Some(e);
             }
+        }
+    }
+    // 建存量必須一次到位：只寫進一部分的話，下次執行會把其餘的歷史公告當新標案寄出
+    if !seeded {
+        if let Some(e) = failure {
+            return Err(e);
+        }
+    }
+
+    let mut inserted = 0;
+    for t in &fetched {
+        if repo::insert_ignore(pool, t).await?.is_some() {
+            inserted += 1;
         }
     }
     tracing::info!("gov tenders fetched, {} new", inserted);
 
+    notify_pending(pool, &settings, seeded).await?;
+    failure.map_or(Ok(()), Err)
+}
+
+/// 寄出尚未通知的公告；`seeded = false`（首次建存量）只標記、不寄。
+async fn notify_pending(
+    pool: &Pool<Postgres>,
+    settings: &Settings,
+    seeded: bool,
+) -> Result<(), AppError> {
     let pending = repo::unnotified(pool).await?;
     if pending.is_empty() {
         return Ok(());
@@ -89,7 +116,7 @@ pub async fn sync_and_notify(state: &AppState) -> Result<(), AppError> {
     }
 
     let (subject, body) = compose_email(&pending);
-    if email::send_notification(&settings, &subject, body)
+    if email::send_notification(settings, &subject, body)
         .await
         .is_err()
     {

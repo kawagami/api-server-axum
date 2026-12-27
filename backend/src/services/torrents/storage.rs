@@ -1,4 +1,4 @@
-use super::manager::{setting, DEFAULT_MAX_TOTAL_SIZE_GB};
+use super::manager::max_total_bytes;
 use crate::{
     errors::{AppError, SystemError},
     repositories::torrents as torrents_repo,
@@ -14,12 +14,7 @@ pub async fn storage_stats(state: &AppState) -> Result<TorrentStorage, AppError>
         .map_err(|e| SystemError::Internal(format!("statvfs failed: {e}")))?;
 
     let used = torrents_repo::total_size_sum(state.get_pool()).await?;
-    let max_bytes = setting(
-        state,
-        "torrent_max_total_size_gb",
-        DEFAULT_MAX_TOTAL_SIZE_GB,
-    )
-    .saturating_mul(1024 * 1024 * 1024);
+    let max_bytes = max_total_bytes(state);
 
     Ok(TorrentStorage {
         disk: DiskUsage {

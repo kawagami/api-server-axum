@@ -93,6 +93,7 @@ pub async fn delete_user(
         )
         .into());
     }
+    super::roles::ensure_can_manage(pool, actor, user_id).await?;
     users_repo::delete_user(pool, user_id).await?;
     redis::invalidate_user_identity(redis_pool, user_id).await;
     if let Err(e) = redis::del_user_login(redis_pool, user_id).await {
@@ -121,6 +122,7 @@ pub async fn set_user_roles(
         )
         .into());
     }
+    super::roles::ensure_can_manage(pool, actor, user_id).await?;
     super::roles::ensure_assignable(pool, actor, &role_ids).await?;
     users_repo::set_user_roles(pool, user_id, &role_ids).await?;
     redis::invalidate_user_identity(redis_pool, user_id).await;

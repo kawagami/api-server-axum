@@ -416,7 +416,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         setSending({ choice: input.choice_index ?? null });
         setError(false);
         try {
-            const answered = await callAction(() => answerVocabRun(runIdRef.current, input));
+            const answered = await callAction(() => answerVocabRun(runIdRef.current, { ...input, number: question?.number }));
             if (!answered.ok) {
                 setError(true);
                 return;

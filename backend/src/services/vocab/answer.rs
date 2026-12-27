@@ -1,17 +1,17 @@
 use super::engine::{
-    answer_exp, item_earned, level_for_exp, regains_life, revenge_bonus, revenge_delay,
-    speed_bonus, FEEDBACK_SECS_CORRECT, FEEDBACK_SECS_WRONG,
+    answer_exp, item_earned, regains_life, revenge_bonus, revenge_delay, speed_bonus,
+    FEEDBACK_SECS_CORRECT, FEEDBACK_SECS_WRONG,
 };
 use super::question::{next_scored_question, pop_review_question};
-use super::run::{finalize, load_run, respond, run_key, save_run, stamp, Gain, Reveal};
+use super::run::{finalize, finish_review, load_run, respond, save_run, stamp, Gain, Reveal};
 use crate::{
-    errors::{AppError, AuthError, RequestError},
-    repositories::{redis, vocab as vocab_repo},
+    errors::{AppError, RequestError},
+    repositories::vocab as vocab_repo,
     services::vocab_ja,
     state::AppState,
     structs::vocab::{
         AnswerRequest, AnswerResponse, AssistKind, AssistResponse, QuestionKind, RevengeEntry,
-        RunMode, RunResult,
+        RunMode, RunState,
     },
 };
 use rand::{seq::SliceRandom, Rng};
@@ -48,6 +48,14 @@ pub async fn answer(
                 ));
             }
         }
+    }
+
+    // 玩家送的是上一題 = 那次已經算過、只是回應沒送到。不能拿同一個選項去判下一題
+    if let Some(number) = req.number.filter(|&n| n != run.answered + 1) {
+        return match run.last_answer {
+            Some(last) if last.answered == number => Ok(last),
+            _ => Err(RequestError::Conflict("這一題已經作答過了".to_string()).into()),
+        };
     }
 
     let current = &run.current;
@@ -175,15 +183,27 @@ pub async fn answer(
         },
     );
     run.current = current;
+    let res = respond(&run, correct, reveal, gain, Some(question), None);
+    save_answered(state, run_id, run, res).await
+}
+
+/// 存下一題的狀態，連同這次的回應（重送時原樣再給，見 `answer` 開頭）。
+async fn save_answered(
+    state: &AppState,
+    run_id: Uuid,
+    mut run: RunState,
+    res: AnswerResponse,
+) -> Result<AnswerResponse, AppError> {
+    run.last_answer = Some(res.clone());
     save_run(state, run_id, &run).await?;
-    Ok(respond(&run, correct, reveal, gain, Some(question), None))
+    Ok(res)
 }
 
 /// 複習模式:不計命、不計 combo、不發經驗;答對只累加正確數(升級靠答對次數追上答錯次數)
 async fn answer_review(
     state: &AppState,
     run_id: Uuid,
-    mut run: crate::structs::vocab::RunState,
+    mut run: RunState,
     correct: bool,
     reveal: Reveal,
 ) -> Result<AnswerResponse, AppError> {
@@ -195,35 +215,11 @@ async fn answer_review(
 
     if let Some((current, question)) = pop_review_question(state, &mut run).await? {
         run.current = current;
-        save_run(state, run_id, &run).await?;
-        return Ok(respond(
-            &run,
-            correct,
-            reveal,
-            Gain::default(),
-            Some(question),
-            None,
-        ));
+        let res = respond(&run, correct, reveal, Gain::default(), Some(question), None);
+        return save_answered(state, run_id, run, res).await;
     }
 
-    redis::cache_del(state.get_redis_pool(), &run_key(run_id)).await?;
-    // 複習為 member-only,正常 run.member_id 必為 Some。但 run 是從 Redis
-    // 反序列化回來的,不能拿外部狀態當不變式 panic —— 壞狀態回 401(run 已刪)。
-    let mid = run.member_id.ok_or(AuthError::Unauthorized)?;
-    let graduated =
-        vocab_repo::count_mastered_among(state.get_pool(), mid, &run.seen_word_ids).await? as i32;
-    let total_exp = vocab_repo::vocab_exp(state.get_pool(), mid, run.language.as_str()).await?;
-    let result = RunResult {
-        answered_count: run.answered,
-        correct_count: run.correct,
-        max_combo: 0,
-        exp_gained: 0,
-        total_exp,
-        level: level_for_exp(total_exp),
-        leveled_up: false,
-        new_best: false,
-        graduated: Some(graduated),
-    };
+    let result = finish_review(state, run_id, &run).await?;
     Ok(respond(
         &run,
         correct,

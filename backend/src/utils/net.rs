@@ -1,5 +1,5 @@
 use axum::http::HeaderMap;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv6Addr};
 
 /// 取請求來源 IP —— 全站唯一的判斷。
 ///
@@ -24,6 +24,20 @@ pub fn client_ip(trust_cf_header: bool, headers: &HeaderMap, socket_ip: Option<I
     }
 }
 
+/// 「每個 IP 幾次／幾條」的計數單位，只給限流用；log、連線列表、到訪統計要完整位址，用 `client_ip`。
+///
+/// IPv6 取前 64 bit：一般用戶至少拿到一整個 /64，用完整位址計的話換個來源位址就重新起算。
+pub fn limit_key(ip: &str) -> String {
+    match ip.parse::<IpAddr>().map(|ip| ip.to_canonical()) {
+        Ok(IpAddr::V6(v6)) => {
+            let prefix = Ipv6Addr::from_bits(v6.to_bits() & (u128::MAX << 64));
+            format!("{prefix}/64")
+        }
+        Ok(v4) => v4.to_string(),
+        Err(_) => ip.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -32,6 +46,17 @@ mod tests {
         let mut h = HeaderMap::new();
         h.insert("CF-Connecting-IP", ip.parse().unwrap());
         h
+    }
+
+    #[test]
+    fn limit_key_groups_ipv6_by_64_and_keeps_ipv4() {
+        let a = limit_key("2001:db8:1:2:aaaa::1");
+        assert_eq!(a, "2001:db8:1:2::/64");
+        assert_eq!(a, limit_key("2001:db8:1:2:bbbb:cccc:dddd:eeee"));
+        assert_ne!(a, limit_key("2001:db8:1:3::1"));
+        assert_eq!(limit_key("1.2.3.4"), "1.2.3.4");
+        assert_eq!(limit_key("::ffff:1.2.3.4"), "1.2.3.4");
+        assert_eq!(limit_key("unknown"), "unknown");
     }
 
     fn socket() -> Option<IpAddr> {

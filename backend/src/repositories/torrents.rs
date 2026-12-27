@@ -204,6 +204,16 @@ pub async fn total_size_sum(pool: &Pool<Postgres>) -> Result<i64, AppError> {
     )
 }
 
+/// 除了 `id` 以外的任務容量總和
+pub async fn total_size_sum_except(pool: &Pool<Postgres>, id: i32) -> Result<i64, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT COALESCE(SUM(total_size), 0)::bigint FROM torrents WHERE id <> $1",
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await?)
+}
+
 /// 逾期任務的 `(id, name)`：completed 超過保留天數，或 failed 超過保留天數（以 created_at 計）
 pub async fn list_expired(
     pool: &Pool<Postgres>,

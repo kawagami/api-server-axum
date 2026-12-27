@@ -137,6 +137,25 @@ fn fifty_move_rule_draws() {
 }
 
 #[test]
+fn promotion_resets_fifty_move_counter() {
+    let mut s = empty();
+    put(&mut s, 4, 0, PieceKind::King, Color::White);
+    put(&mut s, 7, 4, PieceKind::King, Color::Black);
+    put(&mut s, 0, 6, PieceKind::Pawn, Color::White);
+    s.halfmove = 99;
+    let promo = Some(PieceKind::Queen);
+    apply(
+        &mut s,
+        Move {
+            promo,
+            ..m((0, 6), (0, 7))
+        },
+    );
+    assert_eq!(s.halfmove, 0);
+    assert_ne!(status(&s), Outcome::Draw);
+}
+
+#[test]
 fn insufficient_material_draws() {
     let mut s = empty();
     put(&mut s, 4, 0, PieceKind::King, Color::White);
