@@ -285,3 +285,23 @@ fn ongoing_before_first_flip() {
     let s = from_deck(deck);
     assert_eq!(status(&s), Outcome::Continue);
 }
+
+#[test]
+fn cornered_cannon_without_moves_loses() {
+    // 角落的炮兩鄰都是敵子、後面沒有可隔架吃的 → 無步可走判負（界外不算空格）
+    let mut s = empty(Color::Red, Side::First);
+    up(&mut s, 0, 0, Color::Red, Kind::Cannon);
+    up(&mut s, 1, 0, Color::Black, Kind::Horse);
+    up(&mut s, 0, 1, Color::Black, Kind::Horse);
+    assert_eq!(
+        status(&s),
+        Outcome::Win {
+            winner: Side::Second,
+            reason: "no_moves",
+        }
+    );
+
+    // 旁邊空出一格就還能走
+    s.board[0][1] = Cell::Empty;
+    assert_eq!(status(&s), Outcome::Continue);
+}

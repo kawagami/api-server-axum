@@ -386,7 +386,9 @@ fn has_action(state: &BanqiState, side: Side) -> bool {
             if p.kind == Kind::Cannon {
                 // 相鄰空格
                 for (dc, dr) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                    if matches!(cell(state, col + dc, row + dr), Cell::Empty) {
+                    let (c, r) = (col + dc, row + dr);
+                    // `cell` 對界外也回 Empty，要先擋邊界，否則貼邊的炮永遠算有步可走
+                    if in_bounds(c, r) && matches!(cell(state, c, r), Cell::Empty) {
                         return true;
                     }
                 }
