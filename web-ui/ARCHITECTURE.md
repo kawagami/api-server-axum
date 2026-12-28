@@ -587,6 +587,7 @@ libs/                 # 工具函式庫
 - **走步被拒有話說**：`room.moveError`（i18n key）顯示在狀態列（`aria-live="polite"`），4 秒後消失。reason → key 走 `useGameRoom` 的 `ILLEGAL_KEYS` 白名單（引擎新增 reason code 不該變成缺 key 訊息）
 - **pending 有逾時**：送出 move 後 6 秒沒有任何回覆就解鎖盤面並提示 `moveTimeout`（否則封包掉了就永久鎖死）
 - **結束畫面**：勝負／原因之外有手數、耗時與最後 6 手記譜（`useGameRoom` 收各遊戲 `formatMove` 的短記譜）。記譜：象棋＝傳統記法（`chess-logic.ts` 的 `xiangqiNotation`，有測試）、暗棋＝`車↑`／`炮×馬`／`翻帥`、五子棋／圍棋＝`H8`、西洋棋＝`e2→e4`。`formatMove` 在 `onMoveMade` **之前**呼叫，讀 `boardRef` 拿走子前的局面 —— ⚠️ `boardRef` 必須在 `onMoveMade` 裡**同步**更新，不能用 effect（兩手在 render 前連續到達時第二手會拿到舊局面）
+- **大廳下方的固定說明（`_shared/GameIntro.tsx`，阿瓦隆、暗棋）**：怎麼開始／規則／常見問題，文字在各遊戲 namespace 的 `intro`（規則沿用 `rules`）。**連線中畫面也要顯示**：打包時產生的 HTML 停在這個畫面，少了它搜尋引擎只看得到標題（`games-board.e2e.ts` 會檢查 HTML）。連線中畫面用 `min-h` 留好大廳高度，連上時說明才不會往下跳；改大廳版面要重量。搜尋結果的標題用 `metaTitle`，頁內仍用 `title`
 - **暱稱記住**：`_shared/nickname.ts` 存 `localStorage['games:nickname']`；大廳一開始都是「連線中」畫面、輸入框要等 `room_list` 才渲染，所以在 `useState` lazy initializer 讀沒問題
 - **notice**：大廳、房間與對局畫面都用 `_shared/GameNotice` 顯示 error，否則任何錯誤都變成按了沒反應
 - **斷線重連（阿瓦隆）**：座位憑證存在 `avalon/seat-token.ts`，重連、重新整理、切頁回來都自動送 `resume_room` 接回；畫面留著，只加「正在接回」提示。`sessionStorage` 認這個分頁（自動接），`localStorage` 給新開的分頁（大廳顯示「回到剛才的房間」讓人自己按，**自動接會搶走另一個分頁的座位**）。從背景回來超過 5 秒會重新對一次狀態，4 秒沒回就 `reconnect()` —— 手機鎖屏後 socket 常已斷但瀏覽器以為還開著。`ws-context` 在回到前景／網路恢復時不等退避倒數、立刻重連。**等接回時只有 `isResumeRejected` 認的錯誤才算失敗**：斷線時按下的動作會比 `resume_room` 先送到而回 `not_in_game`，當成失敗會丟掉還有效的憑證；所以斷線時動作鈕與聊天送出也停用。測試 `seat-token.test.ts`、`e2e/avalon-reconnect.e2e.ts`

@@ -1,8 +1,13 @@
+import { useTranslations } from 'use-intl';
 import { useAvalonRoom, type UseAvalonRoom } from './useAvalonRoom';
 import { AvalonLobby } from './AvalonLobby';
 import { AvalonRoom } from './AvalonRoom';
 import { AvalonPlay } from './AvalonPlay';
 import { AvalonScene, ScenePanel } from './AvalonScene';
+import { GameIntro, type GameIntroText } from '../_shared/GameIntro';
+
+/** 部落格的玩法介紹 */
+const GUIDE = '/blogs/1a48fed5-5d0e-4c09-934c-556096ed8b1f';
 
 export default function AvalonGame() {
     const room = useAvalonRoom();
@@ -11,6 +16,7 @@ export default function AvalonGame() {
 }
 
 function AvalonPhaseView({ room }: { room: UseAvalonRoom }) {
+    const t = useTranslations('Avalon');
     if (room.uiPhase === 'connecting' || room.uiPhase === 'lobby') {
         return (
             <ScenePanel>
@@ -23,6 +29,7 @@ function AvalonPhaseView({ room }: { room: UseAvalonRoom }) {
                     onCreate={room.actions.createRoom}
                     onJoin={room.actions.joinRoom}
                 />
+                <GameIntro rules={t.raw('rules') as string[]} intro={t.raw('intro') as GameIntroText} guideHref={GUIDE} />
             </ScenePanel>
         );
     }

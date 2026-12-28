@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { GameFrame } from '../_shared/GameFrame';
+import { GameIntro, type GameIntroText } from '../_shared/GameIntro';
 import { useGameRoom } from '../_shared/useGameRoom';
 import { sound } from '../_shared/sound';
 import { BanqiBoard } from './BanqiBoard';
@@ -73,6 +74,7 @@ export default function BanqiGame() {
             room={room}
             title={t('title')}
             rules={t.raw('rules') as string[]}
+            intro={<GameIntro rules={t.raw('rules') as string[]} intro={t.raw('intro') as GameIntroText} />}
             sides={SIDES}
             sideLabel={(s) => t(s)}
             sideDotClass={(s) => (s === 'first' ? 'bg-primary-600' : 'bg-neutral-500')}

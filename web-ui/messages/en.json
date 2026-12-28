@@ -414,7 +414,10 @@
     "illegal_cannon_needs_screen": "The cannon needs exactly one screen",
     "illegal_cannot_capture": "You cannot capture that piece",
     "illegal_occupied_friendly": "Your own piece is on that square",
-    "illegal_target_hidden": "You cannot capture a face-down piece"
+    "illegal_target_hidden": "You cannot capture a face-down piece",
+    "introStart": "How to start",
+    "introRules": "Rules",
+    "introFaq": "FAQ"
   },
   "Chess": {
     "title": "Online Xiangqi",
@@ -455,7 +458,8 @@
   },
   "Banqi": {
     "title": "Online Banqi",
-    "description": "Real-time Banqi (dark chess) — flip and capture",
+    "metaTitle": "Play Banqi Online (Chinese Dark Chess) – No Sign-Up",
+    "description": "Play Banqi, also known as Chinese dark chess or half chess, online against another person. No sign-up or download. Use quick match or open a table for a friend.",
     "rules": [
       "All 32 pieces start face-down; the first move must flip a piece — the first colour you flip becomes your side.",
       "Goal: capture all enemy pieces, or leave the opponent with no move.",
@@ -463,6 +467,34 @@
       "Cannon captures an enemy on its line by jumping exactly one piece.",
       "On your turn flip a tile, or move/capture one step with a revealed piece of yours. Clock 5 min, +30s per move."
     ],
+    "intro": {
+      "start": [
+        "Find an opponent: select “Quick match”. The game starts as soon as two players are waiting.",
+        "Play a friend: one of you names a table and selects “Create table”; the other selects “Join” under “Open tables”."
+      ],
+      "faq": [
+        {
+          "q": "Do I need an account or to pay?",
+          "a": "No. Open the page and play."
+        },
+        {
+          "q": "Can I play against the computer?",
+          "a": "No, only against other people. If nobody is waiting, invite a friend to open a table with you."
+        },
+        {
+          "q": "Can I capture face-down pieces?",
+          "a": "No. Only revealed pieces can be captured, even by the cannon."
+        },
+        {
+          "q": "When is it a draw?",
+          "a": "After 60 moves in a row, counting both players, with no capture."
+        },
+        {
+          "q": "What if I disconnect?",
+          "a": "You lose the game and can't rejoin, so play on a stable connection."
+        }
+      ]
+    },
     "first": "First",
     "second": "Second",
     "reason_elimination": "All pieces captured",
@@ -512,7 +544,8 @@
   },
   "Avalon": {
     "title": "Online Avalon",
-    "description": "5–10 player social deduction, Good versus Evil",
+    "metaTitle": "Play Avalon Online – No Sign-Up, 5–10 Players",
+    "description": "Play Avalon online with friends, no sign-up or download. Open a room, share the link, and play with 5–10 people on phone or computer. Includes Merlin, Percival, Morgana and the Assassin.",
     "rules": [
       "5–10 players split into Good and Evil; everyone gets a secret role only they can see.",
       "Good wins by completing 3 quests; Evil wins by failing 3 quests, or if the Assassin names Merlin at the end.",
@@ -520,6 +553,32 @@
       "Quest members secretly play Success/Fail: Good must play Success, Evil may play Fail.",
       "Five rejected teams in a round → Evil wins. Use the room chat to reason and bluff."
     ],
+    "intro": {
+      "start": [
+        "Enter a nickname (optional) and select “Create room”.",
+        "Select “Invite friends” and send them the link. Opening it lets them join.",
+        "Once 5 players are in, the host selects “Start game” and roles are dealt automatically."
+      ],
+      "faq": [
+        {
+          "q": "Do I need an account or to pay?",
+          "a": "No. Open the page and play."
+        },
+        {
+          "q": "Can we play with fewer than 5?",
+          "a": "No. You need at least 5 people, and there are no computer players."
+        },
+        {
+          "q": "Which roles are included?",
+          "a": "Merlin, Percival, the Assassin and Morgana are always in; everyone else is a Loyal Servant or a Minion. Mordred and Oberon are optional: adding one needs 7+ players, adding both needs 10."
+        },
+        {
+          "q": "What if someone disconnects?",
+          "a": "Their seat is held for up to 5 minutes. Reopening the page on the same device puts them back in."
+        }
+      ],
+      "guide": "Full rules and beginner tips: How to Play Avalon Online"
+    },
     "connecting": "Connecting…",
     "lobbyTitle": "Avalon Lobby",
     "nickname": "Nickname",
@@ -2118,6 +2177,7 @@
   },
   "Roster": {
     "title": "Roster",
+    "metaTitle": "Roster",
     "intro": "A three-shift roster for hospital shift work (shifts are customizable). Set up staff and the minimum staffing per shift, enter requested days off and fixed shifts on the table, then press \"Auto-fill\" to fill the rest. Data stays in this browser on this computer and is never uploaded.",
     "shiftD": "Day",
     "shiftE": "Evening",

@@ -16,11 +16,12 @@ function fmtDuration(ms: number): string {
 // 對局外框（時鐘 + 盤位 + 控制 + 結束遮罩），大廳系列委派 Lobby。
 // 文案走 GameLobby namespace；各遊戲提供 title / 側標籤 / dot 配色 / reason 文字 / 盤面節點。
 export function GameFrame({
-    room, title, rules, sides, sideLabel, sideDotClass, reasonLabel, board, extraStatus, extraControls,
+    room, title, rules, intro, sides, sideLabel, sideDotClass, reasonLabel, board, extraStatus, extraControls,
 }: {
     room: UseGameRoom;
     title: string;
     rules: string[];
+    intro?: React.ReactNode;         // 大廳下方的固定說明（GameIntro）；配對中與等對手時不顯示
     sides: readonly [string, string];
     sideLabel: (side: string) => string;
     sideDotClass: (side: string) => string;
@@ -42,20 +43,23 @@ export function GameFrame({
 
     if (phase === 'connecting' || phase === 'lobby' || phase === 'queued' || phase === 'hosting') {
         return (
-            <Lobby
-                phase={phase}
-                title={title}
-                rules={rules}
-                tables={room.tables}
-                queuePos={room.queuePos}
-                hostedTableId={room.hostedTableId}
-                notice={room.notice}
-                onQuickMatch={actions.quickMatch}
-                onCreateTable={actions.createTable}
-                onJoinTable={actions.joinTable}
-                onLeaveQueue={actions.leaveQueue}
-                onCancelHost={actions.cancelHost}
-            />
+            <>
+                <Lobby
+                    phase={phase}
+                    title={title}
+                    rules={rules}
+                    tables={room.tables}
+                    queuePos={room.queuePos}
+                    hostedTableId={room.hostedTableId}
+                    notice={room.notice}
+                    onQuickMatch={actions.quickMatch}
+                    onCreateTable={actions.createTable}
+                    onJoinTable={actions.joinTable}
+                    onLeaveQueue={actions.leaveQueue}
+                    onCancelHost={actions.cancelHost}
+                />
+                {(phase === 'connecting' || phase === 'lobby') && intro}
+            </>
         );
     }
 

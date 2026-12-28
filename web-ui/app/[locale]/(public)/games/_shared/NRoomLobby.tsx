@@ -34,7 +34,8 @@ export function NRoomLobby({
     if (connecting) {
         return (
             // 標題位置與連上後的大廳相同，連上時才不會從畫面中間跳到上面
-            <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-5 px-4 py-6">
+            // min-h = 沒有房間時的大廳高度（有 createOptions 的阿瓦隆），連上時下方的 GameIntro 才不會往下跳
+            <div className={`mx-auto flex w-full max-w-lg flex-col items-center gap-5 px-4 py-6 ${createOptions ? 'min-h-147.5' : ''}`}>
                 <h1 className="text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100">{t('lobbyTitle')}</h1>
                 <Loader2 className="mt-10 h-10 w-10 animate-spin text-primary-500" />
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('connecting')}</p>

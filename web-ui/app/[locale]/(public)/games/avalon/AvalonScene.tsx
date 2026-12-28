@@ -42,6 +42,8 @@ export function AvalonScene({ fails = 0, children }: { fails?: number; children:
                     <div className={`absolute inset-0 bg-black transition-opacity duration-2000 ${fails ? 'delay-5000' : ''} ${DARKNESS[fails] ?? DARKNESS[3]}`} />
                     <div className="absolute inset-0 bg-linear-to-b from-black/40 via-black/30 to-neutral-950 desk:to-black/50" />
                 </div>
+                {/* 桌機的大廳有說明文字，比一屏長：圖的最後 120px 淡出，不然底下會切一條線。一屏高的對局畫面碰不到這段 */}
+                <div className="absolute inset-x-0 top-[calc(100svh-120px)] h-30 bg-linear-to-b from-transparent to-neutral-950" />
             </div>
             <div className="relative flex min-h-[calc(100svh-120px)] flex-col">{children}</div>
         </div>

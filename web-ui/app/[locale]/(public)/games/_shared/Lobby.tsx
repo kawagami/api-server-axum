@@ -30,7 +30,8 @@ export function Lobby({
         return (
             // 連線約要 2～3 秒，期間至少讓人知道自己在哪個遊戲（不能整頁只有轉圈、沒有標題）
             // 標題位置與連上後的大廳相同，連上時才不會從畫面中間跳到上面
-            <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-5 px-4 py-6">
+            // min-h = 沒有桌時的大廳高度，連上時下方的 GameIntro 才不會往下跳
+            <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-5 px-4 py-6 min-h-95">
                 <h1 className="text-center text-2xl font-bold text-neutral-800 dark:text-neutral-100">{title}</h1>
                 <Loader2 className="mt-10 h-10 w-10 animate-spin text-primary-500" />
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('connecting')}</p>

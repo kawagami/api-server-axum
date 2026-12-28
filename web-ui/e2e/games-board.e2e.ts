@@ -144,3 +144,15 @@ test("西洋棋：兩手同時送達，盤面照樣正確；靜音設定進對�
     await expect(square(white, "e5 ♟")).toBeAttached();
     await expect(square(white, "e4 ♙")).toBeAttached();
 });
+
+for (const [game, start, faq] of [
+    ["avalon", "填暱稱（可不填），按「建立房間」。", "不到 5 人能玩嗎？"],
+    ["banqi", "找人對戰：按「快速配對」，湊滿兩人自動開局。", "可以跟電腦下嗎？"],
+]) {
+    test(`${game}：還沒連線的 HTML 就有玩法說明（搜尋引擎看得到）`, async ({ request }) => {
+        const html = await (await request.get(`/zh-TW/games/${game}`)).text();
+        const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+        expect(main).toContain(start);
+        expect(main).toContain(faq);
+    });
+}
