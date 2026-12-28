@@ -56,7 +56,7 @@ const global = {
             },
             {
                 selector: "CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/][callee.object.type='NewExpression'][callee.object.callee.name='Date'][arguments.length=0]",
-                message: '日期不帶 locale / timeZone 會隨執行環境變（打包時是 UTC、瀏覽器是訪客的時區）。後台用 `libs/admin-datetime.ts`，前台用 `Intl.DateTimeFormat(locale, { timeZone: "Asia/Taipei" })`。',
+                message: '日期不帶 locale / timeZone 會隨執行環境變（打包時是 UTC、瀏覽器是訪客的時區）。後台用 `libs/admin-datetime.ts`，前台用 `libs/public-datetime.ts`。',
             },
         ],
     },

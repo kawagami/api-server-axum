@@ -197,7 +197,6 @@ fn validate_webauthn_rp_origin(value: &str) -> Result<(), AppError> {
     Ok(())
 }
 
-/// 設定值驗證 — key 不在表內就不驗證
 /// 整數且落在 [min, max]（含）內，否則 422。
 fn validate_int_range(key: &str, value: &str, min: u32, max: u32) -> Result<(), AppError> {
     match value.parse::<u32>() {
@@ -255,6 +254,7 @@ fn validate_cors_allowed_origins(value: &str) -> Result<(), AppError> {
     Ok(())
 }
 
+/// 設定值驗證 — key 不在表內就不驗證
 fn validate(key: &str, value: &str) -> Result<(), AppError> {
     if key == "theme_rotation" {
         return validate_theme_rotation(value);

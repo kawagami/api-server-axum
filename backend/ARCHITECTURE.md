@@ -610,10 +610,10 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
 
 - **sqlx 刻意全走 runtime query，不上 `query!` 巨集 / offline 模式**。理由：
   1. 新寫或修改的查詢在本機打那支端點就會炸，git 歷史沒有任何「SQL 打錯上線才修」的紀錄；
-  2. 約兩成查詢（36 / 178）用 `format!` 組 `{XXX_FILTER}` / `{COLUMNS}` 常數，巨集只吃字面字串，要檢查就得把常數攤平成多份 —— 正好違反「count 與 list 共用同一個 FILTER 常數」那條規則；
-  3. 代價是 140 支查詢大改 + 每次改 SQL 都要起 PG 跑 `cargo sqlx prepare` + CI 加 PG、Dockerfile 開 `SQLX_OFFLINE`。
+  2. 約兩成查詢用 `format!` 組 `{XXX_FILTER}` / `{COLUMNS}` 常數，巨集只吃字面字串，要檢查就得把常數攤平成多份 —— 正好違反「count 與 list 共用同一個 FILTER 常數」那條規則；
+  3. 代價是上百支查詢大改 + 每次改 SQL 都要起 PG 跑 `cargo sqlx prepare` + CI 加 PG、Dockerfile 開 `SQLX_OFFLINE`。
   剩下的真實風險是「改 migration 弄壞沒動到的查詢」，由下面那條規則擋。
-- **改了 migration（尤其欄位改名 / 改型別 / 改 NULL 約束）要跑 `pnpm e2e`**（`web-ui/`）：它起真後端跑完全部 migration、灌 seed、用 Playwright 實際點頁面，e2e 涵蓋到的功能背後的 SQL 都在真 schema 上執行過，就是回歸檢查。改欄位名前也先 `grep -rn '欄位名' src/repositories` 一遍。**e2e 沒涵蓋的**（單字闖關、torrent、遊戲、標案、日誌 / 指標 / 稽核、後台會員 / 管理員、排程 job）要自己打一次對應端點。
+- **改了 migration（尤其欄位改名 / 改型別 / 改 NULL 約束）要跑 `pnpm e2e`**（`web-ui/`）：它起真後端跑完全部 migration、灌 seed、用 Playwright 實際點頁面，e2e 涵蓋到的功能背後的 SQL 都在真 schema 上執行過，就是回歸檢查。改欄位名前也先 `grep -rn '欄位名' src/repositories` 一遍。後台各頁的**讀取**都會開過一次（`smoke.e2e.ts`），但**沒涵蓋的寫入**（標案關鍵字與抓取、torrent 的新增與下載流程、建立管理員與編輯角色、排程 job）要自己打一次對應端點。
 
 - **公開無 JWT 的 `tools` 是刻意的**，Redis 限流（20 req/60s per IP）。排班（`/roster`）2026-12 已改成前端計算、端點刪除（見 `web-ui/ARCHITECTURE.md`「排班」）
 - `AppStateInner` 封裝零違反；sync 鎖跨 `.await` 零違反（clippy 守著）；Redis TTL 不會漏（`cache_set` 的 `ttl_secs` 是必填參數）；handler 內零 inline SQL；job 註冊四處全對；migration up/down 全成對。

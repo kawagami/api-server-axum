@@ -79,7 +79,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 
 - 支援語言：`zh-TW`（預設）、`ja`、`en`
   - 舊網址 `/zh-CN/*` 由 web-server 301 到同路徑的 `/zh-TW/*`（已被搜尋引擎收錄，別拿掉）；沒帶語系的網址依 cookie、Accept-Language 決定（`src/pages.rs` 的 `preferred_locale`）
-  - `ja.json` 的標點慣例：括號、冒號用全形（`（）`、`：`）。語音相關的 `speechLang` 是 `ja-JP`（`Farm` / `HourlyChime` / `Sedentary` 三處）
+  - `ja.json` 的標點慣例：括號、冒號用全形（`（）`、`：`）。語音相關的 `speechLang` 是 `ja-JP`（`Farm` / `HourlyChime` / `SalaryThief` / `Sedentary` 四處）
 - 前台路由加 locale prefix（`/{locale}/blogs/[id]`）；Admin（`/admin/*`）、API（`/api/*`）、OAuth（`/auth/*`）**不加**
 - 翻譯字串放 `messages/*.json`，namespace 對應元件。元件用 `useTranslations('Namespace')`（`use-intl`）；載入函式與 metadata 用 `await getTranslations('Namespace')`（`@/i18n/messages`）。部落格的 HTML 由 Rust 直接讀同一份 json
 - 新增翻譯：`messages/zh-TW.json`、`ja.json`、`en.json` 同步加 key（縮排 2 空白）
@@ -174,11 +174,11 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
   - 與 `home_features` 職責不同：前者 = 站有沒有這功能（影響 API 404），後者 = 首頁展示與排序（純展示）
 - **首頁**（`project-intro.tsx` / `latest-posts.tsx`）：卡片清單走 `libs/home-features.ts` 的 `HOME_FEATURES` registry（icon/href/後台中文 label 單一來源），顯示與排序由後端 `home_features` 控制（`resolveHomeFeatures`：未知 key 忽略、缺值/壞值 fallback 全顯示、空陣列＝全隱藏），admin settings 頁 `home-features-picker.tsx` 管理。新增首頁卡片＝registry 加一行 + `Home.features.{key}` 三語系
   - 打包時產生的首頁 HTML 列著全部卡片，`web-server/src/pages.rs` 的 `home_cards` 送出前依 `home_features`／`enabled_features` 挑卡片、排序、改 `data-count`（欄數由 CSS 看它決定），慢網路才不會先看到全部再變少。挑選規則與 `resolveHomeFeatures` 要一致
-  - 卡片共用 `components/feature-card.tsx`；手機排兩欄只留 icon＋標題（`compactOnMobile`）。欄數由 `gridClass(count)` 決定（1 張置中、2 張兩欄、4 張桌機一列／窄螢幕 2×2、其餘三欄），避免關功能後出現孤兒列
+  - 卡片共用 `components/feature-card.tsx`；手機排兩欄只留 icon＋標題（`compactOnMobile`）。欄數由 `project-intro.tsx` 的 `GRID` 依 `data-count` 決定（1 張置中、2 張兩欄、4 張桌機一列／窄螢幕 2×2、其餘三欄），避免關功能後出現孤兒列
   - 「最新文章」抓 4 篇（只有平板兩欄顯示第 4 篇），受 `blog` 功能開關控制、包在 `<Suspense>` 內讓 hero 先出來、後端掛掉 catch 成空陣列後整段不渲染；有封面的放 72px 方形縮圖
 - **前台 metadata / SEO**：各頁 `metadata.title` 只填自己的短名（自動補「｜Kawa's Homes」；首頁例外用 `title: { absolute }`）。canonical + hreflang 一律用 `libs/seo.ts` 的 `localeAlternates(locale, path)`，**不要手寫 `alternates: { canonical }`**（少了 `languages` 三語系會被當重複內容；`cargo test` 會檢查每頁都有）。部落格的標籤由 `web-server/src/page.rs` 產生：只有真的有翻譯的語系才宣告 hreflang，其餘語系顯示的是原文、canonical 指回原文那一頁（`locales` 的第一個；sitemap 同規則）。sitemap、robots、分享圖也都在 web-server
   - **頁面自己寫 `openGraph` 一定要帶 `images: DEFAULT_OG_IMAGES`**：metadata 是淺合併，子頁定義 `openGraph` 會把預設圖整個蓋掉。文章頁 `title` 只放文章標題，站名自動補
-- **`/changelog` 直接讀 GitHub commits**（`web-server/src/changelog.rs`，快取 1 小時），刻意不經後端。要搬到後端的時機是「instance 變多」、「repo 轉私有需要 token」或「想在後台人工編修」。顯示規則在 `libs/changelog.ts`（`CHANGELOG_TYPES` = feat / fix / perf / refactor / security，`scope === "deps"` 也濾；抓 100 筆濾完上限 40，頁面先列 10 筆、按「顯示其餘」才展開）。commit message 是繁中，三語系都看到繁中 —— 刻意接受。type chip 用 primary + lucide icon 區分，不用語意色
+- **`/changelog` 直接讀 GitHub commits**（`web-server/src/changelog.rs`，快取 1 小時），刻意不經後端。要搬到後端的時機是「instance 變多」、「repo 轉私有需要 token」或「想在後台人工編修」。顯示規則也在這支（`TYPES` = feat / fix / perf / refactor / security，`scope === "deps"` 也濾；抓 100 筆濾完上限 40，頁面先列 10 筆、按「顯示其餘」才展開）。commit message 是繁中，三語系都看到繁中 —— 刻意接受。type chip 用 primary + lucide icon 區分，不用語意色
 
 ### 文章與 Markdown
 
@@ -347,7 +347,7 @@ libs/                 # 工具函式庫
   - **測試直接寫資料庫或後端的部落格資料後，要呼叫 `clearBlogCache()`**（`fixtures.ts`）：繞過 web-server 的寫入不會清它的快取，結果會隨著跑哪幾支而變
   - **單字對局的後端規則在 `vocab-answer.e2e.ts`**：直接打 API（重送同一題不重複判分、複習中途結束不寫成計分局），畫面操作只有「結算沒送達可以再結算一次」
   - **認證流程在 `auth.e2e.ts`**：未登入導頁帶 `?redirect=`（含 query）、`//evil`／外站／登入頁本身的 redirect 都落回 `/admin`、密碼錯誤、後台 token 續期（開頁先續一次、之後每 50 分鐘、後端故障 1 分鐘後重試；`page.clock.install()` 要在登入前。撤銷 session 的測試要先等 `waitTokenRefresh`，否則晚到的續期會把 session 寫回去）、會員只剩 refresh_token 時續期、上一頁不吃快取裡的舊轉址（無限互跳）。**改 `web-server/src/{admin,member}.rs` 後必跑這支**
-  - `workers: 1`：各 spec 共用一個 DB 且會拔權限、撤 session。斷言寫「相對變化」（筆數 −1），別依賴其他 spec 的副作用
+  - `workers: 1`（smoke 以外的那批；smoke 只看頁面，開 4 個同時跑）：各 spec 共用一個 DB 且會拔權限、撤 session。斷言寫「相對變化」（筆數 −1），別依賴其他 spec 的副作用
   - Docker Desktop（WSL）下容器埠別挑 49152 以上：Windows 側常被 Hyper-V 保留，`docker run -p` 會被拒
 
 ---
@@ -397,7 +397,7 @@ libs/                 # 工具函式庫
 - `Image`：`{ id, storage_key, url, status, width, height, blur_data_url, size_bytes }`。`status` 上傳預設 `unused`、被引用後轉 `active`，後端排程清除 `unused`；寬高上傳時一定有，`blur_data_url` 在小圖編碼失敗時為 null；`size_bytes` 只有檔案已遺失的舊圖為 null
 - `DELETE /admin/images/:id` — 204
 - 圖片公開網域一律 `media.kawa.homes`（nginx 直出磁碟）；URL base 由後端 `app_settings.upload_base_url` 決定。DB 內已沒有舊網域的 URL
-- **圖片顯示一律用 `@/runtime/image`**：`media.kawa.homes` 的圖走 `/image/{寬}/{路徑}` 縮圖（`web-server/src/image.rs`，寬度清單兩邊一致），其他網域直接用原圖。ReactMarkdown 內覆寫 `img`，一律走 `components/blogs/markdown-image.tsx`（後台預覽；前台文章由 `web-server/src/markdown.rs` 出同樣的標籤）：有版位資料時用真實寬高 + `placeholder="blur"`，並**必帶 `sizes`**（否則依原圖 `width` 出 srcset，寬 4000 的圖 1x 就抓 3840w）；外部圖 / 無資料時退回 800×600。`objectFit` 要寫在 style（模糊底圖看 `style.objectFit`，只寫 class 會被拉伸）。原生 `<img>` 只有三個列明例外：`blob:` 預覽、外部 OAuth avatar（**會員頭像一律用 `components/member-avatar.tsx`**）、FGO 的 Atlas CDN 小圖（刻意不讓 VPS 代抓代縮）
+- **圖片顯示一律用 `@/runtime/image`**：`media.kawa.homes` 的圖走 `/image/{寬}/{路徑}` 縮圖（`web-server/src/image.rs`，寬度清單兩邊一致），其他網域直接用原圖。ReactMarkdown 內覆寫 `img`，一律走 `components/blogs/markdown-image.tsx`（後台預覽；前台文章由 `web-server/src/markdown.rs` 出同樣的標籤）：有版位資料時用真實寬高 + `placeholder="blur"`，並**必帶 `sizes`**（否則依原圖 `width` 出 srcset，寬 4000 的圖 1x 就抓 3840w）；外部圖 / 無資料時退回 800×600。`objectFit` 要寫在 style（模糊底圖看 `style.objectFit`，只寫 class 會被拉伸）。原生 `<img>` 只有三類列明例外：`blob:` 圖（上傳預覽、薪水小偷的結果圖）、外部 OAuth avatar（**會員頭像一律用 `components/member-avatar.tsx`**）、FGO 的 Atlas CDN 小圖（刻意不讓 VPS 代抓代縮）
 - **上傳行為**：貼上（單張）或選擇（多張）後立即上傳，一張一請求（`libs/client-image.ts` 的 `compressAndUploadEach`：上傳第 i 張時同步壓縮第 i+1 張；單張是 `libs/upload-image.ts` 的 `uploadImageFile`，blog 編輯器與圖庫共用）。後端管圖片生命週期（status + 排程），前端不追蹤 blob URL
   - **一張失敗不中斷整批**：回 `UploadReport`（`failures` 含原檔與原因、`uncompressed` = 壓縮失敗改傳原檔但成功的張數），`summarizeUpload` 轉成紅字錯誤 + 琥珀色提醒。網路類失敗（沒有狀態碼、後端 5xx）自動重試 `RETRY_DELAYS_MS`（1s、3s），4xx 不重試。**逾時是例外**：線路多半卡住了，後面每張都可能各等滿 90 秒，所以剩下的直接記為未送出。重試入口：編輯器是「重試失敗的 N 張」、圖庫是選取區只剩失敗的
   - **錯誤文案分得出來源**（`uploadErrorMessage`）：`unwrapUpload` 轉的失敗標 `source: 'server'`（有回應），沒標的是呼叫本身丟錯 =「連線中斷，沒送到伺服器」
@@ -644,7 +644,7 @@ libs/                 # 工具函式庫
 - **avalon 的 `iAmHost` 看 `room_update.your_seat === host_seat`**：不能用本地旗標，房主重新整理接回等待房後會認不得自己
 - i18n 三語系 key 完全同步；`types/` 的 barrel 100% 遵守
 - `usePagedList` 的消費點用法一致，沒有頁面自己手刻「載入更多」
-- 圖片慣例乾淨：原生 `<img>` 只剩 3 支列明例外（見「圖片系統」）
+- 圖片慣例乾淨：原生 `<img>` 只剩三類列明例外（見「圖片系統」）
 - **`useAlarm` 與 `useTimer` 的倒數狀態機早就抽好了**（`hooks/useCountdownCore.ts`），別再提案抽 `useCountdownTo`
 - **`components/loading/*` 的 4 支骨架都有多個消費點**，不是為抽而抽
 - **全庫沒有孤兒模組**（`components` / `libs` / `hooks` / `api` / `types` 逐檔掃過 import）

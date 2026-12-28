@@ -3,7 +3,7 @@
  */
 
 /**
- * 輸入上限，對齊 backend `routes/tools.rs` 的 `CONVERT_TEXT_MAX_BYTES`。
+ * 輸入上限，對齊 backend `services/tools.rs` 的 `CONVERT_TEXT_MAX_BYTES`。
  * 改一邊要同步另一邊，否則前端擋不住的內容會變成後端的 422。
  */
 export const CONVERT_TEXT_MAX_BYTES = 256 * 1024;

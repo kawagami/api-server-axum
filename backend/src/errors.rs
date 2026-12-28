@@ -286,8 +286,8 @@ impl IntoResponse for AppError {
             AppError::AuthError(_) => {
                 tracing::warn!(?self, "Authentication error occurred");
             }
-            // 4xx 分兩級，理由同上面的 AuthError：只有 404 那種掃站噪音留 debug，
-            // 其餘（422 / 409 / 429 / 400 / 507）進 WARN，否則生產的 logs 表看不到任何 4xx。
+            // 4xx 分兩級，理由同上面的 AuthError：404 與 429 這種掃站 / 洪水噪音留 debug
+            // （見 `is_routine_request`），其餘（422 / 409 / 400 / 507）進 WARN，否則生產的 logs 表看不到任何 4xx。
             AppError::RequestError(err) if is_routine_request(err) => {
                 tracing::debug!(?self, "Request error occurred");
             }

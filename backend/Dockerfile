@@ -32,7 +32,7 @@ RUN strip -s /app/target/release/api-server-axum
 FROM gcr.io/distroless/cc-debian13
 
 # UPLOAD_PATH / TORRENT_PATH 未設時的 fallback 是 `./uploads` / `./torrents`
-# （routes.rs / services/torrents.rs / storage/mod.rs）。沒有 WORKDIR 的話 cwd = `/`，
+# （routes.rs / services/torrents/manager.rs / storage/mod.rs）。沒有 WORKDIR 的話 cwd = `/`，
 # 而容器是 root 身分、`create_dir_all` 會成功 → 靜默寫進容器層而不是 volume。
 # compose 的 `working_dir: /app` 是同一件事的備援，不該是唯一來源。
 WORKDIR /app

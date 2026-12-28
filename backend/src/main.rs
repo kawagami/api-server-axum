@@ -135,8 +135,8 @@ fn default_log_filter() -> String {
 /// 所以 `logs` 表零筆、`kawa-logs rid` 撈不到，只能上 VPS 撈 `docker logs`（10m×3）。
 /// 請求路徑有 `CatchPanicLayer`（`errors::handle_panic`）、排程有 `scheduler.rs` 的
 /// `is_panic` 檢查，但那之外還有一整批裸 `tokio::spawn` 沒人接住：torrents 的
-/// `sync_active` / `run_torrent`、ws 的 recv / ping task、遊戲的 `timeout_watcher`、
-/// 廣播用的 per-connection task，以及**兩個批次寫入器自己**（那個最糟 —— log 管線死掉
+/// `sync_active` / `run_torrent`、ws 每條連線的 recv / ping / write task、
+/// 遊戲的 `timeout_watcher`，以及**兩個批次寫入器自己**（那個最糟 —— log 管線死掉
 /// 且靜默，見 `batch_writer::supervise`）。
 ///
 /// 刻意保留預設 hook 並先呼叫它：backtrace（`RUST_BACKTRACE=1`）只有它拿得到。

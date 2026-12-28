@@ -22,7 +22,7 @@ export interface ChangelogEntry {
     breaking: boolean;
 }
 
-/** 依日期（當地時區的 YYYY-MM-DD）分組，順序沿用傳入陣列（GitHub 回的是新到舊） */
+/** 依日期（UTC 的 YYYY-MM-DD）分組，順序沿用傳入陣列（GitHub 回的是新到舊） */
 export function groupByDay(entries: ChangelogEntry[]): { day: string; items: ChangelogEntry[] }[] {
     const groups: { day: string; items: ChangelogEntry[] }[] = [];
     for (const entry of entries) {

@@ -108,8 +108,8 @@ pub(super) fn with_auth(state: AppState, router: Router<AppState>) -> Router<App
 
 /// member 版的 `with_auth`：驗證會員身分 + 稽核（audit 掛內層，讀 `AuthenticatedMember`）。
 ///
-/// `/member/*` 一直是直接掛 `authorize_member`、跳過 audit 的，於是「會員改了什麼、
-/// 刪了什麼」零紀錄，出事只能靠 DB 現值猜。
+/// 直接掛 `authorize_member` 會跳過 audit：「會員改了什麼、刪了什麼」零紀錄，
+/// 出事只能靠 DB 現值猜。
 ///
 /// **只有資料 CRUD 的 food_log 走這裡**。
 /// `vocab` 刻意不掛：它每答一題就是一個 `POST /runs/{id}/answer`，掛上去等於用 180 天

@@ -1,15 +1,12 @@
 # 對戰遊戲 — WS Wire 協定（前後端契約）
 
-> **本檔是前後端唯一的協定來源，進版控。** 2026-09-25 由原本只存在本機、不進版控的 `docs/old/` 四份文件整合而來
-> （`chess-wire-protocol.md` + 西洋棋/圍棋、阿瓦隆、農場三份前端交付說明）。各章節內容照搬原文，
-> 只改了三處已確認過時的敘述（遊戲清單、legacy echo、「本檔讀不到」），並拿掉已全數完成的「前端 TODO」清單。
-> 2026-11-07 再對照程式碼更正：`bad_coord` / `NotYourTurn` 的歸屬（見附錄）、阿瓦隆 `good_three_quests` 實際不會送出、原文的「對象 `blog-next`」改指 monorepo `web-ui/`。
+> **本檔是前後端唯一的協定來源，進版控。**
 >
 > 後端實作：`backend/src/games/common/`（共用框架）+ `backend/src/games/<game>/`；分派入口 `backend/src/services/ws/socket.rs::dispatch_game`。
 > 前端實作：`web-ui/app/[locale]/(public)/games/_shared/`（2 人框架）與各遊戲目錄。
 > **改協定＝同一個 commit 改兩邊 + 改本檔。**
 
-## 目前狀態（2026-09-25 對照程式碼核對）
+## 目前狀態
 
 | 遊戲 | `game` | 框架 | 章節 |
 |------|--------|------|------|
@@ -21,10 +18,10 @@
 | 阿瓦隆 | `avalon` | N 人房（`common/room.rs`） | 三 |
 | 農場經營 | `farm` | N 人房 | 四 |
 
-原文寫成之後（2026-06-19）才加上、原文沒有的協定內容：
+跨遊戲共通的補充（各章不再重述）：
 
-- **`hints`（下行，2 人框架，2026-08-24）**：server 在 `match_found` 之後與每次 `move_made` 之後，**只推給當前輪到的那一方**（同批送出，順序有保證；對局已結束不推）。**不是權威**，判定仍只有 server 的走步驗證。形狀各遊戲自定：象棋 / 西洋棋 / 暗棋 = `{ moves: { "col,row": [[col,row]…] } }`（暗棋另有 `flips`）、圍棋 = `{ forbidden: [[col,row]…] }`（只送禁著點）、五子棋不送。
-- **`error.reason` 新增**：`too_many_tables`（2 人框架，桌數達上限 200，`create_table` / `join_queue` 都會回）、`too_many_rooms`（N 人房，房數達上限 100）、`feature_disabled`（instance 關閉 `games` 功能時，所有遊戲訊息都回這個，帶 `game`）。
+- **`hints`（下行，2 人框架）**：server 在 `match_found` 之後與每次 `move_made` 之後，**只推給當前輪到的那一方**（同批送出，順序有保證；對局已結束不推）。**不是權威**，判定仍只有 server 的走步驗證。形狀各遊戲自定：象棋 / 西洋棋 / 暗棋 = `{ moves: { "col,row": [[col,row]…] } }`（暗棋另有 `flips`）、圍棋 = `{ forbidden: [[col,row]…] }`（只送禁著點）、五子棋不送。
+- **共通的 `error.reason`**：`too_many_tables`（2 人框架，桌數達上限 200，`create_table` / `join_queue` 都會回）、`too_many_rooms`（N 人房，房數達上限 100）、`feature_disabled`（instance 關閉 `games` 功能時，所有遊戲訊息都回這個，帶 `game`）。
 - **連線層限流**：單條連線收訊令牌桶（容量 30、每秒回補 6），超量的訊息直接丟棄，第一則丟棄時回一則 `{type:"error",data:{reason:"rate_limited"}}`（**不帶 `game`**），累計丟 200 則才收線。per-IP 匿名連線上限 12 條，超過在握手時回 HTTP 429。單則訊息（含分片重組後）上限 256KB，超過 server 直接斷線、不回錯誤（`services/ws/guard.rs::MAX_MESSAGE_BYTES`）。
 - **心跳**：server 每 30 秒送 WS Ping，75 秒沒收到 Pong 就判定連線已死並走斷線流程（瀏覽器會自動回 Pong，前端不必處理）。
 
@@ -33,23 +30,22 @@
 ## 一、2 人框架通用協定 + 象棋 / 五子棋 / 暗棋
 
 > Server-authoritative。所有規則 / 計時 / 勝負判定在 server，前端只負責顯示與送指令。
-> 本檔為前後端唯一契約來源；後端實作見 `src/games/common/`（共用框架）+ `src/games/<game>/`（各遊戲引擎 + adapter）。
+> 本檔為前後端唯一契約來源；後端實作見 `backend/src/games/common/`（共用框架）+ `backend/src/games/<game>/`（各遊戲引擎 + adapter）。
 > 涵蓋遊戲：**象棋 `chess`**、**五子棋 `gomoku`**、**暗棋 `banqi`**。大廳 / 桌位 / 配對 / 計時 / 斷線**三遊戲完全共用**，只差「座標系 / move 內容 / 顏色標籤 / reason」。
 
-### ⚠️ 前端注意（migration / 上手指引）
+### ⚠️ 前端注意
 
-1. **象棋是破壞性改動，不是純新增**：信封新增**必填** `game` 欄。已上線的象棋程式碼要改 —— 送訊每則加 `"game":"chess"`，收訊先以 `game` 欄過濾。沒帶 `game` 的訊息 server 不再當遊戲處理。
-2. **本檔只含 WS 協定，不含棋規**：象棋棋規以後端引擎 `backend/src/games/chess/engine.rs`（附測試）為準（原設計稿 `chess-multiplayer-spec.md` 未進版控，已被引擎取代）；五子棋＝五連（含以上）勝，本檔已足；暗棋位階 / 吃子 / 翻子 / 炮規則見文末「各遊戲差異附錄」。
+1. **信封的 `game` 欄必填**：送訊每則都帶（如 `"game":"chess"`），收訊先以 `game` 欄過濾。沒帶 `game` 的訊息 server 不當遊戲處理。
+2. **本檔只含 WS 協定，不含棋規**：象棋棋規以後端引擎 `backend/src/games/chess/engine.rs`（附測試）為準；五子棋＝五連（含以上）勝，本檔已足；暗棋位階 / 吃子 / 翻子 / 炮規則見文末「各遊戲差異附錄」。
 3. **棋盤 UI 前端自繪**（尺寸見各遊戲段）：象棋 9×10、五子棋 15×15、暗棋 8 欄×4 列（32 子面朝下）。
 4. **暗棋顏色延後揭示**：`match_found.color` 是座位 `first`/`second`，不是紅黑；紅黑要等首次翻子的 `move_made.data.piece.color` 才確定。
-5. ~~本檔在後端 repo 且 `.gitignore`，前端 repo 讀不到~~ → 2026-09-25 起進版控（monorepo 根 `protocol/games-wire.md`），前後端共讀這一份。
 
 ### 連線與信封
 
 - 端點：`ws://<host>/ws`（與站上既有 WS 共用，**匿名可玩**，不需 JWT）。
 - 信封一律 `{ "game": <string>, "type": <string>, "data": <object|null> }`。
-- **`game` 欄必填**，值 ∈ `"chess"` / `"gomoku"` / `"banqi"` / `"western_chess"` / `"go"` / `"avalon"` / `"farm"`（2026-09-25 對照 `backend/src/games/registry.rs`）。上行要帶、下行也會帶回。一條連線同一時間只玩一個遊戲，但 socket 共用，故靠 `game` 分流。
-- ⚠️ **同一條 WS 會收到無關訊息**：全站通知事件（`blog_created`；admin 連線另有 `torrent_*`、`user_joined` / `user_left`）、後台點名推給單一連線的 `admin_message`（`POST /admin/ws/messages`，**任何連線都可能收到，含匿名遊戲玩家**）、連線層的 `{type:"error",data:{reason:"rate_limited"}}`（**不帶 `game`**）。~~非 JSON 的 legacy echo~~ 已移除：server 收到非 JSON / 未知訊息一律忽略、不回應。**前端用 `game` + `type` 白名單過濾，不符的一律丟棄。**
+- **`game` 欄必填**，值 ∈ `"chess"` / `"gomoku"` / `"banqi"` / `"western_chess"` / `"go"` / `"avalon"` / `"farm"`（權威：`backend/src/games/registry.rs`）。上行要帶、下行也會帶回。一條連線同一時間只玩一個遊戲，但 socket 共用，故靠 `game` 分流。
+- ⚠️ **同一條 WS 會收到無關訊息**：全站通知事件（`blog_created`；admin 連線另有 `torrent_*`、`user_joined` / `user_left`）、後台點名推給單一連線的 `admin_message`（`POST /admin/ws/messages`，**任何連線都可能收到，含匿名遊戲玩家**）、連線層的 `{type:"error",data:{reason:"rate_limited"}}`（**不帶 `game`**）。Server 收到非 JSON / 未知訊息一律忽略、不回應。**前端用 `game` + `type` 白名單過濾，不符的一律丟棄。**
 - 下方範例為精簡多半只標象棋；**實際每則都必須帶對應 `game` 欄**（如 `"game":"chess"`）。
 
 ### 座標系
@@ -263,13 +259,11 @@ WS close → server 偵測：
 
 ## 二、西洋棋 + 圍棋
 
-> 日期：2026-06-19
-> 對象：前端（原 `blog-next` repo，現為 monorepo `web-ui/`）
-> 摘要：後端新增兩款遊戲，都接在既有共用對戰框架上。**大廳 / 桌位 / 配對 / 計時 / 斷線 / game_over 流程與象棋完全相同**，差別只在 `game` id、座標系、move 內容、顏色標籤、reason。本檔只列差異；通用流程見第一章。
+> 兩款都接在共用對戰框架上。**大廳 / 桌位 / 配對 / 計時 / 斷線 / game_over 流程與象棋完全相同**，差別只在 `game` id、座標系、move 內容、顏色標籤、reason。本檔只列差異；通用流程見第一章。
 
 ---
 
-### 共通（與現有三遊戲一致，不重述）
+### 共通（與第一章一致）
 
 - 信封 `{ game, type, data }`。
 - 上行：`join_lobby` / `list_tables` / `create_table` / `join_table` / `leave_table` / `join_queue` / `leave_queue` / `move` / `resign`。
@@ -363,8 +357,6 @@ WS close → server 偵測：
 
 ## 三、阿瓦隆 Avalon
 
-> 日期：2026-06-19
-> 對象：前端（原 `blog-next` repo，現為 monorepo `web-ui/`）
 > 摘要：社交推理 N 人遊戲。**與既有 2 人對戰框架完全不同**：N 人房、私有角色、階段機、投票、內建聊天。共用同一條 `/ws` 與信封 `{ game, type, data }`（`game = "avalon"`），但**不用** chess/go 那套大廳/桌位/Fischer 計時流程。本檔是 avalon 完整協定。
 
 ### ⚠️ 開工前先記三件事
@@ -510,7 +502,7 @@ game_over     : 揭露全角色
 > 7 人以上的**第 4 輪**（round index 3）需 **2 張失敗票**才算任務失敗（其餘 1 張即敗）。
 
 ### reason 列舉
-- `game_over.reason`：~~`good_three_quests`~~（後端不會送出：本設定恆有刺客，三次任務成功一律進刺殺階段，由 `good_assassin_miss` / `evil_assassinate` 決勝）/ `good_assassin_miss` / `evil_three_fails` / `evil_five_rejects` / `evil_assassinate`
+- `game_over.reason`：`good_assassin_miss` / `evil_three_fails` / `evil_five_rejects` / `evil_assassinate`（恆有刺客：三次任務成功一律進刺殺階段，沒有「好人三次成功直接獲勝」這種結局）
 - `room_closed.reason`：`host_left` / `aborted`（對局中有人主動離開，或斷線超過保留時間）/ `taken_over`（只送給被頂掉的舊連線，房間還在）
 - `error.reason`：`already_committed` / `bad_room_id` / `room_not_found` / `room_full` / `already_started` / `not_in_room` / `not_host` / `cannot_start` / `not_in_game` / `not_leader` / `bad_team` / `bad_team_size` / `wrong_phase` / `bad_vote` / `bad_card` / `not_on_team` / `good_must_succeed` / `bad_target` / `not_assassin` / `too_many_special_evil` / `bad_player_count` / `resume_failed`（憑證無效或房間已結束）
 
@@ -525,8 +517,6 @@ game_over     : 揭露全角色
 
 ## 四、農場經營 Farm（家庭版 worker-placement）
 
-> 日期：2026-06-19
-> 對象：前端（原 `blog-next` repo，現為 monorepo `web-ui/`）
 > 摘要：2–4 人、**完全資訊**的 worker-placement 經營遊戲（原創機制，非任何商業桌遊的素材/文案）。沿用 `/ws` 與信封 `{ game:"farm", type, data }`。大廳/房流程與阿瓦隆相同；**對局每次動作後 server 廣播完整盤面**（無私有狀態）。本檔是 farm 完整協定。
 
 ### 開工前（必讀）

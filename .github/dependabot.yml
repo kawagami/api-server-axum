@@ -65,7 +65,7 @@ updates:
         update-types: ["version-update:semver-major"]
       # eslint / typescript 的大版被 lint 套件的 peer 範圍卡住：
       #   eslint-plugin-react 7.37.5、eslint-plugin-jsx-a11y 6.10.2   peer eslint 只到 `^9`   → eslint 10 解不開
-      #   typescript-eslint 8.73.0      peer typescript `>=4.8.4 <6.1.0` → typescript 7 解不開
+      #   typescript-eslint 8.77.0      peer typescript `>=4.8.4 <6.1.0` → typescript 7 解不開
       # 不擋的話 dependabot 每週把這兩條報成 update_not_possible、npm job 判紅。
       # 解除條件：上面那幾個支援新大版後拿掉，手動升時一起升。
       # 本機 `corepack pnpm outdated` 仍看得到這兩個大版，不會因此被遺忘。

@@ -1,4 +1,4 @@
-//! `/changelog` 的資料：GitHub 公開的 commit 紀錄，快取一小時。解析規則與 `web-ui/libs/changelog.ts` 相同。
+//! `/changelog` 的資料：GitHub 公開的 commit 紀錄，快取一小時。回傳形狀對齊 `web-ui/libs/changelog.ts` 的 `ChangelogEntry`。
 
 use crate::{App, Shared};
 use axum::extract::State;

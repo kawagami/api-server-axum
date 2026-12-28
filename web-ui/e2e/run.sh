@@ -4,7 +4,7 @@
 #   pnpm e2e                       全部跑
 #   pnpm e2e roster                只跑檔名含 roster 的
 #   pnpm e2e --grep 權限           其餘參數原樣交給 `playwright test`
-# 第一次用先跑 e2e/install-browser.sh。說明見 ARCHITECTURE.md「E2E 測試」。
+# 第一次用先跑 e2e/install-browser.sh。說明見 ARCHITECTURE.md「工具鏈」。
 #
 # 全部用獨立的埠與容器名，跟本機開發中的 PG / Redis / 後端 / web-server 不衝突；JWT_SECRET 也是測試專用值，
 # 不讀 backend/.env 的秘密（process env 優先於 .env 檔）。

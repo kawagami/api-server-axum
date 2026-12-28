@@ -103,7 +103,7 @@ async fn rate_limit(
 
     if count > max_requests {
         // 限流被觸發是安全訊號，不是普通 4xx：`auth` 桶（5 req/60s）打爆＝有人在試密碼，
-        // `messages` / `comments` 打爆＝灌水。errors.rs 對 RequestError 只記 debug（不落地），
+        // `messages` / `comments` 打爆＝灌水。errors.rs 對 429 只記 debug（不落地），
         // 所以這一則必須自己記，否則爆破防護會完全靜默 —— 只有 429 回給對方，我方零紀錄。
         // 只在「剛超過」那一刻記一筆：持續打的話後續請求同樣被擋，但不需要每筆都寫一列。
         if count == max_requests + 1 {

@@ -479,7 +479,7 @@ mod tests {
         assert_eq!(grouped[1].1, ["role_assigned", "phase"]);
     }
 
-    /// 組的順序＝首次出現順序（決定誰先被 spawn，行為可預期）
+    /// 組的順序＝首次出現順序（決定誰先送出，行為可預期）
     #[test]
     fn keeps_first_appearance_order_between_recipients() {
         let grouped = group_by_addr(out(&[(3, "a"), (1, "b"), (3, "c"), (2, "d")]));
