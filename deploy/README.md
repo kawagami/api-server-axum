@@ -22,6 +22,7 @@ postgres 大版本不會開 PR，照「PG 大版本升級」手動做。
 dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動同步寫死的版本**：`.github/workflows/backend.yml` 的 valkey service、
 `backend/src/repositories/redis.rs` 與 `backend/ARCHITECTURE.md` 的本機指令、本檔「還原演練」（`git grep -nE 'postgres:18\.|valkey:9\.'` 找）。
 `web-ui/e2e/run.sh` 直接讀 compose，不用改。
+備份用的 `rclone/rclone` 不在 compose，dependabot 看不到，要自己升：`scripts/backup.sh` 與本檔「從備份還原」一起改（`git grep -n 'rclone/rclone:'` 找）。
 
 ## 邊界原則
 
@@ -175,7 +176,8 @@ key 是 `$binary_remote_addr`，真實性靠 `conf.d/00-cloudflare-realip.conf` 
 | `search` | 20r/m | `api` 的 `/blogs`、`kawa.homes` 的 `/` 與 `/api/backend/blogs` |
 
 - `auth` 逐一列「猜憑證」的端點，**不要**改成 `location /api/auth/`：`/api/auth/refresh` 與 `/api/auth/ws-ticket` 會被定期呼叫，套 10r/m 會壞。
-- `search` 的 key 是 `map $arg_q`：沒有 `q=` 時 key 為空，limit_req 不計數，所以只對帶 `q=` 的請求生效。
+- `search` 的 key 是 `map $args`：沒有 `q=` 時 key 為空，limit_req 不計數，所以只對帶 `q=` 的請求生效。
+  不要改回 `$arg_q`：它不解碼參數名，`?%71=` 就繞過去了（後端照樣當 `q`）。
   搜尋的 count 半邊無法靠 LIMIT 提早結束，常見詞一次 ≈ 60ms PG CPU，general 的 30r/s 放進來就是單核吃滿。
 - `search` **兩個 vhost 都要掛**：blog 搜尋頁的 HTML 由 web-server 走內網打 backend、不經 api vhost。同一 IP 共用額度是刻意的。
 
@@ -351,6 +353,7 @@ systemctl list-timers kawa-backup.timer      # 下次觸發時間
 ```bash
 set -a; . /srv/kawa/env/backup.env; set +a
 RC="docker run --rm --env-file /srv/kawa/env/backup.env -e RCLONE_CONFIG=/dev/null -v /var/tmp/restore:/data rclone/rclone:1.76.1"
+mkdir -m 700 /var/tmp/restore                              # 裡面會有整份會員資料，別讓其他帳號讀
 $RC lsf ":b2:$B2_BUCKET/daily/"                          # 列出可用日期
 $RC copy ":b2:$B2_BUCKET/daily/2026-12-13" /data -v      # 下載到 /var/tmp/restore
 ```
@@ -372,7 +375,7 @@ docker exec -i database pg_restore -d kawa --no-owner --exit-on-error < /var/tmp
 ```bash
 docker run --rm --network none -i -v /srv/kawa:/srv/kawa --entrypoint tar rclone/rclone:1.76.1 \
   -C /srv/kawa -xf - < /var/tmp/restore/uploads.tar
-docker compose up -d && rm -rf /var/tmp/restore
+docker compose up -d && sudo rm -rf /var/tmp/restore   # 檔案是容器裡的 root 寫的
 ```
 
 **還原演練**（每季一次，不碰正式庫）：下載最新一份後，在臨時容器還原並抽查筆數。
@@ -382,7 +385,7 @@ docker run -d --name restore-test -m 256m -e POSTGRES_USER=kawa -e POSTGRES_DB=k
   -e POSTGRES_PASSWORD=x postgres:18.7-alpine && sleep 10
 docker exec -i restore-test pg_restore -d kawa --no-owner --exit-on-error < /var/tmp/restore/db.dump
 docker exec restore-test psql -d kawa -Atc "select count(*) from users"
-docker rm -f restore-test && rm -rf /var/tmp/restore
+docker rm -fv restore-test && sudo rm -rf /var/tmp/restore
 ```
 
 ## 巡檢
@@ -666,11 +669,6 @@ docker exec -it database psql -U kawa -d kawa -c "
 ```bash
 # 本機：部署設定先同步
 rsync -av deploy/ kawa@新VPS:~/kawa-deploy/
-
-# 新VPS：驗證 compose、先拉 image、先申請憑證（DNS-01 只起 certbot）
-cd ~/kawa-deploy
-docker compose config --quiet && docker compose pull
-bash shells/issue-cert.sh
 ```
 
 ⚠️ **`/srv/kawa` 不能用一般使用者 rsync**：`dbdata/` 擁有者是 uid 70、`0700`。兩端都以 root 執行並加 `--numeric-ids`。
@@ -690,6 +688,15 @@ ssh -i /home/kawa/.ssh/id_ed25519 kawa@新VPS 'sudo -n rsync --version | head -1
 rsync -a --numeric-ids --exclude dbdata/ --info=progress2 \
   -e "ssh -i /home/kawa/.ssh/id_ed25519" --rsync-path="sudo rsync" \
   /srv/kawa/ kawa@新VPS:/srv/kawa/
+```
+
+`env/` 搬過去之後才能做這步（compose 要讀 `kawa.env`，發憑證要 `cloudflare.ini`）：
+
+```bash
+# 新VPS：驗證 compose、先拉 image、先申請憑證（DNS-01 只起 certbot）
+cd ~/kawa-deploy
+docker compose config --quiet && docker compose pull
+bash shells/issue-cert.sh
 ```
 
 ### 1. 停站、搬資料（停機開始）
@@ -736,11 +743,15 @@ curl -s https://api.kawa.homes/health   # {"status":"ok"}（根路徑無路由�
 
 資料目錄跨大版本不相容，走 dump/restore；同一停機窗口內完成：
 
-1. `docker exec database pg_dump -U kawa -d kawa > ~/kawa-pgN-dump.sql`（站台不中斷），確認 dump 有內容。
+compose 先只在 VPS 的 `~/kawa-deploy` 上改，**還原完成才 push repo**：先 push 的話 CI 會把 backend 一起起來，它在空庫先跑 migration，還原就撞表。
+期間也不要 push 其他會部署的改動。
+
+1. 先停寫入再 dump，否則 dump 之後的留言、紀錄都會不見：`docker compose stop web-server backend`，
+   `docker exec database pg_dump -U kawa -d kawa > ~/kawa-pgN-dump.sql`，確認指令成功、檔尾有 `PostgreSQL database dump complete`。
 2. `docker compose down`，舊資料目錄改名保留：`docker run --rm -v /srv/kawa:/d alpine mv /d/dbdata /d/dbdata-pgN`。
-3. 換 compose 的 image（注意新版的掛載點佈局），`docker compose up -d database` 等 healthy，
+3. 改 VPS 上 compose 的 image（注意新版的掛載點佈局），`docker compose up -d database` 等 healthy，
    `docker exec -i database psql -U kawa -d kawa -v ON_ERROR_STOP=1 < ~/kawa-pgN-dump.sql`。
-4. `docker compose up -d`，驗證後穩定幾天再刪 `dbdata-pgN` 與 dump。
+4. `docker compose up -d`，驗證後把同樣的 compose 改動 push 上 repo（不 push 的話，下次部署會蓋回舊版）。穩定幾天再刪 `dbdata-pgN` 與 dump。
 
 **回滾**：`down` → 刪新 `dbdata`、把 `dbdata-pgN` 改回 → 舊版 compose `up -d`。
 17 → 18 時一併做過 migration squash（`_sqlx_migrations` 改 baseline 單筆），完整步驟見 `git log -S 20260702000000_baseline -- deploy/README.md`。

@@ -318,6 +318,9 @@ def cmd_extract(args) -> int:
         if args.limit and len(rows) >= args.limit:
             break
 
+    if not rows:  # 要在開檔之前擋：開了就會把既有的 out-tsv 清空
+        sys.exit(f"沒有任何字配對成功(未配對 {len(unmatched)}),沒有寫檔")
+
     with open(args.out_tsv, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), delimiter="\t")
         w.writeheader()

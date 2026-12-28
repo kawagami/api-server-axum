@@ -32,6 +32,9 @@ ROW_RE = re.compile(
     r"\(\s*'([a-z]+)'\s*,\s*'((?:[^']|'')*)'\s*,\s*'((?:[^']|'')*)'\s*,\s*'((?:[^']|'')*)'\s*,\s*(\d)\s*\)"
 )
 
+# 看起來是一列資料的開頭;數量跟 ROW_RE 對不上 = 有列因格式不符被跳過
+ROW_START_RE = re.compile(r"^[ \t]*\([ \t]*'.*", re.M)
+
 
 def existing_words() -> set[str]:
     """從所有含 words INSERT 的 migration 蒐集既有單字。"""
@@ -80,6 +83,11 @@ def main() -> int:
         text = Path(batch).read_text()
         found = ROW_RE.findall(text)
         print(f"{batch}: parsed {len(found)} rows")
+        bad_format = [line.strip() for line in ROW_START_RE.findall(text) if not ROW_RE.search(line)]
+        if bad_format:
+            print(f"  格式不符、已跳過 {len(bad_format)} 列(單字只收小寫 a-z、難度一位數、單引號要寫成兩個):")
+            for line in bad_format:
+                print(f"    {line[:100]}")
         for word, pos, meaning, example, diff in found:
             if word in seen:
                 dropped_dup.append(word)

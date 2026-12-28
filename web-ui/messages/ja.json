@@ -410,6 +410,7 @@
     "illegal_not_your_piece": "それはあなたの駒ではありません",
     "illegal_no_color_yet": "まだ駒をめくって色が決まっていません",
     "illegal_not_adjacent": "隣のマスにしか動けません",
+    "illegal_bad_cannon_move": "砲は隣の空きマスに進むか、縦横一直線に駒を1枚挟んで取ります",
     "illegal_blocked": "進路がふさがれています",
     "illegal_cannon_needs_screen": "砲はちょうど1枚の駒を挟まないと取れません",
     "illegal_cannot_capture": "その駒は取れません",

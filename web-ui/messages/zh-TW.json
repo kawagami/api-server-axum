@@ -410,6 +410,7 @@
     "illegal_not_your_piece": "那不是你的棋子",
     "illegal_no_color_yet": "還沒翻子定色",
     "illegal_not_adjacent": "只能走相鄰一格",
+    "illegal_bad_cannon_move": "炮只能走相鄰的空格，或沿直線隔一個子吃",
     "illegal_blocked": "路徑被擋住",
     "illegal_cannon_needs_screen": "炮要隔剛好一個子才能吃",
     "illegal_cannot_capture": "吃不了這個子",

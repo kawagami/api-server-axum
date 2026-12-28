@@ -410,6 +410,7 @@
     "illegal_not_your_piece": "That is not your piece",
     "illegal_no_color_yet": "Colours are not decided yet",
     "illegal_not_adjacent": "You may only move one step",
+    "illegal_bad_cannon_move": "The cannon moves one square, or captures in a straight line over one piece",
     "illegal_blocked": "The path is blocked",
     "illegal_cannon_needs_screen": "The cannon needs exactly one screen",
     "illegal_cannot_capture": "You cannot capture that piece",

@@ -33,7 +33,7 @@ const ILLEGAL_KEYS = new Set([
     // 暗棋
     'not_hidden', 'already_up', 'not_revealed', 'empty_from', 'not_your_piece', 'no_color_yet',
     'not_adjacent', 'blocked', 'cannon_needs_screen', 'cannot_capture', 'occupied_friendly',
-    'target_hidden',
+    'target_hidden', 'bad_cannon_move',
 ]);
 
 // 送出 move 後等 server 回覆的上限。沒有這個上限的話：封包掉了（或 server 正好重啟）
