@@ -104,7 +104,7 @@ pub async fn insert_image(
     .await?)
 }
 
-/// 有版位資訊的圖片（寬高為 NULL 的列不含），供 blog 內文的模糊預覽。
+/// 有版位資訊的圖片（寬高為 NULL 的列不含），供 blog 內文與列表封面的模糊預覽。
 pub async fn get_placeholders_by_urls(
     pool: &Pool<Postgres>,
     urls: &[String],

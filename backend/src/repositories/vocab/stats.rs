@@ -5,7 +5,8 @@ use crate::{
 use chrono::NaiveDate;
 use sqlx::{Pool, Postgres};
 
-/// 錯題本的共用篩選:$1 member、$2 language、$3 只看未掌握、$4 模糊搜尋
+/// 錯題本列表的篩選:$1 member、$2 language、$3 只看未掌握、$4 模糊搜尋。
+/// `mistake_counts` 的 `total` 另寫了一份同樣的條件(它要在同一趟多算 `reviewable`),改這裡要一起改
 const MISTAKE_FILTER: &str = "s.member_id = $1 AND w.language = $2 AND s.wrong_count > 0
       AND ($3::BOOLEAN IS NOT TRUE OR s.wrong_count > s.correct_count)
       AND ($4::TEXT IS NULL OR w.word ILIKE '%' || $4 || '%'

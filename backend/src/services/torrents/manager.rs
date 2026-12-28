@@ -8,7 +8,7 @@ use tokio::{sync::Mutex, task::JoinHandle};
 /// 沒有就繼續等（冷門種子需要時間），有才放棄本輪。
 pub(super) const DEFAULT_METADATA_TIMEOUT_SECONDS: i64 = 180;
 /// 讓位次數上限：被排隊任務擠掉這麼多次仍沒拿到 metadata 才判 failed。
-/// 沒人排隊時不會累計，所以「一直等」不會用掉額度。
+/// 實際數的是啟動次數（`mark_attempt`）：沒人排隊時一直等不會累計，但解析途中 backend 重啟會多算一次。
 pub(super) const MAX_METADATA_ATTEMPTS: i32 = 3;
 /// 初始化逾時 — metadata 到手後驗證磁碟既有 piece（純本地 IO + SHA-1，大檔在小機器上會久）
 pub(super) const INIT_TIMEOUT: Duration = Duration::from_secs(1800);

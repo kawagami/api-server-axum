@@ -30,7 +30,7 @@ fn day_key(date: NaiveDate) -> String {
     )
 }
 
-/// 記一次到訪：以 hash(ip|ua) 為去重元素 PFADD 進當日 HLL，並確保 key 有 TTL。
+/// 記一次到訪：以 `ip|ua` 字串為去重元素 PFADD 進當日 HLL，並確保 key 有 TTL。
 /// best-effort，失敗只記 warn 不影響連線。
 pub async fn record_visit(pool: &RedisPool<RedisConnectionManager>, ip: &str, user_agent: &str) {
     if let Err(e) = record_visit_inner(pool, ip, user_agent).await {

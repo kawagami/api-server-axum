@@ -83,8 +83,8 @@ impl OAuthProvider {
         })
     }
 
-    // 啟動時檢查 client_id（DB）與 client_secret（env）是否成對，缺一邊只會在
-    // token exchange 時才爆，提早警告
+    // 啟動時檢查 client_id（DB）與 client_secret（env）是否成對，提早警告：
+    // 缺 secret 要到 token exchange 才爆，缺 client_id 則是該登入方式直接回 404
     pub fn warn_if_partially_configured(config: &AppConfig, settings: &Settings) {
         for provider in [Self::Google, Self::GitHub, Self::Line] {
             let (secret, id_key) = match provider {

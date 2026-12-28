@@ -110,7 +110,7 @@ pub async fn reset_pending(
 ) -> Result<(), AppError> {
     ensure_owner(state, actor, id).await?;
     if !torrents_repo::reset_pending(state.get_pool(), id).await? {
-        // id 不存在 → 404；存在但下載中 → 409
+        // id 不存在 → 404；存在但排隊中或下載中 → 409
         torrents_repo::get_by_id(state.get_pool(), id).await?;
         return Err(RequestError::Conflict("任務進行中，無法重設".to_string()).into());
     }

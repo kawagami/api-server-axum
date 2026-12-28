@@ -199,7 +199,7 @@ async fn save_answered(
     Ok(res)
 }
 
-/// 複習模式:不計命、不計 combo、不發經驗;答對只累加正確數(升級靠答對次數追上答錯次數)
+/// 複習模式:不計命、不計 combo、不發經驗;答對只累加正確數(畢業靠答對次數追上答錯次數)
 async fn answer_review(
     state: &AppState,
     run_id: Uuid,

@@ -1,5 +1,6 @@
 //! VPS 系統指標採集:直接讀 /proc + libc::statvfs,不引外部 crate(container 內 /proc 由 kernel 掛載)。
-//! 容器未設 cgroup 上限時,這些值即等同整台 VPS。
+//! 這幾個 /proc 檔不受 cgroup 限制影響,所以容器即使設了 mem_limit,讀到的仍是整台 VPS 的值
+//! (`/proc/self/status` 例外,是 backend 行程自己)。
 
 use crate::errors::{AppError, SystemError};
 use crate::repositories::system_metrics::{self as repo, MetricSample};
@@ -55,7 +56,7 @@ pub struct CpuTimes {
 /// 採集一筆快照。
 ///
 /// CPU 用「與上一次採樣的累計 tick 差」算**整個採樣間隔的平均**,所以 `prev` 是必要輸入,
-/// 而且無論成敗都要把回傳的 [`CpuTimes`] 存回去當下次的基準。`prev = None`(開機後第一次)
+/// 而且不論有沒有算出樣本,都要把回傳的 [`CpuTimes`] 存回去當下次的基準。`prev = None`(行程啟動後第一次)
 /// 沒有基準可減,回 `None` 表示這輪不落地。
 ///
 /// ⚠️ **不要改回「當場 sleep 幾百毫秒取兩次」的寫法**:

@@ -127,7 +127,7 @@ pub async fn get_blog_author(
     Ok(row.map(|(author,)| author))
 }
 
-/// 刪除一則留言;不存在回 RowNotFound(→ 404)
+/// 刪除一則留言;不存在回 `RequestError::NotFound`(404)
 pub async fn delete(pool: &Pool<Postgres>, id: i64) -> Result<(), AppError> {
     let res = sqlx::query("DELETE FROM blog_comments WHERE id = $1")
         .bind(id)

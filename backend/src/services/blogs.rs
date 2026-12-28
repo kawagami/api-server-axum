@@ -154,7 +154,7 @@ pub async fn backfill_summaries(pool: &Pool<Postgres>) {
 /// 由後端產生、不收 client 送的：後端手上就有完整 markdown，信任 client 算的衍生資料
 /// 等於讓它能送不匹配的標題，跟內文對不上（標題會進列表卡片、WS 廣播與 SEO title）。
 ///
-/// 規則對齊前端顯示端的 `libs/blog-markdown.ts::extractHeadings`（TOC 側欄用的那份）：
+/// 規則對齊前端顯示端的 `libs/blog-markdown.ts::extractHeadings`（後台預覽判斷文章標題用）：
 /// 先剝掉 fenced code block（否則程式碼裡的 `# 註解` 會被當標題），
 /// 再去掉行尾的 closing `#`。
 pub fn extract_title(markdown: &str) -> Option<String> {
@@ -488,7 +488,8 @@ async fn upsert_blog_inner(
     Ok((!hidden).then_some(BlogAnnouncement { id, title }))
 }
 
-/// 刪文（連同其圖片）。擁有者檢查同 `upsert_blog`；查不到作者＝文章不存在 → 404。
+/// 刪文，並把別篇沒在用的圖標成 unused（檔案由排程滿 7 天後才刪）。
+/// 擁有者檢查同 `upsert_blog`；文章不存在 → 404。
 pub async fn delete_blog_with_images(
     pool: &Pool<Postgres>,
     actor: &AuthenticatedUser,
@@ -584,7 +585,7 @@ mod tests {
         assert_eq!(first_image_url("沒有圖"), None);
     }
 
-    /// 網址多抓到標題就比不中 images 表，圖會被當成沒人用而刪檔
+    /// 網址多抓到標題就比不中 images 表，圖不會被標成使用中（清理前會再查文章內容，所以不會誤刪，但狀態是錯的）
     #[test]
     fn image_url_excludes_title_and_angle_brackets() {
         let md = r#"![a](https://m/1.webp "標題") ![b](https://m/2.webp '標題')

@@ -15,7 +15,7 @@ pub use crate::repositories::audit_logs::AuditEntry;
 /// `logging::log_writer` 共用同一份迴圈與常數。
 ///
 /// 為什麼不在 middleware 裡直接 INSERT：audit 掛在 `with_auth` 內層、**不分讀寫**，
-/// 每個 `/admin/*` 請求都會產生一筆；各自 INSERT 的話尖峰時會跟真正的查詢搶那 20 條 PG 連線，
+/// 幾乎每個 `/admin/*` 請求都會產生一筆；各自 INSERT 的話尖峰時會跟真正的查詢搶那 20 條 PG 連線，
 /// 而稽核完全不需要即時可見。
 pub async fn audit_writer(rx: mpsc::Receiver<AuditEntry>, pool: Pool<Postgres>) {
     crate::batch_writer::run(

@@ -122,7 +122,7 @@ SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRA
 | `log_db_level` | `logs` 表門檻 ERROR / WARN / INFO，見「應用日誌」 | 即時 |
 
 - **API 上的值一律帶型別**（`SettingView`；`TYPED_KEYS` 的 `SettingKind`：Bool / Int / Json，沒列的是 Text）：DB 的 text 欄是儲存層限制，不讓它滲進契約 —— 否則 JSON 類設定變成「JSON 字串包在 JSON 裡」，每個消費端各自 parse、寫入前各自 stringify。`GET /admin/settings` 回 `BTreeMap<category, Vec<SettingView>>`（順序穩定）；PATCH 收型別值，`storage_value` 轉回字串後走同一套 `validate`（字串也收：`enabled_features` 的 `all` 本來就是字串）。typed → 存回的字串與原值一致，有測試釘住（設定頁原樣存檔不會改到 DB）。
-- **批次更新** `PATCH /admin/settings` body `{ values }`：全部驗證（含跨欄位）通過才同一 transaction 寫入、reload 一次。存在理由是互相約束的設定組：逐 key 改的中間狀態必然違反不變式。目前唯一的跨欄位規則 `validate_webauthn_pair`：rp_id 必須是 rp_origin 的 hostname 或其上層網域（任一邊空 = 尚未設定，不檢查）。權限逐 key 判斷。逐 key 的 `PATCH /{key}` **刻意不驗配對**（拿另一半的現值驗，會讓整組換網域互相卡死），所以整組換網域走批次，平台頁 `/admin/platform` 存檔前也會檢查。
+- **批次更新** `PATCH /admin/settings` body `{ values }`：全部驗證（含跨欄位）通過才同一 transaction 寫入、reload 一次。存在理由是互相約束的設定組：逐 key 改的中間狀態必然違反不變式。目前唯一的跨欄位規則 `validate_webauthn_pair`：rp_id 必須是 rp_origin 的 hostname 或其上層網域（任一邊空 = 尚未設定，不檢查）。權限逐 key 判斷。逐 key 的 `PATCH /{key}` 也驗配對（拿另一半的現值比），整組換網域時一次改一個必然被擋，所以要走批次；平台頁 `/admin/platform` 存檔前也會檢查。
 - **公開設定** `GET /settings/public`（無認證，讀記憶體）：白名單是 `PUBLIC_KEYS`，型別同上。DB 值壞掉轉不動時原樣回字串（不讓整個端點壞掉），前端 resolver 遇到型別不對就走預設。
 
 ## instance 功能開關（enabled_features）

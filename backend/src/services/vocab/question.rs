@@ -281,7 +281,7 @@ async fn build_question_raw(
                         options: None,
                         meaning_zh: Some(word.meaning_zh.clone()),
                         sentence_masked: None,
-                        // 提示用假名維度:首假名 + 拍數(玩家看的是轉換後的假名框)
+                        // 提示用假名維度:首假名 + 假名數(玩家看的是轉換後的假名框)
                         hint_first_letter: reading.chars().next().map(|c| c.to_string()),
                         hint_length: Some(reading.chars().count()),
                         revenge: false,

@@ -171,7 +171,7 @@ pub async fn set_failed(pool: &Pool<Postgres>, id: i32, error: &str) -> Result<(
     Ok(())
 }
 
-/// 重設為 pending（重試）。回傳是否有更新到（id 不存在或仍在下載中 → false）。
+/// 重設為 pending（重試）。回傳是否有更新到（只收 failed / completed；id 不存在、排隊中或下載中 → false）。
 /// 清掉嘗試紀錄 —— 手動重設是明確要求重跑，排到候選最前面。
 pub async fn reset_pending(pool: &Pool<Postgres>, id: i32) -> Result<bool, AppError> {
     let result = sqlx::query(

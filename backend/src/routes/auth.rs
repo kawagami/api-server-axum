@@ -60,7 +60,7 @@ pub fn new(state: AppState) -> Router<AppState> {
 /// 登入是**唯一一支結果不會進 `admin_audit_logs` 的重要端點** —— audit middleware 掛在
 /// `with_auth` 內層，靠 `AuthenticatedUser` extension 認人，而登入時還沒有那個身分。
 /// 所以「誰在什麼時候從哪個 IP 登入成功/失敗」只能靠這裡自己記，否則爆破的痕跡就只剩
-/// 一句沒有帳號也沒有 IP 的 `Authentication error occurred`。
+/// 一句看不出被試的是哪個帳號的 `Authentication error occurred`。
 ///
 /// 失敗記 WARN（會落地 `logs` 表），成功記 INFO（預設不落地，調 `log_db_level=INFO`
 /// 才收 —— 平時不需要每次登入都寫一列 DB，要查的時候現場打開即可）。
@@ -153,7 +153,7 @@ async fn passkey_login_begin(
     Ok(Json(webauthn_service::begin_login(&state).await?))
 }
 
-// 回傳與 POST /admin/auth 同形（`AdminTokenResponse`），前端代理可照抄。
+// 回傳與 POST /admin/auth 同形（`AdminTokenResponse`）：web-server 的兩條登入共用同一段收 cookie 的處理。
 // 與密碼登入同理不進 audit（公開端點、還沒有身分），登入結果自己記。
 async fn passkey_login_finish(
     State(state): State<AppState>,

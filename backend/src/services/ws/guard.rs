@@ -9,7 +9,7 @@ use std::time::Instant;
 // ② 單條連線用一個 while 迴圈灌訊息，每則都會去搶 hub 的 mutex 並廣播給大廳訂閱者。
 // 下面兩道各擋一個，都是純記憶體判斷（不打 Redis，握手路徑不能再多一次 IO）。
 
-/// 單一 IP 可同時保有的匿名 WS 連線數上限。
+/// 單一 IP 的 WS 連線數上限，只在匿名連線握手時檢查（計數含同 IP 的 admin 連線）。
 ///
 /// 取 12：同一個 NAT 出口（辦公室 / 校園 / 手機基地台）後面可能有好幾個人，
 /// 每人再開幾個分頁都還在額度內；但擋掉「一個腳本開幾百條」。
@@ -68,7 +68,7 @@ impl MessageBudget {
         self.refill_at(Instant::now())
     }
 
-    /// 測試用：可注入時間點。
+    /// `try_consume` 的本體；時間點由外部傳入，測試才能控制。
     fn refill_at(&mut self, now: Instant) -> bool {
         let elapsed = now.duration_since(self.last).as_secs_f64();
         self.last = now;

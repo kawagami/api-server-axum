@@ -196,8 +196,8 @@ mod tests {
         );
     }
 
-    /// 沒帶 header 與帶了壞 header 必須是不同錯誤：前端靠 401 的訊息決定
-    /// 「導去登入頁」還是「這個請求本身寫錯了」
+    /// 沒帶 header（401，前端導去登入頁）與帶了壞 header（400，請求本身寫錯了）
+    /// 必須是不同錯誤
     #[test]
     fn missing_header_is_distinct_from_malformed_one() {
         let req = Request::builder().body(Body::empty()).unwrap();
@@ -242,9 +242,8 @@ mod tests {
         assert_eq!(data.claims.role, "admin");
     }
 
-    /// 過期必須映射成 TokenExpired 而非 InvalidToken —— 前端靠這個分辨
-    /// 「拿 refresh token 換一張」與「這張根本是偽造的，直接登出」。
-    /// 兩者都是 401，映射寫反不會有任何徵兆，只會讓續期流程整個失效。
+    /// 過期必須映射成 TokenExpired 而非 InvalidToken —— 查問題時才分得出「放太久」與「簽章驗不過」。
+    /// 兩者都是 401、log 都是 DEBUG，前端也不分辨，映射寫反不會有其他徵兆。
     #[test]
     fn expired_token_maps_to_token_expired() {
         // Validation::default() 有 60 秒 leeway，要退得夠遠才算過期

@@ -119,9 +119,9 @@ async fn run_torrent(state: AppState, row: Torrent) {
     };
 
     state.get_torrents().active.lock().await.remove(&id);
-    // 這兩個是狀態機轉換（不是快取寫入），失敗不能只用 `let _ =` 吞掉：任務會卡在
-    // downloading，list_resumable 一直把它撈出來重試，但 attempt_count 沒遞增，
-    // 於是永遠不會被判失敗 —— 變成無限重試迴圈。至少要留下可查的 error log。
+    // 這兩個是狀態機轉換（不是快取寫入），失敗不能只用 `let _ =` 吞掉：任務會停在原本的
+    // pending / downloading，list_resumable 會再把它撈出來啟動 —— 該判 failed 的就一直重跑，
+    // 直到寫得進 DB 為止。至少要留下可查的 error log。
     if retrying {
         tracing::warn!("torrent {id} {reason}");
         if let Err(e) = torrents_repo::set_retry_pending(state.get_pool(), id, &reason).await {

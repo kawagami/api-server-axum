@@ -175,7 +175,8 @@ fn is_clean_webp(data: &[u8]) -> bool {
 /// 驗證 bytes 確實是可解碼的圖片，並轉成 lossy WebP（或在安全時保留原檔）。
 ///
 /// - 用 `image` crate 實際 decode 一次 = 最強的「真的是圖片」驗證（不是只看副檔名/magic bytes）。
-/// - 非圖片、損毀、尺寸/像素超限 → `InvalidContent`（400），不會存進磁碟。
+/// - 非圖片、損毀、尺寸/像素超限 → `InvalidContent`（400），不會存進磁碟
+///   （總像素上限 `MAX_PIXELS` 不套用在 GIF，GIF 只受單邊與 decode 記憶體上限限制）。
 /// - GIF 例外：decode 驗證後保留原檔（重編碼只會取第一幀，動畫會被毀掉）。
 /// - 已是 WebP、長邊 ≤ `passthrough_max_edge` 且 RIFF 結構乾淨（`is_clean_webp`）→ 保留原檔。
 ///   這是前端壓縮過的常態路徑：避免二次有損壓縮，也省掉最吃 CPU 的 encode。

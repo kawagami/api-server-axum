@@ -45,7 +45,7 @@ fn caller(member: Option<Extension<AuthenticatedMember>>) -> Option<i64> {
     member.map(|Extension(m)| m.member_id)
 }
 
-/// me 的題庫語言 query(?language=ja),缺省 en
+/// me / daily 的題庫語言 query(?language=ja),缺省 en
 #[derive(serde::Deserialize, Default)]
 struct LangQuery {
     #[serde(default)]

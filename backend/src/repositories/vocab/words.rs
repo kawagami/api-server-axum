@@ -127,7 +127,7 @@ pub async fn reverse_candidates(
     Ok(rows)
 }
 
-/// 反向選擇題補位用:拼法相近的不夠時,隨機抽同詞性、鄰近難度的字
+/// 反向選擇題補位用:拼法相近的不夠時,隨機抽鄰近難度的字,同詞性優先
 pub async fn reverse_fillers(
     pool: &Pool<Postgres>,
     language: &str,
@@ -149,7 +149,7 @@ pub async fn reverse_fillers(
     Ok(rows)
 }
 
-/// 讀音題的真讀音干擾項(日文限定):拍數 ±1、純平假名(片假名外來語一眼就刪)、
+/// 讀音題的真讀音干擾項(日文限定):假名數 ±1、純平假名(片假名外來語一眼就刪)、
 /// 對得上題面看得到的前後綴假名、**同首字優先**;排除 `exclude`(正解的全部合法讀音 + 已選的假讀音)
 pub async fn similar_readings(
     pool: &Pool<Postgres>,

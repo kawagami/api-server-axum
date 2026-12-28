@@ -6,8 +6,8 @@ use zhconv::{zhconv, Variant};
 /// 對「貼一篇文章來轉」這個用途來說過寬 —— 一篇長文的中文約 50–100KB，256KB 綽綽有餘。
 ///
 /// 實測 zhconv 0.4.1 的 CPU 成本並不高（本機 10MB ≈ 28ms、1MB ≈ 2.5ms），所以這個上限
-/// 主要是擋記憶體：1 核 1G 的 VPS 上，10MB 的 body 加上同樣大的輸出與中間配置，
-/// 幾個併發請求就很有感。CPU 那一面交給下面的 spawn_blocking。
+/// 主要是擋記憶體：1 核 1G 的 VPS 上，頂到 2MB 的 body 加上同樣大的輸出與中間配置，
+/// 併發一多就很有感。CPU 那一面交給下面的 spawn_blocking。
 const CONVERT_TEXT_MAX_BYTES: usize = 256 * 1024;
 
 pub async fn convert_text(

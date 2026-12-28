@@ -2,7 +2,7 @@ use crate::errors::AppError;
 use crate::structs::container_metrics::ContainerMetric;
 use sqlx::{Pool, Postgres};
 
-/// 每個容器約 288 點，桶寬是巡檢間隔（5 分鐘）的整數倍：不是倍數的話，有的桶兩筆、有的桶一筆。
+/// 每個容器最多 288 點，桶寬是巡檢間隔（5 分鐘）的整數倍：不是倍數的話，有的桶兩筆、有的桶一筆。
 /// 比 `system_metrics` 的 720 點少，因為一次要回六個容器。
 fn bucket_seconds(hours: i64) -> i64 {
     const TARGET_POINTS: i64 = 288;

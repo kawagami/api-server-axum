@@ -213,8 +213,8 @@ fn validate_int_range(key: &str, value: &str, min: u32, max: u32) -> Result<(), 
 /// 當下不會報錯，但**下一次部署或重啟就會 panic**，配上 compose 的
 /// `restart: unless-stopped` 變成無限重啟迴圈，只能直接改 DB 才救得回來。
 ///
-/// 順便擋掉靜默失敗：別用 `filter_map(parse::<HeaderValue>)`，那會把打錯的項目
-/// 無聲丟掉，最壞變成空清單（所有跨源被拒）而沒有任何告警。
+/// 順便擋掉靜默失敗：啟動端是 `filter_map(parse)`，打錯的項目會被無聲丟掉，
+/// 最壞變成空清單（所有跨源被拒）而沒有任何告警，所以要在寫入時就擋。
 fn validate_cors_allowed_origins(value: &str) -> Result<(), AppError> {
     let items: Vec<&str> = value
         .split(',')
@@ -680,7 +680,7 @@ mod tests {
         assert!(!is_reserved("site_theme"));
     }
 
-    /// DEBUG 被擋下是這條驗證的重點：開下去每個 4xx（含 bot 掃的 404）都會寫進 logs 表
+    /// DEBUG 被擋下是這條驗證的重點：開下去連 bot 掃的 404、限流 429、過期 token 這類刻意壓在 DEBUG 的噪音都會寫進 logs 表
     #[test]
     fn log_db_level_accepts_only_error_warn_info() {
         assert!(validate("log_db_level", "WARN").is_ok());

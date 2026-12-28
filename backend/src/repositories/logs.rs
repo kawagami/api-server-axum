@@ -11,7 +11,7 @@ const LOG_COLUMNS: &str = "id, level, message, target, file, line, request_id, f
 /// 條件寫兩份就是 total 與 data 對不上的來源（範本同 `repositories/vocab/admin.rs::ADMIN_FILTER`）。
 ///
 /// `q` 一併掃 `fields::text`：錯誤細節現在存在 fields 裡（`?self`），只搜 message
-/// 會搜不到有用的東西。這張表只收 WARN+ 故量小，無索引的 ILIKE 可接受；
+/// 會搜不到有用的東西。這張表預設只收 WARN+（`log_db_level` 可調）故量小，無索引的 ILIKE 可接受；
 /// 真的變慢就先帶 from/to 縮範圍（`created_at` 有索引）。
 const LOG_FILTER: &str = "($1::text[] IS NULL OR level = ANY($1))
              AND ($2::text IS NULL OR message ILIKE '%' || $2 || '%'

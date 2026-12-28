@@ -32,7 +32,7 @@ const PING_INTERVAL_SECONDS: u64 = 30;
 /// 瀏覽器的 WS 實作會自動回 Pong，所以收不到 Pong 就是真的沒人在了。
 const PONG_TIMEOUT_SECONDS: u64 = PING_INTERVAL_SECONDS * 2 + 15;
 
-/// 額度用盡後還能容忍多少則被丟棄的訊息才收線。
+/// 額度用盡後還能容忍多少則被丟棄的訊息才收線（整條連線累計，不歸零）。
 /// 正常客戶端不會到這裡（丟第一則時就已回一則 `rate_limited` error），
 /// 會到的只有跑迴圈灌訊息的腳本 —— 那條連線留著只是白佔記憶體。
 const MAX_DROPPED_MESSAGES: u32 = 200;
@@ -349,7 +349,8 @@ async fn process_message(msg: Message, who: SocketAddr, state: &AppState) -> Con
 }
 
 async fn cleanup_connection(state: &AppState, who: SocketAddr) {
-    // 各遊戲斷線清理：在佇列就移除；在對局就判對手勝（斷線即判敗）
+    // 各遊戲斷線清理：雙人棋類在佇列就移除、對局中判對手勝；房間制離房，
+    // 可續局的（`RoomKind::RESUMABLE`）則保留座位等重連
     for hub in state.games().all() {
         hub.disconnect(state, who).await;
     }

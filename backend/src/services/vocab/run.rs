@@ -17,7 +17,7 @@ use uuid::Uuid;
 const REVIEW_BATCH: i64 = 20;
 /// 進行中對局的 Redis TTL(秒),每次答題續期;放著不玩自動蒸發、不結算
 const RUN_TTL_SECS: u64 = 1800;
-/// 每日挑戰「今天開過局」鎖的 TTL:跨過午夜也要撐到隔天結束
+/// 每日挑戰「今天開過局」鎖的 TTL:key 帶台北日期,只要撐過當天就好,兩天是寬鬆值,過期自清
 const DAILY_LOCK_TTL_SECS: u64 = 2 * 86_400;
 
 pub(super) fn daily_lock_key(
