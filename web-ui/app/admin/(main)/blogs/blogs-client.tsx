@@ -89,6 +89,8 @@ export default function BlogsClient({
         setDeletingId(blog.id);
         const res = await callAction(() => deleteBlog(blog.id));
         setDeletingId(null);
+        // 失敗也關框：錯誤顯示在頁面上方的 ErrorBanner，框留著會擋住它
+        setTarget(null);
         if (!res.ok) {
             // 後端原因（例如 403 缺 blog:delete）照實顯示；沒送達才用通用文案
             setActionError(res.message ?? DELETE_FAILED);
@@ -96,7 +98,6 @@ export default function BlogsClient({
         }
         // 就地移除（total 一起扣），不 router.refresh() 重抓整頁
         removeItems(b => b.id === blog.id, 1);
-        setTarget(null);
     }
 
     // 隨時能切回來，所以不跳確認框

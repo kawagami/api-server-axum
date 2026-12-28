@@ -75,3 +75,13 @@ test("結算沒送達：可以再結算一次，成績不會丟", async ({ page 
     await retry.click();
     await expect(page.getByRole("heading", { name: "挑戰結束" })).toBeVisible();
 });
+
+test("每日挑戰結算後今日榜重抓：立刻看到自己的名次", async ({ page, context }) => {
+    await loginMember(context);
+    await page.goto("/zh-TW/vocab");
+    await page.getByRole("button", { name: "開始", exact: true }).click();
+    await page.getByRole("button", { name: "結束", exact: true }).click();
+    await page.getByRole("button", { name: "再按一次結束" }).click();
+    await expect(page.getByText("第 1 名", { exact: true })).toBeVisible();
+    sql(`delete from vocab_runs where member_id = ${MEMBER}`);
+});

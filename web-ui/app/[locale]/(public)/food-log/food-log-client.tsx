@@ -23,6 +23,9 @@ interface Props {
 
 type Editor = { mode: "new"; initial: EntryFormInitial } | { mode: "edit"; entry: FoodLogEntry };
 
+/** 補記舊帳時，時間軸最多自動往前延伸到幾天前 */
+const MAX_EXTEND_DAYS = 366;
+
 const CARD = "bg-white dark:bg-neutral-800 rounded-xl shadow-sm border border-neutral-200 dark:border-neutral-700";
 
 export default function FoodLogClient({ initial, initialFrom, initialToday, pageDays }: Props) {
@@ -61,9 +64,13 @@ export default function FoodLogClient({ initial, initialFrom, initialToday, page
         return run;
     }
 
-    /** 寫入後重抓的範圍：時間軸至少要涵蓋剛寫入的那天（補記更早的日子時會往前延伸） */
+    /**
+     * 寫入後重抓的範圍：時間軸要涵蓋剛寫入的那天（補記更早的日子時會往前延伸）。
+     * 超過 MAX_EXTEND_DAYS 天前的不延伸：年份打錯（例如 2006）會一次抓二十年
+     */
     function rangeFor(day?: string) {
-        return { from: day ? minDate(fromRef.current, day) : fromRef.current, to: today };
+        const extend = day && day >= addDays(today, -MAX_EXTEND_DAYS);
+        return { from: extend ? minDate(fromRef.current, day) : fromRef.current, to: today };
     }
 
     /** 排隊送出一筆寫入並套用結果；失敗只出 toast。回傳是否成功（表單據此決定要不要關） */

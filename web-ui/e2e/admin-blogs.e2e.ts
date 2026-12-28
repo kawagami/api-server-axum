@@ -29,7 +29,7 @@ test("存檔：沒送達顯示錯誤，重送成功寫入 DB 並清掉錯誤", a
     await expect(page.getByText("改過一次").first(), "前台文章頁要立刻是新內容").toBeVisible();
 });
 
-test("刪除：沒送達顯示錯誤且對話框留著，重送成功從 DB 與列表移除", async ({ page, actions }) => {
+test("刪除：沒送達顯示錯誤並關掉對話框，重送成功從 DB 與列表移除", async ({ page, actions }) => {
     await page.goto("/zh-TW/blogs");
     await expect(page.getByText("要刪的文章").first()).toBeVisible();
 
@@ -41,15 +41,26 @@ test("刪除：沒送達顯示錯誤且對話框留著，重送成功從 DB 與�
     actions.drop();
     await confirm.click();
     await expect(page.getByText("刪除失敗，請稍後再試")).toBeVisible();
-    await expect(page.getByText("刪除這篇文章？")).toBeVisible();
+    await expect(page.getByText("刪除這篇文章？"), "框留著會蓋住錯誤").toBeHidden();
 
     actions.restore();
+    await rowDelete.click();
     await confirm.click();
     await expect.poll(() => sql(`select count(*) from blogs where id = '${BLOG_B}'`)).toBe("0");
     await expect(rowDelete).toBeHidden();
 
     await page.goto("/zh-TW/blogs");
     await expect(page.getByText("要刪的文章"), "前台列表要立刻少掉這篇").toHaveCount(0);
+});
+
+test("編輯網址查不到文章：顯示找不到，不開空白編輯器；新增文章照樣開編輯器", async ({ page }) => {
+    await page.goto(`/admin/blogs/${crypto.randomUUID()}`);
+    await expect(page.getByText("找不到").first()).toBeVisible();
+    await expect(page.getByLabel("Markdown 內容")).toHaveCount(0);
+
+    await page.goto("/admin/blogs");
+    await page.getByRole("button", { name: "新增文章" }).click();
+    await expect(page.getByLabel("Markdown 內容")).toHaveValue("");
 });
 
 test("刪除標籤：沒送達跳錯誤 toast，重送成功 toast 帶篇數且 DB 移除", async ({ page, actions }) => {

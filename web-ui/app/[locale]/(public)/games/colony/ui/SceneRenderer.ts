@@ -409,7 +409,7 @@ export class SceneRenderer {
         const shadow = (x: number, y: number, r: number) => {
             c.fillStyle = `rgba(28,32,58,${0.26 - light.dark * 0.1})`;
             c.beginPath();
-            c.ellipse(x + sun * r * 0.7, y, r * (1 + Math.abs(sun) * 0.5), r * 0.28, 0, 0, TAU);
+            c.ellipse(x - sun * r * 0.7, y, r * (1 + Math.abs(sun) * 0.5), r * 0.28, 0, 0, TAU);
             c.fill();
         };
 

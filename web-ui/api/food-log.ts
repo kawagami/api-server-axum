@@ -1,4 +1,5 @@
 import { memberApi, path } from "@/libs/backend";
+import { splitDateRange } from "@/libs/date-range";
 import type {
     FoodLogDay,
     FoodLogEntryInput,
@@ -26,8 +27,14 @@ export async function getFoodLogOverview(from: string, to: string): Promise<Food
     return { days, suggestions, summary };
 }
 
+/** 後端單次最多查幾天（`structs/food_log.rs` 的 `MAX_DAYS_SPAN`） */
+const MAX_DAYS_SPAN = 92;
+
+/** 由新到舊；超過後端單次上限就分段查再接起來 */
 export async function getFoodLogDays(from: string, to: string): Promise<FoodLogDay[]> {
-    return memberApi.get("/member/food_log/days", { query: { from, to } });
+    const parts = await Promise.all(splitDateRange(from, to, MAX_DAYS_SPAN)
+        .map((query) => memberApi.get<FoodLogDay[]>("/member/food_log/days", { query })));
+    return parts.flat();
 }
 
 export async function postFoodLogEntry(input: FoodLogEntryInput): Promise<void> {

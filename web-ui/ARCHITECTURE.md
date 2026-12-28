@@ -199,7 +199,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 - **功能開關**：`web-server/src/pages.rs` 的 `FEATURES` 是「前台路徑 → 需要的 instance 功能」對照（`cargo test` 會跟 `site-nav.ts` / `home-features.ts` 的 `feature` 欄對照，**新增受開關控制的頁面要加規則**）。設定快取 1 分鐘，取不到當全開。判斷放在會員頁導登入**之前**（關掉的功能回 404，不是導去登入）。sitemap 用同一份規則
 - **作者頁**：該作者一篇文章都沒有就 404
 - **`/changelog`**：看 `GITHUB_REPO`
-- 後台打錯的網址也是 404，留在後台版面（`admin/(main)/not-found.tsx`）；`/admin/blogs/[id]` 的 id 非 UUID 時頁面自己 `notFound()`
+- 後台打錯的網址也是 404，留在後台版面（`admin/(main)/not-found.tsx`）；`/admin/blogs/[id]` 的 id 非 UUID、或查不到文章又沒帶 `?new=1`（新增文章才帶）時，頁面自己 `notFound()`
 
 ### 錯誤頁
 

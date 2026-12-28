@@ -156,7 +156,7 @@ test("後台清單：第一眼是載入中，不是「沒有資料」", async ({
 
 test("文章編輯器：預覽延後更新，但停手後一定跟上", async ({ page }) => {
     await loginAdmin(page, "tester");
-    await page.goto(`/admin/blogs/${crypto.randomUUID()}`);
+    await page.goto(`/admin/blogs/${crypto.randomUUID()}?new=1`);
     await page.getByLabel("Markdown 內容").pressSequentially("# 標題\n\n一段**粗體**內文");
     await expect(page.getByRole("heading", { name: "標題", level: 2 })).toBeVisible();
     await expect(page.locator("strong", { hasText: "粗體" })).toBeVisible();

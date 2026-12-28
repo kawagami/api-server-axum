@@ -68,6 +68,20 @@ test("寫入成功但重抓失敗：說已儲存、不說失敗，重新載入�
     sql("delete from food_log_entries where item = '重抓測試'");
 });
 
+test("補記 100 天前：超過後端單次查詢上限也重抓得到", async ({ page, context }) => {
+    await loginMember(context);
+    await page.goto("/zh-TW/food-log");
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(Date.now() - 100 * 86_400_000);
+    await page.getByRole("button", { name: "新增品項" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("日期").fill(day);
+    await dialog.getByLabel("品項").fill("補記測試");
+    await dialog.locator('button[type="submit"]').click();
+    await expect(page.getByRole("button", { name: "編輯「補記測試」" })).toBeVisible();
+    await expect(page.getByText("已儲存，但畫面還沒更新")).toHaveCount(0);
+    sql("delete from food_log_entries where item = '補記測試'");
+});
+
 test("頁面開著過午夜：日期跟著換成今天；自己選過的日期不動", async ({ page, context }) => {
     const day = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(Date.now() + offset * 86_400_000);
     await page.clock.install({ time: new Date(`${day(-1)}T23:59:00+08:00`) });

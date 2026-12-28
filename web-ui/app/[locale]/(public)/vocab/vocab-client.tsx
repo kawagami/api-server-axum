@@ -1,4 +1,4 @@
-import { answerVocabRun, assistVocabRun, finishVocabRun, getVocabLeaderboard, getVocabMe, getVocabMistakes, startVocabRun } from "@/api/vocab.actions";
+import { answerVocabRun, assistVocabRun, finishVocabRun, getVocabDaily, getVocabLeaderboard, getVocabMe, getVocabMistakes, startVocabRun } from "@/api/vocab.actions";
 import { PublicPendingButton } from "@/components/pending-button";
 import { callAction } from "@/libs/api-error";
 import type { VocabAssistKind, VocabDaily, VocabLanguage, VocabLeaderboard, VocabLeaderboardPeriod, VocabMe, VocabMistakesPage, VocabQuestion, VocabRunMode, VocabRunResult } from "@/types";
@@ -220,8 +220,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
             saveDailyRecord(language, rec);
             setDailyRecord(rec);
             // 刷新今日榜(拿自己的名次)
-            fetch(`/api/vocab/daily?language=${language}`, { cache: "no-store" })
-                .then(r => (r.ok ? r.json() as Promise<VocabDaily> : Promise.reject(new Error(String(r.status)))))
+            getVocabDaily(language)
                 .then(setDaily)
                 .catch(() => { });
         }

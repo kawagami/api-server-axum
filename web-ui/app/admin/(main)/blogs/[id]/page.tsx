@@ -17,15 +17,21 @@ export const metadata: Metadata = {
     description: "Markdown 編輯與預覽",
 };
 
-export default async function BlogPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BlogPage({ params, searchParams }: {
+    params: Promise<{ id: string }>;
+    searchParams: Promise<{ new?: string | string[] }>;
+}) {
     const id = (await params).id;
-    // 新增與編輯共用此頁（新文章的 id 是前端產的 UUID）；非 UUID 後端也回 404，不先擋會被下面當成新文章、開出空白編輯器
+    const isNew = (await searchParams).new === "1";
+    // 新增與編輯共用此頁（新文章的 id 是前端產的 UUID，網址帶 `?new=1`）；非 UUID 存不進去，帶了 new 也不開編輯器
     if (!UUID.test(id)) notFound();
     const [blogResult, allTags, publicSettings] = await Promise.all([
-        // 不能用公開的 getBlog：隱藏的文章在那邊是 404，會掉進下面的「新文章」而開出空白編輯器
+        // 不能用公開的 getBlog：隱藏的文章在那邊是 404
         getAdminBlog(id).catch((e: unknown): EditableBlog => {
-            if (apiErrorStatus(e) === 404) return { markdown: '', tags: [] };
-            throw e;
+            if (apiErrorStatus(e) !== 404) throw e;
+            // 不存在或不是自己的文章：開空白編輯器會讓人以為內容不見了
+            if (!isNew) notFound();
+            return { markdown: '', tags: [] };
         }),
         getBlogTags(),
         getPublicSettings(),
