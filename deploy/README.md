@@ -580,7 +580,7 @@ systemctl list-timers apt-daily-upgrade.timer
 
 - 新 VPS 照「新機 OS 準備」做完。
 - Cloudflare DNS：`kawa.homes`、`*.kawa.homes`、`www.kawa.homes` 三筆 A record（橘雲）指向 VPS；SSL/TLS **Full (Strict)**。
-  `www` 由 nginx 301 到 `kawa.homes`（`conf.d/kawa.homes.conf`）。
+  除了 `api` / `axum` / `media`，其他子網域（含 `www`）一律由 nginx 301 到 `kawa.homes`（`conf.d/kawa.homes.conf`）。
   `api` / `axum` / `media` 都走 `*` 萬用紀錄；憑證是 `kawa.homes` + `*.kawa.homes` wildcard，新增子網域不用重簽。
 - 取代舊機時：GitHub secrets 更新 `VULTR_HOST` / `VULTR_USERNAME` / `SSH_PRIVATE_KEY`（三條 CI 共用）。
 
