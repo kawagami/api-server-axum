@@ -20,7 +20,7 @@ forbid() {
 }
 
 # --- 資料層 ---
-# 登入 token、401 導頁、逾時都在 libs/backend.ts 處理，自己 fetch 就全漏掉
+# 401 導頁、逾時、錯誤格式都在 libs/backend.ts 處理，自己 fetch 就全漏掉
 forbid '打後端一律走 libs/backend.ts（publicApi / adminApi / memberApi），不要自己 fetch /api/backend' \
     'fetch\(.*/api/backend' '^libs/backend\.ts:'
 # 路徑帶變數一律用 path`` 標籤（自動 encodeURIComponent、拒絕 . / ..）；沒有變數就用一般字串

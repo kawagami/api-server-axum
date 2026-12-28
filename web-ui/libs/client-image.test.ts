@@ -79,7 +79,7 @@ describe('compressAndUploadEach', () => {
         expect(failures[0].file).toBe(original);
     });
 
-    it('401 導頁要往外丟，不當成失敗', async () => {
+    it('轉址（Interrupt）要往外丟，不當成失敗', async () => {
         const upload = vi.fn(async () => { throw new Interrupt('/login'); });
         await expect(run([file('a'), file('b')], upload).report).rejects.toThrow(Interrupt);
         expect(upload).toHaveBeenCalledTimes(1);

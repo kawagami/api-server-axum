@@ -19,8 +19,8 @@
 //! 列為禁用型別**，CI 跑的是 `cargo clippy -- -D warnings`，所以用錯會直接紅燈。
 //! 這是刻意的：漏用這裡的版本沒有任何執行期徵兆，只能靠 lint 擋。
 //!
-//! 蓋不到的仍有兩處（那兩個不是 extractor）：`RequestBodyLimitLayer` 的 413、
-//! Router 對不上 method 的 405。
+//! 蓋不到的（不是 extractor 回的）：`RequestBodyLimitLayer` 的 413、`TimeoutLayer` 的 408、
+//! Router 對不上 method 的 405 —— 由 `middleware/error_shape.rs` 補成同一形狀。
 
 // 這裡就是那個包裝層，本來就得直接碰 axum 的原生型別
 #![allow(clippy::disallowed_types)]
@@ -35,8 +35,7 @@ use serde::{de::DeserializeOwned, Serialize};
 
 /// rejection → `AppError`（`Json` / `Query` 用；`Path` 走下面的 `path_to_app_error`）。
 ///
-/// 5xx 的 rejection 只有 `PathRejection::MissingPathParams`（handler 的 `Path<T>` 與
-/// 路由上的 `{param}` 對不起來 —— 那是**我們寫錯**，不是使用者送錯），所以轉成
+/// 狀態碼沿用 rejection 自己的；萬一是 5xx（**我們寫錯**，不是使用者送錯）會轉成
 /// `SystemError`：它才會記 ERROR、才會被當成要修的 bug。
 fn to_app_error<R>(rejection: R) -> AppError
 where

@@ -4,8 +4,7 @@ import { runAction, type ActionResult } from "@/libs/api-error";
 import type { Role } from "@/types";
 
 // 回結果而不 throw（理由同 users/actions.ts）：
-// 權限放大防護（授出超過自己的權限、指派 super_admin、改自己的角色）回的 403
-// 帶著原因，要顯示給使用者。
+// 內建角色不可改、角色重名、授出超過自己的權限等失敗，要把後端的訊息顯示給使用者。
 
 export async function createRole(formData: FormData): Promise<ActionResult<Role>> {
     return runAction(async () => {

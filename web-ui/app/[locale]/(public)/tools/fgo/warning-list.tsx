@@ -2,7 +2,7 @@ import { useTranslations } from "use-intl";
 import { AlertTriangle } from "lucide-react";
 import type { BattleWarning } from "./_engine/types";
 
-/** 這些警告前面冠上角色名；npNotReady / npCancelled 的訊息本身已帶名字 */
+/** 這些警告前面冠上角色名；其餘帶 unit 的訊息本身已有名字 */
 const UNIT_PREFIX = new Set<BattleWarning["code"]>(["unsupportedFunc", "unsupportedBuff", "unsupportedTarget", "chance", "skillOnCooldown", "triggerMissing"]);
 
 /** 引擎警告（代碼 + 參數）→ 翻譯後的清單。重複的只顯示一次 */

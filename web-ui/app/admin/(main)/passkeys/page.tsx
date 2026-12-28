@@ -58,7 +58,7 @@ export default function PasskeysPage() {
             if (labelRef.current) labelRef.current.value = "";
             await reload();
         } catch (e) {
-            // 走到這裡的是瀏覽器端 ceremony（startRegistration）的錯誤，或 finish 沒送達
+            // 走到這裡的是瀏覽器端 ceremony（startRegistration）的錯誤；begin / finish 沒送達會回 ok: false，不會到這裡
             const err = e as Error;
             if (err.name === "NotAllowedError" || err.name === "AbortError") {
                 // 使用者取消，不當錯誤

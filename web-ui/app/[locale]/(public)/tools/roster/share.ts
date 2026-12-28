@@ -43,7 +43,7 @@ const LEGACY_PREFIX = "1.";
 /** 60 人 × 31 天也遠低於這些上限；擋的是亂貼的超長網址與解壓炸彈 */
 const MAX_ENCODED = 40_000;
 const MAX_JSON_BYTES = 256 * 1024;
-/** 姓名在分享端可能是「第 12 位」這種代稱，比人員姓名上限寬一點 */
+/** 存檔的人員姓名上限算的是字元，這裡的 length 算 UTF-16（罕用字與 emoji 一字算 2），所以放寬一倍 */
 const MAX_NAME_LEN = 40;
 
 interface Wire {
@@ -177,7 +177,7 @@ export async function decodeShared(hash: string): Promise<SharedRoster | null> {
     }
 }
 
-/** 目前月份的表轉成分享格式；名稱由呼叫端解析好（預設班別名稱、未命名人員的代稱都走 i18n） */
+/** 目前月份的表轉成分享格式；名稱由呼叫端解析好（預設班別名稱走 i18n） */
 export function toShared(
     save: RosterSave,
     sheet: Sheet | undefined,

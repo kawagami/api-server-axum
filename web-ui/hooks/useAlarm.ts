@@ -16,7 +16,7 @@ const MINUTES_PER_DAY = 24 * 60;
 const DEFAULT_OFFSET_MIN = 60;
 
 export default function useAlarm() {
-    // 預設帶「現在」的時刻，但**不能**在 useState 初始值裡 new Date()：HTML 是打包時產生的，
+    // 預設帶「現在＋1 小時」，但**不能**在 useState 初始值裡 new Date()：HTML 是打包時產生的，
     // 會把打包當下的時刻寫死在裡面。
     // 第三個參數回 null → 預先產生的 HTML 顯示空白，瀏覽器接手後才填當地時間
     const now = useSyncExternalStore(minuteSubscribe, nowMinuteOfDay, () => null);

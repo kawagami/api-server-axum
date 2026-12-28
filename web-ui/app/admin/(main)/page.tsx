@@ -36,7 +36,7 @@ const STATS: Stat[] = [
     { label: "線上連線", href: "/admin/ws", icon: Radio, permission: "ws:read", field: "connections" },
 ];
 
-// 所有卡片共用同一個請求（libs/backend.ts 合併同時進行的相同 GET）：後端一支 COUNT 回齊、只寫一筆稽核
+// 所有卡片共用同一個請求（libs/backend.ts 合併同時進行的相同 GET）：後端一支端點回齊、只寫一筆稽核
 const loadOverview = cache(getAdminOverview);
 
 // 數值列與提示列的高度（text-3xl 行高 = h-9、提示列 h-4）：骨架、成功、失敗三態共用，串流替換時卡片不跳
@@ -52,7 +52,7 @@ async function StatValue({ field }: { field: Stat["field"] }) {
     try {
         value = (await loadOverview())[field] ?? null;
     } catch (e) {
-        // adminApi 401 丟的是轉址，吞掉就不會導回登入頁
+        // redirect() / notFound() 要繼續往外丟（401 由 libs/backend.ts 直接離開頁面，不會到這裡）
         rethrowInterrupt(e);
     }
     return (

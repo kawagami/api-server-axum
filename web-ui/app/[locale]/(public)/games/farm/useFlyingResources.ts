@@ -78,7 +78,7 @@ function fly(ev: Extract<FarmEvent, { kind: 'action' }>) {
     const source = document.querySelector(`[data-farm-action="${ev.action}"]`);
     const from = source?.getBoundingClientRect();
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // 減少動態 / 起終點有一端不在畫面上：不飛，只彈數字
+    // 減少動態 / 起點沒有顯示 / 終點不在畫面上：不飛，只彈數字
     if (reduced || !from || !target.rect || (from.width === 0 && from.height === 0)) {
         pop(target.el, label);
         return;

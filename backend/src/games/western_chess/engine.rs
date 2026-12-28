@@ -303,7 +303,7 @@ fn castling_moves(state: &State, c: i8, r: i8, me: Color, out: &mut Vec<Move>) {
         Color::Black => (2, 3),
     };
     let opp = me.opponent();
-    // 王翼：f,g 空，王經 e->f->g 不被攻擊，h 為車
+    // 王翼：f,g 空，王經 e->f->g 不被攻擊；h 有車由易位權保證
     if state.castling[kside]
         && at(state, 5, home_r).is_none()
         && at(state, 6, home_r).is_none()

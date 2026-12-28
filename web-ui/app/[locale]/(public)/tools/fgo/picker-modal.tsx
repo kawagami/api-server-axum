@@ -181,7 +181,7 @@ export default function PickerModal({
                 <input type="checkbox" checked={includeJp} onChange={(e) => toggleJp(e.target.checked)} className="accent-primary-600" />
                 {t("includeJp")}
             </label>
-            {/* 職階一排、星數一排，各自有「全部」；allClasses 三語都是通用的「全部」，兩排共用 */}
+            {/* 每一排籤各自有「全部」，都用 allClasses（三語都是通用的「全部」） */}
             {/* 手機上每種篩選只佔一行、左右滑：折行的話光職階就四排，從者清單只剩下半個螢幕 */}
             {withClassFilter && (
                 <ScrollFade>

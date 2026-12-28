@@ -11,7 +11,7 @@ const LIMIT = 4;
 const DEFAULT_SHOWN = 3;
 
 // 首頁「最新文章」：純展示，抓最新幾篇。
-// 後端掛掉不能讓首頁跟著 500，故 catch 後回空陣列；沒文章就整段不渲染。
+// 後端掛掉不能讓整個首頁變成錯誤畫面，故 catch 後回空陣列；沒文章就整段不渲染。
 export default async function LatestPosts() {
     const locale = await getLocale();
     const [t, blogs, allTags] = await Promise.all([
@@ -66,7 +66,7 @@ export default async function LatestPosts() {
                                         ) : null}
                                     </div>
                                     {blog.cover && (
-                                        // 同 /blogs 列表卡（BlogListCard）：標題旁的方形縮圖，不放卡片頂端大圖 ——
+                                        // 同 /blogs 列表卡（web-server/src/page.rs）：標題旁的方形縮圖，不放卡片頂端大圖 ——
                                         // 有的文章沒有封面，頂端大圖會讓同一列卡片標題高低不齊。裝飾用，alt 留空
                                         <Image
                                             src={blog.cover.url}
@@ -76,7 +76,6 @@ export default async function LatestPosts() {
                                             sizes="72px"
                                             placeholder={blog.cover.blur_data_url ? "blur" : "empty"}
                                             blurDataURL={blog.cover.blur_data_url ?? undefined}
-                                            // objectFit 要寫在 style：模糊底圖看 style.objectFit 決定裁切
                                             style={{ objectFit: "cover" }}
                                             className="size-18 shrink-0 rounded-lg"
                                         />

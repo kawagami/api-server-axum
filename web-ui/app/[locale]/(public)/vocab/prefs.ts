@@ -11,7 +11,7 @@ export interface VocabPrefs {
     duration: number;
     /** 上次玩的模式,入口畫面標「上次」用 */
     lastMode: VocabRunMode | null;
-    /** 出題時自動唸單字(選擇題出題時、拼字題作答後);靜音時不唸 */
+    /** 出題時自動唸單字(選擇題出題時、其他題型作答後);靜音時不唸 */
     autoSpeak: boolean;
 }
 

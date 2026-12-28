@@ -25,7 +25,7 @@ export async function saySomethingToSomeone(
         await adminApi.send("POST", "/admin/ws/messages", { json: { addr, message } });
         return { ok: true, message: "已送出" };
     } catch (err) {
-        // 401 時 adminApi 丟的是轉址，要重丟，不要當成失敗顯示
+        // redirect() / notFound() 要重丟，不要當成失敗顯示（401 由 libs/backend.ts 直接離開頁面，不會到這裡）
         rethrowInterrupt(err);
         // 後端對「位址格式錯 400 / 連線不存在 404 / 送出失敗 500」都回非 2xx，
         // 這裡才不會把失敗顯示成成功

@@ -62,7 +62,7 @@ impl Locale {
         &all[self as usize]
     }
 
-    /// 取翻譯，`key` 可以用 `.` 往下一層。找不到就顯示 key 本身，不讓整頁失敗
+    /// 取翻譯，`key` 可以用 `.` 往下一層。找不到就顯示 `?` 並記 log，不讓整頁失敗
     pub fn t(self, ns: &str, key: &str) -> &'static str {
         key.split('.').fold(&self.messages()[ns], |v, k| &v[k]).as_str().unwrap_or_else(|| {
             eprintln!("missing message: {ns}.{key} ({})", self.code());

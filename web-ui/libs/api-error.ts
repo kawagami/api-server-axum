@@ -51,7 +51,7 @@ export type ActionResult<T = void> = { ok: true; data: T } | ActionFailure;
 
 /**
  * 把 catch 到的錯誤轉成 `ActionFailure`。
- * `adminApi` / `memberApi` 丟出的轉址必須重丟，吞掉導頁就失效。
+ * `redirect()` / `notFound()` 丟的 `Interrupt` 必須重丟，吞掉就不會轉址（401 不走這裡，由 libs/backend.ts 直接離開頁面）。
  */
 export function toActionFailure(e: unknown): ActionFailure {
     rethrowInterrupt(e);

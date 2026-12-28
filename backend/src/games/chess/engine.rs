@@ -319,7 +319,7 @@ fn generals_face(board: &Board) -> bool {
     r.col == b.col && pieces_between(board, r, b) == Some(0)
 }
 
-/// 單子所有合法目標（已過濾送將），供前端 UX 提示。
+/// 單子所有合法目標（已過濾送將）：前端 UX 提示與「還有沒有合法步」的判定共用。
 pub fn legal_moves(state: &GameState, sq: Square) -> Vec<Square> {
     let Some(piece) = piece_at(&state.board, sq) else {
         return Vec::new();

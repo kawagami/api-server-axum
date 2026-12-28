@@ -46,7 +46,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
         setTarget(null);
     }
 
-    // 開局身分揭示：每次 role_assigned 看一次
+    // 開局身分揭示：每次 role_assigned 看一次（接回座位時補送的不看）
     const [introDone, setIntroDone] = useState<RoleAssignedData | null>(null);
     // 任務卡揭曉：每個 quest_result 播一次；播的時候結局遮罩先等著
     const [revealDone, setRevealDone] = useState<QuestResultView | null>(null);
@@ -113,7 +113,7 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
 
     return (
         // 桌機（desk：夠寬也夠高）：整塊鎖一個視窗高、左欄自己捲、聊天固定在右。手機（含橫放）不鎖高度改整頁捲 ——
-        // 鎖高時左欄只剩約 470px（聊天另佔 224px），桌子就佔滿，投票鈕得在小框裡捲才看得到
+        // 鎖高時扣掉聊天（h-72），左欄剩的高度光桌子就佔滿，投票鈕得在小框裡捲才看得到
         <div className="flex w-full flex-col gap-3 px-2 py-3 sm:px-3 desk:h-[calc(100svh-120px)] desk:flex-row">
             {/* 左：對局 */}
             <div className="flex flex-1 flex-col gap-3 desk:min-h-0 desk:overflow-y-auto">
@@ -145,8 +145,8 @@ export function AvalonPlay({ room }: { room: UseAvalonRoom }) {
                         phase={phase} round={gamePhase?.round ?? 0} results={gamePhase?.results ?? []}
                         sizes={role.sizes} failsRequired={role.fails_required} rejects={gamePhase?.rejects ?? 0}
                         mode={mode} marching={phase === 'quest' && !verdict} seatName={seatName} onSeat={onSeat} />
-                    {/* 階段轉場：key 換了就重播一次淡入淡出 */}
                     {verdict && <AvalonVoteVerdict result={verdict} onDone={() => setVerdictDone(verdict)} />}
+                    {/* 階段轉場：key 換了就重播一次淡入淡出 */}
                     {banner && !verdict && (
                         <div key={phaseKey} aria-hidden="true"
                             className="avalon-banner pointer-events-none absolute inset-0 flex items-center justify-center">

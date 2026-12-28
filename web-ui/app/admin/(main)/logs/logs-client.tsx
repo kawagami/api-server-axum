@@ -50,7 +50,7 @@ export default function LogsClient() {
     const [autoRefresh, setAutoRefresh] = useState(false);
     // 同一個 request_id 的完整軌跡（時間正序）。只快取最近查的那一筆就夠用
     const [trace, setTrace] = useState<{ requestId: string; rows: Log[] } | null>(null);
-    // 記的是 request_id 而非布林 —— 布林會讓所有列的軌跡鈕一起 disabled
+    // 記的是 request_id 而非布林 —— 布林會讓所有列的軌跡鈕一起顯示「載入中…」
     const [tracePendingId, setTracePendingId] = useState<string | null>(null);
     const [traceFailed, setTraceFailed] = useState(false);
 

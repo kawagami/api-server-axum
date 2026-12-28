@@ -3,8 +3,9 @@
 /// 把 query 放進 request span 是為了讓「分頁 / 篩選類的 bug」能從 log 重現參數，
 /// 但有幾個端點的 query 帶的是**憑證**：
 /// - `/ws?ticket=` —— WS 握手票（30 秒 TTL、GETDEL 一次性，但仍是憑證）
-/// - `/oauth/{provider}/callback?code=` —— OAuth authorization code
-/// - torrent 的簽名下載連結（`sig=` / `signature=`）
+/// - torrent 的簽名下載連結（`?token=`，短效 JWT）
+///
+/// 清單裡其餘的 key（`code`、`sig` …）目前沒有端點用在 query，是預防誤帶。
 ///
 /// ARCHITECTURE.md 之所以規定「JWT 不走 WS URL query」，理由正是「會進 access log」——
 /// 現在 access log 是我們自己在記的，那條規定就得在這裡兌現。

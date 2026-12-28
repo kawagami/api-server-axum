@@ -6,7 +6,7 @@ describe("xiangqiNotation", () => {
         const b = initialBoard();
         expect(xiangqiNotation(b, [7, 2], [4, 2])).toBe("炮二平五"); // 紅右炮（紅方視角 col 7 = 第二路）到中路
         expect(xiangqiNotation(b, [1, 2], [4, 2])).toBe("炮八平五");
-        expect(xiangqiNotation(b, [7, 9], [6, 7])).toBe("馬８進７"); // 黑右馬（黑方視角 col 7 = 第 8 路）
+        expect(xiangqiNotation(b, [7, 9], [6, 7])).toBe("馬８進７"); // 黑左馬（黑方視角 col 7 = 第 8 路）
         expect(xiangqiNotation(b, [1, 0], [2, 2])).toBe("傌八進七");
         expect(xiangqiNotation(b, [0, 0], [0, 1])).toBe("俥九進一");
         expect(xiangqiNotation(b, [6, 3], [6, 4])).toBe("兵三進一");

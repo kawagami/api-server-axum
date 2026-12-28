@@ -9,7 +9,7 @@ export interface RoomBaseOptions {
     knownErrors: Set<string>;                           // error.reason 白名單 → notice `err_${reason}`
     genericErrorKey?: string;                           // 非白名單 reason 的 i18n key（預設 err_generic）
     handlers: Record<string, (data: unknown) => void>;  // 各遊戲訊息 handler（error 由底座處理）；每次 render 取最新，可直接閉包 state，不需 memo
-    onReconnectReset: () => void;                       // 重連後（底座已重送 join_lobby）各遊戲清房內狀態、回 connecting
+    onReconnectReset: () => void;                       // 重連後（底座已重送 join_lobby）各遊戲清房內狀態、回 connecting（阿瓦隆有憑證時改為接回座位）
     onEnter?: () => void;                               // 進頁送完 join_lobby 之後（阿瓦隆用來接回座位）
     onError?: (reason: string) => void;                 // 除了顯示 notice 還要改狀態的錯誤
     leaveOnUnmount: () => void;                         // 切離頁面時送離場命令（共用 socket 不會因切頁斷線）；不要看 phase，伺服器的回覆可能還在路上
@@ -67,7 +67,7 @@ export function useRoomBase(opts: RoomBaseOptions): RoomBase {
     // 切離頁面主動退出：送什麼由各遊戲決定
     useEffect(() => () => optsRef.current.leaveOnUnmount(), []);
 
-    // 重連後 server 已遺失大廳訂閱與房間/對局狀態：重送 join_lobby 取回大廳，其餘重設交給各遊戲
+    // 重連後大廳訂閱一定沒了，房間/對局除了阿瓦隆能用憑證接回，其餘也沒了：重送 join_lobby 取回大廳，其餘重設交給各遊戲
     useEffect(() => onReconnect(() => {
         send('join_lobby', undefined, game);
         optsRef.current.onReconnectReset();

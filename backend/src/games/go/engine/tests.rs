@@ -49,8 +49,7 @@ fn suicide_is_illegal() {
 #[test]
 fn capturing_move_is_not_suicide() {
     let mut s = st();
-    // 黑 (1,1) 自身會無氣，但提走白一子後重獲氣 → 合法
-    // 白 (1,1) 已在；黑下 (1,0) 提白，(1,0) 本身靠提子得氣
+    // 黑下 (1,0) 自身會無氣，但提走白 (1,1) 後重獲氣 → 合法
     w(&mut s, 1, 1);
     b(&mut s, 0, 1);
     b(&mut s, 2, 1);

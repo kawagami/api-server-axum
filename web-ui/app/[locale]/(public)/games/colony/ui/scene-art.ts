@@ -206,7 +206,7 @@ export function drawRock(c: Ctx, size: number, snow: boolean) {
     c.restore();
 }
 
-/** 一塊田（左上角在原點，22×16） */
+/** 一塊田（左上角在原點，約 25×17 的梯形） */
 export function drawField(c: Ctx, season: SeasonId, seed: number) {
     const rand = seeded(seed);
     const winter = season === 'winter';

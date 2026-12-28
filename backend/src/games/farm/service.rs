@@ -1,4 +1,4 @@
-//! 農場經營 WS 串接：動作 / 完整狀態廣播 / 斷線。
+//! 農場經營 WS 串接：動作 / 完整狀態廣播。
 //!
 //! 信封 `{ game:"farm", type, data }`。**完全資訊**：每次動作後廣播全盤狀態給房內所有人（無私有推送）。
 //! 大廳 / 房間共通指令（join_lobby / list_rooms / create_room / join_room / leave_room）

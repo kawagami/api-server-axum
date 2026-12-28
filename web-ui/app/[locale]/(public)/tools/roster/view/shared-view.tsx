@@ -24,7 +24,7 @@ const CELL = "flex w-8 items-center justify-center";
 const TOTAL = "flex min-w-9 items-center justify-center px-1";
 
 /**
- * 分享連結的唯讀班表（`/tools/roster/view#1.…`）。資料只在 hash 裡，所以整頁在 client 讀；
+ * 分享連結的唯讀班表（`/tools/roster/view#2.…`，舊連結的 `1.` 也讀）。資料只在 hash 裡，所以整頁在 client 讀；
  * 換語系時 LocaleSwitcher 會帶著 hash 走。表格內容與列印共用 `toPrintData`。
  */
 export default function SharedView() {

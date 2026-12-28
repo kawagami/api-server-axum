@@ -79,8 +79,8 @@ fn body_snippet(text: &str) -> String {
     out
 }
 
-/// 送出請求，對**連線階段**的失敗（`is_connect()`：DNS 解析、TCP connect、connect 逾時）重試
-/// 4 次（退避 250 / 500 / 1000ms，合計 1.75 秒）。
+/// 送出請求，對**連線階段**的失敗（`is_connect()`：DNS 解析、TCP connect、connect 逾時）重試，
+/// 最多送 4 次（中間退避 250 / 500 / 1000ms，合計 1.75 秒）。
 ///
 /// 為什麼要重試：這台機器對外連線偶發單發的 connect / DNS 失敗（Docker 內嵌 DNS 回 AAAA-only、
 /// 或解析整個失敗），**重新 resolve 就通**。不重試的話一次抖動就讓 member 登入 502、

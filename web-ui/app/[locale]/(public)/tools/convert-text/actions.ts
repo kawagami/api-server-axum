@@ -25,7 +25,7 @@ export async function convertTextAction(prevState: ConvertTextState, formData: F
         return { status: 'error', messageKey: 'emptyInput', converted_text: keep };
     }
 
-    // 前端已擋一次（送出鈕會 disabled），這裡是第二道：
+    // 按鈕已擋一次（送出鈕會 disabled），這裡是第二道：
     // 擋在這裡就省掉一趟對後端的請求與它的 tools rate limit 額度。
     if (utf8ByteLength(inputText) > CONVERT_TEXT_MAX_BYTES) {
         return { status: 'error', messageKey: 'tooLong', converted_text: keep };

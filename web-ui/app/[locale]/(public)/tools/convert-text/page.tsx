@@ -18,7 +18,7 @@ const DIRECTIONS = [
     { value: "t2s", labelKey: "t2s" },
 ] as const;
 
-// 沒有 twMerge / cn helper，所以顏色類別不能疊在同一個 class 字串裡：
+// 沒有 twMerge（`cn()` 也不處理 Tailwind 衝突），所以顏色類別不能疊在同一個 class 字串裡：
 // 同一個 element 同時出現 bg-white 與 bg-neutral-100（或 border-neutral-300 與 border-red-500）時，
 // 誰贏取決於 Tailwind 產出的 CSS 順序，不是這裡的字串順序。base 只留不衝突的部分。
 const textareaBase = "w-full p-3 text-base rounded-md border";

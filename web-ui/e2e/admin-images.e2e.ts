@@ -65,7 +65,7 @@ async function interceptUploads(page: Page, fail: (n: number) => boolean = () =>
     return seen;
 }
 
-// 選檔框在伺服器輸出的 HTML 裡就有；React 接手前選檔，change 事件沒人收、整個流程不會開始，所以先等它掛上 props
+// 等 React 把事件接到選檔框上（props 掛上去）再選檔，太早選的話 change 事件沒人收、整個流程不會開始
 const pick = async (page: Page, files: Upload[]) => {
     const input = page.locator('input[type="file"]');
     await expect.poll(() => input.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps$")))).toBe(true);

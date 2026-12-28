@@ -5,8 +5,8 @@ import type { ImagePlaceholder } from '@/types';
  * markdown 內文的 `<img>`（後台預覽用）。
  *
  * 站內圖有後端下發的版位資訊時：用原圖真實寬高預留版位（免 CLS），並以 `placeholder="blur"`
- * 在原圖載入前顯示模糊小圖。`sizes` 必帶 —— 沒有它 runtime/image 會依 `width` 出 1x/2x srcset，
- * 寬 4000 的原圖在 1x 就會抓 3840w，比內文欄寬大好幾倍。
+ * 在原圖載入前顯示模糊小圖。`sizes` 必帶 —— 沒有它瀏覽器會當成 100vw 挑圖，
+ * 寬螢幕會抓到比內文欄寬大很多的圖。
  * 外部圖沒有版位資訊，退回 800×600 + auto 尺寸。
  */
 export default function MarkdownImage({ src, alt, images, zoomLabel }: {
@@ -14,7 +14,7 @@ export default function MarkdownImage({ src, alt, images, zoomLabel }: {
     alt?: string;
     images?: Record<string, ImagePlaceholder>;
     /**
-     * 給了就包成放大鈕（前台文章頁，搭配外層的 `ImageLightbox` 事件委派）。
+     * 給了就包成放大鈕。目前沒有呼叫端：前台文章頁的放大鈕由 web-server/src/markdown.rs 的 `image_html` 產生。
      * 值是按鈕的無障礙名稱（「放大圖片：…」）。
      */
     zoomLabel?: string;

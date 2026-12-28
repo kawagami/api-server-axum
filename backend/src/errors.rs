@@ -228,7 +228,8 @@ pub fn unprocessable(msg: impl Into<String>) -> AppError {
 /// `ForbiddenAction`（業務規則擋下：改自己的角色、刪自己、指派 super_admin）、
 /// `InvalidCredentials`（登入失敗）、`WebauthnFailed`、
 /// `UserNotFound`（token 有效但帳號已刪 —— 撤銷沒撤乾淨的徵兆）。那幾種每一筆
-/// 都值得看，且可以用 `request_id` 對回 `admin_audit_logs` 查是誰。
+/// 都值得看。過了身分驗證才被擋的（`Forbidden` / `ForbiddenAction`）還能用 `request_id`
+/// 對回 `admin_audit_logs` 查是誰；登入失敗與 `UserNotFound` 不進稽核。
 fn is_routine_auth(err: &AuthError) -> bool {
     matches!(
         err,
@@ -245,7 +246,7 @@ fn is_routine_auth(err: &AuthError) -> bool {
 ///
 /// 反過來說，留在 WARN 的是**請求進得來、卻在業務規則上被擋下**的那些：
 /// `UnprocessableContent`（驗證失敗）、`Conflict`（資源衝突）、`InsufficientStorage`、
-/// `MultipartError` / `InvalidContent`（上傳與請求體壞掉）。
+/// `MultipartError` / `InvalidContent`（上傳與請求體壞掉）、`Rejection`（axum 擋下的 400 / 405 / 413 / 415 等）。
 ///
 /// 為什麼要提到 WARN：生產的落地門檻是 WARN，全放 debug 的話所有 4xx 在 `logs` 表**零紀錄**。使用者回報最多的「按了沒反應 / 存不進去」正是
 /// 422 與 409。
@@ -327,17 +328,14 @@ pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
 /// handler panic 的回應（給 `CatchPanicLayer::custom` 用）。
 ///
 /// 沒有這層的話 panic 只會讓連線被切斷：client 看到的是 network error 而不是 500、
-/// `logs` 表零筆、request span 沒有結束、`admin_audit_logs` 也不會有那筆（audit 在
-/// `next.run` 之後才寫）。唯一的痕跡是 runtime 預設 panic hook 印在 stderr 的那行
-/// —— 它不經過 tracing，而生產 image 無 shell，只能靠 `docker logs` 撈。
-/// job 那側早就補上了同樣的防護（`scheduler.rs` 把 `job.run` 包進自己的 spawn 檢查
-/// `is_panic`），請求路徑一直沒有。
+/// request span 沒有結束、`admin_audit_logs` 也不會有那筆（audit 在
+/// `next.run` 之後才寫）。只剩 `main.rs` 的 panic hook 記的那筆。
 ///
 /// 回應形狀走 `AppError`，所以自動帶 `request_id`、細節不外洩（統一的 500 訊息）。
 pub fn handle_panic(err: Box<dyn std::any::Any + Send + 'static>) -> Response {
     let detail = panic_message(&*err);
 
-    // 這行才是查得到的那筆：`?q=panic` 能直接撈出來，位置資訊在 stderr 的 hook 輸出裡
+    // 檔案:行號在 panic hook 那筆（`main.rs`，訊息是 `task panicked`）
     tracing::error!(panic = %detail, "handler panicked");
 
     AppError::SystemError(SystemError::Internal(format!("handler panic: {detail}"))).into_response()

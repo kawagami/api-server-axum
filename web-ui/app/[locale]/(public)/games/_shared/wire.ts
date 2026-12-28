@@ -12,7 +12,7 @@ export interface TableCreatedData { table_id: number; }
 export interface QueuedData { position: number; }
 // match_found.color = 我方 color/seat 標籤（chess red/black、gomoku black/white、banqi first/second）
 export interface MatchFoundData { color: string; clock_ms: number; table_id: number; }
-// move_made 外殼三遊戲共用：turn=下一手輪到誰，clock 鍵=兩方標籤、值=剩餘 ms；其餘欄位各遊戲自有
+// move_made 外殼五款共用：turn=下一手輪到誰，clock 鍵=兩方標籤、值=剩餘 ms；其餘欄位各遊戲自有
 export interface MoveMadeBase { turn: string; clock: Record<string, number>; }
 export interface GameOverData { winner: string | null; reason: string; }
 export interface IllegalMoveData { reason: string; }

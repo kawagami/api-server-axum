@@ -1,7 +1,7 @@
 import {
     isNavigationError, isRetryableUploadError, isTimeoutError, uploadErrorMessage, validateFileSizes, withRetry,
     RETRY_DELAYS_MS, type UploadFailure, type UploadProgress, type UploadReport,
-} from './upload-limits'; // 相對路徑：vitest 沒設 @ alias
+} from './upload-limits';
 import { DEFAULT_IMAGE_COMPRESS, type ImageCompressConfig } from './image-config';
 
 // 上傳前在瀏覽器端縮圖 + 轉 WebP,大幅縮小上傳流量與後端轉檔負擔。

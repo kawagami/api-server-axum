@@ -5,7 +5,7 @@ import { HowToPlayButton } from './HowToPlay';
 import type { WireTable } from './wire';
 import type { RoomPhase } from './useGameRoom';
 
-// 大廳系列畫面（connecting / lobby / queued / hosting）；三遊戲共用，文案走 GameLobby namespace。
+// 大廳系列畫面（connecting / lobby / queued / hosting）；五款 2 人遊戲共用，文案走 GameLobby namespace。
 export function Lobby({
     phase, title, rules, tables, queuePos, hostedTableId, notice,
     onQuickMatch, onCreateTable, onJoinTable, onLeaveQueue, onCancelHost,

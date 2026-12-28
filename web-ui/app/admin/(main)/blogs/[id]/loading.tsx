@@ -1,6 +1,6 @@
 export default function Loading() {
     return (
-        // 形狀對齊 page.tsx：PageHeader 一行 + 滿版編輯器（高度公式兩邊要一致）
+        // 形狀對齊 page.tsx：PageHeader 一行 + 滿版編輯器（高度公式要跟 blog-component 一致；那邊只在 lg 以上固定高）
         <div className="flex flex-col gap-4">
             <div className="h-7 w-24 bg-neutral-200 dark:bg-neutral-700 rounded-sm animate-pulse" />
             <div className="h-[calc(100svh-224px)] w-full flex flex-col">

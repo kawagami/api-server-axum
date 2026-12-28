@@ -154,7 +154,7 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
         .filter_map(|s| s.trim().parse().ok())
         .collect();
 
-    // 兩個批次寫入器：WARN+ 的 log 與 /admin/* 的稽核紀錄。
+    // 兩個批次寫入器：WARN+ 的 log 與稽核紀錄（/admin/* 與會員的寫入）。
     // 都刻意不在請求路徑上碰 DB —— 尖峰時不與真正的查詢搶那 20 條連線。
     // 兩者都掛 `supervise`：它們死掉等於觀測資料靜默停止落地，是最糟的失敗模式
     crate::batch_writer::supervise(
@@ -257,7 +257,7 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
         // handler 上限：逾時放棄產生回應，回 408（body 由下面的 error_shape 正規化）。
         //
         // 沒有這層時，一個卡住的 handler（上游不回、DB 慢查詢、鎖等待）會一直佔著
-        // tokio worker 與那條 PG 連線；1 核 1G 上幾個就吃光。
+        // 那條 PG 連線與請求的記憶體；1 核 1G 上累積起來就吃光。
         //
         // **60 秒是對齊 nginx 而不是隨手挑的**：`deploy/nginx/conf.d/api.kawa.homes.conf`
         // 的 `location /` 吃預設 `proxy_read_timeout 60s`，也就是說超過 60 秒的請求

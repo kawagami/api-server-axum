@@ -124,7 +124,7 @@ export function generatePasswords(count: number, options: PasswordOptions): stri
 /**
  * 熵（bits）＝ 長度 × log2(字元池大小)。
  *
- * 嚴格說「每類至少一個」的約束讓真實熵略低於這個值（少掉的量在 1 bit 以內，
+ * 嚴格說「每類至少一個」的約束讓真實熵略低於這個值（很短的密碼會少幾 bits，
  * 長度越長越可忽略），業界慣例都報這個上界，這裡跟進，不做無謂的精算。
  */
 export function passwordEntropyBits(options: PasswordOptions): number {

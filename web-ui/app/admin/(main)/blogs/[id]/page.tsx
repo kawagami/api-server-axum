@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 export default async function BlogPage({ params }: { params: Promise<{ id: string }> }) {
     const id = (await params).id;
-    // 新增與編輯共用此頁（新文章的 id 是前端產的 UUID）；非 UUID 後端回 400，不先擋會變成錯誤頁而不是 404
+    // 新增與編輯共用此頁（新文章的 id 是前端產的 UUID）；非 UUID 後端也回 404，不先擋會被下面當成新文章、開出空白編輯器
     if (!UUID.test(id)) notFound();
     const [blogResult, allTags, publicSettings] = await Promise.all([
         // 不能用公開的 getBlog：隱藏的文章在那邊是 404，會掉進下面的「新文章」而開出空白編輯器
@@ -35,7 +35,7 @@ export default async function BlogPage({ params }: { params: Promise<{ id: strin
     const names = (slugs: string[]) => nameTags(slugs, allTags, "zh-TW").map((tag) => tag.name);
     const blog = { ...blogResult, tags: names(blogResult.tags) };
 
-    // 標題不帶 description：編輯器是滿版固定高（blog-component 的 100svh-224px），
+    // 標題不帶 description：編輯器在 lg 以上是滿版固定高（blog-component 的 100svh-224px），
     // 多一行說明就要再改那個公式與 loading.tsx，得不償失
     return (
         <div className="flex flex-col gap-4">

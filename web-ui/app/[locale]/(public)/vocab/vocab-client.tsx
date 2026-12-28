@@ -392,7 +392,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
         }
     }
 
-    /** 放棄這一局回入口(送不出答案時的唯一出路) */
+    /** 回入口:答案一直送不出去時放棄這局用,結算卡的「回選單」也用這支 */
     function abort() {
         if (timerRef.current) clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -561,7 +561,7 @@ export default function VocabClient({ initialMe, initialMistakes, initialLeaderb
                 </div>
                 {/* 回饋期間整塊可點 = 立刻續題 */}
                 <div className={`relative ${fxClass}`} onClick={feedback ? advance : undefined}>
-                    {/* key = 題號:換題時重新掛載,播一次滑入。
+                    {/* key = 換題序號(不是題號,見 qSeq):換題時重新掛載,播一次滑入。
                         key 一定要帶前綴:跟下面連對字樣同一層,純數字會撞(第 5 題剛好 5 連對 → 兩個 key="5",舊卡片殘留) */}
                     <div key={`q${qSeq}`} className="fx-slide-in flex flex-col gap-2">
                     {question.revenge && <RevengeBadge t={t} />}

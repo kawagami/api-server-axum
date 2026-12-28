@@ -157,7 +157,7 @@ export interface ColonyState {
     legacy: Legacy;
 }
 
-/** 跨局保留的傳承：第幾片荒地、還沒花的點數、買過的加成等級（「重新開始」也保留） */
+/** 跨局保留的傳承：第幾片荒地、還沒花的點數、買過的加成等級（「重新開始」也保留；存檔讀不了時沒得保留） */
 export interface Legacy {
     generation: number;
     points: number;
@@ -202,7 +202,7 @@ export function makeColonist(id: number, name: string, rand: () => number, food:
 }
 
 /**
- * names：依目前語系的名字池，開局抽 3 個不重複的，剩下的留給之後加入的流浪者。
+ * names：依目前語系的名字池，開局抽 3 個不重複的（傳承的 settlers 會更多），剩下的留給之後加入的流浪者。
  * legacy：傳承加成（多的人、物資、技能、遺物在這裡給；產出與倉庫上限在用到的地方算）
  */
 export function newColony(seed: number, names: readonly string[], legacy: Legacy = emptyLegacy()): ColonyState {
@@ -266,7 +266,7 @@ export function capOf(state: ColonyState): number {
     return BASE_CAP + state.buildings.storehouse * STOREHOUSE_CAP + state.legacy.perks.storage * PERK_STORAGE;
 }
 
-/** 這項資源的上限；銀幣不佔倉庫，沒有上限 */
+/** 這項資源的上限；貨品與銀幣不佔倉庫，沒有上限 */
 export function capFor(state: ColonyState, res: ResourceId): number {
     return UNCAPPED.includes(res) ? Infinity : capOf(state);
 }

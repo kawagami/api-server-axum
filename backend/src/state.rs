@@ -58,14 +58,14 @@ impl AppStateInner {
         let manager = RedisConnectionManager::new(redis_url)
             .expect("Failed to create Redis connection manager");
         // connection_timeout 對齊 PG 的 acquire_timeout(3s)。bb8 預設是 30 秒：Redis 卡住時
-        // 每個 `/admin/*`、登入、限流端點都會掛滿 30 秒才回錯，期間佔著 worker。
+        // 每個 `/admin/*`、登入、限流端點都會掛滿 30 秒才回錯。
         let redis_pool = bb8::Pool::builder()
             .connection_timeout(Duration::from_secs(3))
             .build(manager)
             .await
             .expect("Failed to build Redis connection pool");
 
-        // connect 階段的逾時屬 `is_connect()`，`utils::reqwest::send_retrying` 會重試（最多 4 次）；
+        // connect 階段的逾時屬 `is_connect()`，`utils::reqwest::send_retrying` 會重試（最多送 4 次）；
         // 整體 30 秒逾時則可能已送達，不重試。3 秒的理由：GitHub 登入序列打 3 支對外 API，
         // 每支最壞 4×3 + 1.75 秒，三支合計約 41 秒，要留在 60 秒 request timeout 內（5 秒會到 65 秒）。
         let http_client = Client::builder()
@@ -166,7 +166,7 @@ pub struct DisplayTrackedConnection {
     /// 固定寬度，字典序 == 時間序，可直接拿來排序。
     pub connected_at: String,
     pub user_name: Option<String>,
-    /// CF-Connecting-IP 優先，沒有才退回 socket 來源 IP
+    /// `TRUST_CF_HEADER` 開著時取 CF-Connecting-IP，沒開或沒有才用 socket 來源 IP
     pub real_ip: String,
     pub user_agent: String,
 }

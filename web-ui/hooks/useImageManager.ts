@@ -88,7 +88,7 @@ export const useImageManager = ({
             setUploadNotice(notice);
             if (fileInputRef.current) fileInputRef.current.value = '';
         } finally {
-            // 沒有 catch：失敗都收在 report 裡，會丟出來的只剩 401 導頁，要讓它傳上去生效
+            // 沒有 catch：失敗都收在 report 裡；401 由 libs/backend.ts 直接離開頁面，不會丟錯
             setIsUploading(false);
             setUploadProgress(null);
         }

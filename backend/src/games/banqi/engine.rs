@@ -167,7 +167,7 @@ pub fn initial_state() -> BanqiState {
     from_deck(deck)
 }
 
-/// 由給定 32 子順序鋪盤（測試用，確定性）。
+/// 由給定 32 子順序鋪盤（確定性）；`initial_state` 洗牌後也走這裡，測試則直接指定順序。
 pub fn from_deck(deck: Vec<Piece>) -> BanqiState {
     assert_eq!(deck.len(), 32);
     let mut board = [[Cell::Empty; 8]; 4];
@@ -213,7 +213,7 @@ fn can_capture(att: Kind, tgt: Kind) -> bool {
     }
 }
 
-/// 同線（含兩端外）之間的佔據格數。非同線回 None。
+/// 同線兩格之間（不含兩端）的佔據格數。非同線回 None。
 fn pieces_between(state: &BanqiState, from: (i8, i8), to: (i8, i8)) -> Option<u32> {
     let (fc, fr) = from;
     let (tc, tr) = to;

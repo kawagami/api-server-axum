@@ -23,7 +23,7 @@ const KNOWN_ERR = new Set([
 // 沒有白名單的話，引擎新增一個 reason code 就會在畫面上變成一句 use-intl 的缺 key 訊息。
 // 來源：common/service.rs（NotYourTurn）＋ 各遊戲 adapter / engine 的錯誤字串。
 const ILLEGAL_KEYS = new Set([
-    // 框架 / 各 adapter 的解析錯誤
+    // 框架、各 adapter 的解析錯誤，與西洋棋的走步拒絕
     'NotYourTurn', 'bad_coord', 'bad_action', 'bad_promo', 'illegal', 'no_piece', 'wrong_piece',
     // 象棋
     'NoPiece', 'WrongPiece', 'CaptureOwn', 'BadMove', 'BlockedPath', 'BadHorseLeg',
@@ -44,8 +44,8 @@ const MOVE_ERROR_TTL_MS = 4000;
 // 對局結束畫面要顯示的最後幾手
 const MOVE_LOG_KEEP = 6;
 
-// 取現在時間。包一層是為了 `react-hooks/purity` —— 下面的呼叫點全在 WS handler（事件回呼）
-// 裡，不是 render 期，但那條 lint 只看語法位置，直接寫 Date.now() 會被判成 render 期不純。
+// 取現在時間。包一層是為了 `react-hooks/purity` —— 除了 clockAt 的初值（lazy initializer，只在掛載時算一次），
+// 其餘呼叫點都在 WS handler（事件回呼）裡，不是 render 期，但那條 lint 只看語法位置，直接寫 Date.now() 會被判成 render 期不純。
 function nowMs(): number {
     return Date.now();
 }

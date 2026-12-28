@@ -1,5 +1,5 @@
 // 目標：給新玩家方向，也給後期一個終點（鐘樓落成）。每 tick 檢查所有還沒完成的目標，
-// 先達成的先給獎勵並寫日誌（例如還在等冬天過去時，招募到第 6 人照樣算完成）。畫面依 GOALS 順序顯示還沒完成的。
+// 先達成的先給獎勵並寫日誌（例如還沒招滿 6 人就先撐過冬天，照樣算完成）。畫面依 GOALS 順序顯示還沒完成的。
 
 import {
     GOAL_BEDS, GOAL_COLONISTS, GOAL_REWARD, GOAL_WINTER_DAY, GOALS, RESEARCH, UNCAPPED, WANDERER_FALLBACK_SILVER,

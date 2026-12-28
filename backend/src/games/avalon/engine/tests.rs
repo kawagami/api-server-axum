@@ -160,7 +160,7 @@ fn one_fail_fails_quest_round0() {
 #[test]
 fn three_successes_then_assassin_decides() {
     let mut s = five();
-    // 直接灌 3 次成功任務結果，模擬到刺客階段
+    // 直接灌 2 次成功任務結果，再真的打成第 3 次，進刺客階段
     s.results = vec![true, true];
     s.round = 2;
     let l = s.leader;

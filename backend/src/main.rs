@@ -107,9 +107,9 @@ async fn main() {
 /// 未設 `RUST_LOG` 時的預設 filter。
 ///
 /// 生產（release image，含所有商家 instance）跑 `info` + `tower_http=warn`：
-/// - debug 會讓 tower_http 對**每個請求**印 started/finished 兩行，而 compose 給
-///   backend 的 rotation 是「稀疏」規格（10m×3）
-/// - `tower_http=warn` 只掐掉那兩行，5xx 的 `on_failure` 是 ERROR，照樣留著
+/// - debug 會讓 tower_http 對**每個請求**多印一行 started（完成那行已換成自己的
+///   access log），而 compose 給 backend 的 rotation 是「稀疏」規格（10m×3）
+/// - `tower_http=warn` 只掐掉那一行，5xx 的 `on_failure` 是 ERROR，照樣留著
 ///   （ARCHITECTURE.md 講的「一個 5xx 落 3 筆」不受影響）
 /// - `logs` 表的落地門檻另有 app_settings 的 `log_db_level`，但**只能在這個天花板
 ///   底下調** —— EnvFilter 掛在 registry 上是全域 filter，被它擋掉的 event 到不了
@@ -140,7 +140,7 @@ fn default_log_filter() -> String {
 /// 且靜默，見 `batch_writer::supervise`）。
 ///
 /// 刻意保留預設 hook 並先呼叫它：backtrace（`RUST_BACKTRACE=1`）只有它拿得到。
-/// 因此 handler panic 會有兩筆紀錄 —— 這裡帶檔案:行號，`handle_panic` 帶 request_id。
+/// 因此 handler panic 會有不只一筆紀錄；檔案:行號只在這裡這筆。
 fn install_panic_hook() {
     // 巢狀防護：`DbLogLayer::on_event` 自己 panic 時，這裡再 `tracing::error!` 會遞迴
     // 回 `on_event` → panic in panic → process abort。那種情況只留預設 hook 的 stderr。

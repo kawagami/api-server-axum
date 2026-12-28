@@ -263,7 +263,7 @@ export function WesternChessBoard({
                     );
                 })}
 
-                {/* 跟著指標走的拖曳子（稍微放大、浮起） */}
+                {/* 跟著指標走的拖曳子（浮起） */}
                 {drag && dragging && (
                     <g pointerEvents="none">
                         {renderPiece(drag.x - CELL / 2, drag.y - CELL / 2, dragging, 4)}

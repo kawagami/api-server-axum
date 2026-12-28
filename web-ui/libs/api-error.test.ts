@@ -14,7 +14,7 @@ describe("runAction", () => {
         expect(res).toEqual({ ok: false, status: 422, message: "格式錯誤" });
     });
 
-    it("轉址（401 導登入頁）照常重丟", async () => {
+    it("轉址（Interrupt）照常重丟", async () => {
         await expect(runAction(async () => redirect("/admin/login"))).rejects.toThrow();
     });
 });

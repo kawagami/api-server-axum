@@ -1,8 +1,8 @@
-//! 阿瓦隆 WS 串接：私有角色推送 / 階段機 / 投票 / 任務 / 刺客 / chat / 斷線。
+//! 阿瓦隆 WS 串接：私有角色推送 / 階段機 / 投票 / 任務 / 刺客 / chat / 斷線接回的補送。
 //!
 //! 信封 `{ game:"avalon", type, data }`。角色資訊**逐座位私有推送**（各人看到不同 `known`）。
-//! 大廳 / 房間共通指令（join_lobby / list_rooms / create_room / join_room / leave_room）
-//! 走 `common::room` 泛型框架。
+//! 大廳 / 房間共通指令（join_lobby / list_rooms / create_room / join_room / leave_room /
+//! resume_room / play_again / detach_room）走 `common::room` 泛型框架。
 
 use std::net::SocketAddr;
 

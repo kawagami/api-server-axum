@@ -12,7 +12,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
  */
 export default function useSelection<K extends number | string>(orderedIds: K[]) {
     const [selected, setSelected] = useState<Set<K>>(() => new Set());
-    // 範圍選取的起點：上一次「單點」的那列
+    // 範圍選取的起點：上一次點的那列（含 shift 點擊）
     const anchorRef = useRef<K | null>(null);
 
     const selectedIds = useMemo(

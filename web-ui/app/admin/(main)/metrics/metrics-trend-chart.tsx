@@ -8,7 +8,7 @@ export interface MetricPoint {
     v: number;
 }
 
-/** 選取的時間區間，端點取自資料點的 `t`（四張圖共用同一組時間戳，故可用字串比對定位） */
+/** 選取的時間區間，端點取自資料點的 `t`（主機各張圖共用同一組時間戳，故可用字串比對定位） */
 export interface TimeRange {
     from: string;
     to: string;
@@ -45,9 +45,9 @@ export default function MetricsTrendChart({
     yMax,
     // 數值格式化（軸刻度 + tooltip），預設整數千分位
     format = v => Math.round(v).toLocaleString(),
-    // 目前選取區間（由呼叫端集中管理，四張圖同步顯示同一段灰帶）
+    // 目前選取區間（由呼叫端集中管理，主機各張圖同步顯示同一段灰帶）
     range = null,
-    // 給了才啟用拖曳選區；單擊（沒拖）視為清除，回傳 null
+    // 給了才啟用拖曳選區；單擊（沒拖）只看數值、不動選區
     onRangeChange,
 }: {
     title: string;
@@ -184,7 +184,7 @@ export default function MetricsTrendChart({
                     </g>
                 ))}
 
-                {/* 選取區間灰帶（四張圖同步） */}
+                {/* 選取區間灰帶（主機各張圖同步） */}
                 {band && (
                     <rect
                         x={x(band[0])}

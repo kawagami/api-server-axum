@@ -171,7 +171,7 @@ class ColonyStore {
         recruit: () => this.applyState(recruit),
         setRaidChoice: (choice: RaidChoice) => this.applyState(s => setRaidChoice(s, choice)),
         dismissSummary: () => this.set({ summary: null }),
-        /** 重新開始（讀不了的存檔先備份）；傳承（買過的加成、剩下的點數）保留 */
+        /** 重新開始（讀不了的存檔先備份）；傳承（買過的加成、剩下的點數）保留，存檔讀不了時沒得保留 */
         reset: () => {
             if (this.snap.status === 'broken') discardBrokenSave();
             this.replace(freshColony(this.names, this.snap.save?.state.legacy));

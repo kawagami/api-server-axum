@@ -41,7 +41,7 @@ const LEVEL_INFO: u8 = 2;
 static DB_LEVEL: AtomicU8 = AtomicU8::new(LEVEL_WARN);
 
 /// 佇列滿而丟棄的筆數。這裡**不能**用 `tracing` 回報 —— 那會從 `on_event` 再遞迴回
-/// `on_event`。改由 `log_writer` 的 tick 匯總後 `eprintln!` 進 stdout（docker logs），
+/// `on_event`。改由 `log_writer` 的 tick 匯總後 `eprintln!` 進 stderr（docker logs），
 /// 也就是這條管線壞掉時唯一還活著的通道。
 static DROPPED: AtomicU64 = AtomicU64::new(0);
 
@@ -256,7 +256,7 @@ pub async fn log_writer(rx: mpsc::Receiver<LogEntry>, pool: Pool<Postgres>) {
     .await
 }
 
-/// 把累積的丟棄數印進 stdout 並歸零。最多每個 flush 間隔一行，不會自己變成洪水。
+/// 把累積的丟棄數印進 stderr 並歸零。最多每個 flush 間隔一行，不會自己變成洪水。
 fn report_dropped() {
     let n = DROPPED.swap(0, Ordering::Relaxed);
     if n > 0 {

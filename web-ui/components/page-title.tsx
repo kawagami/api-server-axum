@@ -2,7 +2,7 @@
  * 前台頁面標題的單一來源（對應後台的 components/admin/page-header.tsx）。
  * 一頁一顆 h1，字級規格只有兩種：
  *   default  靠左，一般內容頁／會員功能頁
- *   hero     置中大標，首頁與各 hub 頁（tools / games / about）
+ *   hero     置中大標，首頁、各 hub 頁（tools / games / about）、更新紀錄與錯誤頁
  * 本身不帶外距，放在頁面的 `flex flex-col gap-*` 容器裡由容器控制間距。
  */
 export default function PageTitle({

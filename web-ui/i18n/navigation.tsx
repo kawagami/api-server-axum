@@ -35,7 +35,7 @@ export function useRouter() {
     const locale = useLocale();
     const base = useBaseRouter();
     const go = (replace: boolean) => (href: Href, opts?: { locale?: string }) => {
-        // 記住選的語系：下次開網站首頁時直接用
+        // 記住選的語系：下次開沒帶語系的網址（例如首頁）時直接用
         if (opts?.locale) document.cookie = `NEXT_LOCALE=${opts.locale}; path=/; samesite=lax; max-age=31536000`;
         navigate(localize(href, opts?.locale ?? locale), replace);
     };

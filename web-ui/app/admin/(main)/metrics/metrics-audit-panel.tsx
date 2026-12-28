@@ -26,7 +26,7 @@ const fmtRow = new Intl.DateTimeFormat(ADMIN_LOCALE, {
 
 /**
  * 圖表選取區間對應的後台操作紀錄。
- * `from` / `to` 是採樣點的 ISO 時間（UTC），直接當 RFC3339 傳給後端，
+ * `from` 是第一個時間桶的起點、`to` 是最後一個桶的結尾（ISO，UTC），直接當 RFC3339 傳給後端，
  * 與 /admin/audit_logs 打同一支 API。
  */
 export default function MetricsAuditPanel({

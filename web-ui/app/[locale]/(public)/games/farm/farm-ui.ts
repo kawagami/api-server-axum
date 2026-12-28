@@ -1,5 +1,6 @@
-// 農場畫面的純展示常數：圖示、行動格分組、座位色。不含規則（規則鏡射在 farm-rules.ts）。
-// ⚠️ emoji 只用 Emoji 11 以前的：Windows 10 的 Segoe UI Emoji 不認得 13 代（🪵🪨🛖），會顯示成方框。
+// 農場畫面的純展示常數：圖示、行動格分組、座位色。規則鏡射在 farm-rules.ts；
+// 例外：ACTION_GAIN 的固定數量鏡射後端 farm/engine.rs，後端改了要一起改。
+// ⚠️ emoji 只用 Emoji 11（含）以前的：Windows 10 的 Segoe UI Emoji 不認得 13 代（🪵🪨🛖），會顯示成方框。
 
 export const RES_KEYS = ['wood', 'clay', 'reed', 'stone', 'grain', 'veg', 'food'] as const;
 export const ANIMAL_KEYS = ['sheep', 'boar', 'cattle'] as const;

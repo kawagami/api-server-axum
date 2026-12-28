@@ -95,7 +95,7 @@ export function GomokuBoard({
                 const [c, r] = k.split(',').map(Number);
                 const [x, y] = xy(c, r);
                 const isLast = !!lastMove && lastMove[0] === c && lastMove[1] === r;
-                // 只有最後一手播落子動畫：新子 mount 時帶 class 才會播；中途進場／重連只有一顆會動
+                // 只有最後一手播落子動畫：新子 mount 時帶 class 才會播
                 return (
                     <g key={k} className={isLast ? 'piece-drop' : undefined}>
                         <PieceShadow id={id} x={x} y={y} r={R} />
@@ -117,7 +117,7 @@ export function GomokuBoard({
                 );
             })()}
 
-            {/* 命中層（空點）：鍵盤可聚焦 + 指標按下 */}
+            {/* 命中層（全部交叉點）：鍵盤可聚焦 + 指標按下 */}
             {Array.from({ length: SIZE * SIZE }, (_, idx) => {
                 const c = idx % SIZE;
                 const r = Math.floor(idx / SIZE);

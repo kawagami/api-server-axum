@@ -132,7 +132,6 @@ export function resetRateLimit(scope: string) {
     delKeys(`rate_limit:${scope}:*`);
 }
 
-/** 會員是 OAuth 登入，測試直接用 JWT_SECRET 自簽 access_token（後端驗的是同一把） */
 /** 用測試後端的密鑰自簽 */
 function signJwt(claims: Record<string, string>, ttlSeconds: number): string {
     const iat = Math.floor(Date.now() / 1000);
@@ -141,6 +140,7 @@ function signJwt(claims: Record<string, string>, ttlSeconds: number): string {
     return `${body}.${createHmac("sha256", env("E2E_JWT_SECRET")).update(body).digest("base64url")}`;
 }
 
+/** 會員是 OAuth 登入，測試直接用 JWT_SECRET 自簽 access_token（後端驗的是同一把） */
 export async function loginMember(context: BrowserContext) {
     const memberId = sql("select id from members where name = '會員甲'");
     const token = signJwt({ role: "member", sub: memberId }, 3600);

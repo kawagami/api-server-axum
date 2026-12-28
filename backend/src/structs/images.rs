@@ -25,7 +25,7 @@ impl ImageStatus {
 /// `images` 表的一列，同時是 `GET /admin/images` 分頁裡的一筆。
 /// `width` / `height` / `blur_data_url` 為模糊預覽用。`blur_data_url` 在小圖編碼失敗時為 None。
 /// `size_bytes` 是實際落地的檔案大小。寬高與 `size_bytes` 上傳一定寫入、舊列已回填，
-/// 欄位 nullable 只因後加。
+/// 只有檔案已遺失、無從回填的舊圖是 NULL。
 #[derive(Serialize, FromRow)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ImageRecord {

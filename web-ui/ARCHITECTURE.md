@@ -134,7 +134,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 - **焦點樣式（全站）**：`globals.css` 有一條全域 `:is(a,button,input,select,textarea,summary,[tabindex]):focus-visible` 的 outline。**元件不要自己寫 `focus:ring-*` / `focus:outline-*` / `focus:border-*`**（逐一補一定會漏，且會疊成雙層框；conventions 腳本擋 `focus:outline`）。SVG 由 `svg [tabindex]:focus:not(:focus-visible) { outline: none }` 統一處理（滑鼠點也會畫預設框）。有 `tabIndex` 的非原生元素自動吃到這條
 - **點擊回饋（慢網路）**分三層，新功能照這個順序挑：
   1. **換頁**：`components/navigation-progress.tsx`（掛在 `web-server/web/main.tsx`）攔站內 `<a>` 點擊跑頂部進度條；150ms 內完成不顯示、20 秒保底收掉、跳過 `defaultPrevented` 的點擊。**`router.push` / `router.replace` 一律包 `navigateWithProgress(() => router.push(…))`**（同檔匯出）才有進度條；原生 GET 表單（整頁重載、不經 JS）沒有進度條，要用就自己補。例外：按鈕自己撐到換頁完成的（登入、登出、新增文章）。換頁時不會出現目標頁的 `loading.tsx`，進度條是唯一的全域回饋
-  2. **按下**：`globals.css` 的 `:where(a, button, …):active { opacity: .7 }`（特異度 0，`disabled` / `aria-disabled` 不套）。這是全域互動樣式中唯一的一條（另一條是焦點框），不要再加
+  2. **按下**：`globals.css` 的 `:where(a, button, …):active { opacity: .7 }`（放 `@layer base`，元件自帶的 utilities 一律優先；`disabled` / `aria-disabled` 不套）。這是全域互動樣式中唯一的一條（另一條是焦點框），不要再加
   3. **主動作按鈕**（送出／儲存／刪除確認／載入更多）用 `components/pending-button.tsx`：後台 `PendingButton`、前台 `PublicPendingButton`（走 `Common.slow`）。pending 時轉圈 + `pendingLabel`，**超過 8 秒換成「網路較慢，仍在處理…」**；用 `aria-disabled` + `aria-busy` 而不是 `disabled`（停用會丟焦點），重複點擊與 Enter 送出在 onClick 擋掉。**動作完成後要換頁的，`router.push` 用 `useTransition` 包住、pending 撐到新頁面出現**（例：後台登入），否則 API 一回來按鈕就恢復，看起來像沒按到。登出（後台側欄、前台 header）共用 `hooks/useLogout.ts`：同樣撐到登入頁出現，沒送達時顯示失敗（session 是 httpOnly cookie，client 刪不掉，人還在登入狀態）；不要寫回 `<form action={logout}>`，斷線時會整頁變 error boundary。版面 class 由呼叫端給。只給「被點的那一顆」：一組按鈕共用 `busy` 停用時，另存「按的是哪一顆」（例：單字闖關 `starting` / `sending` / `ending`），全部一起變淡等於沒回饋。**存完要 `router.refresh()` 再收表單／確認框的，兩者放進同一個 `startTransition`**（例：刪管理員），先收的話清單還是舊的，看起來像沒存進去。另一個 `disabled` 條件寫成 `disabled={!pending && !dirty}`，否則 pending 期間轉圈卻灰掉。**能樂觀更新的動作優先樂觀更新**（例：飲食紀錄快速新增）。刻意沒換的：自動存檔的 toggle（同一個 `isPending` 不知道點的是哪顆）、後台清單的搜尋（表格已有 `isPending` 淡化）、對戰遊戲（有自己的逾時）
 - **一次性提示**：`components/toast.tsx` 的 `useToast()` + `<Toast toast={toast} />`，**前後台通用**（只吃字串、不碰 i18n）。**不要用 `alert()`**（lint 擋）。分工：行內動作回饋與成功訊息走 Toast，頁面層級的「載入／操作失敗」走 `ErrorBanner`
 - **對話框**：置中彈窗一律用 `components/modal.tsx` 的 `<Modal label onClose dismissible size surface backdrop className />`，它包掉遮罩、`role="dialog"` / `aria-modal`、以及 `hooks/useDialog.ts` 的 Esc 關閉／焦點鎖／背景捲動鎖／關閉還原焦點。`dismissible={false}` 用在請求進行中。`className` 只放內距／捲動／排版，**底色圓角陰影寬度由元件給**。`surface` 分 `admin`（`dark:bg-neutral-900`）與 `public`（`dark:bg-neutral-800`）。**不收非置中的浮層**（抽屜、header 手機選單、命令面板、遊戲結局遮罩；文章圖片燈箱 `components/blogs/image-lightbox.tsx` 是全螢幕黑底、要左右滑換張，同樣自建並直接用 `useDialog`）
@@ -475,7 +475,7 @@ libs/                 # 工具函式庫
   - **虛弱的人會勉強種田**（效率 ×0.5，`WEAK_FARM_MULT`）：否則冬天吃光存糧 → 全員虛弱 → 沒人種田 → 永久卡死
   - 沒事做時練武（`TRAIN_XP`），練滿（`MAX_SKILL`）才閒晃；戰鬥還沒練滿的人輪到工藝時改去練武（同時最多 `crew` 人、且只在 `canCraft` 時）
   - 工藝做**貨品**，只用超過倉庫上限一半或佇列建築需要量（`craftReserve`）的部分，不跟建造搶料；商隊抵達與離開時各自動收購一次
-- **提醒列（`ui/ColonyAlerts.tsx`）**：最多 2 則，依序：糧食（取最嚴重的一則）→ 床不夠 → 研究台閒置 → 襲擊連輸
+- **提醒列（`ui/ColonyAlerts.tsx`）**：最多 2 則，依序：糧食（取最嚴重的一則）→ 襲擊連輸 → 床不夠 → 研究台閒置
 - **傳承**：破關後開新一輪，`legacyEarned` 換點數買 `PERKS` 永久加成；**同行的夥伴每多 1 人自帶 1 張床和生食**（只多人不多床的話新一輪開局反而更慢）。**「重新開始」保留傳承**（存檔壞掉時沒得保留）
 - **飲食與睡眠**：肚子餓又有東西吃就**先吃再睡**；睡著時飽食 < 10 會醒來吃一頓。沒床睡地上的人約一天累倒一次 —— 刻意的，逼玩家蓋床
 - **目標庫存預設「不限」**（`TARGET_UNLIMITED` = 99999，欄位顯示空白）

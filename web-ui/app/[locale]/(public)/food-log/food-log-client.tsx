@@ -74,7 +74,7 @@ export default function FoodLogClient({ initial, initialFrom, initialToday, page
     ): Promise<boolean> {
         return enqueue(async () => {
             const range = rangeFor(day);
-            // 網路中斷時讀取會 throw（沒有 ActionResult 可拿）
+            // 網路中斷也是 ok: false（status 為 undefined）；callAction 只是多一層保險
             const result: ActionResult<Written> = await callAction(() => send(range));
             if (!result.ok) {
                 showToast("error", result.status === 422 ? t("errorInvalid") : t("errorSave"));

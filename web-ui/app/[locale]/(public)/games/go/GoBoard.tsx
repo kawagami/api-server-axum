@@ -110,7 +110,7 @@ export function GoBoard({
                 const [c, r] = k.split(',').map(Number);
                 const [x, y] = xy(c, r);
                 const isLast = !!lastMove && lastMove[0] === c && lastMove[1] === r;
-                // 只有最後一手播落子動畫：新子 mount 時帶 class 才會播；中途進場／重連只有一顆會動
+                // 只有最後一手播落子動畫：新子 mount 時帶 class 才會播
                 return (
                     <g key={k} className={isLast ? 'piece-drop' : undefined}>
                         {stone(x, y, color)}

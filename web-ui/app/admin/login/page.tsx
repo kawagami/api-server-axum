@@ -83,7 +83,7 @@ function passkeyErrorMessage(status: number | undefined): string {
 
 export default function Login() {
     const searchParams = useSearchParams();
-    // open-redirect 防護：只收站內路徑（規則見 libs/safe-redirect.ts，web-server/src/member.rs 有同一套）
+    // open-redirect 防護：只收站內路徑（規則見 libs/safe-redirect.ts，web-server/src/admin.rs 的 safe_redirect 有同一套）
     const redirectUrl = safeRedirectPath(searchParams.get('redirect'), '/admin');
 
     const [passkeyError, setPasskeyError] = useState<string | null>(null);

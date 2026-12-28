@@ -28,7 +28,7 @@ export function buffApplies(buff: ActiveBuff, ctx: TraitContext): boolean {
 
 /**
  * buffRate（例：奧伯隆 S3「寶具威力提升促進」）：同一持有者身上、帶有 rateUp 任一 trait 的 buff 效果量 ×(1 + Σ Value/1000)。
- * 唯一在這裡指名的 buff type —— 它不屬於任何 action，而是改寫其他 buff 的效果量。
+ * actionValue 裡唯一指名的 buff type —— 它不屬於任何 action，而是改寫其他 buff 的效果量。
  */
 function rateBoost(buff: ActiveBuff, buffs: readonly ActiveBuff[], ctx: TraitContext): number {
     let boost = 0;

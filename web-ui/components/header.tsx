@@ -45,7 +45,7 @@ function DesktopDropdown({ isOpen, align = 'left', children }: { isOpen: boolean
 /**
  * 桌面下拉：滑鼠移入開、移出關；點按鈕切換（鍵盤 Enter / 觸控）。
  * 不能用 onMouseEnter + onClick toggle：滑鼠移到按鈕上先打開，緊接著那一下 click 又切回關閉，
- * 用滑鼠「點」選單鈕反而關掉；平板（md 以上走桌面導航）點一下會先模擬 mouseenter 再 click，
+ * 用滑鼠「點」選單鈕反而關掉；平板（lg 以上走桌面導覽，例如橫放）點一下會先模擬 mouseenter 再 click，
  * 選單永遠打不開 —— 會員選單整顆就是按鈕，登入後的平板使用者連登出都找不到。
  * 所以只認 pointerType === 'mouse' 的移入移出，且移入剛打開時的第一下 click 保持開啟（再點才關）。
  * 行動選單裡的「工具／遊戲」展開共用同一個 open 狀態，那邊直接用 setOpen 切換。

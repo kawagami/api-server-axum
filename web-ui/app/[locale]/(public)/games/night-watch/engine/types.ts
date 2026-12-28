@@ -32,7 +32,7 @@ export interface Enemy {
     tgt?: "p" | "f";
     walk: number; flash: number; aggro: number; dead: number; burn: number; sp: number; seed: number; n: number;
     torch?: boolean; gone?: boolean;
-    /** 這個時間點之前不會再硬直 */
+    /** 這個時間點之前不會再硬直（爆頭、重擊除外） */
     poise?: number;
     tl?: THREE.Object3D | null;
     w?: Wall; hx: number; hz: number; hr: number; lx: number; lz: number;

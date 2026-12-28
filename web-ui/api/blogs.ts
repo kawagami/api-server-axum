@@ -7,7 +7,7 @@ interface GetBlogsParams {
     /** 標籤代號 */
     tag?: string | null;
     author?: string | null;
-    /** 關鍵字搜尋（比對文章內容） */
+    /** 關鍵字搜尋（比對內文與標籤名稱，任一語系） */
     q?: string | null;
     /** 排序：oldest = 舊到新；其餘 = 新到舊 */
     sort?: string | null;
@@ -26,7 +26,7 @@ export interface GetAdminBlogsParams {
     per_page?: number;
     /** 標籤代號 */
     tag?: string | null;
-    /** 關鍵字搜尋（比對文章內容） */
+    /** 關鍵字搜尋（比對內文與標籤名稱，任一語系） */
     q?: string | null;
     /** 排序：oldest = 建立時間舊到新；updated = 更新時間新到舊；其餘 = 建立時間新到舊 */
     sort?: string | null;

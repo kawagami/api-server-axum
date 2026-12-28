@@ -57,7 +57,7 @@ impl AppJob {
             AppJob::AggregateVisitors => "0 5 16 * * *",
             // 每分鐘採集一筆系統指標
             AppJob::CollectSystemMetrics => "0 * * * * *",
-            // 每日 UTC 16:20（= UTC+8 隔日 00:20）清理過期 logs / system_metrics
+            // 每日 UTC 16:20（= UTC+8 隔日 00:20）清理過期的觀測資料（logs / 系統與容器指標 / 稽核）
             AppJob::CleanupObservability => "0 20 16 * * *",
         }
     }

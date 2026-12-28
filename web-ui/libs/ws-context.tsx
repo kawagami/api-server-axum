@@ -27,14 +27,14 @@ const WsConnectedContext = createContext(false);
 
 const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 30000;
-// 連續重連失敗超過此次數（約 75s）才顯示「請重新整理」提示，背景仍持續嘗試
+// 連續重連失敗超過此次數（每次都立刻失敗的話約 15～31 秒）才顯示「請重新整理」提示，背景仍持續嘗試
 const RECONNECT_FAIL_THRESHOLD = 5;
 
 export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { children: React.ReactNode; hasSession: boolean; wsUrl: string; lostLabel: string }) {
     const listenersRef = useRef<Map<string, Set<Listener>>>(new Map());
     const reconnectHandlersRef = useRef<Set<ReconnectHandler>>(new Set());
     const wsRef = useRef<WebSocket | null>(null);
-    // open 前送的訊息暫存，onopen 時 flush（給 mount 即送的 join_queue 用）
+    // open 前送的訊息暫存，onopen 時 flush（給 mount 即送的 join_lobby 用）
     const pendingRef = useRef<string[]>([]);
     // 連線是否曾經成功過：用來區分「首次連上」與「重連連上」
     const hasConnectedRef = useRef(false);
@@ -99,7 +99,7 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
                 const pending = pendingRef.current;
                 pendingRef.current = [];
                 pending.forEach(frame => ws.send(frame));
-                // 重連（非首次）：server 已遺失全部狀態，呼叫 consumer 重送初始訊息恢復畫面
+                // 重連（非首次）：對 server 是一條新連線（大廳訂閱已不在，server 重啟的話全部狀態都沒了），呼叫 consumer 重送初始訊息恢復畫面
                 if (hasConnectedRef.current) {
                     reconnectHandlersRef.current.forEach(fn => {
                         try { fn(); } catch { /* ignore handler error */ }
@@ -201,8 +201,8 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
 }
 
 // 連線長時間中斷提示（背景仍持續重連，恢復後自動消失）。
-// WsProvider 掛在 最外層（IntlProvider 之外），拿不到 useTranslations，
-// 故文案由 外層的 getTranslations 算好後以 prop 餵進來（同 ThemeButton 的 labels）。
+// WsProvider 掛在最外層（IntlProvider 之外），拿不到 useTranslations，
+// 故文案由伺服器隨頁面帶下來（runtime/boot.ts 的 `lostLabel`），以 prop 傳進來。
 function WsLostBanner({ label }: { label: string }) {
     return (
         <div

@@ -56,8 +56,6 @@ const ImageGrid = ({ images, copiedImage, onRequestDelete, onCopy, emptyHint }: 
                                 alt={`image ${image.id}`}
                                 placeholder={image.blur_data_url ? 'blur' : 'empty'}
                                 blurDataURL={image.blur_data_url ?? undefined}
-                                // objectFit 走 style 而非 class：runtime/image 的模糊底圖依 style.objectFit 決定
-                                // 裁切方式，只寫 class 的話底圖會被拉伸成正方形
                                 style={{ objectFit: 'cover' }}
                                 className="transition-transform duration-300 group-hover:scale-105"
                             />

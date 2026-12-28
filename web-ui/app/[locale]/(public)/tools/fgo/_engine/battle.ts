@@ -100,7 +100,7 @@ const IGNORED_FUNCS = new Set([
 /** 會造成寶具傷害、且已模擬的函式 */
 const DAMAGE_FUNCS = new Set(["damageNp", "damageNpPierce", "damageNpIndividual", "damageNpStateIndividualFix", "damageNpIndividualSum"]);
 
-/** 和寶具周回無關的 buff（防禦、爆擊、暴擊星、生存…），掛上去但不警告 */
+/** 掛上去但不警告的 buff：大多和寶具周回無關（爆擊、暴擊星、生存…），少數引擎有算（防禦提升、攻擊下降、donotAct／donotNoble） */
 const IGNORED_BUFFS = new Set([
     "upCriticalrate",
     "downCriticalrate",

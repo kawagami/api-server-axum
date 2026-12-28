@@ -121,7 +121,7 @@ pub fn is_legal(state: &GoState, c: i8, r: i8) -> Result<(), Reason> {
     if state.ko == Some((c, r)) {
         return Err(Reason::Ko);
     }
-    // 模擬：落子提子後自group須有氣（否則自殺）
+    // 模擬：落子提子後自己的連通塊須有氣（否則自殺）
     let mut board = state.board;
     place_and_capture(&mut board, c, r, state.turn);
     let (_, libs) = group_and_liberties(&board, c, r);

@@ -12,7 +12,7 @@ interface ZoomItem {
     blur: string | null;
 }
 
-/** 讀 `MarkdownImage` 放大鈕上的 data-zoom-*（寬高沒給＝外部圖，不走縮圖） */
+/** 讀放大鈕（web-server/src/markdown.rs 的 `image_html`）上的 data-zoom-*（寬高沒給＝外部圖，不走縮圖） */
 function readItem(el: HTMLElement): ZoomItem {
     const num = (v?: string) => (v && Number.isFinite(Number(v)) ? Number(v) : null);
     return {
@@ -108,7 +108,7 @@ export default function ImageLightbox({ children, className }: { children: React
                             width={item.width}
                             height={item.height}
                             sizes="100vw"
-                            // 大圖要從最佳化服務現抓，先鋪模糊預覽，否則載完前整個畫面只有黑底
+                            // 大圖要現抓，先鋪模糊預覽，否則載完前整個畫面只有黑底
                             placeholder={item.blur ? "blur" : "empty"}
                             blurDataURL={item.blur ?? undefined}
                             style={{ objectFit: "contain" }}

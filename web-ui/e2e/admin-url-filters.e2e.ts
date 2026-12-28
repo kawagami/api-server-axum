@@ -1,6 +1,6 @@
 import { expect, loginAdmin, test } from "./fixtures";
 
-// 首屏由 server 依 URL 抓的頁面：切換後寫回 query，重新整理要停在同一個條件；亂填的值退回預設
+// 第一次載入就依 URL 抓資料的頁面：切換後寫回 query，重新整理要停在同一個條件；亂填的值退回預設
 test.beforeEach(async ({ page }) => {
     await loginAdmin(page, "tester");
 });

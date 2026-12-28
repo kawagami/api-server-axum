@@ -114,7 +114,7 @@ function SidebarContent({ groups, pathname, onNavigate }: { groups: AdminNavGrou
         );
 
     return (
-        // footer 已拆成 aside 的兄弟節點，這裡改用 flex-1 min-h-0 讓選單自己捲、footer 不被推出畫面
+        // footer 是同一個 aside 裡的兄弟節點，這裡用 flex-1 min-h-0 讓選單自己捲、footer 不被推出畫面
         <div className="flex flex-col flex-1 min-h-0">
             <nav aria-label="後台選單" className="flex-1 overflow-y-auto py-4 space-y-1">
                 {groups.map((group, groupIndex) => {

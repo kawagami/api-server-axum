@@ -1,4 +1,4 @@
-// step / events / raid 共用的小工具：日誌、亂數、想法、心情、經驗值。
+// engine 各檔共用的小工具：日誌、亂數、想法、心情、經驗值。
 
 import {
     BELL_TOWER_MOOD, COLD_MOOD, HARVEST_MOOD, HUNGRY_BELOW, HUNGRY_MOOD, INJURED_MOOD, LOG_LIMIT, MAX_SKILL, MOOD_BASE, SICK_MOOD, STARVING_MOOD,

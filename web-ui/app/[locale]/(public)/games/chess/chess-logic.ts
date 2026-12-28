@@ -34,7 +34,7 @@ export function sameSquare(a: Square, b: Square): boolean {
     return a[0] === b[0] && a[1] === b[1];
 }
 
-// 紅黑異字（道地傳統字，見 spec §7）
+// 紅黑異字（道地傳統字）
 const CHAR: Record<Side, Record<PieceType, string>> = {
     red: { general: '帥', advisor: '仕', elephant: '相', horse: '傌', chariot: '俥', cannon: '炮', soldier: '兵' },
     black: { general: '將', advisor: '士', elephant: '象', horse: '馬', chariot: '車', cannon: '砲', soldier: '卒' },
@@ -44,7 +44,7 @@ export function pieceChar(p: Piece): string {
     return CHAR[p.side][p.type];
 }
 
-// 初始擺位（spec §8.2 絕對座標）
+// 初始擺位（絕對座標，同 protocol/games-wire.md）
 export function initialBoard(): Board {
     const b: Board = new Map();
     const place = (side: Side, type: PieceType, squares: Square[]) => {

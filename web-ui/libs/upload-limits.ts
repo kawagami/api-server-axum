@@ -55,7 +55,7 @@ export function isTimeoutError(err: unknown): boolean {
     return shape(err).mark === TIMEOUT_MARK;
 }
 
-/** 401 時已經在前往登入頁（路由器用丟錯誤的方式離開），必須重丟，不能當成上傳失敗吞掉。 */
+/** `redirect()` / `notFound()` 丟的 `Interrupt`：必須重丟，不能當成上傳失敗吞掉。 */
 export function isNavigationError(err: unknown): boolean {
     return err instanceof Interrupt;
 }

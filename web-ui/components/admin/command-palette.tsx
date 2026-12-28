@@ -145,8 +145,8 @@ export default function AdminCommandPalette({
                                         data-active={isActive}
                                         href={entry.href}
                                         onClick={onClose}
-                                        onMouseEnter={() => setActiveIndex(i)}
                                         // 滑鼠移入即同步選取位置，鍵盤與滑鼠不會各指一個
+                                        onMouseEnter={() => setActiveIndex(i)}
                                         tabIndex={-1}
                                         className={`flex items-center gap-3 px-4 py-2 text-sm transition-colors ${isActive
                                             ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300"

@@ -45,7 +45,7 @@ export interface LoadedPage {
     frame: string | null;
     /** 第一頁先出外框與骨架。公開頁不用：伺服器送來的 HTML 已經有內容，等齊了再接手 */
     stream: boolean;
-    /** 不是 200 的頁面要重抓才知道內容，換頁時改由伺服器回應 */
+    /** 伺服器轉址後的最終網址（標籤的舊網址、超過的頁碼），給了就用它取代網址列；沒給就是點的那個 */
     href?: string;
 }
 export interface RouterConfig {

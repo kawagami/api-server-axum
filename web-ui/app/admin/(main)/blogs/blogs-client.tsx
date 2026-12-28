@@ -90,7 +90,7 @@ export default function BlogsClient({
         const res = await callAction(() => deleteBlog(blog.id));
         setDeletingId(null);
         if (!res.ok) {
-            // 後端原因（例如 403 不是自己的文章）照實顯示；沒送達才用通用文案
+            // 後端原因（例如 403 缺 blog:delete）照實顯示；沒送達才用通用文案
             setActionError(res.message ?? DELETE_FAILED);
             return;
         }

@@ -59,7 +59,7 @@ export default function RolesManager({ initialRoles, allPermissions, canCreate, 
             const res = await callAction(() => setRolePermissions(role.id, next.map(p => p.id)));
             if (!res.ok) {
                 // 失敗就不動本地狀態，勾選框維持與後端一致。
-                // 常見原因：內建角色不可改、或授出了自己沒有的權限（後端 403，訊息帶原因）
+                // 常見原因：內建角色不可改（400，訊息帶原因）、或授出了自己沒有的權限（403，只說權限不足）
                 setError(res.message ?? '權限更新失敗，請稍後再試');
                 return;
             }

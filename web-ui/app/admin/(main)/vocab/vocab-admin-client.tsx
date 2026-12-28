@@ -283,7 +283,7 @@ function EditModal({ word, onClose, onSaved }: {
             setSaving(false);
             return;
         }
-        // 後端會把主讀音補進 accepted;本地同步同一規則,顯示才一致
+        // 後端會把主讀音補進 accepted;本地也補上,顯示才一致(這裡只逐字比對;後端會先正規化,只差平/片假名時不補)
         const savedAccepted = ja && input.reading && !accepted.includes(input.reading)
             ? [input.reading, ...accepted] : (input.accepted_readings ?? null);
         onSaved({ ...word, ...input, accepted_readings: savedAccepted });

@@ -7,6 +7,6 @@ export type DisplayTrackedConnection = { addr: string,
  */
 connected_at: string, user_name: string | null, 
 /**
- * CF-Connecting-IP 優先，沒有才退回 socket 來源 IP
+ * `TRUST_CF_HEADER` 開著時取 CF-Connecting-IP，沒開或沒有才用 socket 來源 IP
  */
 real_ip: string, user_agent: string, };

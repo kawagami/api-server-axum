@@ -1,6 +1,6 @@
 // FGO 周回規劃器：引擎內部型別。
 // 這裡的資料都已經從 Atlas 原始格式正規化過（見 ../_atlas/normalize.ts），並且依使用者設定
-// （技能等級、寶具等級、禮裝滿破…）解析成「單一數值」，引擎不再處理等級查表。
+// （技能等級、寶具等級、禮裝滿破…）解析成「單一數值」，引擎不再處理等級查表（例外：觸發技能由引擎依等級查，寶具保留各段 OC）。
 // 數值單位一律沿用 Atlas：倍率類為千分比整數，NP 槽 10000 = 100%。
 
 export type CardType = "arts" | "buster" | "quick";
@@ -83,7 +83,7 @@ export interface UnitSpec {
     atk: number;
     skills: readonly SkillSpec[];
     np: NpSpec;
-    /** 開場套用：職階被動、附加技能、禮裝效果 */
+    /** 上場時套用一次（前排開場、後排第一次換上場）：職階被動、附加技能、禮裝效果 */
     passives: readonly FuncWithVals[];
     /** 正規化時發現無法模擬的特性（變身等），給 UI 顯示 */
     notes: readonly UnitNote[];

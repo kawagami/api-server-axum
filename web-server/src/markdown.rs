@@ -96,7 +96,7 @@ fn is_safe_image(url: &str) -> bool {
     url.starts_with("https://") || url.starts_with("http://")
 }
 
-/// 內文圖片，外面包一層放大鈕（`web/` 的 `ImageLightbox` 讀 `data-zoom-*`）
+/// 內文圖片，外面包一層放大鈕（`web-ui/components/blogs/image-lightbox.tsx` 讀 `data-zoom-*`）
 fn image_html(url: &str, alt: &str, meta: Option<&ImagePlaceholder>, first: bool, zoom_label: Option<&str>) -> Html {
     let (w, h) = meta.map_or((None, None), |m| (Some(m.width), Some(m.height)));
     let blur = meta.and_then(|m| m.blur_data_url.as_deref());

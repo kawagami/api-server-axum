@@ -3,7 +3,7 @@ import { useRouter, usePathname } from '@/i18n/navigation'
 import { useTranslations } from 'use-intl'
 import { navigateWithProgress } from '@/components/navigation-progress'
 
-// 清除 tag / 關鍵字 / 分頁（保留 author，因它在路徑而非 query）。空狀態與篩選結果列共用
+// 清除 tag / 關鍵字 / 排序 / 分頁（保留 author，因它在路徑而非 query）。空狀態與篩選結果列共用
 export default function BlogEmptyReset({ className = 'mt-3' }: { className?: string }) {
     const router = useRouter()
     const pathname = usePathname()

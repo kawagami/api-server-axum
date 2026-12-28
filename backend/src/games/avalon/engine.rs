@@ -48,7 +48,7 @@ pub struct AssassinResult {
     pub correct: bool,
 }
 
-/// 以指定角色排列建局（測試用，決定論）。
+/// 以指定角色排列建局（決定論）；`setup` 洗牌後也走這裡，測試則直接指定排列。
 pub fn setup_with_roles(roles: Vec<Role>, leader: usize) -> AvalonState {
     let n = roles.len();
     let sizes = roles::quest_sizes(n).expect("valid n");

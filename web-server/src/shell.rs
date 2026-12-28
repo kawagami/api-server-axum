@@ -1,4 +1,4 @@
-//! React 頁面共用的 HTML 外殼與打包產物。`web/` 的 `boot.ts` 讀這裡放進 `data-boot` 的資料。
+//! React 頁面共用的 HTML 外殼與打包產物。`web-ui/runtime/boot.ts` 讀這裡放進 `data-boot` 的資料。
 
 use crate::api::Settings;
 use crate::member::Member;

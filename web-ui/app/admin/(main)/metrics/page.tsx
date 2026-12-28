@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ hours?: string | string[] }> }) {
     await requirePermission("metric:read");
-    // 選區間查操作紀錄要另一個權限，沒有就不啟用（同一輪的 /admin/auth/me 會合併）
+    // 選區間查操作紀錄要另一個權限，沒有就不啟用
     const canReadAudit = (await getMyPermissions()).includes("audit:read");
     const hours = parseHours((await searchParams).hours);
     // 容器用量是附加資訊，讀不到不能讓整頁打不開

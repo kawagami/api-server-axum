@@ -1,6 +1,6 @@
 import { BLOG_A, count, expect, test } from "./fixtures";
 
-// 訪客留言：公開端寫入（publicApi 自動轉發 IP）
+// 訪客留言：公開端寫入（web-server 會轉發訪客 IP）
 test("留言：沒送達顯示 i18n 錯誤，重送成功出現在列表並清空輸入框", async ({ page, actions }) => {
     await page.goto(`/zh-TW/blogs/${BLOG_A}`);
     const before = count("blog_comments");

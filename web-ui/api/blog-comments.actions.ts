@@ -6,7 +6,7 @@ export async function getBlogComments(blogId: string, page?: number, per_page?: 
     return comments.getBlogComments(blogId, page, per_page);
 }
 
-// 回 ActionResult 帶 status：client 比對 `msg.includes("429")` 在 production 永遠不成立，限流/格式錯誤都只會顯示「送出失敗」
+// 回 ActionResult 帶 status：呼叫端依它分辨限流（429）與格式錯誤，不必比對訊息文字
 export async function postBlogComment(blogId: string, input: NewBlogComment): Promise<ActionResult<BlogComment>> {
     return runAction(() => comments.postBlogComment(blogId, input));
 }

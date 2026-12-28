@@ -51,7 +51,7 @@ export const FIELD_RATE = 1.5;
 export const PRIORITY_VALUES = [1, 2, 3, 4, 0] as const;
 export type Priority = (typeof PRIORITY_VALUES)[number];
 export const DEFAULT_PRIORITY: Priority = 3;
-/** 存糧（生食＋料理換算成飽食度）夠在家的人吃這麼多天時，種田在同優先度裡排到最後（秋天要囤過冬的糧，門檻比較高） */
+/** 存糧（生食＋料理換算成飽食度）夠在家的人吃這麼多天時，種田在同優先度裡排到伐木／採石之後、工藝之前（秋天要囤過冬的糧，門檻比較高） */
 export const FOOD_COMFORT_DAYS = 3;
 export const FOOD_COMFORT_DAYS_AUTUMN = 10;
 
@@ -182,10 +182,11 @@ export const EVENT_CHANCE = 0.4;
 export const EVENTS = ['wanderer', 'harvest', 'coldSnap', 'sickness', 'caravan', 'raid'] as const;
 export type EventId = (typeof EVENTS)[number];
 export const EVENT_WEIGHT: Record<EventId, number> = { wanderer: 2, harvest: 3, coldSnap: 3, sickness: 1, caravan: 3, raid: 3 };
-/** 持續型事件：期間農田產能倍率 */
+/** 持續型事件 */
 export const EFFECTS = ['harvest', 'coldSnap'] as const;
 export type EffectId = (typeof EFFECTS)[number];
 export const EFFECT_DAYS = 2;
+/** 持續型事件期間的農田產能倍率 */
 export const EFFECT_FARM: Record<EffectId, number> = { harvest: 1.5, coldSnap: 0.5 };
 /** 生病 24–48 小時：照樣吃睡、不能工作 */
 export const SICK_HOURS_MIN = 24;
@@ -210,9 +211,9 @@ export const CARAVAN_HOURS = 24;
 export const TRADE_BUNDLE = 10;
 export type TradeGood = Exclude<ResourceId, 'silver' | 'goods'>;
 export const TRADE_GOODS: readonly TradeGood[] = ['rawFood', 'meal', 'wood', 'stone'];
-/** 每份的價格（銀幣）：sell = 賣給商隊拿到的、buy = 跟商隊買要付的 */
 /** 每次商隊來可以花銀幣招募一人（一次停留限一人） */
 export const RECRUIT_PRICE = 60;
+/** 每份的價格（銀幣）：sell = 賣給商隊拿到的、buy = 跟商隊買要付的 */
 export const TRADE_PRICE: Record<TradeGood, { sell: number; buy: number }> = {
     rawFood: { sell: 3, buy: 6 },
     meal: { sell: 6, buy: 12 },
@@ -283,7 +284,7 @@ export const RAID_INJURY_WON = 0.2;
 /** 受傷 24–72 小時：照樣吃睡、不能工作 */
 export const INJURY_HOURS_MIN = 24;
 export const INJURY_HOURS_MAX = 72;
-/** 沒事做的人會練武：每 tick 得到的戰鬥經驗（工作 1 tick = 1），閒著的時間也算進度 */
+/** 沒事做的人、輪到工藝但戰鬥還沒練滿的人會練武：每 tick 得到的戰鬥經驗（工作 1 tick = 1），閒著的時間也算進度 */
 export const TRAIN_XP = 0.5;
 /** 每次迎戰得到的戰鬥經驗（相當於工作幾小時） */
 export const RAID_XP_HOURS = 4;

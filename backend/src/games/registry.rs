@@ -1,6 +1,6 @@
 //! 遊戲註冊表：用 enum 收斂所有遊戲 hub，避免 AppState / ws / routes 每加一款遊戲就改一次。
 //!
-//! 新增遊戲只需動本檔：① `AnyHub` 加 variant ② `impl AnyHub` 的每個 method 各加一臂 ③ `new()` 註冊一行。
+//! 遊戲模組寫好（並在 `games/mod.rs` 宣告）後，接線只需動本檔：① `AnyHub` 加 variant ② `impl AnyHub` 的每個 method 各加一臂 ③ `new()` 註冊一行。
 //! state.rs / ws.rs / routes.rs 全 game-agnostic，不必再改。
 
 use std::collections::HashMap;

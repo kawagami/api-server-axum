@@ -27,7 +27,7 @@ interface Props {
     compressConfig: ImageCompressConfig;
 }
 
-/** 預覽與前台一致：後續 h1 降級、空泛 alt 換成標題（rehypeBlogTidy） */
+/** 文章標題（第一個標題是 h1 才有）：給 rehypeBlogTidy 換掉空泛的圖片 alt，讓預覽與前台一致 */
 function previewTitle(markdown: string): string | undefined {
     const first = extractHeadings(markdown)[0];
     return first?.level === 1 ? first.text : undefined;
@@ -119,7 +119,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
             setUploadNotice(notice);
             setFailedFiles(report.failures.map(f => f.file));
         } finally {
-            // 沒有 catch：失敗都收在 report 裡，會丟出來的只剩 401 導頁，要讓它傳上去生效
+            // 沒有 catch：失敗都收在 report 裡；401 由 libs/backend.ts 直接離開頁面，不會丟錯
             setIsUploading(false);
             setUploadProgress(null);
             if (fileInputRef.current) fileInputRef.current.value = '';

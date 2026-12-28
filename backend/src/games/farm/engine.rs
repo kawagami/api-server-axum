@@ -5,7 +5,7 @@
 //! ## Phase-1 範圍與簡化（刻意）
 //! - **無職業 / 改良牌組**（家庭版定義）。
 //! - **柵欄幾何抽象**：牧場記為「一塊 N 格」+ 是否含畜舍，不做精確圍欄拼塊。
-//! - **允許基本煮食轉換**：收穫餵食不足時可把 穀/菜→1 糧、牲畜→2 糧 補足，避免無改良卡時必乞討。
+//! - **允許基本煮食轉換**：收穫餵食不足時可把 穀/菜→1 糧、羊/豬→2 糧、牛→3 糧 補足，避免無改良卡時必乞討。
 //! - **行動揭示**用可調資料表 `ROUND_ACTIONS`，非官方精確排程。
 //! - 農場容量固定 15 格（房 + 田 + 牧場格 + 無圈畜舍 ≤ 15）。
 //!
@@ -242,7 +242,7 @@ pub const ROUND_ACTIONS: [Action; 11] = [
     Action::VegSeeds,
     Action::Quarry,
     Action::CattlePen,
-    Action::FamilyGrowth, // 末段重複一次成長機會（不同格視為佔位，phase-1 簡化）
+    Action::FamilyGrowth, // 佔位：`unlocked` 是集合，重複揭示等於這輪不新增（phase-1 簡化）
 ];
 
 fn is_accumulation(a: Action) -> bool {
@@ -398,7 +398,7 @@ pub fn accumulation(gs: &GameState) -> Vec<(Action, u32)> {
     v
 }
 
-/// 本輪仍可選的行動格（已揭示且未被佔）。Phase-2 hub 會用。
+/// 本輪仍可選的行動格（已揭示且未被佔）。
 pub fn available_actions(gs: &GameState) -> Vec<Action> {
     let mut v: Vec<Action> = gs
         .unlocked

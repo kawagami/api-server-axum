@@ -34,7 +34,7 @@ function useAlerts(state: ColonyState): Alert[] {
         const tips = [
             state.buildings.palisade < palisadeMax && t('raidTipPalisade', { n: state.buildings.palisade, max: palisadeMax }),
             !state.research.done.includes('weapons') && t('raidTipWeapons'),
-            // 工藝永遠有事做，沒人會閒到去練武；把工藝關掉的人才會練
+            // 輪到工藝時同時最多一半的人會改去練武；把工藝關掉，沒事做的人就都會練
             state.colonists.some(c => c.skills.combat.level < MAX_SKILL) && t('raidTipTrain'),
             state.expedition !== null && t('raidTipExpedition'),
         ].filter((tip): tip is string => typeof tip === 'string');

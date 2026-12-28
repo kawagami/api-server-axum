@@ -10,7 +10,7 @@ import { usePathname, useSearchParams } from "@/runtime/router";
  * 點下去畫面完全不動 —— 使用者分不出是沒點到還是在跑。
  *
  * 做法：document 層攔站內 `<a>` 的點擊開始跑，pathname / searchParams 變了就收尾。
- * - 只吃連結點擊；`router.push` 的呼叫端（分頁、搜尋、篩選）各自已有 `isPending` 回饋
+ * - 自動偵測的只有連結點擊；`router.push` 要用下面的 `navigateWithProgress` 包
  * - 前 150ms 不顯示：快的換頁幾乎瞬間完成，不該閃一下
  * - 20 秒保底收掉：避免換頁失敗 / 連結被別的 handler 攔下時永遠卡著
  */

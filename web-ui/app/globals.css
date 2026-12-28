@@ -50,7 +50,7 @@
   }
 }
 
-/* 抖動提示：對戰遊戲非法走步（_shared/GameFrame 的 animate-[shake_0.4s]，五個盤面共用）與單字闖關答錯（下方 .fx-shake） */
+/* 抖動提示：對戰遊戲非法走步（_shared/GameFrame 的 animate-[shake_0.4s]，五個盤面共用）、單字闖關答錯、阿瓦隆翻牌與出刀（下方 .fx-shake） */
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
   20% { transform: translateX(-7px); }
@@ -59,7 +59,7 @@
   80% { transform: translateX(5px); }
 }
 
-/* 棋子動畫（對戰盤面共用）：落子、被吃淡出、暗棋翻子、走子滑動（--dx/--dy 由盤面給起點偏移）。
+/* 棋子動畫（對戰盤面共用；翻子的 .piece-flip 單字闖關與阿瓦隆也用）：落子、被吃淡出、暗棋翻子、走子滑動（--dx/--dy 由盤面給起點偏移）。
    transform-box 讓 scale 以棋子本身為中心，不是以 svg 原點 */
 @keyframes piece-drop {
   0% { opacity: 0; transform: translateY(-7px) scale(1.18); }
@@ -222,8 +222,8 @@ body:has(.hide-theme-background) .theme-background { display: none; }
 /* ===== 全站統一焦點樣式 =====
    互動元素不逐一寫 focus-visible:ring，一律由這條規則提供可見焦點 ——
    純鍵盤操作必須看得出游標在哪，而逐一補 class 一定會漏。前後台共用這一條。
-   :focus-visible 只在鍵盤操作時出現，滑鼠點擊不會有框，所以不影響既有觀感。
-   特異度（0,1,1）高於 Tailwind 的 .focus\:outline-none:focus（0,1,0），
+   :focus-visible：按鈕與連結用滑鼠點不會有框；可打字的欄位用滑鼠點也會有。
+   這條沒有放進 @layer，一律贏過在 layer 裡的 Tailwind utilities，
    所以元件自帶的 outline-none 不會把它蓋掉。outline 會自動跟隨元素的 border-radius。 */
 :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid rgb(var(--primary-500));
@@ -233,7 +233,7 @@ body:has(.hide-theme-background) .theme-background { display: none; }
 /* ===== 全站按下回饋 =====
    慢網路下點擊後要等 server 回應才有變化，手指按下那一刻先給「有按到」的觸感。
    只動 opacity（不 scale，避免牽動版面與既有 transition），也不加 transition —— 按下要立刻有反應。
-   放 @layer base + :where() 特異度為 0，元件自帶的 opacity-* / active:* 一律優先；停用的按鈕不套。
+   放 @layer base：utilities 層排在它之後，元件自帶的 opacity-* / active:* 一律優先；停用的按鈕不套。
    這是「禁止全域 transition」之外的另一條全域互動樣式，理由同上面的焦點樣式：逐一補 class 一定會漏。 */
 @layer base {
   :where(a[href], button:not(:disabled), [role="button"], summary):not([aria-disabled="true"]):active {
@@ -325,9 +325,9 @@ html {
 .admin-shell .col-check    { width: calc(1.25rem + 2rem); }
 
 /* ===== 密集表格（欄數多的數字表）=====
-   AdminTable 的格子是 px-4，單欄就吃 32px 水平 padding。11 欄的行情表光 padding 就 352px，
+   AdminTable 的格子是 px-4，單欄就吃 32px 水平 padding。9 欄的單字表光 padding 就 288px，
    自然寬度剛好貼齊容器，垂直捲軸一出現（-15px）最後一欄就被切掉。
-   縮 padding 一次省回 176px，比逐欄配寬（table-fixed）好 —— 數字欄截斷等於看不到值。
+   縮 padding 一次省回 144px，比逐欄配寬（table-fixed）好 —— 數字欄截斷等於看不到值。
    直接改 table.tsx 的 cellBorder 會動到全部後台表格，所以做成 opt-in 的 class。 */
 .admin-shell .admin-table-dense :is(th, td) {
   padding-left: 0.5rem;

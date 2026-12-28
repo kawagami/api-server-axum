@@ -6,7 +6,7 @@ export interface Heading {
     slug: string;
 }
 
-// 抽出標題清單；slug 用 github-slugger，與 rehype-slug 產生的 heading id 一致（含重複去重）
+// 抽出標題清單（後台預覽取文章標題用）；slug 目前沒有地方用，前台標題 id 由 web-server/src/markdown.rs 產生
 export function extractHeadings(markdown: string): Heading[] {
     const slugger = new GithubSlugger();
     const withoutCode = markdown.replace(/```[\s\S]*?```/g, '');   // 避免 code block 內的 # 被當標題

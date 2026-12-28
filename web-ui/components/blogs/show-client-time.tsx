@@ -3,7 +3,7 @@ import { formatSiteDate } from "@/libs/public-datetime";
 
 interface Props {
     datetimeString: string;
-    /** full = 日期＋時分秒（列表卡片）；date = 只到日（首頁最新文章等空間吃緊處） */
+    /** full = 日期＋時分秒（文章留言）；date = 只到日（首頁最新文章等空間吃緊處） */
     variant?: "full" | "date";
     className?: string;
 }

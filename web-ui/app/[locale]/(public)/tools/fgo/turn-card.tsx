@@ -258,7 +258,7 @@ export default function TurnCard({
                     const spec = skillOf(a);
                     const who = a.kind === "mc" ? t("mysticCode") : slotName(a.unit);
                     // 不印「斯卡薩哈=斯卡蒂 S1 → 阿周那」這種全文（長名字會把目標截掉），畫頭像＋技能名＋目標頭像，
-                    // 完整文字放 title／aria-label。技能名也順便解決手機看不到 title 的問題
+                    // 完整文字放 title 與 sr-only。技能名也順便解決手機看不到 title 的問題
                     const full = `${who} ${spec?.name ?? `S${a.skill + 1}`}${a.ally !== undefined ? ` → ${slotName(a.ally)}` : ""}${a.swap ? ` ${slotName(a.swap.out)} ⇄ ${slotName(a.swap.in)}` : ""}`;
                     const face = (slot: number) => (
                         <span className="relative shrink-0">

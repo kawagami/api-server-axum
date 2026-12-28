@@ -1,5 +1,5 @@
 // Atlas 原始資料 → 引擎型別。這裡依使用者設定（等級、技能等級、寶具等級、禮裝滿破）把查表做完，
-// 引擎只看到解析後的單一數值。
+// 引擎只看到解析後的單一數值（例外：觸發技能保留各等級、寶具保留各段 OC）。
 
 import { TRIGGER_BUFF_TYPES } from "../_engine/constants";
 import type {

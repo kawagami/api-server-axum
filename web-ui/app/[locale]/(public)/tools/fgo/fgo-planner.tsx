@@ -116,7 +116,7 @@ export default function FgoPlanner() {
             alive = false;
             window.removeEventListener("hashchange", onHashChange);
         };
-        // 只在 mount 跑一次；t / showToast 每次 render 都是新的，放進依賴會重複匯入
+        // 只在 mount 跑一次；showToast 每次 render 都是新的，放進依賴會重複匯入
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 

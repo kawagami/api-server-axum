@@ -1,5 +1,5 @@
 // 前端鏡射的規則數字：只用來「預覽與提早擋按鈕」，最終仍由 server 判定（擋錯了 server 回 error 也會顯示）。
-// 花費 / 收穫需求出自 protocol/games-wire.md「四、農場經營」；煮食換算與 harvest 順序出自
+// 花費 / 收穫需求出自 protocol/games-wire.md「四、農場經營」（翻修花費只在 engine.rs）；煮食換算與 harvest 順序出自
 // backend/src/games/farm/engine.rs 的 harvest()。改後端規則要一併改這裡。
 
 import { HARVEST_ROUNDS, TOTAL_ROUNDS, type PlayerState } from './farm-types';

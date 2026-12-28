@@ -73,8 +73,8 @@ fn horse_leg_blocked() {
 fn cannon_needs_screen_to_capture() {
     let mut s = bare_kings(Side::Red);
     put(&mut s.board, 4, 1, PieceKind::Cannon, Side::Red);
-    // 無炮架不能吃黑將（路徑空只能移動到空格）
-    // 黑將在 (3,9)，移到同列須 col 一致；放敵子在 (4,8)
+    // 無炮架不能吃子（路徑空只能移動到空格）
+    // 黑將在 (3,9)、與炮不同行，所以改放一個敵子在 (4,8) 當目標
     put(&mut s.board, 4, 8, PieceKind::Soldier, Side::Black);
     // 直接吃 (4,8)：中間無炮架 → 非法
     assert_eq!(
@@ -116,8 +116,8 @@ fn advisor_and_general_confined_to_palace() {
         is_legal(&s, mv(3, 0, 2, 1)),
         Err(IllegalReason::OutOfPalace)
     );
-    // 將橫走出宮
-    assert_eq!(is_legal(&s, mv(4, 0, 4, 3)), Err(IllegalReason::BadMove)); // 一次走兩格
+    // 將一次只能走一格
+    assert_eq!(is_legal(&s, mv(4, 0, 4, 3)), Err(IllegalReason::BadMove));
     assert!(is_legal(&s, mv(4, 0, 4, 1)).is_ok());
 }
 
@@ -168,7 +168,7 @@ fn flying_general_move_is_illegal() {
 
 #[test]
 fn cannot_leave_own_general_in_check() {
-    // 黑車盯紅將同列，紅士擋在中間；士移開致送將 → LeavesKingInCheck
+    // 黑車與紅將同在 col 4，紅士擋在中間；士移開致送將 → LeavesKingInCheck
     let mut board = empty_board();
     put(&mut board, 4, 0, PieceKind::General, Side::Red);
     put(&mut board, 0, 9, PieceKind::General, Side::Black); // 避開飛將線
@@ -209,7 +209,7 @@ fn checkmate_detected() {
 #[test]
 fn stalemate_is_a_loss() {
     // 行棋方無合法步且未被將 → 困斃判負。
-    // 黑將 (3,9) 角落，紅車封 row9 與 col4，黑將無處可走且未被將。
+    // 黑將 (3,9) 角落，紅車封 col4 與 row8，黑將無處可走且未被將。
     let mut board = empty_board();
     put(&mut board, 0, 0, PieceKind::General, Side::Red);
     put(&mut board, 3, 9, PieceKind::General, Side::Black);

@@ -15,7 +15,7 @@ interface Props {
     selectedTag: string | null
     // sidebar：桌機右側直向；bar：手機上方橫向可捲動
     variant?: 'sidebar' | 'bar'
-    /** 「全部」旁的篇數（側欄才顯示）＝範圍內文章總數，由 BlogList 給；不能拿各標籤加總（多標籤重複算、沒標籤漏算）。null＝不顯示 */
+    /** 「全部」旁的篇數（側欄才顯示）＝範圍內文章總數，由 web-server/src/page.rs 的 `tag_bar` 給；不能拿各標籤加總（多標籤重複算、沒標籤漏算）。null＝不顯示 */
     totalCount?: number | null
 }
 
