@@ -27,7 +27,7 @@ sentence_masked?: string,
  */
 hint_first_letter?: string, 
 /**
- * 日文為假名拍數
+ * 日文為讀音的假名字數（拗音きゃ算 2）
  */
 hint_length?: number, 
 /**

@@ -1982,7 +1982,7 @@
     "unmute": "開啟音效",
     "titleJa": "日文單字闖關",
     "subtitleJa": "連續答題累積經驗值，漢字與讀音一起練",
-    "spellingHintJa": "提示：{letter} 開頭，共 {length} 拍",
+    "spellingHintJa": "提示：{letter} 開頭，共 {length} 個假名",
     "inputPlaceholderJa": "輸入羅馬字或假名",
     "readingIs": "讀音：{reading}",
     "meaningIs": "意思：{meaning}",

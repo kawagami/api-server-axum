@@ -126,7 +126,7 @@ async fn run_torrent(state: AppState, row: Torrent) {
         tracing::warn!("torrent {id} {reason}");
         if let Err(e) = torrents_repo::set_retry_pending(state.get_pool(), id, &reason).await {
             tracing::error!(
-                "torrent {id} set_retry_pending failed: {e:?}（狀態可能卡在 downloading）"
+                "torrent {id} set_retry_pending failed: {e:?}（狀態沒更新，任務會再被撈出來重跑）"
             );
         }
         state.broadcast_to_admins(
@@ -136,7 +136,9 @@ async fn run_torrent(state: AppState, row: Torrent) {
     } else {
         tracing::error!("torrent {id} start failed: {reason}");
         if let Err(e) = torrents_repo::set_failed(state.get_pool(), id, &reason).await {
-            tracing::error!("torrent {id} set_failed failed: {e:?}（狀態可能卡在 downloading）");
+            tracing::error!(
+                "torrent {id} set_failed failed: {e:?}（狀態沒更新，任務會再被撈出來重跑）"
+            );
         }
         broadcast_failed(&state, id, row.name.as_deref(), &reason);
     }

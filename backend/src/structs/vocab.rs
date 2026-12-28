@@ -222,7 +222,7 @@ pub struct QuestionDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub hint_first_letter: Option<String>,
-    /// 日文為假名拍數
+    /// 日文為讀音的假名字數（拗音きゃ算 2）
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub hint_length: Option<usize>,

@@ -260,7 +260,7 @@ export function SpellingCard({ question, feedback, busy, sending, ja, canTts, va
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">
                     {t(ja ? "spellingHintJa" : "spellingHint", { letter: question.hint_first_letter ?? "?", length: question.hint_length ?? 0 })}
                 </span>
-                {/* 英文才畫字母格:日文的 hint_length 是「拍數」,拗音（きゃ）兩個字算一拍,格數會對不上 */}
+                {/* 英文才畫字母格:日文可以打羅馬字,轉成假名的途中（例如 ky）字數會跳動,格子跟著閃 */}
                 {!ja && !feedback && (question.hint_length ?? 0) > 0 && (
                     <LetterSlots value={value} length={question.hint_length ?? 0} hint={question.hint_first_letter}
                         onClick={() => inputRef.current?.focus()} />

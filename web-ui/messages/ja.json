@@ -1982,7 +1982,7 @@
     "unmute": "効果音オン",
     "titleJa": "日本語単語チャレンジ",
     "subtitleJa": "連続回答で経験値を貯めながら、漢字と読みを一緒に練習",
-    "spellingHintJa": "ヒント：{letter} で始まる {length} 拍",
+    "spellingHintJa": "ヒント：{letter} で始まる {length} 文字",
     "inputPlaceholderJa": "ローマ字またはかなで入力",
     "readingIs": "読み：{reading}",
     "meaningIs": "意味：{meaning}",

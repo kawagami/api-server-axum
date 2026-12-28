@@ -297,7 +297,7 @@ fn validate(key: &str, value: &str) -> Result<(), AppError> {
             Ok(())
         } else {
             Err(unprocessable(format!(
-                "log_db_level 只接受 {}（DEBUG 不開放：會把每個 4xx 寫進 logs 表，請改用 RUST_LOG 看 stdout）",
+                "log_db_level 只接受 {}（DEBUG 不開放：會把 404、限流這類雜訊也寫進 logs 表，請改用 RUST_LOG 看 stdout）",
                 crate::logging::DB_LEVEL_VALUES.join(" / ")
             )))
         };
