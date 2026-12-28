@@ -76,7 +76,7 @@ deploy/ ──CI rsync──▶ VPS ~/kawa-deploy(compose + nginx + certbot)
 
 - Rust 1.100.0(由 `backend/rust-toolchain.toml` 釘住,rustup 進 `backend/` 會自動切換;升版要同步 `backend/Dockerfile` 與 `.github/workflows/backend.yml`,`web-server/` 同樣三處)
 - Node 24;pnpm 版本由 `package.json` 的 `packageManager` 釘住,`corepack enable` 即可
-- 後端需先有 **PostgreSQL** 與 **Redis/Valkey** 可連(連不上 Redis 會直接 panic)
+- 後端需先有 **PostgreSQL** 與 **Redis/Valkey** 可連(PostgreSQL 連不上會直接 panic;Redis 連不上照樣啟動,但登入、限流等用到它的請求會失敗)
 - **migration 於後端啟動時自動執行**(`sqlx::migrate!`),不需手動跑
 
 ```bash
@@ -93,10 +93,10 @@ cd web-ui && pnpm install && pnpm dev
 
 ## CI / 部署
 
-- **Path-based CI**:改 `backend/**` 只觸發 `backend.yml`、改 `web-ui/**` 或 `web-server/**` 觸發 `web-server.yml`、改 `deploy/**` 只觸發 `deploy.yml`(同步編排設定,不重 build image),互不重複執行。改 workflow 檔本身也會觸發該條(改共用的 `_deploy.yml` 只觸發 `deploy.yml`)。
+- **Path-based CI**:改 `backend/**` 只觸發 `backend.yml`、改 `web-ui/**` 或 `web-server/**` 觸發 `web-server.yml`、改 `deploy/**` 只觸發 `deploy.yml`(同步編排設定,不重 build image),互不重複執行。只改 `.md` 不觸發任何一條。改 workflow 檔本身也會觸發該條(改共用的 `_deploy.yml` 只觸發 `deploy.yml`)。
 - **PR 只跑驗證**:前後端 PR 只跑 `test`、`deploy.yml` 的 PR 只跑 `nginx -t`(自簽憑證);不推 image、不碰 VPS。Dependabot PR 靠這段驗證。
-- 前後端 workflow 拆成 `test`(後端 layering 檢查 + `cargo fmt --check` + clippy + cargo test + 前端型別產物比對、前端 tsc --noEmit + eslint + 慣例檢查腳本 + vitest 單元測試,加上 web-server 的打包 + fmt + clippy + cargo test;Playwright E2E 只在本機跑、不進 CI)、`build`(build → 前端先起 container 跑冒煙測試、沒過不 push → push image)與 `deploy`(SSH VPS)三段。**`build` 刻意不掛 `needs: test`,與 test 並行**(build 是全新 runner、用不到 test 的產物,並行省掉整個 test 的時間);閘門掛在 `deploy: needs: [test, build]` —— **test 不過不會部署,但 image 仍會被推上 Docker Hub**,所以 `:latest` 有可能指向沒過測試的 commit,手動 `docker pull :latest` 前要留意。三條的 `deploy` 共用 `concurrency: vps-deploy`,**build 並行、部署序列化**,避免同時動 VPS 撞車。
-- 三條 workflow 的部署都呼叫 `_deploy.yml`(同一份 SSH 腳本):`deploy.yml` push 時先在 VPS staging 驗 `docker compose config`、拉好 compose 釘版的第三方 image、`nginx -t`→ 都過才 rsync 覆蓋 `~/kawa-deploy` → `docker compose up -d` → reload nginx;backend / web-server 則 pull 新 image → `up -d`。最後都在 VPS 上打真實 URL 冒煙檢查,通過才 prune 舊 image。細節見 `deploy/README.md`。
+- 前後端 workflow 拆成 `test`(後端 layering 檢查 + `cargo fmt --check` + clippy + cargo test + 前端型別產物比對、前端 tsc --noEmit + eslint + 慣例檢查腳本 + vitest 單元測試,加上 web-server 的打包 + fmt + clippy + cargo test;Playwright E2E 只在本機跑、不進 CI)、`build`(build → 前端先起 container 跑冒煙測試、沒過不 push → push image)與 `deploy`(SSH VPS)三段。**`build` 刻意不掛 `needs: test`,與 test 並行**(build 是全新 runner、用不到 test 的產物,並行省掉整個 test 的時間);閘門掛在 `deploy: needs: [test, build]` —— **test 不過不會部署,但 image 仍會被推上 Docker Hub**,所以 `:latest` 有可能指向沒過測試的 commit,手動 `docker pull :latest` 前要留意。三條的 `deploy` 共用 `concurrency: vps-deploy`(`queue: max`,全部排隊、不互相取消),**build 並行、部署序列化**,避免同時動 VPS 撞車。
+- 三條 workflow 的部署都呼叫 `_deploy.yml`(同一份 SSH 腳本):`deploy.yml` push 時先在 VPS staging 驗 `docker compose config`、拉好 compose 釘版的第三方 image、`nginx -t`→ 都過才 rsync 覆蓋 `~/kawa-deploy` → `docker compose up -d` → reload nginx 並確認新設定真的套用;backend / web-server 則 pull 新 image → `up -d`。最後都在 VPS 上打真實 URL 冒煙檢查,通過才 prune 舊 image。細節見 `deploy/README.md`。
 - image 同時推 `:latest`(部署契約)與 `:<commit sha>`(回滾用)。
 - **push `master` = 直接上 production**(test 與 build image 並行 → 兩者都過才 SSH VPS → pull + 重啟)。
 - **換掉整個服務的 image 時分兩次 push**(2026-12-25 前端從 Next.js 換成 Rust 版的做法):先只讓 CI build、冒煙測試、推新 image;確認能用後,再用一個 commit 換 compose 的 image 名稱並補上 `deploy` job。回退就是還原那個 commit。

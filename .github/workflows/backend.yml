@@ -12,10 +12,15 @@ on:
     paths:
       - 'backend/**'
       - '.github/workflows/backend.yml'
+      - '!**/*.md'   # 只改文件不用 build、部署
   pull_request:
     paths:
       - 'backend/**'
       - '.github/workflows/backend.yml'
+      - '!**/*.md'   # 只改文件不用 build、部署
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -128,5 +133,5 @@ jobs:
     uses: ./.github/workflows/_deploy.yml
     with:
       image: kawagami77/api-server:latest
-      smoke_url: https://api.kawa.homes/health
+      smoke_urls: https://api.kawa.homes/health
     secrets: inherit

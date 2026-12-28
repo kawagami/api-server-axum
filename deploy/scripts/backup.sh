@@ -16,6 +16,8 @@ ENV_FILE="${ENV_FILE:-/srv/kawa/env/backup.env}"
 RCLONE_IMAGE=rclone/rclone:1.76.1
 DB_CONTAINER="${DB_CONTAINER:-database}"
 UPLOADS_DIR="${UPLOADS_DIR:-/srv/kawa/uploads}"
+# 上次成功的時間（看 mtime）。patrol.py 靠它發現備份停了，路徑要一致
+STAMP="${STAMP:-/srv/kawa/last-backup}"
 
 # shellcheck source=/dev/null
 . "$ENV_FILE"
@@ -43,8 +45,9 @@ ping_hc /start
 
 # 1. DB：pg_dump 是單一交易快照，不必停站；-Fc 已壓縮
 docker exec "$DB_CONTAINER" pg_dump -Fc -d kawa > "$WORK/db.dump"
-# 上傳前確認 dump 讀得回來。壞檔照樣上傳的話，要到還原那天才發現
-docker exec -i "$DB_CONTAINER" pg_restore --list < "$WORK/db.dump" > /dev/null
+# 上傳前確認 dump 讀得回來。壞檔照樣上傳的話，要到還原那天才發現。
+# 要整份讀完：`--list` 只讀開頭的目錄，檔案被截斷也會過
+docker exec -i "$DB_CONTAINER" pg_restore -f /dev/null < "$WORK/db.dump"
 
 # 2. uploads：圖片本身已壓縮，不再 gzip
 docker run --rm --network none \
@@ -60,6 +63,9 @@ docker run --rm --memory 128m \
   -v "$WORK:/data:ro" \
   "$RCLONE_IMAGE" copy /data "$REMOTE/daily/$DAY" \
   --transfers 2 --retries 5 --stats-one-line -v
+
+# 已經上傳成功，寫不了時間戳不算備份失敗（巡檢過 26 小時會自己發現）
+touch "$STAMP" || echo "寫不了 $STAMP" >&2
 
 echo "backup OK: daily/$DAY"
 ping_hc ""

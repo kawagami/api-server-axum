@@ -14,12 +14,17 @@ on:
       - 'web-ui/**'
       - '.github/workflows/web-ui.yml'
       - '.github/workflows/web-server.yml'
+      - '!**/*.md'   # 只改文件不用 build、部署
   pull_request:
     paths:
       - 'web-server/**'
       - 'web-ui/**'
       - '.github/workflows/web-ui.yml'
       - '.github/workflows/web-server.yml'
+      - '!**/*.md'   # 只改文件不用 build、部署
+
+permissions:
+  contents: read
 
 jobs:
   web-ui:
@@ -134,5 +139,5 @@ jobs:
     uses: ./.github/workflows/_deploy.yml
     with:
       image: kawagami77/web-server:latest
-      smoke_url: https://kawa.homes/zh-TW
+      smoke_urls: https://kawa.homes/zh-TW
     secrets: inherit

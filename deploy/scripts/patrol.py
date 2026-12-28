@@ -32,10 +32,16 @@ SWAP_MAX_PCT = 60
 MEM_AVAILABLE_MIN_PCT = 8
 CONTAINER_MEM_MAX_PCT = 90
 CONTAINER_IO_MAX_MB = 10 * 1024  # 兩次巡檢之間。撞上限的回收活鎖是每 5 分鐘上百 GB，平常是 MB 級
+BACKUP_MAX_HOURS = 26  # 每天一次，留 2 小時給隨機延遲與上傳
 LOG_LINES_MAX = 200  # 每次最多搬幾行，免得某個錯誤洗版時把 logs 表灌滿
+
+# 各項逾時加起來要小於 kawa-patrol.service 的 TimeoutStartSec（4 分鐘），否則整機卡住時什麼都來不及記
+COMMAND_TIMEOUT = 15
 
 # Cloudflare 會擋 urllib 的預設 UA（403 + error code: 1010）
 USER_AGENT = "kawa-patrol/1.0"
+# backup.sh 成功時 touch 的檔案
+BACKUP_STAMP = Path(os.environ.get("PATROL_BACKUP_STAMP", "/srv/kawa/last-backup"))
 CGROUP = Path(os.environ.get("PATROL_CGROUP_ROOT", "/sys/fs/cgroup"))
 MB = 1024 * 1024
 CONTAINER_COLUMNS = ("name", "cpu_pct", "mem_mb", "mem_limit_mb", "swap_mb", "io_read_mb", "io_write_mb", "restart_count")
@@ -46,21 +52,30 @@ class Report:
 
     def __init__(self, streaks, dry_run=False):
         self.dry_run = dry_run
+        self.check = ""  # 正在跑哪一項，當 key 的前綴
         self.previous = streaks
         self.streaks = {}
         self.problems = {}
 
     def add(self, key, message, runs=1):
+        key = f"{self.check}/{key}"
         self.streaks[key] = self.previous.get(key, 0) + 1
         if self.streaks[key] >= runs:
             self.problems[key] = message
         else:
             print(f"觀察中（{self.streaks[key]}/{runs}）：{message}")
 
+    def keep(self, reported):
+        """這一項沒跑完，不知道之前的異常好了沒：沿用上次的，免得被當成已恢復"""
+        for key, message in reported.items():
+            if key.startswith(f"{self.check}/") and key not in self.streaks:
+                self.streaks[key] = self.previous.get(key, 0)
+                self.problems[key] = message
+
 
 def run(*args, stdin=None):
     done = subprocess.run(args, input=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          universal_newlines=True, timeout=30)
+                          universal_newlines=True, timeout=COMMAND_TIMEOUT)
     if done.returncode != 0:
         raise RuntimeError(f"{' '.join(args[:3])} 失敗：{done.stderr.strip()[:200]}")
     return done.stdout
@@ -91,7 +106,7 @@ def check_urls(report, _state):
                 time.sleep(10)
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-                with urllib.request.urlopen(req, timeout=15) as res:
+                with urllib.request.urlopen(req, timeout=10) as res:
                     res.read()
                 error = None
                 break
@@ -145,12 +160,25 @@ def check_host(report, _state):
         report.add("swap", f"主機 swap 已用 {swap_pct:.0f}%", runs=2)
 
 
+def check_backup(report, state):
+    """備份失敗本身只留在 journalctl，而 B2 的舊檔 32 天後會刪光"""
+    try:
+        last = BACKUP_STAMP.stat().st_mtime
+    except FileNotFoundError:  # 還沒成功過：從第一次巡檢開始算
+        last = state.setdefault("backup_wait_since", time.time())
+    hours = (time.time() - last) / 3600
+    print(f"距上次備份成功 {hours:.0f} 小時")
+    if hours >= BACKUP_MAX_HOURS:
+        report.add("backup", f"異地備份已 {hours:.0f} 小時沒有成功，見 journalctl -u kawa-backup")
+
+
 # ── 容器 ────────────────────────────────────────────────────────────────────
 
 def inspect_containers():
     """回 {名稱: inspect 結果}。不存在的容器會讓 docker 回非 0，但其他的照樣印出來"""
     done = subprocess.run(["docker", "inspect", "--type", "container", *CONTAINERS],
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=30)
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
+                          timeout=COMMAND_TIMEOUT)
     if done.returncode != 0 and "no such container" not in done.stderr.lower():
         raise RuntimeError(f"docker inspect 失敗：{done.stderr.strip()[:200]}")
     return {c["Name"].lstrip("/"): c for c in json.loads(done.stdout or "[]")}
@@ -250,7 +278,7 @@ def collect_web_server_logs(report, state):
     last = state.get("web_server_log_at")
     done = subprocess.run(["docker", "logs", "--timestamps", "--since", last or "10m", "web-server"],
                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                          encoding="utf-8", errors="replace", timeout=30)
+                          encoding="utf-8", errors="replace", timeout=COMMAND_TIMEOUT)
     if done.returncode != 0:
         raise RuntimeError(f"docker logs 失敗：{done.stderr.strip()[:200]}")
     rows = []
@@ -277,7 +305,7 @@ def collect_web_server_logs(report, state):
 
 # ── 主流程 ──────────────────────────────────────────────────────────────────
 
-CHECKS = (check_urls, check_cert, check_host, check_containers, collect_web_server_logs)
+CHECKS = (check_urls, check_cert, check_host, check_backup, check_containers, collect_web_server_logs)
 
 
 def record(problems, reported):
@@ -301,15 +329,18 @@ def load_state(path):
 
 def main():
     dry_run = "--dry-run" in sys.argv[1:]
+    sys.stdout.reconfigure(line_buffering=True)  # 逾時被 systemd 砍掉時，已經查到的才留得在 journal
     # systemd 的 StateDirectory= 會給 STATE_DIRECTORY
     path = Path(os.environ.get("STATE_DIRECTORY", "/var/lib/kawa-patrol")) / "state.json"
     state = load_state(path)
     report = Report(state.get("streaks", {}), dry_run)
     for check in CHECKS:
+        report.check = check.__name__
         try:
             check(report, state)
         except Exception as e:  # 一項檢查壞掉不能讓其他項跟著不跑
-            report.add(check.__name__, f"{check.__name__} 無法執行：{e}", runs=2)  # 部署時 PG 會短暫連不上
+            report.add("error", f"{check.__name__} 無法執行：{e}", runs=2)  # 部署時 PG 會短暫連不上
+            report.keep(state.get("reported", {}))
     state["streaks"] = report.streaks
 
     for problem in report.problems.values():

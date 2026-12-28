@@ -79,7 +79,7 @@ services:
     volumes:
       # 整個目錄掛載：rsync 換檔後容器看得到新內容，改設定 reload 即可（單檔 bind mount 綁 inode，做不到）
       - ./nginx:/etc/nginx/kawa:ro
-      - letsencrypt:/etc/letsencrypt
+      - letsencrypt:/etc/letsencrypt:ro
       - /srv/kawa/uploads:/srv/kawa/uploads:ro   # media.kawa.homes 直接靜態服務上傳圖(唯讀)
     ports:
       - "80:80"

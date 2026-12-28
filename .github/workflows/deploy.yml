@@ -10,11 +10,16 @@ on:
       - 'deploy/**'
       - '.github/workflows/deploy.yml'
       - '.github/workflows/_deploy.yml'
+      - '!**/*.md'   # 只改文件不用 build、部署
   pull_request:
     paths:
       - 'deploy/**'
       - '.github/workflows/deploy.yml'
       - '.github/workflows/_deploy.yml'
+      - '!**/*.md'   # 只改文件不用 build、部署
+
+permissions:
+  contents: read
 
 jobs:
   # PR 專用：在 runner 上把 nginx 設定完整跑一次 `nginx -t`。
@@ -50,5 +55,6 @@ jobs:
     uses: ./.github/workflows/_deploy.yml
     with:
       sync_config: true
-      smoke_url: https://api.kawa.homes/health
+      # compose / nginx 的改動兩邊都可能弄壞（例如把 web-server 的 image 退回舊版）
+      smoke_urls: https://api.kawa.homes/health https://kawa.homes/zh-TW
     secrets: inherit

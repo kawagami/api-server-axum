@@ -35,7 +35,8 @@ dependabot 只升 compose 那份，**合 valkey / postgres 的 PR 時要手動�
 ├── uploads/       ← 後端上傳檔案
 ├── torrents/      ← torrent 下載檔案
 ├── dbdata/        ← postgres 資料（PG 18 佈局：實際 cluster 在 dbdata/18/docker/）
-└── valkey/        ← valkey 的 dump.rdb（session、限流等暫時資料；不進 B2 備份）
+├── valkey/        ← valkey 的 dump.rdb（session、限流等暫時資料；不進 B2 備份）
+└── last-backup    ← 空檔，時間 = 上次異地備份成功（backup.sh 寫、patrol.py 讀）
 ```
 
 **改 kawa.env 任何一行 = 下次 `up -d` 重建 database / backend / web-server / nginx**（compose 把 env_file 內容算進設定比對）。
@@ -99,11 +100,11 @@ json-file 預設沒有上限。compose 用三個 anchor 依產量分級：
 
 ## CI 部署（日常）
 
-三條 workflow 的部署 job 都呼叫 `.github/workflows/_deploy.yml`（同一份 SSH 腳本、共用 `concurrency: vps-deploy` 排隊不撞車）：
+三條 workflow 的部署 job 都呼叫 `.github/workflows/_deploy.yml`（同一份 SSH 腳本、共用 `concurrency: vps-deploy` 排隊不撞車；`queue: max` 不可拿掉，預設只留一個在等、其餘會被取消）。只改 `.md` 不觸發：
 
 - 改 `deploy/**` → `deploy.yml`（`sync_config: true`）：scp 到 staging → **先驗**：`compose config`、`compose pull --policy missing`
-  （只拉本機沒有的 tag，例如 dependabot 剛升的版本；拉不到就停）、一次性容器用 compose 釘的同一版 nginx 對 staging 跑 `nginx -t` → 都過才 rsync 覆蓋 `~/kawa-deploy` → `compose up -d` → `nginx -s reload`
-  → 冒煙檢查（`https://api.kawa.homes/health`）→ 通過才 `docker image prune --all`（沒有容器在用的全清，含升版後的舊 tag 與備份用的 rclone，後者下次備份自動重拉）。驗證沒過時 `~/kawa-deploy` 一個字都不會動。
+  （只拉本機沒有的 tag，例如 dependabot 剛升的版本；拉不到就停）、一次性容器用 compose 釘的同一版 nginx 對 staging 跑 `nginx -t` → 都過才 rsync 覆蓋 `~/kawa-deploy` → `compose up -d` → `nginx -s reload`，再查 nginx log 有沒有 `[emerg]`
+  → 冒煙檢查（`https://api.kawa.homes/health` 與 `https://kawa.homes/zh-TW`）→ 通過才 `docker image prune --all`（沒有容器在用的全清，含升版後的舊 tag 與備份用的 rclone，後者下次備份自動重拉）。驗證沒過時 `~/kawa-deploy` 一個字都不會動。
 - 改 `backend/**` / `web-ui/**`、`web-server/**` → 各自 build image 後 `pull`（重試 3 次）→ `compose up -d` → 冒煙檢查
   （backend 打 `api.kawa.homes/health`、web-server 打 `kawa.homes/zh-TW`）。**不用 reload nginx**，見下節。
   web-server 在 push image 前另外先在 runner 跑 `web-server/scripts/smoke-test.sh`（主要頁面 200、頁面引用的檔案都在），沒過就不 push 也不部署。
@@ -141,6 +142,9 @@ nginx 每 5 秒重新解析內網名稱，容器 recreate 換 IP 後自動跟上
 docker compose exec -T nginx nginx -c /etc/nginx/kawa/nginx.conf -t
 docker compose exec -T nginx nginx -c /etc/nginx/kawa/nginx.conf -s reload
 ```
+
+⚠ **`-t` 通過、reload 回 0，不代表新設定生效**：`limit_req_zone` 的 zone 名不變卻換了 key 變數，master 會記一筆 `[emerg]`
+然後繼續跑舊設定。CI 會查 log 擋下；手動 reload 後自己看 `docker logs --since 1m nginx`。解法是連 zone 名一起換，或重建 nginx 容器。
 
 不要改回單檔掛載 `./nginx/nginx.conf:/etc/nginx/nginx.conf`：單檔 bind mount 綁 inode，rsync 寫暫存檔再 rename 後
 執行中的容器看不到新檔，只能 recreate，而且只 reload 會新舊混用、錯誤訊息指向錯的地方（`INCIDENTS.md`）。
@@ -340,7 +344,7 @@ systemctl list-timers kawa-backup.timer      # 下次觸發時間
 腳本本身隨部署更新；`systemd/` 底下的檔案改了才要重新 `cp` + `daemon-reload`。
 
 `BACKUP_PING_URL` 選填（healthchecks.io 之類）：開始打 `/start`、成功打本身、失敗打 `/fail`，一天沒收到成功就寄信。
-沒設的話，失敗只看得到 `journalctl`。
+沒設的話靠巡檢：腳本成功時會 touch `/srv/kawa/last-backup`，超過 26 小時沒更新就記一筆異常（不會主動通知），原因看 `journalctl -u kawa-backup`。
 
 ### 從備份還原
 
@@ -393,10 +397,12 @@ docker rm -f restore-test && rm -rf /var/tmp/restore
 | `kawa.homes/zh-TW`、`api.kawa.homes/health`（走公開網址，含 DNS 與 Cloudflare） | 重試 3 次都失敗 |
 | 來源站憑證（直連本機 nginx；瀏覽器看到的是 Cloudflare 那張） | 無效，或剩不到 21 天（certbot 在剩 30 天時就該續了） |
 | 主機 | 磁碟 ≥ 85%；沒有 swap；連續兩次可用記憶體 < 8% 或 swap ≥ 60% |
+| 異地備份 | 超過 26 小時沒成功（看 `/srv/kawa/last-backup` 的時間；檔案還不存在就從第一次巡檢起算） |
 | 六個容器 | 沒在跑；自己重啟過；連續兩次記憶體 ≥ 上限的 90%；兩次巡檢之間磁碟讀寫 ≥ 10GB（撞上限的回收活鎖沒有 log 也不重啟，只剩這個訊號，見 `INCIDENTS.md`） |
 | 檢查本身跑不了（含 PG 查不到；`/health` 刻意不查 DB，PG 掛掉靠寫不進容器用量發現） | 連續兩次 |
 
 - 門檻是腳本開頭的常數。
+- 某項檢查自己跑失敗時，沿用它上次報過的異常，不會誤記成已恢復。
 - 各容器的記憶體、swap、CPU、磁碟讀寫、重啟次數每次寫進 PG `container_metrics`，在後台 `/admin/metrics` 看趨勢。
 - web-server 的 stderr 每次搬進 `logs` 表（`target = web_server`、一律 WARN、每次最多 200 行）。最多晚 5 分鐘；部署重建容器時，上次巡檢之後的幾行會漏掉。沒有 `request_id`。
 
