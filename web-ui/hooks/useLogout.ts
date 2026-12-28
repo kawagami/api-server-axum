@@ -10,9 +10,8 @@ import { callAction } from "@/libs/api-error";
  *   要明講失敗，不能假裝登出了。
  *
  * @param action 清 cookie 並轉址的函式（libs/logout.ts）
- * @param onLoggedOut action 正常返回成功時才執行；現有的 action 成功時整頁離開、不會返回，所以實際上不會執行
  */
-export default function useLogout(action: () => Promise<never>, onLoggedOut?: () => void) {
+export default function useLogout(action: () => Promise<never>) {
     const [pending, startTransition] = useTransition();
     const [failed, setFailed] = useState(false);
 
@@ -20,14 +19,9 @@ export default function useLogout(action: () => Promise<never>, onLoggedOut?: ()
         if (pending) return;
         setFailed(false);
         startTransition(async () => {
-            let loggedOut = true;
-            try {
-                // 成功時整頁離開，這個 await 不會返回；會返回的只有失敗（斷線或伺服器回錯誤）
-                loggedOut = (await callAction(action)).ok;
-                if (!loggedOut) setFailed(true);
-            } finally {
-                if (loggedOut) onLoggedOut?.();
-            }
+            // 成功時整頁離開，這個 await 不會返回；會返回的只有失敗（斷線或伺服器回錯誤）
+            const res = await callAction(action);
+            if (!res.ok) setFailed(true);
         });
     };
 

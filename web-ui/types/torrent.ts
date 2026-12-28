@@ -19,16 +19,3 @@ export interface TorrentSearchParams {
   /** 0 = 不過濾、1 = 排除 remake、2 = 只要 trusted */
   f?: number;
 }
-
-// WS 事件 payload：後端用 json! 直接組，沒有對應 struct
-export interface TorrentCompletedEvent {
-  id: number;
-  name: string;
-  total_size: number;
-}
-
-export interface TorrentFailedEvent {
-  id: number;
-  name: string;
-  reason: string;
-}

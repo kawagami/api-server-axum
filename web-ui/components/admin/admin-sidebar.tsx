@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { Link, usePathname } from "@/runtime/router";
 import { ChevronRight, Menu, X, LogOut, ExternalLink, Search } from "lucide-react";
 import { clearSession } from "@/libs/logout";
-import { stopTokenRefresh } from "@/libs/token-refresh";
 import useDialog from "@/hooks/useDialog";
 import useLogout from "@/hooks/useLogout";
 import PendingButton from "@/components/pending-button";
@@ -26,7 +25,7 @@ interface SidebarFooterProps {
 
 /** 側欄底部：我是誰 + 深淺色切換 + 快速跳頁 + 回前台 + 登出 */
 function SidebarFooter({ admin, colorMode, defaultIsDark, onOpenPalette, onNavigate }: SidebarFooterProps) {
-    const { pending, failed, logout } = useLogout(clearSession, stopTokenRefresh);
+    const { pending, failed, logout } = useLogout(clearSession);
 
     return (
         <div className="border-t border-neutral-200 dark:border-neutral-700 p-3 space-y-1">

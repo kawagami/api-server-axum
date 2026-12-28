@@ -1,20 +1,16 @@
-import GithubSlugger from 'github-slugger';
-
 export interface Heading {
     level: number;
     text: string;
-    slug: string;
 }
 
-// 抽出標題清單（後台預覽取文章標題用）；slug 目前沒有地方用，前台標題 id 由 web-server/src/markdown.rs 產生
+// 抽出標題清單（後台預覽取文章標題用）
 export function extractHeadings(markdown: string): Heading[] {
-    const slugger = new GithubSlugger();
     const withoutCode = markdown.replace(/```[\s\S]*?```/g, '');   // 避免 code block 內的 # 被當標題
     const matches = withoutCode.match(/^#{1,6}[ \t]+.+$/gm) ?? [];
     return matches.map((line) => {
         const level = line.match(/^#+/)![0].length;
         const text = line.replace(/^#{1,6}[ \t]+/, '').replace(/\s+#*\s*$/, '').trim();
-        return { level, text, slug: slugger.slug(text) };
+        return { level, text };
     });
 }
 

@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Interrupt } from '@/runtime/interrupt';
 import {
     isRetryableUploadError, summarizeUpload, unwrapUpload, uploadErrorMessage, uploadProgressLabel, withRetry,
 } from './upload-limits';
 
-const serverFailure = (status?: number, message?: string) =>
+const serverFailure = (status: number, message?: string) =>
     unwrapUpload(Promise.resolve({ ok: false as const, status, message })).catch((e: unknown) => e);
 
 describe('isRetryableUploadError', () => {
@@ -12,17 +11,15 @@ describe('isRetryableUploadError', () => {
         expect(isRetryableUploadError(new TypeError('Failed to fetch'))).toBe(true);
     });
 
-    it('後端 5xx 或連不上後端要重試，4xx 不重試', async () => {
+    it('後端 5xx 要重試，4xx 不重試', async () => {
         expect(isRetryableUploadError(await serverFailure(502))).toBe(true);
-        expect(isRetryableUploadError(await serverFailure(undefined))).toBe(true);
         expect(isRetryableUploadError(await serverFailure(400, '不是有效的圖片'))).toBe(false);
         expect(isRetryableUploadError(await serverFailure(413))).toBe(false);
     });
 
-    it('逾時、送出前就擋下、導頁都不重試', () => {
+    it('逾時、送出前就擋下都不重試', () => {
         expect(isRetryableUploadError(Object.assign(new Error('upload timeout'), { mark: 'upload-timeout' }))).toBe(false);
         expect(isRetryableUploadError(Object.assign(new Error('x'), { userMessage: '太大' }))).toBe(false);
-        expect(isRetryableUploadError(new Interrupt('/login'))).toBe(false);
     });
 });
 
@@ -32,7 +29,6 @@ describe('uploadErrorMessage', () => {
         expect(uploadErrorMessage(await serverFailure(400, '圖片像素過大'))).toBe('圖片像素過大');
         expect(uploadErrorMessage(await serverFailure(413))).toBe('超過伺服器的大小限制');
         expect(uploadErrorMessage(await serverFailure(500))).toBe('伺服器錯誤（HTTP 500）');
-        expect(uploadErrorMessage(await serverFailure(undefined))).toBe('伺服器暫時連不上後端');
     });
 });
 

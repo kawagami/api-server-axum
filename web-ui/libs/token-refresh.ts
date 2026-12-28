@@ -33,7 +33,7 @@ export function startTokenRefresh(): void {
     void refresh(run);
 }
 
-export function stopTokenRefresh(): void {
+function stopTokenRefresh(): void {
     run++;
     if (timer !== null) clearTimeout(timer);
     timer = null;

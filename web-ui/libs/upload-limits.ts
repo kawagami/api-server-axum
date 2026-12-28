@@ -1,5 +1,4 @@
 import type { ActionResult } from '@/libs/api-error';
-import { Interrupt } from '@/runtime/interrupt';
 
 // 單檔大小上限,對齊 server 端的三道：backend RequestBodyLimitLayer、nginx
 // client_max_body_size 10m、web-server 轉送上限（src/admin.rs）—— **三者現在都是
@@ -55,19 +54,14 @@ export function isTimeoutError(err: unknown): boolean {
     return shape(err).mark === TIMEOUT_MARK;
 }
 
-/** `redirect()` / `notFound()` 丟的 `Interrupt`：必須重丟，不能當成上傳失敗吞掉。 */
-export function isNavigationError(err: unknown): boolean {
-    return err instanceof Interrupt;
-}
-
 /**
- * 值得自動重試的失敗：沒有狀態碼（網路中斷，請求沒到主機 —— 手機行動網路最常見的就是這種）、
- * 或後端 5xx / 後端連不上。**逾時不重試**：已經等了 90 秒，線路多半卡住了，再試只會再等一輪。4xx（壞圖、超限）重試也不會變。
+ * 值得自動重試的失敗：呼叫本身丟錯（網路中斷，請求沒到主機 —— 手機行動網路最常見的就是這種）、
+ * 或後端 5xx（含 web-server 連不上後端回的）。**逾時不重試**：已經等了 90 秒，線路多半卡住了，再試只會再等一輪。4xx（壞圖、超限）重試也不會變。
  */
 export function isRetryableUploadError(err: unknown): boolean {
     const e = shape(err);
-    if (e.userMessage || e.mark === TIMEOUT_MARK || isNavigationError(err)) return false;
-    if (e.source === 'server') return e.status === undefined || e.status >= 500;
+    if (e.userMessage || e.mark === TIMEOUT_MARK) return false;
+    if (e.source === 'server') return (e.status ?? 0) >= 500;
     return true;
 }
 
@@ -123,7 +117,7 @@ export function uploadErrorMessage(err: unknown): string {
         if (e.status === 413) return '超過伺服器的大小限制';
         // 後端 4xx 的 message 本來就是給人看的原因（「不是有效的圖片」「圖片像素過大」）
         if (e.serverMessage) return e.serverMessage;
-        return e.status ? `伺服器錯誤（HTTP ${e.status}）` : '伺服器暫時連不上後端';
+        return `伺服器錯誤（HTTP ${e.status}）`;
     }
     // action 呼叫本身丟錯 = 請求沒送到或沒拿到回應。原始訊息一併顯示，下次不必再從 server log 反推
     const detail = err instanceof Error && err.message ? `：${err.message}` : '';

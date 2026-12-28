@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Interrupt } from '@/runtime/interrupt';
 import { compressAndUploadEach, type PreparedImage } from './client-image';
 import { MAX_UPLOAD_FILE_BYTES } from './upload-limits';
 
@@ -77,11 +76,5 @@ describe('compressAndUploadEach', () => {
         const { failures } = await run([original], upload, () => Promise.resolve({ file: compressed, compressFailed: false })).report;
         expect(upload).toHaveBeenCalledWith(compressed);
         expect(failures[0].file).toBe(original);
-    });
-
-    it('轉址（Interrupt）要往外丟，不當成失敗', async () => {
-        const upload = vi.fn(async () => { throw new Interrupt('/login'); });
-        await expect(run([file('a'), file('b')], upload).report).rejects.toThrow(Interrupt);
-        expect(upload).toHaveBeenCalledTimes(1);
     });
 });

@@ -1,5 +1,5 @@
 import {
-    isNavigationError, isRetryableUploadError, isTimeoutError, uploadErrorMessage, validateFileSizes, withRetry,
+    isRetryableUploadError, isTimeoutError, uploadErrorMessage, validateFileSizes, withRetry,
     RETRY_DELAYS_MS, type UploadFailure, type UploadProgress, type UploadReport,
 } from './upload-limits';
 import { DEFAULT_IMAGE_COMPRESS, type ImageCompressConfig } from './image-config';
@@ -167,7 +167,6 @@ export async function compressAndUploadEach<T>(files: File[], opts: UploadEachOp
             if (prepared.compressFailed) uncompressed++;
             opts.onUploaded(result, i);
         } catch (err) {
-            if (isNavigationError(err)) throw err;
             console.error(`upload: ${files[i].name} 失敗`, err);
             failures.push({ index: i, file: files[i], message: uploadErrorMessage(err) });
             if (isTimeoutError(err)) {
