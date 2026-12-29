@@ -70,3 +70,26 @@ test("平台頁：功能開關在「全部」與清單兩種形狀之間來回",
     }
     expect(stored("enabled_features")).toBe("all");
 });
+
+test("設定頁：有未儲存的變更時，換頁先確認並列出是哪些", async ({ page }) => {
+    await page.goto("/admin/settings");
+    const field = page.locator("#setting-image_client_quality");
+    const before = await field.inputValue();
+    const dialog = page.getByRole("dialog", { name: "離開設定頁？" });
+    const leave = () => page.locator('aside a[href="/admin/passkeys"]').first().click();
+
+    await field.fill("42");
+    await page.getByRole("button", { name: /^上移/ }).last().click();
+    await leave();
+    await expect(dialog).toContainText("首頁功能卡片");
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await expect(page).toHaveURL(/\/admin\/settings$/);
+    await expect(field, "取消後改到一半的值還在").toHaveValue("42");
+
+    // 改回原值就不算未儲存，剩首頁卡片那一項還是要攔
+    await field.fill(before);
+    await leave();
+    await expect(dialog).toContainText("首頁功能卡片");
+    await dialog.getByRole("button", { name: "離開", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/passkeys$/);
+});

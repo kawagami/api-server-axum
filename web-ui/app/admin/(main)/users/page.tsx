@@ -40,13 +40,15 @@ export default async function Users() {
         .map(s => s.trim())
         .filter(Boolean);
     const defaultRoleIds = allRoles.filter(r => defaultRoleNames.includes(r.name)).map(r => r.id);
+    const description = `共 ${users.length} 位管理員`;
     const colSpan = 3 + (canReadRoles ? 1 : 0) + (canDelete ? 1 : 0);
 
     return (
         <div className="w-full flex flex-col gap-4">
-            <PageHeader title="管理員" description={`共 ${users.length} 位管理員`} />
-            {canCreate && (
-                <CreateUserForm allRoles={canAssignRoles ? allRoles : []} defaultRoleIds={defaultRoleIds} />
+            {canCreate ? (
+                <CreateUserForm description={description} allRoles={canAssignRoles ? allRoles : []} defaultRoleIds={defaultRoleIds} />
+            ) : (
+                <PageHeader title="管理員" description={description} />
             )}
             {/* 手機版藏 ID 與 Email（選填欄位），把寬度留給名稱、角色與刪除鈕；不藏的話 Email 被擠成一字母一行、刪除鈕要橫捲才看得到 */}
             <AdminTableContainer>

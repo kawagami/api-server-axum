@@ -9,9 +9,9 @@ import { ADMIN_LOCALE, ADMIN_TIME_ZONE } from "@/libs/admin-datetime";
 import { plainSpaces } from "@/libs/intl-spaces";
 import MetricsTrendChart, { type TimeRange } from "./metrics-trend-chart";
 import ContainerUsage from "./container-usage";
-import ChartSection from "./chart-section";
+import ChartSection, { CHART_GRID } from "./chart-section";
 import MetricsAuditPanel from "./metrics-audit-panel";
-import { DEFAULT_HOURS, HOUR_OPTIONS } from "./hours";
+import { DEFAULT_HOURS, HOUR_OPTIONS, hoursLabel } from "./hours";
 
 const URL_DEFAULTS = { hours: String(DEFAULT_HOURS) };
 const POLL_MS = 60_000; // 後端定時採樣，每分鐘輪詢拉最新
@@ -167,7 +167,7 @@ export default function MetricsView({
                                         : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800"
                                 }`}
                             >
-                                {h} 小時
+                                {hoursLabel(h)}
                             </button>
                         ))}
                     </div>
@@ -178,7 +178,7 @@ export default function MetricsView({
 
             {latest === null ? (
                 <p className="text-center text-neutral-500 dark:text-neutral-400 text-sm py-16 bg-white dark:bg-neutral-900 rounded-lg shadow-sm border border-neutral-200 dark:border-neutral-700">
-                    近 {hours} 小時尚無採樣資料
+                    近 {hoursLabel(hours)}尚無採樣資料
                 </p>
             ) : (
                 <>
@@ -219,54 +219,56 @@ export default function MetricsView({
                         />
                     </section>
 
-                    <ChartSection title="CPU 使用率（%）" loading={loading}>
-                        <MetricsTrendChart
-                            title="CPU 使用率趨勢"
-                            {...rangeProps}
-                            yMax={100}
-                            points={metrics.map(m => ({ t: m.created_at, v: m.cpu_pct }))}
-                            format={v => `${Math.round(v)}%`}
-                        />
-                    </ChartSection>
-
-                    <ChartSection title="記憶體使用量（GB）" loading={loading}>
-                        <MetricsTrendChart
-                            title="記憶體使用量趨勢"
-                            {...rangeProps}
-                            yMax={latest.mem_total_mb / 1024}
-                            points={metrics.map(m => ({ t: m.created_at, v: m.mem_used_mb / 1024 }))}
-                            format={v => `${v.toFixed(2)}`}
-                        />
-                    </ChartSection>
-
-                    {latest.swap_total_mb > 0 && (
-                        <ChartSection title="Swap 使用量（MB）" loading={loading}>
+                    <div className={CHART_GRID}>
+                        <ChartSection title="CPU 使用率（%）" loading={loading}>
                             <MetricsTrendChart
-                                title="Swap 使用量趨勢"
+                                title="CPU 使用率趨勢"
                                 {...rangeProps}
-                                yMax={latest.swap_total_mb}
-                                points={metrics.map(m => ({ t: m.created_at, v: m.swap_used_mb }))}
+                                yMax={100}
+                                points={metrics.map(m => ({ t: m.created_at, v: m.cpu_pct }))}
+                                format={v => `${Math.round(v)}%`}
                             />
                         </ChartSection>
-                    )}
 
-                    <ChartSection title="Backend 常駐記憶體（MB）" loading={loading}>
-                        <MetricsTrendChart
-                            title="Backend RSS 趨勢"
-                            {...rangeProps}
-                            points={metrics.map(m => ({ t: m.created_at, v: m.backend_rss_mb }))}
-                            format={v => `${Math.round(v)}`}
-                        />
-                    </ChartSection>
+                        <ChartSection title="記憶體使用量（GB）" loading={loading}>
+                            <MetricsTrendChart
+                                title="記憶體使用量趨勢"
+                                {...rangeProps}
+                                yMax={latest.mem_total_mb / 1024}
+                                points={metrics.map(m => ({ t: m.created_at, v: m.mem_used_mb / 1024 }))}
+                                format={v => `${v.toFixed(2)}`}
+                            />
+                        </ChartSection>
 
-                    <ChartSection title="Load（1 分鐘平均）" loading={loading}>
-                        <MetricsTrendChart
-                            title="Load 趨勢"
-                            {...rangeProps}
-                            points={metrics.map(m => ({ t: m.created_at, v: m.load1 }))}
-                            format={v => v.toFixed(2)}
-                        />
-                    </ChartSection>
+                        {latest.swap_total_mb > 0 && (
+                            <ChartSection title="Swap 使用量（MB）" loading={loading}>
+                                <MetricsTrendChart
+                                    title="Swap 使用量趨勢"
+                                    {...rangeProps}
+                                    yMax={latest.swap_total_mb}
+                                    points={metrics.map(m => ({ t: m.created_at, v: m.swap_used_mb }))}
+                                />
+                            </ChartSection>
+                        )}
+
+                        <ChartSection title="Backend 常駐記憶體（MB）" loading={loading}>
+                            <MetricsTrendChart
+                                title="Backend RSS 趨勢"
+                                {...rangeProps}
+                                points={metrics.map(m => ({ t: m.created_at, v: m.backend_rss_mb }))}
+                                format={v => `${Math.round(v)}`}
+                            />
+                        </ChartSection>
+
+                        <ChartSection title="Load（1 分鐘平均）" loading={loading}>
+                            <MetricsTrendChart
+                                title="Load 趨勢"
+                                {...rangeProps}
+                                points={metrics.map(m => ({ t: m.created_at, v: m.load1 }))}
+                                format={v => v.toFixed(2)}
+                            />
+                        </ChartSection>
+                    </div>
 
                     {canReadAudit && range && (
                         <MetricsAuditPanel

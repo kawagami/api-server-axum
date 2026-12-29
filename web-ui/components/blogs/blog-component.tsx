@@ -1,9 +1,9 @@
 import { useState, useRef, useEffect, useDeferredValue, useMemo } from 'react';
-import { useRouter } from '@/runtime/router';
+import { Link, useRouter } from '@/runtime/router';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
-import { Loader2, Bold, Italic, Code, Link2, Heading2, Quote, List, Plus, X } from 'lucide-react';
+import { ExternalLink, Loader2, Bold, Italic, Code, Link2, Heading2, Quote, List, Plus, X } from 'lucide-react';
 import 'highlight.js/styles/github-dark.css';
 import { putBlog } from '@/api/blogs.actions';
 import { callAction } from '@/libs/api-error';
@@ -13,6 +13,7 @@ import { uploadImageFile } from '@/libs/upload-image';
 import { useMarkdownTextarea } from '@/hooks/useMarkdownTextarea';
 import { useBlogDraft, type EditableBlog } from './useBlogDraft';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
+import { BreadcrumbLabel } from '@/components/admin/admin-breadcrumb';
 import ConfirmDialog from '@/components/confirm-dialog';
 import { navigateWithProgress } from '@/components/navigation-progress';
 import TagEditorModal from './tag-editor-modal';
@@ -138,10 +139,11 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
     // 預覽用延後的值：整份重新解析＋上色的時間隨文章長度變長，跟著每個按鍵同步重畫的話，長文打字會卡。
     // 只延後值不夠，元素也要 memo —— 不然打字那次 render 還是會把（沒變的）預覽整個重畫一次
     const previewMarkdown = useDeferredValue(markdown);
+    const title = useMemo(() => previewTitle(previewMarkdown), [previewMarkdown]);
     const preview = useMemo(() => (
         <ReactMarkdown
             remarkPlugins={[remarkGfm]}
-            rehypePlugins={[rehypeHighlight, [rehypeBlogTidy, { title: previewTitle(previewMarkdown) }]]}
+            rehypePlugins={[rehypeHighlight, [rehypeBlogTidy, { title }]]}
             urlTransform={(url) => url.startsWith('blob:') || url.startsWith('https://') || url.startsWith('http://') || url.startsWith('/') ? url : ''}
             components={{
                 img: ({ src, alt }) => <MarkdownImage src={src} alt={alt} images={blog.images} />,
@@ -155,12 +157,13 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
         >
             {previewMarkdown}
         </ReactMarkdown>
-    ), [previewMarkdown, blog.images]);
+    ), [previewMarkdown, title, blog.images]);
 
     const toolBtn = "p-2 rounded-sm text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors";
 
     return (
         <>
+            <BreadcrumbLabel label={title || (blog.markdown ? '未命名文章' : '新文章')} />
             <div className="lg:h-[calc(100svh-224px)] w-full flex flex-col">
                 {draftRestored && (
                     <p className="text-primary-700 dark:text-primary-400 text-sm text-center mt-2">已從本機草稿復原未存檔內容</p>
@@ -184,7 +187,7 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                     <button
                         onClick={() => fileInputRef.current?.click()}
                         disabled={isSaving || isUploading}
-                        className="px-6 py-2 font-semibold bg-primary-700 text-white rounded-lg hover:bg-primary-800 disabled:bg-neutral-400 disabled:cursor-not-allowed flex items-center gap-2 transition-colors"
+                        className="px-6 py-2 font-semibold border border-primary-600 text-primary-700 dark:text-primary-300 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-900/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 transition-colors"
                     >
                         {isUploading && <Loader2 className="w-4 h-4 animate-spin" />}
                         {isUploading ? uploadProgressLabel(uploadProgress) : '上傳圖片'}
@@ -197,6 +200,18 @@ export default function BlogComponent({ id, blog, allTags, compressConfig }: Pro
                         >
                             重試失敗的 {failedFiles.length} 張
                         </button>
+                    )}
+                    {/* 還沒存過的新文章、隱藏的文章沒有公開頁 */}
+                    {blog.markdown && !blog.hidden && (
+                        <Link
+                            href={`/zh-TW/blogs/${id}`}
+                            target="_blank"
+                            title="在新分頁看公開頁（已存檔的版本）"
+                            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm text-primary-700 dark:text-primary-300 hover:underline"
+                        >
+                            <ExternalLink className="w-4 h-4" />
+                            看公開頁
+                        </Link>
                     )}
                     <input
                         ref={fileInputRef}

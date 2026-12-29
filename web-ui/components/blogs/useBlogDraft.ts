@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useBeforeUnload } from '@/hooks/useBeforeUnload';
 import type { Blog } from '@/types';
 
 /** 編輯器需要的欄位。新文章還不在後端，只有空的 markdown / tags */
@@ -45,16 +46,7 @@ export function useBlogDraft(id: string, blog: EditableBlog) {
         return () => clearTimeout(t);
     }, [markdown, tags, dirty, draftKey]);
 
-    // Warn before leaving with unsaved changes.
-    useEffect(() => {
-        if (!dirty) return;
-        const handler = (e: BeforeUnloadEvent) => {
-            e.preventDefault();
-            e.returnValue = '';
-        };
-        window.addEventListener('beforeunload', handler);
-        return () => window.removeEventListener('beforeunload', handler);
-    }, [dirty]);
+    useBeforeUnload(dirty);
 
     /** 存檔成功後呼叫：以送出的內容當新基準（存檔期間又改的字仍算未存檔）；
      *  基準一致後 dirty 轉 false，上面的 effect 會自己清掉本機草稿 */

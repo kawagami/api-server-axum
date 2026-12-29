@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Eye, EyeOff } from "lucide-react";
 import { updateSetting } from "./actions";
 import { callAction } from "@/libs/api-error";
 import type { Setting, SettingsResponse, SettingValue } from "@/types";
-import { FIELD_CONFIGS, CATEGORY_LABELS } from "./field-config";
+import { BOOLEAN_OPTIONS, FIELD_CONFIGS, CATEGORY_LABELS } from "./field-config";
 import { cn } from "@/libs/cn";
 import { ADMIN_INPUT } from "@/libs/input-styles";
 import PendingButton from "@/components/pending-button";
@@ -18,7 +18,19 @@ function toSettingValue(key: string, draft: string): SettingValue {
     return draft;
 }
 
-export default function SettingsClient({ initialSettings }: { initialSettings: SettingsResponse }) {
+/** 分類區塊的 id，給 settings-view 的目錄捲過去用 */
+export const sectionId = (category: string) => `settings-${category}`;
+
+const settingLabel = (setting: Setting) => FIELD_CONFIGS[setting.key]?.label ?? setting.description;
+
+export default function SettingsClient({
+    initialSettings,
+    onDirtyChange,
+}: {
+    initialSettings: SettingsResponse;
+    /** 未儲存欄位的名稱有變動時呼叫（傳進來的函式要穩定，例如 setState） */
+    onDirtyChange: (labels: string[]) => void;
+}) {
     const initialValues = Object.fromEntries(
         Object.values(initialSettings).flat().map(s => [s.key, String(s.value)])
     );
@@ -29,6 +41,12 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
     const [saved, setSaved] = useState<Record<string, boolean>>({});
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+
+    const isDirty = (key: string) => (drafts[key] ?? "") !== (values[key] ?? "");
+    const dirtyLabels = JSON.stringify(Object.values(initialSettings).flat().filter(s => isDirty(s.key)).map(settingLabel));
+    useEffect(() => {
+        onDirtyChange(JSON.parse(dirtyLabels));
+    }, [dirtyLabels, onDirtyChange]);
 
     const handleSave = async (key: string) => {
         const config = FIELD_CONFIGS[key];
@@ -73,7 +91,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
             setDrafts(prev => ({ ...prev, [setting.key]: value }));
 
         if (config?.kind === "enum" || config?.kind === "boolean") {
-            const options = config.kind === "enum" ? config.options : ["true", "false"];
+            const options = config.kind === "enum" ? config.options : BOOLEAN_OPTIONS;
             return (
                 <select
                     id={id}
@@ -82,11 +100,11 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
                     className={`${inputClass} flex-1 min-w-0`}
                 >
                     {/* 現值不在選項中時保留顯示,避免 select 靜默換值 */}
-                    {!options.includes(draft) && (
+                    {!options.some(opt => opt.value === draft) && (
                         <option value={draft}>{draft || "(空值)"}</option>
                     )}
                     {options.map(opt => (
-                        <option key={opt} value={opt}>{opt}</option>
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
                     ))}
                 </select>
             );
@@ -146,11 +164,16 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
     };
 
     const renderSetting = (setting: Setting) => {
-        const dirty = (drafts[setting.key] ?? "") !== (values[setting.key] ?? "");
+        const dirty = isDirty(setting.key);
         return (
-            <div key={setting.key} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg p-4">
+            <div
+                key={setting.key}
+                className={`bg-white dark:bg-neutral-900 border rounded-lg p-4 ${dirty
+                    ? "border-amber-400 dark:border-amber-600"
+                    : "border-neutral-200 dark:border-neutral-700"}`}
+            >
                 <label htmlFor={`setting-${setting.key}`} className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-                    {setting.description}
+                    {settingLabel(setting)}
                     <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400 font-mono">{setting.key}</span>
                 </label>
                 <div className="flex gap-2 mt-2">
@@ -165,6 +188,9 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
                         儲存
                     </PendingButton>
                 </div>
+                {dirty && !saving[setting.key] && (
+                    <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">有未儲存的變更</p>
+                )}
                 {errors[setting.key] && (
                     <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{errors[setting.key]}</p>
                 )}
@@ -180,7 +206,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
     return (
         <div className="space-y-8">
             {Object.entries(initialSettings).map(([category, items]) => (
-                <section key={category}>
+                <section key={category} id={sectionId(category)} className="scroll-mt-4">
                     <h2 className="flex items-baseline gap-2 text-sm font-semibold text-neutral-900 dark:text-white mb-3">
                         {CATEGORY_LABELS[category] ?? category}
                         <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400 font-mono">{category}</span>

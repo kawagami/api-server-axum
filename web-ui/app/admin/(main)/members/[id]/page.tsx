@@ -2,6 +2,7 @@ import { getMember } from "@/api/members";
 import { notFound } from "@/runtime/interrupt";
 import type { Metadata } from "@/types";
 import { AdminTable, AdminTh, AdminTd } from "@/components/admin/table";
+import { BreadcrumbLabel } from "@/components/admin/admin-breadcrumb";
 import PageHeader from "@/components/admin/page-header";
 import { formatDateTime } from "@/libs/admin-datetime";
 import { apiErrorStatus } from "@/libs/api-error";
@@ -22,6 +23,7 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
 
     return (
         <div className="w-full max-w-2xl">
+            <BreadcrumbLabel label={member.name} />
             <div className="bg-white dark:bg-neutral-900 shadow-lg rounded-lg p-4 sm:p-6 space-y-4">
                 <div className="flex items-center gap-4">
                     <MemberAvatar

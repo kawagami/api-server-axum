@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ContainerMetric } from "@/types";
-import ChartSection from "./chart-section";
+import ChartSection, { CHART_GRID } from "./chart-section";
 import MetricsTrendChart from "./metrics-trend-chart";
 
 function size(mb: number) {
@@ -89,26 +89,28 @@ export default function ContainerUsage({ rows, loading }: { rows: ContainerMetri
                 </p>
             </ChartSection>
 
-            <ChartSection title={`${current.name} 記憶體（MB）`} loading={loading}>
-                <MetricsTrendChart
-                    title={`${current.name} 記憶體趨勢`}
-                    yMax={current.mem_limit_mb || undefined}
-                    points={points(r => r.mem_mb)}
-                />
-            </ChartSection>
-            <ChartSection title={`${current.name} CPU（%）`} loading={loading}>
-                <MetricsTrendChart
-                    title={`${current.name} CPU 趨勢`}
-                    points={points(r => r.cpu_pct)}
-                    format={v => `${v.toFixed(1)}%`}
-                />
-            </ChartSection>
-            <ChartSection title={`${current.name} 磁碟讀寫（MB）`} loading={loading}>
-                <MetricsTrendChart
-                    title={`${current.name} 磁碟讀寫趨勢`}
-                    points={points(r => r.io_read_mb + r.io_write_mb)}
-                />
-            </ChartSection>
+            <div className={CHART_GRID}>
+                <ChartSection title={`${current.name} 記憶體（MB）`} loading={loading}>
+                    <MetricsTrendChart
+                        title={`${current.name} 記憶體趨勢`}
+                        yMax={current.mem_limit_mb || undefined}
+                        points={points(r => r.mem_mb)}
+                    />
+                </ChartSection>
+                <ChartSection title={`${current.name} CPU（%）`} loading={loading}>
+                    <MetricsTrendChart
+                        title={`${current.name} CPU 趨勢`}
+                        points={points(r => r.cpu_pct)}
+                        format={v => `${v.toFixed(1)}%`}
+                    />
+                </ChartSection>
+                <ChartSection title={`${current.name} 磁碟讀寫（MB）`} loading={loading}>
+                    <MetricsTrendChart
+                        title={`${current.name} 磁碟讀寫趨勢`}
+                        points={points(r => r.io_read_mb + r.io_write_mb)}
+                    />
+                </ChartSection>
+            </div>
         </>
     );
 }

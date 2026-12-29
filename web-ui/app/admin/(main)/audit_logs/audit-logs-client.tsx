@@ -57,7 +57,8 @@ function MethodBadge({ method }: { method: string }) {
 }
 
 export default function AuditLogsClient() {
-    const { items: logs, setItems: setLogs, total, hasMore, isPending, failed, load, loadMore } = usePagedList<AuditLog>();
+    const { items: logs, prependItems, total, hasMore, isPending, failed, load, loadMore } =
+        usePagedList<AuditLog>(undefined, { keyOf: l => l.id });
     const { initial, write } = useFilterUrl(defaultFilters);
     // 條件全部可從 URL 帶入（供 /admin/metrics 選區跳轉、重新整理、貼連結）；只在首次渲染讀一次。
     // from / to 在 URL 上是 ISO，輸入框吃的是 datetime-local，兩邊各自轉換
@@ -90,9 +91,7 @@ export default function AuditLogsClient() {
                 const fresh = await getAuditLogs({ ...toQuery(appliedFiltersRef.current), page: 1, per_page: LIMIT });
                 const existingIds = new Set(logsRef.current.map(l => l.id));
                 const newEntries = fresh.data.filter(l => !existingIds.has(l.id));
-                if (newEntries.length > 0) {
-                    setLogs(prev => [...newEntries, ...prev]);
-                }
+                if (newEntries.length > 0) prependItems(newEntries);
             } catch { /* silent */ }
         })();
     }, REFRESH_MS);

@@ -6,7 +6,7 @@
  * 連結點擊由 `hooks/useLeaveGuard.ts` 在 window capture 階段攔；不經連結、直接 `router.push`
  * 的地方（快速跳頁的 Enter）要自己先問 `shouldBlockLeave(href)`。
  *
- * 同時只會有一個守門者（目前只有文章編輯器），後登記的蓋掉先登記的。
+ * 同時只會有一個守門者（文章編輯器、一般設定頁），後登記的蓋掉先登記的。
  */
 type Guard = (href: string) => boolean;
 

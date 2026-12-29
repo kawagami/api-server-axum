@@ -50,13 +50,13 @@ const UploadSection = ({
                 onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                 onDragLeave={() => setDragOver(false)}
                 onDrop={onDrop}
-                className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-8 text-center cursor-pointer transition-colors ${
+                className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border-2 border-dashed p-4 text-center cursor-pointer transition-colors ${
                     dragOver
                         ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
                         : 'border-neutral-300 dark:border-neutral-600 hover:border-primary-400 hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
                 }`}
             >
-                <UploadCloud className="w-8 h-8 text-primary-500" />
+                <UploadCloud className="w-6 h-6 text-primary-500" />
                 <p className="text-sm text-neutral-600 dark:text-neutral-300">
                     <span className="font-semibold text-primary-700 dark:text-primary-400">點選選擇</span> 或將圖片拖放到這裡
                 </p>
@@ -96,7 +96,7 @@ const UploadSection = ({
             {uploadError && <p className="text-red-600 dark:text-red-400 text-sm text-center mt-4">{uploadError}</p>}
             {uploadNotice && <p className="text-amber-700 dark:text-amber-400 text-sm text-center mt-2">{uploadNotice}</p>}
 
-            <div className="flex justify-center mt-4">
+            {(selectedFiles.length > 0 || isUploading) && <div className="flex justify-center mt-4">
                 <button
                     className={`flex items-center gap-2 py-2 px-6 rounded-lg font-medium transition-colors ${
                         isUploading || !canUpload
@@ -111,7 +111,7 @@ const UploadSection = ({
                         ? uploadProgressLabel(uploadProgress)
                         : uploadError && selectedFiles.length ? `重試剩下的 ${selectedFiles.length} 張` : '上傳圖片'}
                 </button>
-            </div>
+            </div>}
         </div>
     );
 };

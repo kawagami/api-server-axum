@@ -214,7 +214,7 @@ export default function VocabAdminClient({ canUpdate }: { canUpdate: boolean }) 
 
                 {hasMore && (
                     <PendingButton onClick={loadMore} pending={isPending} pendingLabel="載入中…"
-                        className="inline-flex items-center gap-1.5 shrink-0 self-center px-6 py-2 text-sm font-medium rounded-sm bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors">
+                        className="inline-flex items-center gap-1.5 shrink-0 self-center px-6 py-2 text-sm font-medium rounded-sm bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900 hover:bg-neutral-700 dark:hover:bg-neutral-300 transition-colors">
                         載入更多
                     </PendingButton>
                 )}

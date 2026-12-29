@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "@/runtime/router";
 import { ArrowDown, ArrowUp, Eye, EyeOff } from "lucide-react";
 import { updateHomeFeatures } from "./actions";
@@ -7,7 +7,13 @@ import { HOME_FEATURES } from "@/libs/home-features";
 import PendingButton from "@/components/pending-button";
 
 // 首頁功能卡片管理：顯示/隱藏 + 排序，存 app_settings 的 home_features（JSON 字串陣列）
-export default function HomeFeaturesPicker({ initialEnabled }: { initialEnabled: string[] }) {
+export default function HomeFeaturesPicker({
+    initialEnabled,
+    onDirtyChange,
+}: {
+    initialEnabled: string[];
+    onDirtyChange: (dirty: boolean) => void;
+}) {
     const router = useRouter();
     const [enabled, setEnabled] = useState<string[]>(initialEnabled);
     const [saved, setSaved] = useState<string[]>(initialEnabled);
@@ -15,6 +21,7 @@ export default function HomeFeaturesPicker({ initialEnabled }: { initialEnabled:
     const [error, setError] = useState<string | null>(null);
 
     const dirty = enabled.join(",") !== saved.join(",");
+    useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
     const disabled = HOME_FEATURES.filter((f) => !enabled.includes(f.key));
 
     function toggle(key: string) {

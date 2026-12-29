@@ -148,7 +148,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 - Loading：統一 `Loader2` spin + `animate-pulse` skeleton。共用骨架在 `components/loading/`（`PublicPageSkeleton`、`table-skeleton` 的 `BorderedTableSkeleton` / `ListTableSkeleton`、`form-skeleton`、`chart-page-skeleton`）
 - **文章編輯器預覽是延後的**（`useDeferredValue` + `useMemo`）：整份重新解析的時間隨長度變長，同步重畫時 2.6 萬字打字最慢約 0.5 秒（CPU 降速 4 倍）、延後後約 56ms。元素要 memo，只延後值沒有用
 - **Markdown 編輯器行為**（Tab/Shift+Tab 縮排、Enter list 接續、貼 URL 包成連結、貼圖即時上傳）：`hooks/useMarkdownTextarea.ts`（回傳 `{ ref, handlers, insert }`），邏輯是 `libs/markdown-edit.ts` 的純函式（零 DOM、可測）
-- **編輯器離開確認**：`hooks/useLeaveGuard.ts`（window capture 階段攔站內連結，只 `preventDefault` —— `<Link>` 看到 `defaultPrevented` 就不導頁）＋ `libs/leave-guard.ts`（不經連結的 `router.push` 要先問 `shouldBlockLeave`）。`beforeunload` 只管重新整理／關分頁；瀏覽器上一頁攔不到（popstate 不能取消）
+- **離開確認**（文章編輯器、一般設定頁）：守門者同時只能有一個，一頁有多個表單時由外層集中登記（例：`settings-view.tsx`）。`hooks/useLeaveGuard.ts`（window capture 階段攔站內連結，只 `preventDefault` —— `<Link>` 看到 `defaultPrevented` 就不導頁）＋ `libs/leave-guard.ts`（不經連結的 `router.push` 要先問 `shouldBlockLeave`）。`beforeunload`（`hooks/useBeforeUnload.ts`）只管重新整理／關分頁；瀏覽器上一頁攔不到（popstate 不能取消）
 - **localStorage 還原用 `useState` 的 `restored` 旗標，不要用 `useRef`**：ref 版本在讀檔那一輪 commit 就變 true，存檔 effect 會先把預設值寫回去；StrictMode（dev）重跑 effect 時第二次讀檔就讀到空白（範例：`tools/fgo/fgo-planner.tsx`）
 
 ### 前台版面
@@ -189,7 +189,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 - **點圖放大 `components/blogs/image-lightbox.tsx`**：文章裡的圖是 `<button data-zoom-*>`，`ImageLightbox` 用**事件委派**接點擊、點開當下從 DOM 收集整篇的圖，所以文章內容不必由 React 產生。大圖 `sizes="100vw"`、先鋪 blur 預覽
 - **列表卡片是 stretched link**：標題連結的 `::after` 撐滿整張卡，作者連結 `relative z-10` 疊在上面（anchor 不可巢狀）。摘要空白（相簿文）時顯示「N 張照片」。篩選中（tag / q）列表頂端有「標籤「X」／搜尋「Y」共 N 篇」＋清除
 - **文章列表 / 作者頁**（`web-server/src/blogs.rs`）：`?page=` 先正規化（非正整數 → 1，否則後端 400 整頁掉錯誤頁）。側欄標籤計數帶 `author`；「全部」用 `GET /blogs/tags/counts` 回的 `total`（範圍內真正的文章總數），**不要拿各標籤篇數加總**（多標籤重複算、沒標籤漏算）。標籤順序後端已依篇數排好，照用；超過 15 個收在「更多標籤」（`tag-filter-bar.tsx`，選中的一定列出）
-- **文章編輯器存檔後留在原頁**（`blog-component.tsx`）：Ctrl/⌘+S 掛在 window（一律擋掉瀏覽器另存網頁），右側 `role="status"` 顯示「有未存檔的變更」／「已存檔 HH:MM」。未存檔判斷的基準在 `useBlogDraft` 的 `saved` state，存檔成功用 `markSaved(送出的內容)` 換基準（存檔期間又打的字仍算未存檔）。新文章的 id 是前端產的，離頁確認見上方「編輯器離開確認」
+- **文章編輯器存檔後留在原頁**（`blog-component.tsx`）：Ctrl/⌘+S 掛在 window（一律擋掉瀏覽器另存網頁），右側 `role="status"` 顯示「有未存檔的變更」／「已存檔 HH:MM」。未存檔判斷的基準在 `useBlogDraft` 的 `saved` state，存檔成功用 `markSaved(送出的內容)` 換基準（存檔期間又打的字仍算未存檔）。新文章的 id 是前端產的，離頁確認見上方「離開確認」
 
 ### 404 由伺服器決定
 
@@ -216,6 +216,8 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
 - **metadata**：各頁只填中文短名，「｜後台」由 `web-server/web/site.tsx` 的 `titleOf` 補。**用到 hook 的 page 不能 export metadata**（見「頁面怎麼跑」），放同目錄 `layout.tsx`
 - **文案一律繁中**（含 nav、表頭、按鈕、空狀態、登入頁；側欄標題與麵包屑根節點是「後台」），中文句子裡的標點用全形；技術名詞可保留。後端回的英文狀態值用 `libs/badge-styles.ts` 的 `*_STATUS_LABEL` 轉中文，查不到顯示原字串。內建角色顯示中文名用 `libs/role-labels.ts` 的 `roleLabel()`（自訂角色原名）
 - **導航單一來源**：側欄、首頁 quick links、快速跳頁、麵包屑都讀 `components/admin/nav.ts` 的 `adminNavGroups`。**沒登記在 nav 的路徑麵包屑會 fallback 顯示原始英文路徑段**，新頁面要嘛登記，要嘛別做成使用者到得了的獨立頁。**當前項目一律走 `activeNavHref`**（最長的整段前綴匹配，巢狀路徑才不會兩項同時亮）
+- **側欄分組**可同時展開多個，記在 `localStorage` 的 `admin_sidebar_open`；換頁只補開所在分組
+- **詳情頁的麵包屑**放 `<BreadcrumbLabel label={名稱} />`（`admin-breadcrumb.tsx`），不放會顯示截短的 id
 - **側欄底部** `SidebarFooter`：身分（name + 超級管理員/管理員）＋深淺色切換（與前台共用 `ThemeButton` 與 `theme` cookie）＋快速跳頁＋回前台＋登出。身分來自 `GET /admin/auth/me`（`is_super_admin` **只用於顯示**，權限一律看 `permissions`）。sidebar 內建漢堡選單 + drawer，新頁面不必處理導航 RWD
 - **快速跳頁（⌘K / Ctrl+K）**：`components/admin/command-palette.tsx`，選單來源是 `AdminSidebar` 傳入**已依權限與功能開關過濾**的 groups，新增頁面不必動它。快捷鍵監聽在 `AdminSidebar`（palette 關閉時不掛載）
 - **沒權限的頁面**：`requirePermission` 導回 `/admin?denied=<權限>`，儀表板依 `adminNavGroups` 把權限翻成頁名顯示提示。`/api/auth/ws-ticket` 遇後端 403 回 200 `{ ticket: null }`，client 照舊匿名連線

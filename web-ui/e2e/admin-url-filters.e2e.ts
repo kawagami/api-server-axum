@@ -27,7 +27,7 @@ test("圖片頁：分類 tab 同步 ?status=", async ({ page }) => {
 });
 
 test("指標頁：時間範圍同步 ?hours=", async ({ page }) => {
-    const range = (h: number) => page.getByRole("button", { name: `${h} 小時` });
+    const range = (h: number) => page.getByRole("button", { name: h === 24 ? "24 小時" : `${h / 24} 天` });
 
     await page.goto("/admin/metrics");
     await expect(range(24)).toHaveAttribute("aria-pressed", "true");

@@ -5,9 +5,7 @@ export default function Loading() {
         <div className="w-full flex flex-col gap-4">
             <div className={`h-7 w-20 ${PULSE}`} />
             <div className={`h-4 w-80 max-w-full ${PULSE}`} />
-            <div className="flex flex-col items-center gap-4 py-4">
-                <div className={`h-10 w-28 ${PULSE}`} />
-            </div>
+            <div className={`h-15 w-full ${PULSE}`} />
             <div className="flex flex-wrap items-center gap-2">
                 {Array.from({ length: 3 }).map((_, i) => (
                     <div key={i} className={`h-8 w-20 rounded-full ${PULSE}`} />

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { ADMIN_LOCALE, ADMIN_TIME_ZONE, formatTimeOfDay } from "@/libs/admin-datetime";
 import { plainSpaces } from "@/libs/intl-spaces";
 
@@ -63,6 +63,16 @@ export default function MetricsTrendChart({
     const [selected, setSelected] = useState<number | null>(null);
     // 拖曳中的暫時區間（放開才提交給呼叫端）
     const [drag, setDrag] = useState<{ start: number; end: number } | null>(null);
+    // 座標直接用容器的實際像素：固定座標再縮放的話，窄卡片與手機上的刻度字會小到看不清
+    const [W, setW] = useState(720);
+    const measure = useCallback((el: HTMLDivElement | null) => {
+        if (!el) return;
+        const update = () => setW(Math.max(240, el.clientWidth));
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
     const rows = [...points].sort((a, b) => a.t.localeCompare(b.t));
 
     if (rows.length === 0) {
@@ -73,7 +83,6 @@ export default function MetricsTrendChart({
         );
     }
 
-    const W = 720;
     const H = 220;
     const padL = 52;
     const padR = 16;
@@ -92,7 +101,7 @@ export default function MetricsTrendChart({
     const areaPath = `${linePath} L ${pts[pts.length - 1][0]} ${padT + innerH} L ${pts[0][0]} ${padT + innerH} Z`;
 
     const yTicks = [0, max / 2, max];
-    const labelStep = Math.max(1, Math.ceil(rows.length / 6));
+    const labelStep = Math.max(1, Math.ceil(rows.length / Math.min(6, Math.floor(innerW / 60))));
 
     // 依 pointer X 座標換算最近的資料點 index
     function idxAt(e: React.PointerEvent<SVGSVGElement>): number | null {
@@ -141,11 +150,11 @@ export default function MetricsTrendChart({
     })();
 
     return (
-        <div className="overflow-x-auto">
+        <div ref={measure}>
             <svg
                 ref={svgRef}
                 viewBox={`0 0 ${W} ${H}`}
-                className="w-full min-w-120 h-auto select-none cursor-crosshair"
+                className="block h-55 w-full select-none cursor-crosshair"
                 // 橫向手勢留給選區拖曳，直向仍可捲頁
                 style={onRangeChange ? { touchAction: 'pan-y' } : undefined}
                 role="img"
@@ -224,7 +233,7 @@ export default function MetricsTrendChart({
                         </circle>
                     ))}
 
-                {/* X 軸時間標籤（固定約 6 個） */}
+                {/* X 軸時間標籤（最多約 6 個，窄的時候更少） */}
                 {rows.map((r, i) =>
                     i % labelStep === 0 ? (
                         <text

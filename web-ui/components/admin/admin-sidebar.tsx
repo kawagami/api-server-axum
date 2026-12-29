@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, usePathname } from "@/runtime/router";
 import { ChevronRight, Menu, X, LogOut, ExternalLink, Search } from "lucide-react";
 import { clearSession } from "@/libs/logout";
@@ -83,49 +83,80 @@ function SidebarFooter({ admin, colorMode, defaultIsDark, onOpenPalette, onNavig
     );
 }
 
-function SidebarContent({ groups, pathname, onNavigate }: { groups: AdminNavGroup[]; pathname: string; onNavigate?: () => void }) {
-    const panelIdPrefix = useId();
-    const activeHref = activeNavHref(groups, pathname);
-    const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
-        Object.fromEntries(groups.map(g => [
-            g.label,
-            g.items.some(item => item.href === activeHref),
-        ]))
-    );
+const OPEN_GROUPS_KEY = "admin_sidebar_open";
 
-    // sidebar 不隨 client 導航重新 mount；pathname 變動時於 render 期同步展開當前路由所在分組（單開）
-    const [prevPathname, setPrevPathname] = useState(pathname);
-    if (pathname !== prevPathname) {
-        setPrevPathname(pathname);
-        setOpenGroups(
-            Object.fromEntries(groups.map(g => [
-                g.label,
-                g.items.some(item => item.href === activeHref),
-            ]))
-        );
+// 存不了（無痕、空間滿）就只在這次有效
+function readOpenGroups(): string[] {
+    try {
+        const saved: unknown = JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY) ?? "[]");
+        return Array.isArray(saved) ? saved.filter(label => typeof label === "string") : [];
+    } catch {
+        return [];
+    }
+}
+
+/** 展開的分組：可同時開多個、記在 localStorage；換頁時補開所在分組，其他的不動。桌機側欄與手機抽屜共用一份 */
+function useOpenGroups(groups: AdminNavGroup[], activeHref: string | null) {
+    const activeGroup = groups.find(g => g.items.some(item => item.href === activeHref))?.label;
+    const withActive = (open: string[]) =>
+        activeGroup && !open.includes(activeGroup) ? [...open, activeGroup] : open;
+    const [open, setOpen] = useState(() => withActive(readOpenGroups()));
+
+    // sidebar 不隨換頁重新 mount，於 render 期同步
+    const [prevHref, setPrevHref] = useState(activeHref);
+    if (activeHref !== prevHref) {
+        setPrevHref(activeHref);
+        setOpen(withActive(open));
     }
 
+    useEffect(() => {
+        try {
+            localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(open));
+        } catch { /* 見 readOpenGroups */ }
+    }, [open]);
+
     const toggle = (label: string) =>
-        setOpenGroups(prev =>
-            Object.fromEntries(
-                groups.map(g => [g.label, g.label === label ? !prev[label] : false])
-            )
-        );
+        setOpen(prev => (prev.includes(label) ? prev.filter(l => l !== label) : [...prev, label]));
+    return { open, toggle };
+}
+
+interface SidebarContentProps {
+    groups: AdminNavGroup[];
+    activeHref: string | null;
+    openGroups: string[];
+    onToggle: (label: string) => void;
+    onNavigate?: () => void;
+}
+
+function SidebarContent({ groups, activeHref, openGroups, onToggle, onNavigate }: SidebarContentProps) {
+    const panelIdPrefix = useId();
+    const navRef = useRef<HTMLElement>(null);
+
+    // 展開多組時選單會比畫面長：目前這一頁不在可視範圍就捲過去（只動選單自己，不用 scrollIntoView 牽動外層）
+    useEffect(() => {
+        const nav = navRef.current;
+        const link = nav?.querySelector('[aria-current="page"]');
+        if (!nav || !link) return;
+        const box = nav.getBoundingClientRect();
+        const item = link.getBoundingClientRect();
+        if (item.top < box.top) nav.scrollTop -= box.top - item.top + 8;
+        else if (item.bottom > box.bottom) nav.scrollTop += item.bottom - box.bottom + 8;
+    }, [activeHref]);
 
     return (
         // footer 是同一個 aside 裡的兄弟節點，這裡用 flex-1 min-h-0 讓選單自己捲、footer 不被推出畫面
         <div className="flex flex-col flex-1 min-h-0">
-            <nav aria-label="後台選單" className="flex-1 overflow-y-auto py-4 space-y-1">
+            <nav ref={navRef} aria-label="後台選單" className="flex-1 overflow-y-auto py-4 space-y-1">
                 {groups.map((group, groupIndex) => {
                     const Icon = group.icon;
-                    const isOpen = openGroups[group.label];
+                    const isOpen = openGroups.includes(group.label);
                     const hasActive = group.items.some(item => item.href === activeHref);
                     const panelId = `${panelIdPrefix}-group-${groupIndex}`;
 
                     return (
                         <div key={group.label}>
                             <button
-                                onClick={() => toggle(group.label)}
+                                onClick={() => onToggle(group.label)}
                                 aria-expanded={isOpen}
                                 aria-controls={panelId}
                                 className={`w-full flex items-center justify-between px-4 py-2 text-sm font-semibold rounded-lg transition-colors
@@ -203,6 +234,8 @@ export default function AdminSidebar({
     }
     const [paletteOpen, setPaletteOpen] = useState(false);
     const groups = filterNavByPermissions(adminNavGroups, permissions, enabledFeatures);
+    const activeHref = activeNavHref(groups, pathname);
+    const { open: openGroups, toggle: toggleGroup } = useOpenGroups(groups, activeHref);
 
     const closeDrawer = useCallback(() => setDrawerOpen(false), []);
     const closePalette = useCallback(() => setPaletteOpen(false), []);
@@ -233,7 +266,7 @@ export default function AdminSidebar({
                         後台
                     </Link>
                 </div>
-                <SidebarContent groups={groups} pathname={pathname} />
+                <SidebarContent groups={groups} activeHref={activeHref} openGroups={openGroups} onToggle={toggleGroup} />
                 <SidebarFooter
                     admin={admin}
                     colorMode={colorMode}
@@ -282,7 +315,13 @@ export default function AdminSidebar({
                         <X size={20} />
                     </button>
                 </div>
-                <SidebarContent groups={groups} pathname={pathname} onNavigate={closeDrawer} />
+                <SidebarContent
+                    groups={groups}
+                    activeHref={activeHref}
+                    openGroups={openGroups}
+                    onToggle={toggleGroup}
+                    onNavigate={closeDrawer}
+                />
                 <SidebarFooter
                     admin={admin}
                     colorMode={colorMode}

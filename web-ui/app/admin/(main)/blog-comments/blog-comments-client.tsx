@@ -56,7 +56,7 @@ function excerpt(text: string): string {
 }
 
 export default function BlogCommentsClient({ canDelete }: { canDelete: boolean }) {
-    const { items: comments, hasMore, isPending, failed, load, loadMore, removeItems } =
+    const { items: comments, total, hasMore, isPending, failed, load, loadMore, removeItems } =
         usePagedList<AdminBlogComment>();
     const [deletingId, setDeletingId] = useState<number | null>(null);
     const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -86,7 +86,7 @@ export default function BlogCommentsClient({ canDelete }: { canDelete: boolean }
 
     return (
         <div className="w-full flex min-h-0 flex-1 flex-col gap-4">
-            <PageHeader title="文章留言" description="訪客與會員在文章下的留言" />
+            <PageHeader title="文章留言" description={`訪客與會員在文章下的留言，共 ${total} 筆，已載入 ${comments.length} 筆`} />
 
             <ErrorBanner message={failed ? LOAD_FAILED : deleteError} />
 

@@ -1,11 +1,8 @@
 import { findSetting, getSettings } from "@/api/settings";
-import SettingsClient from "./settings-client";
-import ThemePicker from "./theme-picker";
-import HomeFeaturesPicker from "./home-features-picker";
+import SettingsView from "./settings-view";
 import { resolveSiteThemeSetting, normalizeRotation } from "@/libs/site-theme";
 import { resolveHomeFeatures } from "@/libs/home-features";
 import { getMyPermissions, requirePermission } from "@/libs/admin-permissions";
-import ReadOnlyFields from "@/components/admin/read-only-fields";
 import PageHeader from "@/components/admin/page-header";
 import type { SettingsResponse } from "@/types";
 import type { Metadata } from "@/types";
@@ -36,13 +33,15 @@ export default async function SettingsPage() {
     );
 
     return (
-        <div className="w-full max-w-2xl flex flex-col gap-6">
+        <div className="w-full flex flex-col gap-6">
             <PageHeader title="一般設定" description="站台主題、首頁卡片與其他營運設定" />
-            <ReadOnlyFields readOnly={!permissions.includes("setting:update")}>
-                <ThemePicker initialSetting={siteTheme} initialRotation={rotation} />
-                <HomeFeaturesPicker initialEnabled={homeFeatureKeys} />
-                <SettingsClient initialSettings={restSettings} />
-            </ReadOnlyFields>
+            <SettingsView
+                readOnly={!permissions.includes("setting:update")}
+                siteTheme={siteTheme}
+                rotation={rotation}
+                homeFeatures={homeFeatureKeys}
+                settings={restSettings}
+            />
         </div>
     );
 }
