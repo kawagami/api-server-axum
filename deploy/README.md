@@ -568,6 +568,7 @@ sudo unattended-upgrade --dry-run --debug 2>&1 | grep -i 'allowed origins'   # �
 
 ```bash
 sudo apt install -y --no-install-recommends debsecan   # 一定要加，不然會順便裝 exim4 並監聽 :25
+sudo sed -i 's/^[^#]/#&/' /etc/cron.d/debsecan          # 關掉附帶的排程：主機沒有 MTA，掃描結果只會被丟掉
 debsecan --suite trixie --only-fixed --format packages
 uname -r; cat /var/run/reboot-required 2>/dev/null     # 核心要重開機才生效
 ```
