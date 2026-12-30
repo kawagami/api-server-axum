@@ -55,9 +55,13 @@ export function useTorrentLive({ initialTorrents, initialTotal, initialStorage, 
     useWsSubscribe("torrent_progress", (data) => {
         const ev = data as TorrentProgressEvent;
         setLiveMap((prev) => ({ ...prev, [ev.id]: ev }));
-        // pending → downloading 的轉換靠進度推播得知，順手更新 status
+        // pending → downloading 沒有專屬事件，靠進度推播得知；真正的名稱也是這時才有（之前只有磁力連結）
         setTorrents((prev) =>
-            prev.map((t) => (t.id === ev.id && t.status === "pending" ? { ...t, status: "downloading" } : t)),
+            prev.map((t) =>
+                t.id === ev.id && t.status === "pending"
+                    ? { ...t, status: "downloading", name: ev.name, error: null }
+                    : t,
+            ),
         );
     });
 
