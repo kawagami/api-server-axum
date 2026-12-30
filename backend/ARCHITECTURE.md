@@ -525,7 +525,7 @@ python3 stdlib，走 HTTPS 打 `api.kawa.homes`，子命令 `rid` / `errors` / `
 
 ## 操作稽核（admin_audit_logs）
 
-`middleware/audit.rs` 掛在 `with_auth` / `with_member_auth` **內層**，讀已驗證的身分 extension，保留 180 天。查詢 `GET /admin/audit_logs`（`audit:read`，可篩 `actor` / `actor_type`）。
+`middleware/audit.rs` 掛在 `with_auth` / `with_member_auth` **內層**，讀已驗證的身分 extension，保留 180 天。查詢 `GET /admin/audit_logs`（`audit:read`，可篩 `actor` / `actor_type`；`writes_only=true` 只列寫入，並排除後台自動打的 `/admin/auth/refresh` —— 續期照樣記錄，只在查詢時濾掉）。
 
 - **admin 不分讀寫、GET 也記**（「誰查了會員個資」本身就要稽核）。唯一例外 `GET /admin/auth/me`（後台每換一頁都打它確認 session，會把真正的操作洗掉）；要加例外就加在 `should_skip`（有測試）。
 - **member 只記非 GET**（讀自己的資料是常態，全記等於存瀏覽軌跡）。`actor_type` 區分身分；`actor` 對 admin 是顯示名、對 member 是 `member#{id}`（不為稽核在請求路徑多打一次 DB）。

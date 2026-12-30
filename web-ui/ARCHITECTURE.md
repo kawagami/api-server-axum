@@ -235,7 +235,7 @@ types/generated/      ← 由後端 struct 自動產生（ts-rs），不要手�
   - 就地增刪要同步 `total` 與「已拉筆數」，不要只 `setItems`：刪除用 `removeItems(pred, count)`；插在**最後**用 `appendItems`（還有下一頁時已拉筆數不動，已拉完時一起加）；插在**最前面**（新到舊的清單）用 `prependItems`（已拉筆數一起加）。後兩者都要傳第二參數 `{ keyOf }`，讓 loadMore 以 server 那筆取代本地插入的那筆
   - 請求序號閘：回應時序號對不上就整包丟棄，所以快速改篩選時慢回的舊查詢不會蓋掉新結果；`loadMore` 的頁碼在發請求時就推進、失敗才退回
   - 失敗只回 `failed` 布林、**不回訊息**（文案由呼叫端出，前台要翻譯；轉址不算失敗）。後台 `<ErrorBanner message={failed ? LOAD_FAILED : null} />`，前台用各 namespace 的 `loadFailed`
-- **`/admin/metrics` 圖表選區查操作紀錄**：`metrics-trend-chart.tsx` 支援橫向拖曳選 `TimeRange`（主機的圖共用同一組 range state；各容器的圖採樣時間不同，不接），選好由 `metrics-audit-panel.tsx` 就地列出該時段的稽核。需 `metric:read` + `audit:read`（沒有就不啟用拖曳）。「在操作紀錄開啟」帶 `?from=&to=`（ISO）
+- **`/admin/metrics` 圖表選區查操作紀錄**：`metrics-trend-chart.tsx` 支援橫向拖曳選 `TimeRange`（主機的圖共用同一組 range state；各容器的圖採樣時間不同，不接），選好由 `metrics-audit-panel.tsx` 就地列出該時段的稽核。需 `metric:read` + `audit:read`（沒有就不啟用拖曳）。「在操作紀錄開啟」帶 `?method=ALL&from=&to=`（ISO；面板含讀取，那頁預設只看寫入）
 
 ### 後台表格
 
@@ -374,7 +374,7 @@ libs/                 # 工具函式庫
 - `DELETE /admin/users/:id`（刪自己 403）、`PUT /admin/users/:id/roles`（改自己 403）
 - `POST /admin/ws/ticket` — 換發 WS 一次性連線票，前端經同源 `/api/auth/ws-ticket` 代打
 - `GET /admin/logs` — query `level`（逗號分隔多值）/ `q` / `target` / `request_id` / `from` / `to`；`Log` 的 `fields.self` 才是真正的錯誤細節，`message` 只是固定字串。`GET /admin/logs/request/:request_id` 回單一請求的完整軌跡（不分頁）
-- `GET /admin/audit_logs` — query `actor` / `method` / `path` / `from` / `to` / `actor_type`（`admin` / `member`；member 只記非 GET，且較早的列只有 admin）
+- `GET /admin/audit_logs` — query `actor` / `method` / `path` / `from` / `to` / `actor_type`（`admin` / `member`；member 只記非 GET，且較早的列只有 admin）/ `writes_only`（排除讀取與 token 續期）。操作紀錄頁的方法選單預設「只看寫入」，網址上 `?method=ALL` 才是全部
 - `GET /settings/public` — 公開設定白名單。**值已是該有的型別**（`theme_rotation` 物件、`home_features` / `enabled_features` 陣列或 `"all"`、`image_client_compress` 布林、數字類是數字）。DB 值壞掉時後端原樣退回字串，所以 `PublicSettings` 欄位型別刻意寫 `unknown`，各 resolver 遇到型別不對一律走預設（**不要再 `JSON.parse` 字串**：後端 parse 不了的，前端也 parse 不了）
 - `GET /admin/settings` 的 `value` 與 `PATCH` 的 body 用**同一組型別**（`SettingValue`：整數、布林、物件／陣列，其餘字串），**寫入前不要 `JSON.stringify`**。`PATCH /admin/settings/:key` body `{ value }`，非法值 422；`PATCH /admin/settings` 批次 `{ values: {...} }` 一次原子寫入。從分類清單取單一 key 用 `api/settings.ts` 的 `findSetting`；通用設定表單的欄位型別（`field-config.ts` 的 `number` / `boolean`）決定送出時轉成什麼
 - **飲食紀錄** `GET /member/food_log/days?from=&to=`（台北日、兩端皆含、最多 92 天）/ `suggestions` / `summary` / `stats?days=`，寫入 `POST /entries`（201）/ `PUT|DELETE /entries/:id` / `PUT /days/:date`（空白＝刪除）

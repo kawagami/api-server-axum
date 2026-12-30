@@ -59,7 +59,7 @@ export default function MetricsAuditPanel({
                 </div>
                 <div className="flex items-center gap-2">
                     <Link
-                        href={`/admin/audit_logs?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`}
+                        href={`/admin/audit_logs?method=ALL&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`}
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-sm rounded-sm bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
                     >
                         <ExternalLink size={14} />

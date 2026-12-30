@@ -51,7 +51,9 @@ const AUDIT_FILTER: &str = "($1::text IS NULL OR actor = $1)
              AND ($3::text IS NULL OR path ILIKE '%' || $3 || '%')
              AND ($4::timestamptz IS NULL OR created_at >= $4)
              AND ($5::timestamptz IS NULL OR created_at <= $5)
-             AND ($6::text IS NULL OR actor_type = $6)";
+             AND ($6::text IS NULL OR actor_type = $6)
+             AND (NOT $7::bool
+                  OR (method NOT IN ('GET', 'HEAD') AND path <> '/admin/auth/refresh'))";
 
 pub async fn get_audit_logs(
     pool: &Pool<Postgres>,
@@ -64,7 +66,7 @@ pub async fn get_audit_logs(
          FROM admin_audit_logs
          WHERE {AUDIT_FILTER}
          ORDER BY created_at DESC
-         LIMIT $7 OFFSET $8"
+         LIMIT $8 OFFSET $9"
     ))
     .bind(&filter.actor)
     .bind(&filter.method)
@@ -72,6 +74,7 @@ pub async fn get_audit_logs(
     .bind(filter.from)
     .bind(filter.to)
     .bind(&filter.actor_type)
+    .bind(filter.writes_only)
     .bind(limit)
     .bind(offset)
     .fetch_all(pool)
@@ -91,6 +94,7 @@ pub async fn count_audit_logs(
     .bind(filter.from)
     .bind(filter.to)
     .bind(&filter.actor_type)
+    .bind(filter.writes_only)
     .fetch_one(pool)
     .await?;
 

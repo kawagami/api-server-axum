@@ -38,6 +38,8 @@ export interface GetAuditLogsParams {
     to?: string;
     /** 不給 = admin + member 都列 */
     actor_type?: AuditActorType | '';
+    /** 只列寫入：排除 GET / HEAD 與後台自動的 token 續期 */
+    writes_only?: boolean;
     page?: number;
     per_page?: number;
 }
@@ -50,10 +52,11 @@ export async function getAuditLogs({
     from,
     to,
     actor_type,
+    writes_only,
     page = 1,
     per_page = 100,
 }: GetAuditLogsParams = {}): Promise<PaginatedResponse<AuditLog>> {
     return adminApi.get("/admin/audit_logs", {
-        query: { actor, method, path, actor_type, from, to, page, per_page },
+        query: { actor, method, path, actor_type, writes_only, from, to, page, per_page },
     });
 }

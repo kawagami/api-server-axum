@@ -1,4 +1,4 @@
-import { expect, loginAdmin, test } from "./fixtures";
+import { expect, loginAdmin, sql, test } from "./fixtures";
 
 // 第一次載入就依 URL 抓資料的頁面：切換後寫回 query，重新整理要停在同一個條件；亂填的值退回預設
 test.beforeEach(async ({ page }) => {
@@ -42,4 +42,38 @@ test("指標頁：時間範圍同步 ?hours=", async ({ page }) => {
 
     await page.goto("/admin/metrics?hours=5");
     await expect(range(24)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("操作紀錄：預設只看寫入，讀取與自動續期要選「全部」才出現", async ({ page }) => {
+    const mark = "e2e-audit";
+    sql(`insert into admin_audit_logs (actor, method, path, status_code) values
+         ('${mark}', 'GET', '/admin/members', 200),
+         ('${mark}', 'POST', '/admin/auth/refresh', 200),
+         ('${mark}', 'PATCH', '/admin/settings/site_theme', 200)`);
+    const main = page.locator("main");
+    const method = page.getByLabel("方法");
+    try {
+        await page.goto(`/admin/audit_logs?actor=${mark}`);
+        await expect(main).toContainText("共 1 筆");
+        await expect(main.locator("tbody")).toContainText("/admin/settings/site_theme");
+
+        await method.selectOption("ALL");
+        await page.getByRole("button", { name: "搜尋" }).click();
+        await expect(main).toContainText("共 3 筆");
+        await expect(page).toHaveURL(/method=ALL/);
+
+        await page.reload();
+        await expect(main).toContainText("共 3 筆");
+
+        await method.selectOption("POST");
+        await page.getByRole("button", { name: "搜尋" }).click();
+        await expect(main).toContainText("共 1 筆");
+        await expect(main.locator("tbody"), "指定方法時不另外排除續期").toContainText("/admin/auth/refresh");
+
+        await page.getByRole("button", { name: "重設" }).click();
+        await expect(method).toHaveValue("");
+        await expect(main.locator("tbody")).not.toContainText("GET");
+    } finally {
+        sql(`delete from admin_audit_logs where actor = '${mark}'`);
+    }
 });

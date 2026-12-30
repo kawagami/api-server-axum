@@ -18,7 +18,8 @@ const REFRESH_MS = 1_800_000;
 
 interface Filters {
     actor: string;
-    method: HttpMethod | '';
+    /** 空字串（預設）＝只看寫入：讀取與自動續期佔絕大多數，全列的話找不到誰改了什麼 */
+    method: HttpMethod | 'ALL' | '';
     path: string;
     from: string;
     to: string;
@@ -36,7 +37,13 @@ function toIso(local: string): string | undefined {
 }
 
 function toQuery(f: Filters) {
-    return { ...f, from: toIso(f.from), to: toIso(f.to) };
+    return {
+        ...f,
+        method: f.method === 'ALL' ? undefined : f.method,
+        writes_only: f.method === '',
+        from: toIso(f.from),
+        to: toIso(f.to),
+    };
 }
 
 // 反向：ISO → datetime-local 輸入框吃的本地時間字串（給 ?from=&to= 帶入用，如 /admin/metrics 選區跳來）
@@ -108,7 +115,8 @@ export default function AuditLogsClient() {
         setFilters(defaultFilters);
         setAppliedFilters(defaultFilters);
         writeUrl(defaultFilters);
-        load(page => getAuditLogs({ page, per_page: LIMIT }));
+        const query = toQuery(defaultFilters);
+        load(page => getAuditLogs({ ...query, page, per_page: LIMIT }));
     }
 
     function handleLoadMore() {
@@ -155,10 +163,11 @@ export default function AuditLogsClient() {
                         <span className="text-xs text-neutral-500 dark:text-neutral-400">方法</span>
                         <select
                             value={filters.method}
-                            onChange={e => setFilters(f => ({ ...f, method: e.target.value as HttpMethod | '' }))}
+                            onChange={e => setFilters(f => ({ ...f, method: e.target.value as Filters['method'] }))}
                             className={ADMIN_FILTER_INPUT}
                         >
-                            <option value="">全部</option>
+                            <option value="">只看寫入</option>
+                            <option value="ALL">全部（含讀取）</option>
                             {(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as HttpMethod[]).map(m => (
                                 <option key={m} value={m}>{m}</option>
                             ))}
