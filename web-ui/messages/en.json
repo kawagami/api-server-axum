@@ -1916,6 +1916,10 @@
     }
   },
   "Vocab": {
+    "metaTitle": "English Vocabulary Quiz – No Sign-Up",
+    "metaDescription": "Free online English vocabulary quiz: pick the meaning, pick the word among look-alike spellings, and fill in the spelling. Play without an account; log in to review missed words.",
+    "metaTitleJa": "Japanese Vocabulary Quiz – Kanji & Readings",
+    "metaDescriptionJa": "Free online Japanese vocabulary quiz: match kanji to meanings, choose readings, and type them yourself, with words from JMdict. Play without an account; log in to review missed words.",
     "title": "Vocab Challenge",
     "subtitle": "Answer streaks earn EXP and level up your account",
     "levelBadge": "Lv.{level}",

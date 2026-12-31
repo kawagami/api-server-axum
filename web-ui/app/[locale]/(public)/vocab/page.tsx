@@ -8,7 +8,7 @@ import { loadVocabPage } from "./load";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
     const { locale } = await params;
     const t = await getTranslations("Vocab");
-    return { title: t("title"), alternates: localeAlternates(locale, "/vocab") };
+    return { title: t("metaTitle"), description: t("metaDescription"), alternates: localeAlternates(locale, "/vocab") };
 }
 
 export default async function VocabPage() {
