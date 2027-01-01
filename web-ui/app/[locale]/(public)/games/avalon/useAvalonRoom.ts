@@ -206,7 +206,7 @@ export function useAvalonRoom(): UseAvalonRoom {
             },
         },
         onReconnectReset: () => {
-            // 有座位就接回去，畫面留著；接不回來（server 重啟過、保留逾時）走 onError
+            // 有座位就接回去，畫面留著；接不回來（保留逾時、server 當機過）走 onError
             if (tokenRef.current) { resume(tokenRef.current); return; }
             if (gameOver) return; // 結局還在看，按「返回大廳」時再重整
             resetRoom(); setUiPhase('connecting');

@@ -19,6 +19,7 @@ PG_PORT=15432
 REDIS_PORT=16379
 BACKEND_PORT=18057
 WEB_PORT=13100
+export E2E_BACKEND_PORT=$BACKEND_PORT
 export E2E_PG=kawa-e2e-pg
 export E2E_REDIS=kawa-e2e-redis
 export E2E_BASE_URL=http://localhost:$WEB_PORT   # 用 localhost 不用 127.0.0.1：Secure cookie 只在 localhost 這個 secure context 收得下
@@ -94,7 +95,7 @@ echo "▸ 起後端（cargo run，第一次要編譯會比較久；log: $ART/bac
     JWT_SECRET="$E2E_JWT_SECRET" \
     APP_HOST=127.0.0.1 APP_PORT=$BACKEND_PORT \
     UPLOAD_PATH="$ART/uploads" \
-    exec setsid cargo run
+    exec setsid bash -c 'while cargo run; do :; done'   # 正常關機（SIGTERM）就重開，同 production 的重啟；啟動失敗則結束
 ) >"$ART/backend.log" 2>&1 &
 BACKEND_PID=$!
 wait_for "後端" 900 "$BACKEND_PID" curl -sf -m 2 "http://127.0.0.1:$BACKEND_PORT/settings/public"

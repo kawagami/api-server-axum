@@ -84,18 +84,18 @@ pub async fn run(state: AppState) {
 | `config` | env 設定，啟動時讀一次（`jwt_secret` + OAuth `client_secret`） |
 | `settings` | `SettingsStore`：`RwLock<Arc<SettingsSnapshot>>`，見下 |
 | `torrents` | `TorrentManager` |
-| `games` | `GameRegistry`（重啟＝全對局丟失） |
+| `games` | `GameRegistry`（重啟＝對局丟失；阿瓦隆例外，見「部署重啟保局」） |
 | `cpu_times` | CPU 採樣基準（只有 `system_metrics::record` 用） |
 
 `settings` 的快照含原始 map、解析好的 `enabled_features` 與 `webauthn`。reload 在鎖外建好新快照、寫鎖內只換指標，三者永遠同一版本。`get_settings()` 回唯讀快照（clone 一個 `Arc`）：**一個請求 / 一輪 job 從頭到尾看同一版；不要把 `Settings` 存進長駐結構**。
 
 ## 優雅關閉
 
-SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRAIN_TIMEOUT`（5 秒），先到者勝 → sleep 700ms 讓 log / 稽核 buffer 落地 → 退出（`main.rs` 用 `watch` channel 把訊號同時交給兩邊）。
+SIGTERM / Ctrl+C → axum 停收新連線並等 in-flight，同時開始計 `DRAIN_TIMEOUT`（5 秒），先到者勝 → 存阿瓦隆對局（最多 2 秒，見「部署重啟保局」）→ sleep 700ms 讓 log / 稽核 buffer 落地 → 退出（`main.rs` 用 `watch` channel 把訊號同時交給兩邊）。
 
 - **上限是必要的**：串流回應（`/uploads` 的 `ServeDir`、torrent 下載的 `ServeFile`）要等 body 串完才算結束，沒有上限就等到 docker SIGKILL，而 SIGKILL 路徑上 flush 不執行，關機前的 log 與稽核全丟。
 - **WS 長連線不算 in-flight**（hyper 在 upgrade 當下就結束那條 connection future），所以**不要為了「讓 WS 主動收線」改 `socket.rs` 或往 `AppState` 塞關機訊號**——前提不成立。
-- ⚠️ `DRAIN_TIMEOUT` + 700ms 必須明顯小於 docker stop grace period（compose 沒設，預設 10 秒）。要加長排水就得同時在 compose 設 `stop_grace_period`。
+- ⚠️ `DRAIN_TIMEOUT` + 存對局 2 秒 + 700ms（最壞 7.7 秒）必須明顯小於 docker stop grace period（compose 沒設，預設 10 秒）。要加長排水就得同時在 compose 設 `stop_grace_period`。
 
 ## Runtime 設定（app_settings）
 
@@ -276,6 +276,11 @@ Server-authoritative，匿名可玩。回合制 2 人：象棋 chess / 五子棋
 - **新增 2 人遊戲**：engine（+ 測試）→ `game.rs` `impl GameEngine` → `games/mod.rs` → **只動 `registry.rs`**（`AnyHub` variant、`handle` / `disconnect` / `snapshot` / `spawn_watcher` 各一臂、`new()` 註冊）→ 更新 wire 協定。
 - **N 人遊戲（avalon / farm）** 走 `common/room.rs` 的泛型房框架：`RoomKind` trait + `RoomHubInner<K>` / `Room<K>`，大廳、房間、座位、斷線、`start_game`、`broadcast_to_room` 共用。各遊戲留 `engine.rs` + `hub.rs`（impl RoomKind）+ `service.rs`（遊戲專屬指令）。avalon 有私有角色推送；farm 完全資訊、全盤廣播，所以 `SEAT_IN_ROOM_UPDATE = true`（要判 `myTurn` 又沒有私有訊息可夾帶 seat；avalon 也開，接回等待房的人要靠它認出自己是不是房主）。
 - **N 人房斷線接回**：`RoomKind::RESUMABLE`（目前只有 avalon）開啟後，斷線只把座位標成 `Conn::Offline`、保留 5 分鐘（等待中 2 分鐘），逾時由每次斷線各自 spawn 的計時移除（每 10 秒看一次房間狀態，離線期間對局結束就改用等待中的期限，見 `check_hold`）。憑證 `seat_token` 是每座位一個 UUID，**等同該座位的私有角色，不可進廣播**。離線座位**刻意不留 `SocketAddr`**：反向代理後的 port 會重複使用，留著的話私有角色可能送給之後拿到同一個 port 的陌生人。房間滿額時先清「全員離線」的房。對局結束走 `finish_game` 回到等待房（farm 仍是 `dissolve_room`），結局以「每人自己的訊息」存在 `Player.result`，不留對局狀態 —— 等待房座位會遞補，舊狀態的座位號對不上。其他遊戲要支援：開 `RESUMABLE` ＋實作 `push_resume`。
+- **部署重啟保局**（`common/room/persist.rs`，目前只有 avalon）：收到 SIGTERM、排水後把房間存進 Redis `game:{game}:saved_rooms`（TTL 10 分鐘），下一個行程在開始收連線前 `GETDEL` 載回，座位全部標成離線、重新起算保留時間，玩家走原本的 `resume_room` 接回。
+  - ⚠️ **改 `AvalonState` / `Options` / `Saved*` 的欄位或意義，要把 `hub.rs` 的 `SAVE_VERSION` 加一**；版本不符整份丟棄（那次部署會中斷對局），不做遷移。
+  - 存檔後 hub **永久鎖住**到行程結束：WS 這時還活著，放開的話玩家的動作會成功卻沒存到，或收到 `resume_failed` 而丟掉憑證。
+  - 收不到 SIGTERM 的情況（panic 退出、OOM）不保局。刻意不做每步存檔：每個會改狀態的地方都要接，漏一個要到當機時才發現。
+  - 存檔含座位憑證與角色，**不可進 log**。其他遊戲要支援：先能斷線接回，再 impl `PersistentRoom` 並加進 `registry.rs` 的 `load_saved` / `save_and_freeze`。
 
 ## 身份識別：user vs member
 

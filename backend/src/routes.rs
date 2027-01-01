@@ -127,7 +127,8 @@ pub(super) fn with_member_auth(state: AppState, router: Router<AppState>) -> Rou
         ))
 }
 
-pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
+/// 一併回傳 `AppState`：`main` 關機時要用它存對局。
+pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> (Router, AppState) {
     let (state, audit_rx) = AppState::new().await;
 
     sqlx::migrate!("./migrations")
@@ -176,6 +177,8 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
         tokio::spawn(crate::services::torrents::sync_active(state.clone()));
     }
 
+    state.games().load_saved(&state).await;
+
     // 遊戲計時掃描：偵測行棋方時鐘耗盡卻無人走步 → 主動判負（每遊戲一個 watcher）
     for hub in state.games().all() {
         hub.spawn_watcher(state.clone());
@@ -186,7 +189,7 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
     // 複製成 bool 讓 span 的閉包不必抓整個 AppState（閉包要 Clone + Send + Sync）
     let trust_cf_header = state.get_config().trust_cf_header;
 
-    Router::new()
+    let app = Router::new()
         .nest("/admin", admin::new(state.clone()))
         .nest(
             "/blogs",
@@ -339,5 +342,6 @@ pub async fn app(log_rx: mpsc::Receiver<LogEntry>) -> Router {
         .layer(middleware::from_fn(
             crate::middleware::request_id::request_id,
         ))
-        .with_state(state)
+        .with_state(state.clone());
+    (app, state)
 }

@@ -187,6 +187,24 @@ impl GameRegistry {
         self.0.values()
     }
 
+    /// 開機時載回上一個行程存的對局，要在開始收連線前跑完。
+    pub async fn load_saved(&self, state: &AppState) {
+        for hub in self.all() {
+            if let AnyHub::Avalon(h) = hub {
+                room::persist::load(h, state).await;
+            }
+        }
+    }
+
+    /// 關機前存對局。**之後這些遊戲不再處理任何訊息**，只能在行程結束前呼叫。
+    pub async fn save_and_freeze(&self, state: &AppState) {
+        for hub in self.all() {
+            if let AnyHub::Avalon(h) = hub {
+                room::persist::save(h, state).await;
+            }
+        }
+    }
+
     /// 所有遊戲的即時統計快照，依 game 名排序（輸出穩定）。
     pub async fn summaries(&self) -> Vec<GameSummary> {
         let mut out = Vec::with_capacity(self.0.len());

@@ -1,6 +1,8 @@
 //! 阿瓦隆角色、陣營、人數配置表、私有可見資訊。純資料/純函式。
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Role {
     Merlin,       // 好：看得見壞人（除莫德雷）
     Percival,     // 好：看得見梅林與莫甘娜（無法分辨）
@@ -12,7 +14,7 @@ pub enum Role {
     Minion,       // 壞：無特殊
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Alignment {
     Good,
     Evil,
@@ -40,7 +42,7 @@ impl Role {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub struct Options {
     pub mordred: bool,
     pub oberon: bool,

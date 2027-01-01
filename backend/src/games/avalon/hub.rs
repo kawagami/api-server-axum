@@ -1,4 +1,4 @@
-//! 阿瓦隆房型參數。大廳 / 房間狀態走 `common::room` 泛型框架。N 人房，重啟即丟失。
+//! 阿瓦隆房型參數。大廳 / 房間狀態走 `common::room` 泛型框架。N 人房，部署重啟會保留對局（`room::persist`）。
 
 use std::net::SocketAddr;
 
@@ -6,7 +6,7 @@ use serde_json::{json, Map, Value};
 
 use super::engine::AvalonState;
 use super::roles::{build_roles, Options};
-use crate::games::common::room::{RoomHub, RoomHubInner, RoomKind};
+use crate::games::common::room::{persist::PersistentRoom, RoomHub, RoomHubInner, RoomKind};
 
 pub const MIN_PLAYERS: usize = 5;
 pub const MAX_PLAYERS: usize = 10;
@@ -65,6 +65,10 @@ impl RoomKind for AvalonRoom {
             .find(|&n| build_roles(n, *options).is_ok())
             .unwrap_or(MAX_PLAYERS + 1)
     }
+}
+
+impl PersistentRoom for AvalonRoom {
+    const SAVE_VERSION: u32 = 1;
 }
 
 pub type AvalonHub = RoomHub<AvalonRoom>;

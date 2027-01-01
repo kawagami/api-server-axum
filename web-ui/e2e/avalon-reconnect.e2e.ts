@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { dropSockets as drop, expect, test, trackSockets } from "./fixtures";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 
@@ -339,5 +340,52 @@ test("阿瓦隆：分頁在背景時標題閃爍，這時換頁不會留下舊�
     await expect(leader).toHaveURL(/\/about$/);
     await leader.waitForTimeout(1500);
     expect(await leader.title()).toContain("關於");
+    for (const context of contexts) await context.close();
+});
+
+/** 對後端送 SIGTERM（= 部署時 docker 做的事），等 run.sh 把它重開起來 */
+async function restartBackend() {
+    const port = process.env.E2E_BACKEND_PORT;
+    const pid = () => execFileSync("ss", ["-ltnpH", `sport = :${port}`]).toString().match(/pid=(\d+)/)?.[1];
+    const old = pid();
+    if (!old) throw new Error("找不到後端程序");
+    process.kill(Number(old), "SIGTERM");
+    await expect.poll(() => { const now = pid(); return !!now && now !== old; }, { timeout: 30_000 }).toBe(true);
+}
+
+test("阿瓦隆：投票到一半後端重啟，全員自動接回原角色，投過的票還在、能繼續打", async ({ browser }) => {
+    const { contexts, pages } = await openRoom(browser, "重啟測試");
+    await start(pages);
+    const role = async (page: Page) => {
+        const card = btn(page, "按住查看身分");
+        await card.dispatchEvent("pointerdown");
+        const text = await card.innerText();
+        await card.dispatchEvent("pointerup");
+        return text;
+    };
+    const before = await Promise.all(pages.map(role));
+    const leader = await leaderOf(pages);
+    for (let i = 0; i < 2; i++) await leader.locator("button.group").nth(i).click();
+    await btn(leader, /提名隊伍/).click();
+    await approve(pages[0]).click();
+    await approve(pages[1]).click();
+    await expect(pages[1].getByText("已投票，等待其他人")).toBeVisible();
+
+    const from = Date.now();
+    await restartBackend();
+    for (const page of pages) {
+        await expect(page.getByText("正在接回")).toHaveCount(0, { timeout: 30_000 });
+        await expect(offline(page)).toHaveCount(0, { timeout: 30_000 });
+    }
+    await expect(approve(pages[4])).toBeEnabled({ timeout: 30_000 });
+    console.log(`重啟到全員接回：${Date.now() - from}ms`);
+
+    expect(await Promise.all(pages.map(role))).toEqual(before);
+    await expect(pages[0].getByText("已投票，等待其他人")).toBeVisible();
+    for (const page of pages.slice(2)) await approve(page).click();
+    // 五票到齊、進任務階段：被提名的兩個人可以出牌
+    await expect(pages[0].getByText("已投票，等待其他人")).toHaveCount(0);
+    for (const page of pages) await expect(approve(page)).toHaveCount(0);
+
     for (const context of contexts) await context.close();
 });

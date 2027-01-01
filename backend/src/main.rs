@@ -25,7 +25,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 /// 收到關機訊號後，等 in-flight 連線結束的上限。
 ///
 /// **必須明顯小於 docker 的 stop grace period**（backend 用預設 10 秒，`deploy/docker-compose.yml`
-/// 沒有另設）：排水 5 秒 + 下面 flush 的 0.7 秒 = 5.7 秒退出。調到接近 10 秒的話，行程
+/// 沒有另設）：排水 5 秒 + 存對局最多 2 秒 + 下面 flush 的 0.7 秒 = 最壞 7.7 秒退出。調到接近 10 秒的話，行程
 /// 仍會被 SIGKILL 收掉，flush 照樣跑不到，等於白做。
 const DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -53,7 +53,7 @@ async fn main() {
     // 必須在 subscriber 之後：hook 內容是 `tracing::error!`，沒有 subscriber 的話那行會蒸發
     install_panic_hook();
 
-    let app = routes::app(log_rx).await;
+    let (app, state) = routes::app(log_rx).await;
 
     // 設定伺服器監聽的主機與埠號
     let host = var("APP_HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
@@ -96,6 +96,9 @@ async fn main() {
             DRAIN_TIMEOUT.as_secs()
         ),
     }
+
+    // 排水之後才存：這段期間 WS 還活著、對局照常進行
+    state.games().save_and_freeze(&state).await;
 
     tracing::info!("server stopped, flushing logs");
     // `log_writer` 的 buffer 最多攢 500ms 才落地，而 DbLogLayer 的 sender 活在全域

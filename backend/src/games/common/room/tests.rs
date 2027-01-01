@@ -266,3 +266,98 @@ fn invite_finds_only_its_own_room() {
     assert_eq!(find(json!({ "room_id": 7 })), Ok(7));
     assert_eq!(find(json!({})), Err("bad_room_id"));
 }
+
+// ---- 重啟保局 ----
+
+use super::persist::{restore, take_saved};
+
+/// 存檔後載進另一個空 hub，模擬重啟。
+fn restart(mut old: Hub) -> (Hub, Vec<Hold>) {
+    let json = take_saved(&mut old).unwrap().unwrap();
+    let mut new = Hub::default();
+    let holds = restore(&mut new, &json).unwrap();
+    (new, holds)
+}
+
+#[test]
+fn restart_keeps_game_and_everyone_resumes_own_seat() {
+    let mut h = hub(true);
+    h.next_id = 8;
+    let RoomState::Playing(st) = &mut h.rooms.get_mut(&7).unwrap().state else {
+        panic!("應在對局中");
+    };
+    let leader = st.leader;
+    engine::propose_team(st, leader, &[0, 1]).unwrap();
+    engine::team_vote(st, 2, true).unwrap();
+    let before = format!("{st:?}");
+    let invite = h.rooms[&7].invite.clone();
+    let tokens: Vec<String> = h.rooms[&7]
+        .players
+        .iter()
+        .map(|p| p.token.clone())
+        .collect();
+
+    let (mut h, holds) = restart(h);
+    assert_eq!(holds.len(), 5);
+    assert_eq!(h.next_id, 8);
+    assert!(h.conn_room.is_empty());
+    assert_eq!(h.rooms[&7].invite, invite);
+    assert_eq!(h.rooms[&7].online().count(), 0);
+    let RoomState::Playing(st) = &h.rooms[&7].state else {
+        panic!("對局應該還在");
+    };
+    assert_eq!(format!("{st:?}"), before);
+    let roles = st.roles.clone();
+
+    for (seat, token) in tokens.iter().enumerate() {
+        let who = addr(100 + seat as u16);
+        let mut out = Outbox::new();
+        resume(&mut h, who, token, &mut out).unwrap();
+        let mine = to(&out, who);
+        assert_eq!(
+            find(&mine, "role_assigned").unwrap()["your_role"],
+            roles[seat].as_str()
+        );
+        // 投過的那票還在，其他人還能投
+        assert_eq!(
+            find(&mine, "phase_changed").unwrap()["acted"],
+            json!(seat == 2)
+        );
+    }
+    assert_eq!(h.rooms[&7].online().count(), 5);
+}
+
+#[test]
+fn restart_drops_seats_nobody_comes_back_to() {
+    let (mut h, mut holds) = restart(hub(true));
+    let hold = &mut holds[0];
+    let mut out = Outbox::new();
+    let early = hold.since + PLAYING_GRACE - Duration::from_secs(1);
+    assert!(!check_hold(&mut h, hold, early, &mut out));
+    let late = hold.since + PLAYING_GRACE;
+    assert!(check_hold(&mut h, hold, late, &mut out));
+    assert!(h.rooms.is_empty());
+}
+
+#[test]
+fn restart_keeps_waiting_room_and_unseen_result() {
+    let (h, _) = finished();
+    let token = h.rooms[&7].players[1].token.clone();
+    let (mut h, _) = restart(h);
+    assert!(matches!(h.rooms[&7].state, RoomState::Waiting));
+    let mut out = Outbox::new();
+    resume(&mut h, addr(50), &token, &mut out).unwrap();
+    assert!(h.rooms[&7].players[1].result.is_some());
+}
+
+#[test]
+fn restart_discards_other_versions_and_garbage() {
+    assert!(take_saved(&mut Hub::default()).is_none());
+    let json = take_saved(&mut hub(true)).unwrap().unwrap();
+    let mut v: Value = serde_json::from_str(&json).unwrap();
+    v["version"] = json!(999);
+    let mut h = Hub::default();
+    assert!(restore(&mut h, &v.to_string()).is_err());
+    assert!(restore(&mut h, "{}").is_err());
+    assert!(h.rooms.is_empty());
+}

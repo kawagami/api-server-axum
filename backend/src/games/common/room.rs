@@ -16,6 +16,8 @@ use uuid::Uuid;
 
 use crate::state::AppState;
 
+pub mod persist;
+
 /// N 人房遊戲的靜態參數。各遊戲在 `hub.rs` 以 marker type 實作。
 pub trait RoomKind: Send + Sized + 'static {
     /// 對局中的完整狀態（engine state）。
@@ -104,7 +106,7 @@ impl<K: RoomKind> RoomHubInner<K> {
 pub struct Room<K: RoomKind> {
     pub id: u64,
     pub name: String,
-    /// 邀請連結用的代碼。不用 `id`：server 重啟後 id 從 0 重來，舊連結會把人帶進別人的房。
+    /// 邀請連結用的代碼。不用 `id`：server 重啟後 id 可能從 0 重來，舊連結會把人帶進別人的房。
     pub invite: String,
     /// 座位順序＝加入順序；對局開始後固定。index = seat。
     pub players: Vec<Player>,
@@ -666,18 +668,8 @@ fn detach<K: RoomKind>(
     let room = h.rooms.get_mut(&room_id)?;
     let since = Instant::now();
     room.players[seat].conn = Conn::Offline(since);
-    let grace = match room.state {
-        RoomState::Waiting => WAITING_GRACE,
-        RoomState::Playing(_) => PLAYING_GRACE,
-    };
-    let token = room.players[seat].token.clone();
     push_presence(room, outbox);
-    Some(Hold {
-        room_id,
-        token,
-        since,
-        deadline: since + grace,
-    })
+    Some(Hold::new(room, seat, since))
 }
 
 /// 保留時間到了還沒回來就移除座位。回傳 true = 這次斷線處理完了，不必再看。
@@ -718,6 +710,21 @@ struct Hold {
     deadline: Instant,
 }
 
+impl Hold {
+    fn new<K: RoomKind>(room: &Room<K>, seat: usize, since: Instant) -> Self {
+        let grace = match room.state {
+            RoomState::Waiting => WAITING_GRACE,
+            RoomState::Playing(_) => PLAYING_GRACE,
+        };
+        Hold {
+            room_id: room.id,
+            token: room.players[seat].token.clone(),
+            since,
+            deadline: since + grace,
+        }
+    }
+}
+
 /// 前端切離遊戲頁也走這裡（`detach_room`）：共用的 socket 還開著，但人已經看不到對局。
 async fn hold_seat<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, who: SocketAddr) {
     let mut outbox = Vec::new();
@@ -726,9 +733,13 @@ async fn hold_seat<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, who: SocketA
         detach(&mut h, who, &mut outbox)
     };
     flush(state, outbox);
-    let Some(mut hold) = hold else {
-        return;
-    };
+    if let Some(hold) = hold {
+        watch_hold(hub, state, hold);
+    }
+}
+
+/// 離線座位的逾時計時，到期或本人回來就結束。
+fn watch_hold<K: RoomKind>(hub: &RoomHub<K>, state: &AppState, mut hold: Hold) {
     let (hub, state) = (hub.clone(), state.clone());
     tokio::spawn(async move {
         loop {

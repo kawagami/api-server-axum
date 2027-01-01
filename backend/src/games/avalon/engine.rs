@@ -1,8 +1,10 @@
 //! 阿瓦隆狀態機 — 純函式，零 WS 依賴。組隊 → 投票 → 任務 → （刺客）→ 結算。
 
+use serde::{Deserialize, Serialize};
+
 use super::roles::{self, Alignment, Options, Role};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     TeamBuilding, // 隊長提名
     TeamVote,     // 全員公開投票
@@ -11,7 +13,8 @@ pub enum Phase {
     GameOver,
 }
 
-#[derive(Debug, Clone)]
+/// 會跨重啟存檔：改欄位或意義要把 `hub.rs` 的 `SAVE_VERSION` 加一。
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AvalonState {
     pub roles: Vec<Role>,
     pub n: usize,
@@ -26,6 +29,8 @@ pub struct AvalonState {
     pub cards: Vec<Option<bool>>, // 任務牌（僅上場者）
     pub target: Option<usize>,    // 刺客刺了誰；沒走到刺殺階段就是 None
     pub winner: Option<Alignment>,
+    /// 結束才有值，而結束的局當場就轉回等待房，不會進存檔
+    #[serde(skip)]
     pub reason: &'static str,
 }
 
