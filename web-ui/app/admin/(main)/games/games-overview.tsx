@@ -133,7 +133,7 @@ export default function GamesOverview({ initial }: { initial: GameOverview[] }) 
             </div>
 
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                數字為記憶體即時快照，伺服器重啟後歸零；匿名對戰，無玩家身份 / 盤面。
+                數字為記憶體即時快照，伺服器重啟後歸零（阿瓦隆的房間會保留）；匿名對戰，無玩家身份 / 盤面。
             </p>
         </div>
     );

@@ -431,7 +431,7 @@ game_over     : 揭露全角色
 | `room_created` | `{ room_id }` | host | |
 | **`seat_token`** | `{ token }` | **逐人私有** | 建房／加入時送一次，接回後沿用。等同自己的私有角色，**不可顯示或轉送** |
 | `presence` | `{ offline:[seat,...] }` | 全房 | 有人斷線或接回；接回的人自己也會收到 |
-| `room_update` | `{ room_id, name, invite, host_seat, players:[{seat,name,online,viewing_result}], options, can_start, min_players, your_seat }` | 房內（逐人） | 有人進出/可否開局。`min_players` = 這組特殊角色能開局的最少人數，`can_start` 已把它算進去。`invite` = 邀請碼，每間房隨機；連結不用 `room_id`，server 重啟後 id 會重來 |
+| `room_update` | `{ room_id, name, invite, host_seat, players:[{seat,name,online,viewing_result}], options, can_start, min_players, your_seat }` | 房內（逐人） | 有人進出/可否開局。`min_players` = 這組特殊角色能開局的最少人數，`can_start` 已把它算進去。`invite` = 邀請碼，每間房隨機；連結不用 `room_id`，server 重啟後 id 可能重來 |
 | `room_closed` | `{ reason }` | 房內其餘成員 | host 離開 / 對局中止 / 座位被自己的另一條連線接手（`host_left`/`aborted`/`taken_over`） |
 | **`role_assigned`** | `{ your_seat, your_role, known:[seat,...], n, sizes:[5], fails_required:[5], players:[{seat,name}] }` | **逐人私有** | 開局時，各人不同。`fails_required[i]` = 第 i 輪需幾張失敗票任務才失敗（7 人以上第 4 輪為 2，其餘 1），整局固定，前端只用來顯示 |
 | `phase_changed` | `{ phase, leader, round, quest_size, results:[bool], rejects, team:[seat,...] }` | 全房 | 階段轉換 |

@@ -3,7 +3,7 @@
 //! 2 人對戰走 `common::{hub,service}`（桌位 + 配對 + 計時）；N 人子系統（avalon / farm）
 //! 走這裡：各遊戲以 marker type impl `RoomKind` 提供靜態參數，共通指令由 `handle_common`
 //! 統一分派；開局骨架是 `start_game`，遊戲只提供建狀態與開局推送兩個 closure。
-//! 對局動作與遊戲專屬廣播留在各自 `service.rs`。
+//! 對局動作與遊戲專屬廣播留在各自 `service.rs`；部署重啟時保留對局在 `room/persist.rs`。
 
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;

@@ -12,7 +12,7 @@ interface WsContextValue {
     unsubscribe: (type: string, fn: Listener) => void;
     // game：遊戲框架信封需帶（如 'chess'）；一般 WS 訊息省略
     send: (type: string, data?: unknown, game?: string) => void;
-    // 註冊「重連後重送初始訊息」的回呼。server 重啟會遺失全部狀態（大廳訂閱/對局/連線記錄），
+    // 註冊「重連後重送初始訊息」的回呼。server 重啟會遺失大廳訂閱、連線記錄與對局（阿瓦隆的對局會保留），
     // 重連成功後本回呼會被呼叫，consumer 應依當下畫面重送 join_lobby 等初始訊息。
     // 只在「重連」時觸發，首次連線不呼叫（首次 init 仍由 consumer mount 時自行送）。
     // 回傳取消註冊函式。
@@ -99,7 +99,7 @@ export function WsProvider({ children, hasSession, wsUrl, lostLabel }: { childre
                 const pending = pendingRef.current;
                 pendingRef.current = [];
                 pending.forEach(frame => ws.send(frame));
-                // 重連（非首次）：對 server 是一條新連線（大廳訂閱已不在，server 重啟的話全部狀態都沒了），呼叫 consumer 重送初始訊息恢復畫面
+                // 重連（非首次）：對 server 是一條新連線（大廳訂閱已不在，server 重啟的話對局也沒了，只有阿瓦隆會保留），呼叫 consumer 重送初始訊息恢復畫面
                 if (hasConnectedRef.current) {
                     reconnectHandlersRef.current.forEach(fn => {
                         try { fn(); } catch { /* ignore handler error */ }

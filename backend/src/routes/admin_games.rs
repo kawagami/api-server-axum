@@ -16,7 +16,7 @@ pub fn new(state: AppState) -> Router<AppState> {
 }
 
 /// 即時對局總覽：每款遊戲的等待 / 進行中桌數、在玩人數、排隊與大廳訂閱數。
-/// 記憶體狀態，重啟即歸零；匿名對戰，不含玩家身份。
+/// 記憶體狀態，重啟即歸零（阿瓦隆的房間會保留）；匿名對戰，不含玩家身份。
 async fn games_overview(
     Extension(auth_user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,

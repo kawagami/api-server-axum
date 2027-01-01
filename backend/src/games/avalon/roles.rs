@@ -42,6 +42,7 @@ impl Role {
     }
 }
 
+/// 會跨重啟存檔：改欄位或意義要把 `hub.rs` 的 `SAVE_VERSION` 加一（`Role` 也是）。
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub struct Options {
     pub mordred: bool,

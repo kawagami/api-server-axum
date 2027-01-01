@@ -604,7 +604,7 @@ member 端單字生存模式，**多語言**（`words.language`：en / ja）。`
 
 只列**還沒處理**的項目，做完就刪掉（過程寫在 commit message，不留在這裡）。
 
-- **兩人棋桌框架零測試**：`games/common/service.rs` 約 570 行，5 個棋類共用，一個 bug = 5 個遊戲一起壞。多人房的 `common/room.rs` 已有 `room/tests.rs`（斷線接回、再來一局、邀請碼），可照同樣做法補。IO 已用 `outbox: Vec<(SocketAddr, String)>` 隔開，測試不需要真 WS。
+- **兩人棋桌框架零測試**：`games/common/service.rs` 約 570 行，5 個棋類共用，一個 bug = 5 個遊戲一起壞。多人房的 `common/room.rs` 已有 `room/tests.rs`（斷線接回、再來一局、邀請碼、重啟保局），可照同樣做法補。IO 已用 `outbox: Vec<(SocketAddr, String)>` 隔開，測試不需要真 WS。
 - **其他測試空缺**：`services/vocab/engine.rs` 的 `resolve_duration_minutes`。
 - **`tokio-cron-scheduler` 可換成自寫排程，省 10 個獨占 crate**：6 個 job 的 cron 秒數全是 0、形狀只有三種（每分鐘 / 每小時 `:mm` / 每日 UTC `hh:mm`），next-fire 可以變成可單測的純函式。**沒做的理由**：失敗形式是「某個 job 靜默不跑」，單元測試證明不了準時觸發（要本機實跑 + 上線觀察一天）。搬時三件語意不能掉：`tokio::spawn(...).await` 接 panic、功能開關每次觸發時檢查、防重疊跳過時記 WARN。
 - `repositories/redis.rs` 的 `legacy_member_refresh_key`（舊格式 `member:refresh:{member_id}`，值是 jti）只為了不把改版前登入的會員登出；refresh token 效期 30 天，**改版上線滿 30 天後可整段刪掉**。
